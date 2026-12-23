@@ -225,7 +225,8 @@ A filter is a test on one card, written with tests, properties and
   monster (-1 with none).
 - `outer` in a filter inside another filter's count is the outer card:
   `count(name != outer.name & level == outer.level + 1, $user.deck) > 0`
-  (Insect Imitation).
+  (Insect Imitation). In that count's zones it is the card being tested:
+  `count(spell & equip_card, equips_of(outer)) >= 3` (Ultimate Armory).
 - A face-down monster has no Type, Attribute, Level or name: add
   `face_up &` (rule `face-down-has-no-type`).
 
@@ -605,6 +606,10 @@ CARD_INTERPRETATIONS.md first: it is **not a card**.
 | `cards.ygo` | answer cards that move or are activated: drawn, sent to the GY, returned to the hand |
 | `lp.ygo` | answer LP: paid, gained, or lost to an effect |
 | `activated.ygo` | you activate yourself, in your Main Phase |
+| `negates.ygo` | negate activations or effects |
+| `traits.ygo` | change what monsters are: Type, Attribute, archetype |
+| `tokens.ygo` | Special Summon Tokens |
+| `luck.ygo` | change or answer coins and dice |
 
 A sigil with a boost and a trigger goes with its trigger. A new kind of
 effect gets a new group file with a first line saying what it holds; `ygoc`
@@ -693,6 +698,29 @@ curse frailty {
 - **Lasting rules** (section 8) take a filter with `controlled`:
   `can_attack_directly(face_up & controlled)`. One that protects "this
   monster" on a card protects every monster the filter holds for.
+- **Protection and immunity** (rules `sigil-spell-trap-immunity`,
+  `sigil-immunity-from-spell-traps`), each with a filter. The filter alone
+  says whether face-down monsters are covered: leave `face_up` out if they are.
+  - `unaffected_by_spell_traps(<filter>)`: no Spell or Trap changes, targets
+    for a change, negates, moves or destroys them, their controller's own
+    neither, but "The Sanctuary in the Sky" still does (Blessing of Mars).
+    `unaffected_by_opponents_spell_traps(<filter>)`: only the opponent's
+    (Agents of Heaven). Neither stops sigils or monsters' effects.
+  - `cannot_be_targeted_by_opponents_spell_traps(<filter>)` and
+    `cannot_be_destroyed_by_opponents_spell_traps(<filter>)` (Invincible).
+  - `control_cannot_switch(monster & owned & controlled)` (Loyalty).
+- **The weakest or strongest monster:** `your_weakest` and `your_strongest`
+  (filters): of its controller's face-up monsters, the one with the lowest or
+  highest ATK. One monster only: the leftmost, if several tie (rule
+  `one-weakest-monster`; Protect the Weak).
+- `one_less_tribute(<filter>)`: those monsters take 1 Tribute less for each
+  copy (rule `one-less-tribute`; Tribute-Free).
+- `negates_activated_spells()` and `negates_activated_traps()`: every Spell or
+  Trap either player activates has its effect negated, even if the card has
+  left the field as it resolves. For the face-up ones, add `negate(spell)` or
+  `negate(trap)` in the same list (rule `no-more-spells-or-traps`).
+- `no_traps_on_normal_summon(<filter>)`: no Trap can be activated until the
+  chain after the Normal Summon ends (Tactical Espionage).
 - **Effects that trigger** work as described below.
 - **Effects you activate** work as described at the end of this section.
 - **The opening hand, the hand size limit and the draws** (rules
@@ -892,7 +920,9 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
   keeps them all Duel, each copy its own: its other effects read `declared()`
   and `declared_second()` (`boost(race == declared() & controlled, 300, 0)`).
 - **`maintenance: true`**: no chain. Only for those listed in the rule
-  `sigils-without-a-chain`.
+  `sigils-without-a-chain`. With `card_activated` it is done before anyone can
+  respond to that activation, and what it Summoned is answered once that chain
+  has resolved (Agents of Heaven).
 - `target(...)` only when the text says "target"; else `select(...)` as it
   resolves.
 - Test one with `common::sigil_duel` and `run`, which uses every trigger

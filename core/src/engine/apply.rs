@@ -550,6 +550,13 @@ impl Duel {
                 self.flush_spawned();
                 continue;
             }
+            // The chain is done: what came of an effect that used none
+            // while it was being built.
+            if self.chain.is_empty() {
+                for t in std::mem::take(&mut self.lasting.sigils.after_chain).into_iter().rev() {
+                    self.todo.push_front(t);
+                }
+            }
             if self.building && !matches!(self.todo.front(), Some(Todo::Effect(_))) {
                 self.building = false;
                 if !self.chain.is_empty() {

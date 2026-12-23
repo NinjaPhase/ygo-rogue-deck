@@ -1052,5 +1052,35 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   do both, and has no limit; its other effect isn't optional, and is once for
   monsters destroyed together, whether by battle or an effect. As upstream.
   (for review)
+- `one-less-tribute` - Tribute-Free, Titan's Covenant. Level 7 and higher take
+  1 Tribute less, for each copy. A monster that takes 3 by its own text
+  (Obelisk, Victory Dragon) takes 2, however many copies. Tribute Sets
+  too. As upstream. (for review)
+- `sigil-spell-trap-immunity` - Blessing of Mars, Agents of Heaven. "The
+  Sanctuary in the Sky" may be on either side. Blessing of Mars stops their own
+  player's Spells and Traps too, except the Sanctuary, whose protection from
+  battle damage stays. A change to the player ("your monsters cannot
+  attack": Swords of Revealing Light) doesn't stop them either. As upstream.
+  (for review)
+- `sigil-immunity-from-spell-traps` - Invincible and Loyalty cover face-down
+  monsters too; Tenacity of the Weak doesn't. Loyalty is only for monsters you
+  own: one you took still goes back. As upstream. (for review)
+- `one-weakest-monster` - Protect the Weak, Sacrifice the Weak. One monster
+  can't be attacked, the leftmost if several tie. With a single face-up
+  monster and no other, it can be. With both sigils and only those two
+  monsters, no attack can be declared, a direct one neither. As upstream.
+  (for review)
+- `no-more-spells-or-traps` - Spells No More, Traps No More. Both players' are
+  negated: face-up ones and every one activated, even if it left the field
+  before it resolves (chained Mystical Space Typhoon). They can still be
+  activated. As upstream. (for review)
+- `agents-of-heaven` - The Summon from the Deck comes as the Field Spell is
+  activated, with no chain, before the opponent can respond; the Field Spell
+  resolves after it. Declining doesn't use it up. The Sanctuary is added each
+  time you Normal Summon an "Agent" monster and isn't optional. As upstream.
+  (for review)
+- `gaias-bulwark` - In the opponent's Battle Phase you may change one of their
+  monsters, a face-down one too, to Attack Position; only their
+  monsters must attack. As upstream. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

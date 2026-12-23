@@ -1944,6 +1944,22 @@ pub mod rule {
     /// DEF of face-up monsters it holds for are each other's (Reversed
     /// Might).
     pub const ORIGINAL_STATS_SWAPPED: u16 = 252;
+    /// `one_less_tribute(<filter>)`: a sigil's; monsters in the hand it holds
+    /// for need 1 less Tribute, for each copy (Tribute Free).
+    pub const ONE_LESS_TRIBUTE: u16 = 253;
+    /// `unaffected_by_spell_traps(<filter>)`: a sigil's; monsters it holds for
+    /// are unaffected by every Spell/Trap but "The Sanctuary in the Sky"
+    /// (Blessing of Mars).
+    pub const SPELL_TRAP_IMMUNE: u16 = 254;
+    /// `unaffected_by_opponents_spell_traps(<filter>)`: a sigil's; by its
+    /// player's opponent's (Agents of Heaven).
+    pub const OPPONENT_SPELL_TRAP_IMMUNE: u16 = 255;
+    /// `cannot_be_targeted_by_opponents_spell_traps(<filter>)`: a sigil's
+    /// (Invincible).
+    pub const OPPONENT_SPELL_TRAP_UNTARGETABLE: u16 = 256;
+    /// `cannot_be_destroyed_by_opponents_spell_traps(<filter>)`: a sigil's
+    /// (Invincible).
+    pub const OPPONENT_SPELL_TRAP_PROOF: u16 = 257;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2115,6 +2131,11 @@ pub mod rule {
         ("field_spell_types", FIELD_SPELL_TYPES),
         ("gains_doubled", DOUBLE_GAINS),
         ("original_stats_swapped", ORIGINAL_STATS_SWAPPED),
+        ("one_less_tribute", ONE_LESS_TRIBUTE),
+        ("unaffected_by_spell_traps", SPELL_TRAP_IMMUNE),
+        ("unaffected_by_opponents_spell_traps", OPPONENT_SPELL_TRAP_IMMUNE),
+        ("cannot_be_targeted_by_opponents_spell_traps", OPPONENT_SPELL_TRAP_UNTARGETABLE),
+        ("cannot_be_destroyed_by_opponents_spell_traps", OPPONENT_SPELL_TRAP_PROOF),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2654,6 +2675,11 @@ pub mod players_rule {
     /// Once the Duel has started, no card of the Deck is added to the hand
     /// (Ashen Droll).
     pub const NO_ADDING_FROM_DECK: i32 = 16;
+    /// Every Spell effect activated, by either player, is negated as it
+    /// resolves (Spells No More).
+    pub const NEGATES_SPELLS: i32 = 17;
+    /// And every Trap effect (Traps No More).
+    pub const NEGATES_TRAPS: i32 = 18;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 5] = [
         ("opening_hand", OPENING_HAND),
@@ -2663,7 +2689,7 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 7] = [
+    pub const PLAIN: [(&str, i32); 9] = [
         ("cannot_tribute_summon", NO_TRIBUTE_SUMMONS),
         ("cannot_tribute_to_summon", NO_TRIBUTING),
         ("cannot_set_monsters", NO_MONSTER_SETS),
@@ -2671,6 +2697,8 @@ pub mod players_rule {
         ("cannot_special_summon", NO_SPECIAL_SUMMONS),
         ("only_normal_draws", ONLY_NORMAL_DRAWS),
         ("cannot_add_from_deck", NO_ADDING_FROM_DECK),
+        ("negates_activated_spells", NEGATES_SPELLS),
+        ("negates_activated_traps", NEGATES_TRAPS),
     ];
 }
 
@@ -3345,6 +3373,11 @@ tests! {
     // On the field with the highest ATK, as this card last had it (Pole
     // Position; rule `pole-position`).
     HELD_STRONGEST = "held_strongest",
+    // The face-up monster the effect's user controls with the lowest ATK, or
+    // the highest: one, the leftmost of those tied (Protect the Weak,
+    // Sacrifice the Weak).
+    YOUR_WEAKEST = "your_weakest",
+    YOUR_STRONGEST = "your_strongest",
 }
 
 /// What a `lists:` entry lists a card for.

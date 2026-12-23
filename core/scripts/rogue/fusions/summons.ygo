@@ -54,3 +54,36 @@ sigil immortal_dark_magic {
         ];
     }
 }
+
+sigil agents_of_heaven {
+    effect {
+        label: "Once per turn, when you activate a Field Spell Card: You can Special Summon up to 3 \"Agent\" monsters from your Deck.";
+        condition: [
+            when(card_activated($user)),
+            count(spell & field, $event.card) > 0,
+            free_zones($user) > 0,
+            count(monster & archetype("Agent") & summonable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon up to 3 \"Agent\" monsters from your Deck?";
+        maintenance: true;
+        limit: once_per_turn;
+        resolve: [
+            special_summon(select(monster & archetype("Agent") & summonable, lower_of(3, free_zones($user)), $user.deck, up_to = true, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+    effect {
+        label: "Each time you Normal Summon an \"Agent\" monster: Add 1 \"The Sanctuary in the Sky\" from your Deck to your hand.";
+        condition: [
+            when(summoned($user, NORMAL)),
+            count(face_up & archetype("Agent"), $event.card) > 0,
+            count(name == the_sanctuary_in_the_sky & addable, $user.deck) > 0
+        ];
+        resolve: [ add_to_hand(random(name == the_sanctuary_in_the_sky & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "While \"The Sanctuary in the Sky\" is face-up on the field, \"Agent\" monsters you control are unaffected by your opponent's Spell and Trap effects.";
+        continuous: [ unaffected_by_opponents_spell_traps(controlled & monster & archetype("Agent") & on_field(name == the_sanctuary_in_the_sky)) ];
+    }
+}

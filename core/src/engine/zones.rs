@@ -44,6 +44,10 @@ impl Duel {
         if self.effect_player.is_some_and(|by| self.live_rules(rule::OPPONENT_EFFECT_PROOF).iter().any(|&(at, pred)| at.player != by && self.script_pred_on(at, pred, r))) {
             return true;
         }
+        // Invincible.
+        if spell_trap && self.effect_player.is_some_and(|by| self.opponents_sigil_rule(rule::OPPONENT_SPELL_TRAP_PROOF, r, by)) {
+            return true;
+        }
         if source != Some(me)
             && let Some(f) = self.field_card_mut(r).filter(|f| f.shields > 0)
         {

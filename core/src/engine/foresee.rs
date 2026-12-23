@@ -49,6 +49,8 @@ impl Duel {
     /// card `id`.
     pub(crate) fn survives_effect(&self, r: CardRef, p: PlayerId, id: CardId) -> bool {
         self.unaffected(r)
+            || self.spell_trap_immune(r, p, id)
+            || self.card(id).is_some_and(|c| matches!(c.kind, CardKind::Spell | CardKind::Trap)) && self.opponents_sigil_rule(rule::OPPONENT_SPELL_TRAP_PROOF, r, p)
             || self.rule_on(rule::EFFECT_DESTROY_PROOF, r)
             || self.turn_rule(rule::EFFECT_DESTROY_PROOF, r)
             || self.live_rules(rule::OPPONENT_EFFECT_PROOF).iter().any(|&(at, pred)| at.player != p && self.script_pred_on(at, pred, r))

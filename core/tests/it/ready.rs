@@ -119,7 +119,7 @@ fn a_duel_sigil_is_not_offered_until_scripted_and_a_run_sigil_is() {
     data.gate(&db);
     let ready = |id: &str| data.sigil(id).unwrap().implemented;
     // Effects, a start-of-duel card: no script yet.
-    assert!(!ready("gaias_bulwark"));
+    assert!(!ready("undying_legion"));
     assert!(!ready("living_traps"));
     // A stat boost, scripted.
     assert!(ready("warrior_blade"));

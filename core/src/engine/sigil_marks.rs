@@ -25,10 +25,17 @@ const ON_FIELD: &[u16] = &[
     rule::ATTACKS_WHEN_SUMMONED,
     rule::BATTLE_DAMAGE_DOUBLED_WITH,
     rule::MAY_STAY_ON_FIELD,
+    rule::SPELL_TRAP_IMMUNE,
+    rule::OPPONENT_SPELL_TRAP_IMMUNE,
+    rule::OPPONENT_SPELL_TRAP_UNTARGETABLE,
+    rule::OPPONENT_SPELL_TRAP_PROOF,
+    rule::NO_ATTACK_TARGET,
+    rule::CONTROL_LOCKED,
+    rule::MUST_ATTACK,
 ];
 
 /// Those about a monster in the hand.
-const IN_HAND: &[u16] = &[rule::LEVEL_FOUR_IN_HAND, rule::ADDITIONAL_NORMAL_SUMMON, rule::NO_TRIBUTES_FOR];
+const IN_HAND: &[u16] = &[rule::LEVEL_FOUR_IN_HAND, rule::ADDITIONAL_NORMAL_SUMMON, rule::NO_TRIBUTES_FOR, rule::ONE_LESS_TRIBUTE];
 
 /// What a monster is: ATK, DEF, Level, Types, Attributes, names, archetypes.
 type Is = (i32, i32, u8, Vec<String>, Vec<String>, Vec<CardId>, Option<Vec<String>>);

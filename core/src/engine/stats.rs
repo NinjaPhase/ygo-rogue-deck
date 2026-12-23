@@ -338,7 +338,7 @@ impl Duel {
             && let Some(m) = self.field_card(r)
             && !m.halved_by.is_empty()
         {
-            let walls: Vec<Tracked> = self.mirror_walls(opponent(r.player)).into_iter().filter_map(|w| self.tracked(w)).collect();
+            let walls: Vec<Tracked> = self.mirror_walls(opponent(r.player)).into_iter().filter(|&w| !self.unaffected_by(r, w)).filter_map(|w| self.tracked(w)).collect();
             let n = m.halved_by.iter().filter(|w| walls.contains(w)).count();
             return (0..n).fold(total, |a, _| (a + 1) / 2);
         }
@@ -464,13 +464,15 @@ impl Duel {
     pub(super) fn usual_tributes(&self, r: CardRef) -> usize {
         // Victory Dragon, the Wicked Gods: that many, whatever the Level.
         if let Some(n) = self.card_at(r).and_then(|id| self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE)) {
-            return (n >> 8) as usize;
+            // Tribute Free: 1 less, however many copies (as upstream).
+            return (n >> 8) as usize - self.tributes_off(r).min(1);
         }
-        match self.level_of(r) {
+        let n: usize = match self.level_of(r) {
             0..=4 => 0,
             5 | 6 => 1,
             _ => 2,
-        }
+        };
+        n.saturating_sub(self.tributes_off(r))
     }
 
     /// The Types of the card at `r` (one, for a monster): a face-up monster
@@ -522,7 +524,7 @@ impl Duel {
         if let Some(t) = self.turn_race(r.player).or_else(|| self.side_race(r.player)) {
             return Some(vec![crate::effects::RACES[t].to_string()]);
         }
-        let declared = self.declared_race().filter(|_| !self.unaffected(r)).map(|(at, d)| (at, vec![crate::effects::RACES[d].to_string()]));
+        let declared = self.declared_race(r).filter(|_| !self.unaffected(r)).map(|(at, d)| (at, vec![crate::effects::RACES[d].to_string()]));
         let given = self.given(r, |t| t.races).map(|(at, m)| (at, names_in(&crate::effects::ALL_RACES, m)));
         declared.into_iter().chain(given).max_by_key(|&(at, _)| at).map(|(_, all)| all)
     }
@@ -556,20 +558,23 @@ impl Duel {
     /// The Type a face-up `race_becomes(declared())` card declared (DNA
     /// Surgery), looked at directly (not through `continuous`, which reads
     /// Types).
-    fn declared_race(&self) -> Option<(u32, usize)> {
-        self.last_declared(Continuous::RaceDeclared, crate::effects::RACES.len())
+    fn declared_race(&self, r: CardRef) -> Option<(u32, usize)> {
+        self.last_declared(r, Continuous::RaceDeclared, crate::effects::RACES.len())
     }
 
     /// What the face-up Spell/Trap with the rule `rule` that declared last
     /// declared (under `n`), and when; not while its activation is still
     /// on the chain.
-    fn last_declared(&self, rule: Continuous, n: usize) -> Option<(u32, usize)> {
+    fn last_declared(&self, r: CardRef, rule: Continuous, n: usize) -> Option<(u32, usize)> {
         self.players
             .iter()
-            .flat_map(|p| p.spell_traps.iter().flatten())
+            .enumerate()
+            .flat_map(|(p, side)| side.spell_traps.iter().flatten().map(move |f| (p, f)))
+            .filter(|(_, f)| self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == rule)))
+            .filter(|&(p, f)| !self.spell_trap_immune(r, p, f.card))
+            .map(|(_, f)| f)
             .filter(|f| f.position.is_face_up() && f.negated_turn != Some(self.turn))
             .filter(|f| !self.unresolved_card(f))
-            .filter(|f| self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == rule)))
             .filter_map(|f| Some((f.declared_at, f.declared.filter(|&d| (d as usize) < n)? as usize)))
             .max_by_key(|&(at, _)| at)
     }
@@ -694,7 +699,7 @@ impl Duel {
             // Homunculus the Alchemic Being: its own declaration, kept while it
             // is face-up.
             let own = equip(r);
-            let given = self.equips_of(r).into_iter().filter_map(|(_, eq)| equip(eq)).chain(own).chain(self.declared_attribute());
+            let given = self.equips_of(r).into_iter().filter_map(|(_, eq)| equip(eq)).chain(own).chain(self.declared_attribute(r));
             let given = given.max_by_key(|&(at, _)| at).filter(|_| !self.unaffected(r)).map(|(at, d)| (at, vec![crate::effects::ATTRIBUTES[d].to_string()]));
             let own = self.given(r, |t| t.attributes).map(|(at, m)| (at, names_in(&crate::effects::ALL_ATTRIBUTES, m.into())));
             if let Some((_, all)) = given.into_iter().chain(own).max_by_key(|&(at, _)| at) {
@@ -714,8 +719,8 @@ impl Duel {
     /// The Attribute a face-up `all_attributes_become(declared())` card
     /// declared (DNA Transplant), looked at directly, as
     /// [`Self::declared_race`].
-    fn declared_attribute(&self) -> Option<(u32, usize)> {
-        self.last_declared(Continuous::AllAttributesDeclared, crate::effects::ATTRIBUTES.len())
+    fn declared_attribute(&self, r: CardRef) -> Option<(u32, usize)> {
+        self.last_declared(r, Continuous::AllAttributesDeclared, crate::effects::ATTRIBUTES.len())
     }
 
     /// Whether the effects of the face-up card at `r` are negated: for this
@@ -792,7 +797,7 @@ impl Duel {
             return true;
         }
         let negated = f.negated_turn == Some(self.turn)
-            || depth > 0 && negators.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.negated_by(at, negators, depth - 1) && !self.spares(at, r))
+            || depth > 0 && negators.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.unaffected_by(r, at) && !self.negated_by(at, negators, depth - 1) && !self.spares(at, r))
             || depth > 0 && self.negated_by_its_host(r, f, negators, depth - 1);
         // Amplifier.
         negated && !self.card(f.card).is_some_and(|c| c.continuous().any(|c| matches!(c, Continuous::Rule { kind: rule::NEVER_NEGATED, .. })))
@@ -821,6 +826,12 @@ impl Duel {
                     && !self.battle_negated_at(m)
                     && !self.negated_by(m, negators, depth)
             })
+    }
+
+    /// The opponent of a sigil's player, `by`, can't target the card at `r`
+    /// with a Spell or Trap (Invincible).
+    pub(super) fn spell_trap_untargetable(&self, r: CardRef, by: PlayerId, card: CardId) -> bool {
+        self.card(card).is_some_and(|c| matches!(c.kind, crate::card::CardKind::Spell | crate::card::CardKind::Trap)) && r.loc == Location::Monster && self.opponents_sigil_rule(rule::OPPONENT_SPELL_TRAP_UNTARGETABLE, r, by)
     }
 
     /// A rule of `kind` of a face-up card holds for the card at `r`, which
@@ -1225,7 +1236,19 @@ impl Duel {
     /// `p`'s monsters can't attack (`cannot_attack`).
     pub(super) fn attacks_barred(&self, p: PlayerId) -> bool {
         self.lasting.no_attacks.contains(&(p, self.turn))
-            || self.continuous().into_iter().any(|(owner, _, c)| matches!(c, Continuous::CannotAttack { who } if players_for(who, owner).contains(&p)))
+            || self.attack_bars(p).into_iter().any(|at| (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).all(|r| !self.unaffected_by(r, at)))
+    }
+
+    /// The face-up cards that keep all of `p`'s monsters from attacking
+    /// (Swords of Revealing Light).
+    fn attack_bars(&self, p: PlayerId) -> Vec<CardRef> {
+        self.continuous().into_iter().filter(|(owner, _, c)| matches!(*c, Continuous::CannotAttack { who } if players_for(who, *owner).contains(&p))).map(|(_, at, _)| at).collect()
+    }
+
+    /// One of them affects the monster at `r`, when it doesn't affect every
+    /// one of theirs (Blessing of Mars).
+    pub(super) fn barred_with_others(&self, r: CardRef) -> bool {
+        self.players.iter().any(|p| !p.sigils.is_empty()) && self.attack_bars(r.player).into_iter().any(|at| !self.unaffected_by(r, at))
     }
 
     /// The position the monster at `r` is locked in (`lock_position`):
@@ -1240,6 +1263,7 @@ impl Duel {
         let races = self.races_of(r);
         self.continuous().into_iter().find_map(|(_, at, c)| match c {
             // Where it is (Spellbinding Circle).
+            _ if self.unaffected_by(r, at) => None,
             Continuous::EquippedLockPosition if self.is_equipped_to(at, r) => Some(!attack),
             Continuous::LockPosition { race, defense } if races.iter().any(|x| x.eq_ignore_ascii_case(&race)) => Some(defense),
             _ => None,

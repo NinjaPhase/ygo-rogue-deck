@@ -678,7 +678,9 @@ impl Duel {
                 st.stack.push(Value::Int(seen.len() as i32));
             }
             Op::It => st.stack.push(Value::Cards(env.it.into_iter().collect())),
-            Op::Outer => st.stack.push(Value::Cards(env.outer.into_iter().collect())),
+            // Outside an inner filter it is the card being tested:
+            // `count(equip_card, equips_of(outer))` (Ultimate Armory).
+            Op::Outer => st.stack.push(Value::Cards(env.outer.or(env.it).into_iter().collect())),
             // The targets of the links of these cards (Fairy's Hand Mirror).
             Op::TargetsOf | Op::OtherTargets => {
                 let within: Option<Vec<CardRef>> = if arg(0) == 1 {
@@ -1507,9 +1509,10 @@ impl Duel {
                                 let cands: Vec<CardRef> = self.script_targetable(source, cands).into_iter().filter(|&c| !gone.contains(&c) && (!tribute || self.can_be_tributed(c))).collect();
                                 // Lord of D.: cards that can't be targeted
                                 // (a cost's pick doesn't target).
-                                let by_monster = self.card_at(source).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster());
+                                let by = self.card_at(source).unwrap_or_default();
+                                let by_monster = self.card(by).is_some_and(|c| c.is_monster());
                                 let cands: Vec<CardRef> = if i.op == Op::Target && !self.is_sigil(source) {
-                                    cands.into_iter().filter(|&c| !self.untargetable_by(c, env.me) && !(by_monster && self.turn_rule(rule::UNTARGETABLE_BY_MONSTERS, c))).collect()
+                                    cands.into_iter().filter(|&c| !self.untargetable_by(c, env.me) && !self.spell_trap_untargetable(c, env.me, by) && !(by_monster && self.turn_rule(rule::UNTARGETABLE_BY_MONSTERS, c))).collect()
                                 } else {
                                     cands
                                 };
@@ -3306,12 +3309,13 @@ impl Duel {
     /// aren't applied: `immune_to`).
     fn leave_unaffected(&self, i: &Instr, st: &mut VmState, ctx: &Ctx) {
         let Some(by) = ctx.this.filter(|_| !ctx.paying && !matches!(i.op, Op::Select | Op::Random | Op::Target | Op::Equip | Op::EquipMonster | Op::MoveEquip)) else { return };
-        if self.is_sigil(by) || !(0..2).any(|p| (0..MONSTER_ZONES).any(|z| self.unaffected(CardRef::monster(p, z)))) {
+        let spares = |r: CardRef| r != by && (self.unaffected(r) || self.spell_trap_immune(r, ctx.me, ctx.card));
+        if self.is_sigil(by) || !(0..2).any(|p| (0..MONSTER_ZONES).any(|z| spares(CardRef::monster(p, z)))) {
             return;
         }
         for v in &mut st.stack {
             if let Value::Cards(c) = v {
-                c.retain(|&r| !self.unaffected_by(r, by));
+                c.retain(|&r| !spares(r));
             }
         }
     }

@@ -41,3 +41,73 @@ sigil shadow_of_anubis {
         continuous: [ level_four_in_hand(owned & (archetype("Sphinx") | name == criosphinx | name == hieracosphinx) & count(face_up & (name == andro_sphinx | name == sphinx_teleia), $user.monster_zone) > 0) ];
     }
 }
+
+sigil tribute_free {
+    effect {
+        label: "Level 7 or higher monsters you Tribute Summon or Set require 1 less Tribute.";
+        continuous: [ one_less_tribute(owned & level >= 7) ];
+    }
+}
+
+sigil sword_and_shield {
+    effect {
+        label: "Switch the original ATK and DEF of all monsters on the field. (This applies to all Sword and Shield sigils.)";
+        continuous: [ original_stats_swapped(monster) ];
+    }
+}
+
+sigil tenacity_of_the_weak {
+    effect {
+        label: "Your Level 3 or lower Normal Monsters cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & monster & normal & level <= 3 & controlled) ];
+    }
+}
+
+sigil normal_barrier {
+    effect {
+        label: "Normal Monsters you control are unaffected by your opponent's Spell Cards.";
+        continuous: [ unaffected_by_opponents_spells(face_up & monster & normal & controlled) ];
+    }
+}
+
+sigil ultimate_armory {
+    effect {
+        label: "While a monster you control is equipped with 3 or more Equip Spells, it cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & monster & controlled & count(spell & equip_card, equips_of(outer)) >= 3) ];
+    }
+}
+
+sigil blessing_of_mars {
+    effect {
+        label: "While \"The Sanctuary in the Sky\" is face-up on the field, \"Agent\" monsters you control are unaffected by Spell and Trap Cards other than \"The Sanctuary in the Sky\".";
+        continuous: [ unaffected_by_spell_traps(controlled & monster & archetype("Agent") & on_field(name == the_sanctuary_in_the_sky)) ];
+    }
+}
+
+sigil protect_the_weak {
+    effect {
+        label: "While you control 2 or more monsters, your face-up monster with the lowest ATK cannot be targeted for attacks.";
+        continuous: [ opponent_cannot_attack(your_weakest & count(monster, $user.monster_zone) >= 2) ];
+    }
+}
+
+sigil sacrifice_the_weak {
+    effect {
+        label: "While you control 2 or more monsters, your face-up monster with the highest ATK cannot be targeted for attacks.";
+        continuous: [ opponent_cannot_attack(your_strongest & count(monster, $user.monster_zone) >= 2) ];
+    }
+}
+
+sigil loyalty {
+    effect {
+        label: "Your opponent cannot take control of monsters you control.";
+        continuous: [ control_cannot_switch(monster & controlled & owned) ];
+    }
+}
+
+sigil tactical_espionage {
+    effect {
+        label: "When you Normal Summon a monster, no Trap Cards can be activated.";
+        continuous: [ no_traps_on_normal_summon(controlled) ];
+    }
+}

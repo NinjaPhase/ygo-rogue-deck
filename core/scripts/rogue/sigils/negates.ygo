@@ -17,3 +17,17 @@ sigil boss_monster {
         resolve: [ negate_effect($event.card, 1), destroy($out.1) ];
     }
 }
+
+sigil traps_no_more {
+    effect {
+        label: "Negate all Trap effects on the field and all activated Trap effects.";
+        continuous: [ negate(trap), negates_activated_traps() ];
+    }
+}
+
+sigil spells_no_more {
+    effect {
+        label: "Negate all Spell effects on the field and all activated Spell effects.";
+        continuous: [ negate(spell), negates_activated_spells() ];
+    }
+}

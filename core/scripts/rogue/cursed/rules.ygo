@@ -21,3 +21,14 @@ sigil reckless_spear {
         continuous: [ boost(controlled, -700, 0) ];
     }
 }
+
+sigil barbarians_rage {
+    effect {
+        label: "Attack Position monsters your opponent controls must attack, if able.";
+        continuous: [ must_attack(attack_position & !controlled) ];
+    }
+    effect {
+        label: "Attack Position monsters you control must also attack, if able.";
+        continuous: [ must_attack(attack_position & controlled) ];
+    }
+}

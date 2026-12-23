@@ -66,6 +66,7 @@ impl Duel {
                     i32::from(m.attacks_this_turn) < self.attacks_allowed(r) || self.chain_attack_ready(r)
                 })
             && self.can_attack(r.player)
+            && !self.barred_with_others(r)
             && !self.not_the_only_attacker(r)
             && self.battle_ended != Some(self.turn)
             && !self.attack_barred_by_equip(r)
@@ -344,7 +345,7 @@ impl Duel {
     /// Mirror Walls were: its ATK is halved while each stays.
     fn mirror_wall_marks(&mut self) {
         let Some((r, _)) = self.attacking() else { return };
-        let walls: Vec<Tracked> = self.mirror_walls(opponent(r.player)).into_iter().filter_map(|w| self.tracked(w)).collect();
+        let walls: Vec<Tracked> = self.mirror_walls(opponent(r.player)).into_iter().filter(|&w| !self.unaffected_by(r, w)).filter_map(|w| self.tracked(w)).collect();
         if let Some(m) = self.field_card_mut(r) {
             for w in walls {
                 if !m.halved_by.contains(&w) {

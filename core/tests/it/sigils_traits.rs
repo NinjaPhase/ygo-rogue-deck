@@ -169,9 +169,14 @@ fn searches_and_fusion_materials_see_the_type() {
     for (choice, finds) in [("warrior", true), ("dragon", false)] {
         let mut d = chosen(&["dna_rewrite"], "dna_rewrite", choice);
         d.players[0].hand = vec![REINFORCEMENT].into();
+        // With nothing to add, it can't be activated.
+        assert_eq!(!options_at(&d, CardRef::hand(0, 0)).is_empty(), finds, "{choice}");
+        if !finds {
+            continue;
+        }
         activate(&mut d, REINFORCEMENT, Vec::new());
         run(&mut d);
-        assert_eq!(d.players[0].hand.iter().any(|&c| c == SILVER_FANG), finds, "{choice}");
+        assert!(d.players[0].hand.iter().any(|&c| c == SILVER_FANG));
     }
     // Five-Headed Dragon: 5 Dragon monsters.
     for (choice, fuses) in [("dragon", true), ("warrior", false)] {

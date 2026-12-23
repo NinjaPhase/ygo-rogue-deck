@@ -607,6 +607,15 @@ impl Duel {
             self.resolve_pending(c, targets, true, ev);
             return;
         }
+        // One that answers an activation with no chain: it resolves before
+        // the chain goes on (Agents of Heaven).
+        if self.lasting.sigils.answering && self.is_sigil(c.source) && self.card(c.card).and_then(|d| d.effects.get(c.effect)).is_some_and(|e| e.maintenance) {
+            self.count_use(c.player, c.source, c.card, c.effect);
+            ev.push(Event::SigilApplied { player: c.player, card: c.card });
+            self.lasting.sigils.apart = Some(std::mem::take(&mut self.todo));
+            self.resolve_pending(c, targets, false, ev);
+            return;
+        }
         // A trigger of a summon starts the chain that answers the summon:
         // the summon's own windows are this chain's (as ygopro).
         if self.chain.is_empty() {
@@ -669,6 +678,11 @@ impl Duel {
             if !self.script_run(&link, &eff, st, &mut ctx, ev) {
                 return;
             }
+            // A sigil's with no chain, while one is being built: that one
+            // goes on (`next_answer`).
+            if self.lasting.sigils.apart.is_some() {
+                return;
+            }
             // Trap of Darkness's borrowed Trap done: its own resolution.
             let (link, eff) = match link.borrowed_by.clone() {
                 Some(tod) => {
@@ -719,7 +733,7 @@ impl Duel {
                 || self.lasting.negated_monsters.contains(&(link.player, self.turn)) && self.card(link.card).is_some_and(|c| c.is_monster());
             // Two Freeds: only the first to resolve replaces the draw.
             let draw_used = link.trigger == Trigger::NormalDraw && self.normal_draw_used.replace(self.turn) == Some(self.turn);
-            let mut stopped = link.negated || negated || draw_used || self.targeting_negated(&link, ev);
+            let mut stopped = link.negated || negated || draw_used || self.activations_negated(link.card) || self.targeting_negated(&link, ev);
             if !stopped {
                 match self.archfiend_roll(&link, ev) {
                     Some(hit) => stopped = hit,
@@ -1375,7 +1389,9 @@ impl Duel {
         self.lasting.summon_trap_lock = (kind == SummonKind::Normal)
             .then(|| self.tracked(first).map(|t| (first, t)))
             .flatten()
-            .filter(|&(r, _)| self.own_rule(r, crate::script::op::rule::NO_TRAPS_ON_SUMMON));
+            .filter(|&(r, _)| self.own_rule(r, crate::script::op::rule::NO_TRAPS_ON_SUMMON) || self.sigil_rule(crate::script::op::rule::NO_TRAPS_ON_SUMMON, r));
+        // Tactical Espionage: whatever becomes of the monster.
+        self.lasting.sigil_trap_lock = self.lasting.summon_trap_lock.is_some_and(|(r, _)| self.sigil_rule(crate::script::op::rule::NO_TRAPS_ON_SUMMON, r));
         self.release_summon_triggers();
         let tp = self.turn_player;
         for p in [tp, opponent(tp)] {

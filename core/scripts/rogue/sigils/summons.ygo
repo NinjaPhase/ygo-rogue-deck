@@ -75,3 +75,21 @@ sigil magicians_bond {
         ];
     }
 }
+
+sigil the_divine_knowledge_from_agents {
+    effect {
+        label: "Once per turn, when you Normal or Special Summon an \"Agent\" monster: You can add 1 \"The Sanctuary in the Sky\", or 1 \"Agent\" monster with a different name, from your Deck to your hand.";
+        condition: [
+            when(summoned($user, NORMAL | SPECIAL)),
+            count(face_up & archetype("Agent"), $event.card) > 0,
+            count((name == the_sanctuary_in_the_sky | monster & archetype("Agent") & count(name == outer.name, $event.cards) == 0) & addable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Add 1 \"The Sanctuary in the Sky\", or 1 \"Agent\" monster with a different name, from your Deck to your hand?";
+        limit: once_per_turn;
+        resolve: [
+            add_to_hand(select((name == the_sanctuary_in_the_sky | monster & archetype("Agent") & count(name == outer.name, $event.cards) == 0) & addable, 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+}

@@ -69,3 +69,44 @@ sigil gaia_plate {
         continuous: [ cannot_be_destroyed_by_battle(defense_position & controlled) ];
     }
 }
+
+sigil titans_covenant {
+    effect {
+        label: "Level 5 or higher monsters you control gain 1200 ATK.";
+        continuous: [ boost(level >= 5 & controlled, 1200, 0) ];
+    }
+    effect {
+        label: "Level 7 or higher monsters you Tribute Summon require 1 less Tribute.";
+        continuous: [ one_less_tribute(owned & level >= 7) ];
+    }
+}
+
+sigil invincible {
+    effect {
+        label: "Monsters you control cannot be targeted or destroyed by your opponent's Spell and Trap effects.";
+        continuous: [ cannot_be_targeted_by_opponents_spell_traps(monster & controlled), cannot_be_destroyed_by_opponents_spell_traps(monster & controlled) ];
+    }
+}
+
+sigil gaias_bulwark {
+    effect {
+        label: "EARTH monsters you control gain 400 ATK/DEF.";
+        continuous: [ boost(attribute == EARTH & controlled, 400, 400) ];
+    }
+    effect {
+        label: "Any battle damage your opponent takes from battles involving a Defense Position EARTH monster you control is doubled.";
+        continuous: [ battle_damage_doubled_with(face_up & defense_position & attribute == EARTH & controlled) ];
+    }
+    effect {
+        label: "Attack Position monsters your opponent controls must attack, if able.";
+        continuous: [ must_attack(attack_position & !controlled) ];
+    }
+    effect {
+        label: "Once per turn, at the start of your opponent's Battle Phase: You can change 1 Defense Position monster your opponent controls to face-up Attack Position.";
+        condition: [ during($opp.battle_phase_start), count(monster & defense_position, $opp.monster_zone) > 0 ];
+        optional: true;
+        prompt: "Change 1 Defense Position monster your opponent controls to face-up Attack Position?";
+        limit: once_per_turn;
+        resolve: [ change_position(select(monster & defense_position, 1, $opp.monster_zone), position = attack) ];
+    }
+}

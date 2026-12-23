@@ -31,7 +31,59 @@ impl Duel {
     /// at `by` (Blue-Eyes Radiance): of any card but itself, and never of a
     /// sigil's (rule `sigils-are-not-cards`).
     pub(super) fn unaffected_by(&self, r: CardRef, by: CardRef) -> bool {
-        r != by && !self.is_sigil(by) && self.unaffected(r)
+        r != by && !self.is_sigil(by) && (self.unaffected(r) || self.card_at(by).is_some_and(|id| self.spell_trap_immune(r, by.player, id)))
+    }
+
+    /// A sigil keeps the face-up monster at `r` unaffected by `p`'s card
+    /// `id`, a Spell or Trap (Blessing of Mars, Agents of Heaven).
+    pub(super) fn spell_trap_immune(&self, r: CardRef, p: PlayerId, id: CardId) -> bool {
+        let asked = r.loc == Location::Monster
+            && !self.lasting.asking_immune.get()
+            && self.players.iter().any(|p| !p.sigils.is_empty())
+            && self.field_card(r).is_some_and(|f| f.position.is_face_up())
+            && self.card(id).is_some_and(|c| matches!(c.kind, CardKind::Spell | CardKind::Trap));
+        if !asked {
+            return false;
+        }
+        self.lasting.asking_immune.set(true);
+        let yes = self.card(id).is_some_and(|c| c.name != "The Sanctuary in the Sky") && self.sigil_rule(rule::SPELL_TRAP_IMMUNE, r) || self.opponents_sigil_rule(rule::OPPONENT_SPELL_TRAP_IMMUNE, r, p);
+        self.lasting.asking_immune.set(false);
+        yes
+    }
+
+    /// A rule of `kind` holds for the card at `r`, of a sigil of `p`'s
+    /// opponent.
+    pub(super) fn opponents_sigil_rule(&self, kind: u16, r: CardRef, p: PlayerId) -> bool {
+        self.players.iter().any(|p| !p.sigils.is_empty()) && self.rules(kind).into_iter().any(|(at, pred)| at.player != p && self.script_pred_on(at, pred, r))
+    }
+
+    /// The face-up monster `p` controls with the lowest ATK (or the highest),
+    /// the leftmost of those tied: always one, so equal ATK never guards a
+    /// whole field (as upstream).
+    pub(super) fn weakest_of(&self, p: PlayerId, highest: bool) -> Option<CardRef> {
+        let up = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).filter(|&r| self.field_card(r).is_some_and(|f| f.position.is_face_up()));
+        up.min_by_key(|&r| if highest { -self.atk(r) } else { self.atk(r) })
+    }
+
+    /// The Tributes sigils take off for the monster in the hand at `r`
+    /// (Tribute Free, each copy).
+    pub(super) fn tributes_off(&self, r: CardRef) -> usize {
+        if r.loc != Location::Hand || self.players[r.player].sigils.is_empty() {
+            return 0;
+        }
+        self.rules(rule::ONE_LESS_TRIBUTE).into_iter().filter(|&(at, pred)| at.player == r.player && self.script_pred_on(at, pred, r)).count()
+    }
+
+    /// A sigil negates every Spell effect, or every Trap effect, that was
+    /// activated: that of the card `id` (Spells No More, Traps No More).
+    pub(super) fn activations_negated(&self, id: CardId) -> bool {
+        use crate::script::op::players_rule as pr;
+        let kind = match self.card(id).map(|c| c.kind) {
+            Some(CardKind::Spell) => pr::NEGATES_SPELLS,
+            Some(CardKind::Trap) => pr::NEGATES_TRAPS,
+            _ => return false,
+        };
+        (0..2).any(|p| self.has_players_rule(p, kind))
     }
 
     pub(super) fn unaffected(&self, r: CardRef) -> bool {

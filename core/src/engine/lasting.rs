@@ -252,6 +252,12 @@ pub(super) struct Lasting {
     /// The monster Normal Summoned last, if it holds `no_traps_on_normal_summon`:
     /// no Trap Card is activated in answer to that summon (Eagle Eye).
     pub(super) summon_trap_lock: Option<(CardRef, Tracked)>,
+    /// That is a sigil's doing: it holds whatever becomes of the monster
+    /// (Tactical Espionage).
+    pub(super) sigil_trap_lock: bool,
+    /// `spell_trap_immune` is being worked out: what it reads (a monster's
+    /// name, which being negated can change) doesn't ask it again.
+    pub(super) asking_immune: std::cell::Cell<bool>,
     pub(super) negated_spell_traps: Vec<(PlayerId, u32)>,
     /// Their monsters' effects negated (Judgment of the Pharaoh, as EDOPro
     /// has it: rule `judgment-of-the-pharaoh`).
@@ -552,7 +558,7 @@ impl Duel {
     /// `r` now.
     pub(super) fn turn_rule(&self, kind: u16, r: CardRef) -> bool {
         !self.unaffected(r) && self.lasting.rules.iter().any(|t| {
-            t.kind == kind && t.turn == self.turn && t.only.as_ref().is_none_or(|v| self.tracked(r).is_some_and(|x| v.contains(&x))) && self.turn_pred(t.player, t.card, t.pred, r)
+            t.kind == kind && t.turn == self.turn && !self.spell_trap_immune(r, t.player, t.card) && t.only.as_ref().is_none_or(|v| self.tracked(r).is_some_and(|x| v.contains(&x))) && self.turn_pred(t.player, t.card, t.pred, r)
         })
     }
 
@@ -864,7 +870,7 @@ impl Duel {
             },
             _ => None,
         };
-        at == Some(r) && self.tracked(r) == Some(is) && self.own_rule(r, rule::NO_TRAPS_ON_SUMMON)
+        at == Some(r) && (self.lasting.sigil_trap_lock || self.tracked(r) == Some(is) && self.own_rule(r, rule::NO_TRAPS_ON_SUMMON))
     }
 
     /// `p` can't activate a Spell or Trap at `r` for the opponent's

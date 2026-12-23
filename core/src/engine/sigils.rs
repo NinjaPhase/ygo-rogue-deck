@@ -46,6 +46,12 @@ pub(super) struct SigilState {
     /// `answering` till they all did.
     answers: Vec<Pending>,
     pub(super) answering: bool,
+    /// One of them uses no chain and resolves now, before the chain goes on
+    /// (Agents of Heaven): what waited before it.
+    pub(super) apart: Option<std::collections::VecDeque<Todo>>,
+    /// What came of it (the Summon's windows, what triggered): it waits for
+    /// the chain to be done.
+    pub(super) after_chain: std::collections::VecDeque<Todo>,
     /// The monsters Summoned at the same time, for each Summon this turn a
     /// sigil heard (`$event.cards`).
     pub(super) summons: Vec<Vec<Tracked>>,
@@ -394,7 +400,7 @@ impl Duel {
             }
         }
         self.lasting.sigils.heard = self.chain.len();
-        self.lasting.sigils.answers = found.into_iter().filter_map(|t| if let Todo::Effect(c) = t { Some(c) } else { None }).collect();
+        self.lasting.sigils.answers = found.into_iter().filter_map(|t| if let Todo::Effect(c) | Todo::Unchained(c) = t { Some(c) } else { None }).collect();
         if self.lasting.sigils.answers.is_empty() {
             if let Some(p) = self.chain.last().map(|l| l.player) {
                 self.offer(opponent(p), WindowCause::Chain, false, ev);
@@ -412,6 +418,12 @@ impl Duel {
     /// The next of the sigils' effects answering an activation, or on with
     /// the chain after the last.
     pub(super) fn next_answer(&mut self, ev: &mut Vec<Event>) {
+        if self.lasting.sigils.apart.is_some() {
+            self.flush_spawned();
+            let held = self.lasting.sigils.apart.take().unwrap_or_default();
+            let came = std::mem::replace(&mut self.todo, held);
+            self.lasting.sigils.after_chain.extend(came);
+        }
         let run = std::mem::take(&mut self.lasting.sigils.answers);
         let (mut run, asked) = self.in_order(run);
         if asked || run.is_empty() {
