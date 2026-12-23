@@ -696,7 +696,7 @@ card pole_position {
     }
     effect {
         label: "The face-up monster(s) with the highest ATK on the field is unaffected by the effects of Spell Cards. When \"Pole Position\" is removed from the field, destroy the face-up monster(s) with the highest ATK on the field.";
-        continuous: [ unaffected_by_other_spells(face_up & monster & atk == max(atk, face_up & monster, ($user | $opp).monster_zone)) ];
+        continuous: [ unaffected_by_other_spells(face_up & monster & held_strongest) ];
     }
     effect {
         label: same;

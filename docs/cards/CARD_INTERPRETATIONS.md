@@ -2336,7 +2336,11 @@ Alphabetical.
   protects the highest-ATK monster on the field from other Spell effects,
   and when it leaves the field the highest-ATK monsters are destroyed. A
   loop (a destroyed monster that brings it back) ends as the engine ends
-  any repeating effect. (user)
+  any repeating effect. Which monsters it has is looked at again after
+  anything happens. If a Spell's gain is what makes one the highest, having
+  it takes the gain away and another becomes the highest, and so on: at the
+  4th change in a row Pole Position is sent to the GY by the game's rules,
+  as ygopro's `Duel.Readjust` does. (user)
 
 ### Later cards Rogue Mode uses: Series 3 to 5
 

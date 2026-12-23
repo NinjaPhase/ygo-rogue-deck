@@ -56,6 +56,9 @@ pub const GANDORA_THE_DRAGON_OF_DESTRUCTION: CardId = 64681432; // monster ["eff
 pub const MEGAROCK_DRAGON: CardId = 71544954; // monster ["effect"] earth rock L7 -1/-1
 pub const SILENT_MAGICIAN_LV8: CardId = 72443568; // monster ["effect"] light spellcaster L8 3500/1000
 pub const RAIZA_THE_STORM_MONARCH: CardId = 73125233; // monster ["effect"] wind winged L6 2400/1000
+const SOGEN: CardId = 86318356;
+const CELTIC_GUARDIAN: CardId = 91152256;
+const LA_JINN: CardId = 97590747;
 pub const POLE_POSITION: CardId = 73578229; // trap ["continuous"] None None L0 0/0
 pub const SAND_MOTH: CardId = 73648243; // monster ["effect"] earth rock L4 1000/2000
 pub const SILENT_MAGICIAN_LV4: CardId = 73665146; // monster ["effect"] light spellcaster L4 1000/1000
@@ -447,6 +450,36 @@ fn pole_position_destroys_the_highest_atk_when_it_leaves_the_field() {
     play(&mut d, hand0(), any);
     assert!(in_grave(&d, 1, BLUE_EYES_WHITE_DRAGON));
     assert!(monster(&d, 0, 0).is_some());
+}
+
+/// The highest without its Spell too: it loses the Spell's gain, and stays
+/// the highest.
+#[test]
+fn pole_position_takes_a_spells_gain_from_the_highest() {
+    let mut d = duel(&[SOGEN]);
+    set_trap(&mut d, 0, 0, POLE_POSITION);
+    atk_pos(&mut d, 0, 0, CELTIC_GUARDIAN);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    play(&mut d, st(0, 0), any);
+    play(&mut d, hand0(), any);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 1, 0)), (1400, 1200));
+    assert!(d.players[0].spell_traps[0].is_some());
+}
+
+/// The highest only by the Spell's gain: which it has never settles, so it
+/// goes to the GY, and the highest is destroyed.
+#[test]
+fn pole_position_that_never_settles_goes_to_the_gy() {
+    let mut d = duel(&[SOGEN]);
+    set_trap(&mut d, 0, 0, POLE_POSITION);
+    atk_pos(&mut d, 0, 0, CELTIC_GUARDIAN);
+    atk_pos(&mut d, 1, 0, LA_JINN);
+    play(&mut d, st(0, 0), any);
+    d.players[1].monsters[0].as_mut().unwrap().boosts.push((-300, 0, u32::MAX));
+    play(&mut d, hand0(), any);
+    assert!(in_grave(&d, 0, POLE_POSITION));
+    assert!(in_grave(&d, 0, CELTIC_GUARDIAN), "1600 with Sogen, over 1500");
+    assert!(monster(&d, 1, 0).is_some());
 }
 
 // Des Wombat.

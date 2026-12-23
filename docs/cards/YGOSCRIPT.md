@@ -1543,6 +1543,7 @@ their own Main Phase, from the Duel screen's Sigils button (RB). With
 | `two_named_materials` | A Fusion Monster with exactly 2 materials, named |
 | `its_card_is_face_up` | A monster Summoned only while you control the card its text names, and you do (Guardian's Call) |
 | `gift_unused` | A monster that hasn't used its `use_gift` this turn |
+| `held_strongest` | A monster this card has as one with the highest ATK on the field, for a protection that itself changes ATK (Pole Position). Write it so, never `atk == max(...)`: that would read the ATK it is changing |
 | `fusion_summoned` | A Fusion Summoned monster on the field |
 | `counter_trap` | A Counter Trap Card |
 | `negatable` | A card whose latest activation on the chain can be negated (Solemn Relic) |

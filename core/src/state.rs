@@ -292,6 +292,10 @@ pub struct FieldCard {
     /// which turn (as `boosts`): for its info ([`crate::Duel::sigils_on`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub by_sigils: Vec<(CardId, u32)>,
+    /// The monsters it has as those with the highest ATK (Pole Position,
+    /// `held_strongest`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub strongest: Vec<Tracked>,
     /// An equip card: the Standby Phases of its monster's controller it
     /// has been on it (Germ Infection).
     #[serde(default)]
@@ -572,6 +576,7 @@ impl FieldCard {
             leave_damage: 0,
             gifts: 0,
             by_sigils: Vec::new(),
+            strongest: Vec::new(),
             standbys: 0,
             marked: false,
             counters: 0,
@@ -640,6 +645,7 @@ impl FieldCard {
         self.gemini = false;
         self.gifts = 0;
         self.by_sigils.clear();
+        self.strongest.clear();
     }
 }
 

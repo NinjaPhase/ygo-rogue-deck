@@ -3342,6 +3342,9 @@ tests! {
     // On the field, Normal Summoned (not Set) without the Tributes its Level
     // needs (Mist Archfiend).
     SUMMONED_WITHOUT_TRIBUTES = "summoned_without_tributes",
+    // On the field with the highest ATK, as this card last had it (Pole
+    // Position; rule `pole-position`).
+    HELD_STRONGEST = "held_strongest",
 }
 
 /// What a `lists:` entry lists a card for.

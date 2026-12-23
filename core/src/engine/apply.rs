@@ -426,6 +426,33 @@ impl Duel {
         self.check_win(ev);
     }
 
+    /// Pole Position has the monsters with the highest ATK now. Having them
+    /// changes their ATK (a Spell no longer affects them), so it looks
+    /// again; one that changes a 4th time never settles and goes to the GY
+    /// by the game's rules (rule `pole-position`).
+    fn check_strongest(&mut self, ev: &mut Vec<Event>) {
+        for r in self.live_rules(rule::UNAFFECTED_BY_OTHER_SPELLS).into_iter().map(|(at, _)| at).filter(|r| is_field(r.loc)).collect::<Vec<_>>() {
+            for changes in 1.. {
+                let up: Vec<CardRef> = (0..2)
+                    .flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)))
+                    .filter(|&m| self.field_card(m).is_some_and(|f| f.position.is_face_up()))
+                    .collect();
+                let top = up.iter().map(|&m| self.atk(m)).max();
+                let now: Vec<_> = up.into_iter().filter(|&m| Some(self.atk(m)) == top).filter_map(|m| self.tracked(m)).collect();
+                if self.field_card(r).is_none_or(|f| f.strongest == now) {
+                    break;
+                }
+                if changes > 3 {
+                    self.send_to_grave(r, ev);
+                    break;
+                }
+                if let Some(f) = self.field_card_mut(r) {
+                    f.strongest = now;
+                }
+            }
+        }
+    }
+
     /// The rules that hold whatever happens: monsters locked in a position
     /// (Dragon Capture Jar) are in it.
     fn check_state(&mut self, ev: &mut Vec<Event>) {
@@ -434,6 +461,7 @@ impl Duel {
         self.check_monster_rules(ev);
         self.check_field_limit();
         self.check_lasting(ev);
+        self.check_strongest(ev);
         // Banished instead of sent to the GY (Banisher of the Light).
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
