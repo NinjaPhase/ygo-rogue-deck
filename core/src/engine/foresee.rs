@@ -53,6 +53,7 @@ impl Duel {
             || self.sealed(r)
             || self.card(id).is_some_and(|c| matches!(c.kind, CardKind::Spell | CardKind::Trap)) && self.opponents_sigil_rule(rule::OPPONENT_SPELL_TRAP_PROOF, r, p)
             || self.rule_on(rule::EFFECT_DESTROY_PROOF, r)
+            || self.sigil_rule(rule::EFFECT_DESTROY_PROOF, r)
             || self.turn_rule(rule::EFFECT_DESTROY_PROOF, r)
             || self.live_rules(rule::OPPONENT_EFFECT_PROOF).iter().any(|&(at, pred)| at.player != p && self.script_pred_on(at, pred, r))
             || self.card(id).is_some_and(|c| c.kind == CardKind::Spell) && self.spell_immune_from(r, p)

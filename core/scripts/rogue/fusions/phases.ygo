@@ -55,3 +55,71 @@ sigil eye_of_the_typhoon {
         ];
     }
 }
+
+sigil dimensional_sovereign {
+    effect {
+        label: "Monsters you control gain 100 ATK for each banished card.";
+        continuous: [ boost(controlled, 100, 0, per = count(card, ($user | $opp).banished)) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase: You can banish 1 card from your Deck.";
+        condition: [ during($user.standby_phase), count(card, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Banish 1 card from your Deck?";
+        limit: once_per_turn;
+        resolve: [
+            banish(select(card, 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+    effect {
+        label: "Each time a monster you control inflicts battle damage to your opponent: You can target 1 card in either GY; banish it.";
+        condition: [ when(battle_damage($user.monster_zone, $opp)) ];
+        optional: true;
+        prompt: "Banish 1 card from either GY?";
+        resolve: [
+            target(card, 1, ($user | $opp).graveyard, 1),
+            banish($target.1)
+        ];
+    }
+    effect {
+        label: "Once per turn, during your End Phase: You can target 1 of your banished monsters; Special Summon it.";
+        condition: [ during($user.end_phase), free_zones($user) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 of your banished monsters?";
+        limit: once_per_turn;
+        resolve: [
+            target(monster & summonable, 1, $user.banished, 1),
+            special_summon($target.1)
+        ];
+    }
+}
+
+sigil undying_legion {
+    effect {
+        label: "Zombie monsters you control gain 1,200 ATK.";
+        continuous: [ boost(race == ZOMBIE & controlled, 1200, 0) ];
+    }
+    effect {
+        label: "Once per turn, at the start of your Standby Phase, if you have a free Monster Zone, Special Summon 1 random Zombie monster from your GY in Attack Position.";
+        condition: [ during($user.standby_phase), free_zones($user) > 0 ];
+        limit: once_per_turn;
+        resolve: [ special_summon(random(monster & race == ZOMBIE & summonable, 1, $user.graveyard), position = attack) ];
+    }
+    effect {
+        label: "Once per turn, if a Zombie monster you control is destroyed by battle,";
+        condition: [ when(monster_destroyed($user, by = battle)) ];
+        maintenance: true;
+        resolve: [ remember_fallen(all(monster & race == ZOMBIE, $event.card)) ];
+    }
+    effect {
+        label: "Special Summon it from your GY at the end of the Battle Phase.";
+        condition: [ during(($user | $opp).battle_phase_end), free_zones($user) > 0, count(monster & summonable, fallen()) > 0 ];
+        limit: once_per_turn;
+        resolve: [ special_summon(all(monster & summonable, fallen())) ];
+    }
+    effect {
+        label: "All LP you gain are halved.";
+        continuous: [ lp_gains($user, 1 / 2) ];
+    }
+}

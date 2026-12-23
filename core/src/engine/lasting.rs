@@ -879,6 +879,7 @@ impl Duel {
     pub(super) fn activation_banned_for(&self, p: PlayerId, r: CardRef, spell: bool) -> bool {
         spell && self.lasting.no_spells.iter().any(|&(q, until)| q == p && self.turn <= until)
             || self.activation_locked(r)
+            || self.name_locked(p, r)
             || self.live_rules(rule::OPPONENT_NO_ACTIVATION).into_iter().any(|(at, pred)| at.player != p && self.script_pred_on(at, pred, r))
     }
 

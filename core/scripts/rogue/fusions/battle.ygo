@@ -49,3 +49,20 @@ sigil pack_of_tyrants {
         resolve: [ attack_again($event.by) ];
     }
 }
+
+sigil labyrinth_bastion {
+    effect {
+        label: "Defense Position monsters you control can attack, using their DEF for damage calculation. You can Normal Summon monsters in face-up Defense Position.";
+        continuous: [ attack_in_defense_with_def(face_up & controlled), can_normal_summon_in_defense() ];
+    }
+    effect {
+        label: "Monsters you control gain 600 DEF.";
+        continuous: [ boost(controlled, 0, 600) ];
+    }
+    effect {
+        label: "During your End Phase, gain LP equal to half the battle damage you inflicted to your opponent this turn.";
+        condition: [ during($user.end_phase), battle_damage_this_turn($opp) >= 2 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, battle_damage_this_turn($opp) / 2) ];
+    }
+}

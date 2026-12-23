@@ -22,6 +22,10 @@ impl Duel {
     /// How many cards `p` is dealt before the Duel: 5, and what their sigils
     /// and curses add or take away, never less than 0.
     pub(super) fn opening_hand(&self, p: PlayerId) -> usize {
+        // Broke Man's Rulebook, either player's: that many, whatever else.
+        if let Some(n) = (0..2).flat_map(|q| self.players_rules(q, players_rule::OPENING_HANDS_ARE)).min() {
+            return n.max(0) as usize;
+        }
         let change: i32 = self.players_rules(p, players_rule::OPENING_HAND).into_iter().sum();
         (crate::state::OPENING_HAND as i32 + change).max(0) as usize
     }

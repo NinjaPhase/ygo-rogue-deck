@@ -23,6 +23,8 @@ impl Duel {
         if self.prohibitions() {
             out.retain(|a| !self.uses_prohibited(p, a));
         }
+        // Royal Guard.
+        out.retain(|a| !matches!(a, Action::Activate { source, .. } if self.name_locked(p, *source)));
         out
     }
 
@@ -114,6 +116,10 @@ impl Duel {
         let _s = crate::prof::span("duel.legal_actions");
         if self.is_over() {
             return Vec::new();
+        }
+        // Anime Rule #1: a Normal Summon under way.
+        if self.lasting.sigils.positioned.is_some() {
+            return vec![Action::ChoosePosition { defense: false }, Action::ChoosePosition { defense: true }];
         }
         if let Some(p) = &self.picking
             && p.ritual.is_some()

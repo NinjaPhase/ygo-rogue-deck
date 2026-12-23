@@ -1285,7 +1285,7 @@ curse frailty {
   cannot be destroyed by battle": Gaia Plate). It holds until it is used up,
   and is used only when nothing unlimited does the same (rule
   `limited-rules-are-used-when-needed`). Only
-  `cannot_be_destroyed_by_battle`, `can_change_position_at_once`,
+  `cannot_be_destroyed_by_battle`, `cannot_be_destroyed_by_effects`, `can_change_position_at_once`,
   `additional_normal_summon` and `normal_summon_without_tributing` count their
   uses, and `stops_battle_damage` and `stops_effect_damage` (below); another
   needs `use_sigil_rule` in the engine where it is used, and its name in
@@ -1339,6 +1339,26 @@ curse frailty {
     `normal_summon_without_tributing(...)` doesn't let them be Set.
   - `normal_summons_per_turn(2)`: that many Normal Summons or Sets each turn,
     in any mix; the highest counts, copies don't add up (Conscription Drum).
+  - `can_normal_summon_in_defense()`: as they Normal Summon, its player is
+    asked face-up Attack or Defense Position, before any Tribute (rule
+    `normal-summon-in-defense`; Anime Rule #1).
+- **ATK/DEF changes** (rules `almighty-and-stand-tall`, `field-amplifier`):
+  - `atk_def_cannot_be_reduced(<filter>)`: they lose none, and the opponent's
+    effects don't set, halve or switch them (Almighty).
+  - `atk_def_losses_halved(<filter>)`: what they lose, added up, is halved,
+    whatever the copies (Stand Tall).
+  - `doubles_field_spell_gains()`: what the face-up Field Spell of its player
+    adds, on either field, counts once more for each copy (Field Amplifier).
+- **Cards sent to the GY:** `banish_instead()` as on a card: every card of both
+  players (Dimensional Rift). `banishes_every(3)`: every third one, one count
+  for the Duel (rule `the-third-gate`).
+- `trap_monster` (a filter): a face-up monster that is a Trap Card (Embodiment
+  of Apophis). A Trap Monster *card* in the Deck is named instead: `name ==
+  zoma_the_spirit | ...` (Living Traps).
+- `cannot_be_destroyed_by_effects(<filter>)` with a `limit:` also keeps the
+  other cards it holds for that the same step would destroy. In one effect with
+  `cannot_be_destroyed_by_battle(<filter>)` they share the use (rule
+  `harpie-nest`).
 - **Effects that trigger** work as described below.
 - **Effects you activate** work as described at the end of this section.
 - **The opening hand, the hand size limit and the draws** (rules
@@ -1347,6 +1367,8 @@ curse frailty {
   player, with a plain number:
   - `opening_hand(1)`: 1 more card in the opening hand; `opening_hand(-2)`: 2
     fewer. They add up, and it is never below 0.
+  - `opening_hands_are(1)`: both players are dealt that many, whatever else
+    adds or takes away (Broke Man's Rulebook).
   - `hand_limit(3)`: "Your hand size limit is 3". `hand_limit_change(3)`: 3
     more; `hand_limit_change(-2)`: 2 fewer.
   - `extra_normal_draw(1)`: "Draw 1 additional card for your normal draw".
@@ -1459,6 +1481,22 @@ curse frailty {
     Deck, on a chain of its own (Heavenly Court).
   - `add_copy_from_outside(<cards>)`: a copy of each, from outside the Duel,
     goes to your hand (Echo Glass).
+  - `summon_copy_from_outside(<monsters>)`: a copy of the first of them is
+    Special Summoned to your field, ignoring its Summoning conditions; you
+    choose the position (rule `copycat-mirror`).
+  - `lock_names($opp, <cards>)`: they can't activate cards or effects with
+    those names for the rest of the Duel. Put it before the negation, while the
+    card still has its name (Royal Guard).
+  - `battle_damage_this_turn($opp)`: a number: all the battle damage they took
+    this turn (Labyrinth Bastion).
+  - `remember_fallen(<cards>)` keeps the first of them in your GY as this
+    turn's fallen one, unless there was one; `fallen()` is it, while it is
+    still there (Undying Legion: "if it is destroyed, Special Summon it at the
+    end of the Battle Phase").
+  - `lost_equips()`, after `when(equip_spells_lost(...))`: the Equip Spells
+    that monster had that are in your GY and fit another face-up monster of
+    yours. `carry_equips(lost_equips())`: for each you pick that monster, or
+    Done to leave it (Inherited Blade).
   - `effect_proof_until_standby_phase_ends(<monsters>)`: card effects don't
     destroy them until the end of your next Standby Phase (Seal of the Sun).
   - `union_equip(<Union>, <monster>)` also takes a Union monster from the hand
@@ -1517,6 +1555,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(destroyed_to_graveyard($user))`: a monster of theirs, to their GY; `together = true`: once for those destroyed together (Immortal Dark Magic) | the monster (the first that meets the conditions) | as above |
 | `when(monster_flipped($user))` | the monster flipped face-up, by a Flip Summon, an attack or an effect | |
 | `when(monster_left_field($user))` | the monster, if it isn't in the hand or Deck | |
+| `when(equip_spells_lost($user))`, `when(equip_spells_lost($user, by = destroyed))`: a face-up monster of theirs with Equip Spells on it left the field (was destroyed), all of them gone now. Test `count(card, lost_equips()) > 0` | | |
 | `when(sent_to_graveyard($user))`: a monster, to their GY from anywhere; `by = $opp`: by the opponent's card effect | the monster | |
 | `when(monster_returned_to_hand($user \| $opp))`: once for each monster | the monster | |
 | `when(drew($opp))`: once for cards drawn together, not the opening hand | one of them | how many |

@@ -65,7 +65,7 @@ impl Duel {
             self.lasting.spared_once.push((me.uid, turn));
             return true;
         }
-        false
+        self.spared_by_limited(r)
     }
 
     /// A face-up card left the field from `r`: its `left_field(this)`
@@ -264,7 +264,7 @@ impl Duel {
         if self.banished_leaving(owner, moved) {
             return;
         }
-        if self.banisher().is_some() {
+        if self.banisher().is_some() || self.banished_by_count() {
             self.keep_banished(owner, moved);
             self.banished_instead.push((owner, card));
             self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));
@@ -391,6 +391,9 @@ impl Duel {
         }
         self.change_lp(p, -n, true, ev);
         self.last_battle_damage[p] = n;
+        let turn = self.turn;
+        let sum = &mut self.lasting.sigils.battle_damage[p];
+        *sum = (turn, n + if sum.0 == turn { sum.1 } else { 0 });
         let direct = self.attacking().is_some_and(|(_, t)| t == AttackTarget::Direct);
         self.happenings.push(Happening::Damage { player: p, direct });
         self.lp_lost(p, n);

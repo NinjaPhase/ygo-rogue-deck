@@ -323,7 +323,8 @@ impl Duel {
     /// The monster in the Damage Step's battle loses its ATK to its attacker
     /// (Jin Trio), till the End Phase. No chain.
     pub(super) fn attacked_loses_atk(&mut self, attacker: CardRef, defender: CardRef) {
-        if attacker.player == defender.player || !self.sigil_rule(rule::ATTACKED_LOSES_ATK, attacker) {
+        // Almighty keeps its ATK.
+        if attacker.player == defender.player || !self.sigil_rule(rule::ATTACKED_LOSES_ATK, attacker) || self.sigil_rule(rule::NO_STAT_LOSS, defender) {
             return;
         }
         let turn = self.turn;

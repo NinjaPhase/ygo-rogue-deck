@@ -111,3 +111,45 @@ sigil tactical_espionage {
         continuous: [ no_traps_on_normal_summon(controlled) ];
     }
 }
+
+sigil stand_tall {
+    effect {
+        label: "ATK/DEF reductions on monsters you control are halved. (This applies to all Stand Tall sigils.)";
+        continuous: [ atk_def_losses_halved(monster & controlled) ];
+    }
+}
+
+sigil almighty {
+    effect {
+        label: "The ATK/DEF of monsters you control cannot be reduced.";
+        continuous: [ atk_def_cannot_be_reduced(monster & controlled) ];
+    }
+}
+
+sigil field_amplifier {
+    effect {
+        label: "Double ATK/DEF increases applied by the effects of face-up Field Spells you control. ATK/DEF decreases are unchanged.";
+        continuous: [ doubles_field_spell_gains() ];
+    }
+}
+
+sigil anime_rule_1 {
+    effect {
+        label: "You can Normal Summon monsters in face-up Defense Position.";
+        continuous: [ can_normal_summon_in_defense() ];
+    }
+}
+
+sigil dimensional_rift {
+    effect {
+        label: "All cards that would be sent to the GY are banished instead.";
+        continuous: [ banish_instead() ];
+    }
+}
+
+sigil the_third_gate {
+    effect {
+        label: "Count non-Token cards from either player that would be sent to the GY. Banish every third card instead. The count resets at the start of each Duel. (This applies to all The Third Gate sigils.)";
+        continuous: [ banishes_every(3) ];
+    }
+}

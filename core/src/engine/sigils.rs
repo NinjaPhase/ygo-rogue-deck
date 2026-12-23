@@ -4,7 +4,8 @@
 //! `sigil-...`, CARD_INTERPRETATIONS.md section 14).
 
 use super::*;
-use crate::script::op::{event, summon};
+use crate::effects::Continuous;
+use crate::script::op::{event, players_rule, rule, summon};
 
 /// What an event was, besides the card it happened to: `$event.by` and
 /// `$event.amount` of a sigil's effect.
@@ -85,6 +86,26 @@ pub(super) struct SigilState {
     pub(super) gambled: [Option<u32>; 2],
     /// Each player's Ritual Summons this Duel.
     pub(super) rituals: [u32; 2],
+    /// How many cards would have gone to a GY this Duel (The Third Gate).
+    to_graves: u32,
+    /// The limited effect that kept a card from being destroyed, in which
+    /// step: it keeps the others destroyed together with it too.
+    spared: Option<(u32, CardRef, usize)>,
+    /// A Normal Summon waits for the position its player chooses, and what
+    /// they chose (Anime Rule #1).
+    pub(super) positioned: Option<Action>,
+    pub(super) in_defense: bool,
+    pub(super) position_chosen: bool,
+    /// The battle damage each player took, in which turn.
+    pub(super) battle_damage: [(u32, i32); 2],
+    /// The turn's fallen monster, for each Undying Legion.
+    fallen: Vec<(crate::pile::Uid, u32, Tracked)>,
+    /// The face-up monsters that left the field with Equip Spells on them
+    /// (whose, the monster, the Spells), the last step's still to be heard.
+    equips_lost: Vec<(PlayerId, Tracked, Vec<Tracked>)>,
+    equips_heard: usize,
+    /// The names each player can't activate cards or effects of any more.
+    name_locks: Vec<(PlayerId, String)>,
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }
@@ -276,6 +297,81 @@ impl Duel {
         self.sigils_trigger(found);
     }
 
+    /// A card would go to a GY: whether a sigil has it banished instead
+    /// (The Third Gate: one count, whoever has it and however many).
+    pub(super) fn banished_by_count(&mut self) -> bool {
+        let Some(n) = (0..2).flat_map(|p| self.players_rules(p, players_rule::BANISHES_EVERY)).min() else { return false };
+        self.lasting.sigils.to_graves += 1;
+        self.lasting.sigils.to_graves.is_multiple_of(n.max(1) as u32)
+    }
+
+    /// A sigil's `cannot_be_destroyed_by_effects` with a `limit:` keeps the
+    /// card at `r`, and every other it holds for destroyed in the same step
+    /// (Harpie Lady Sisters' Nest).
+    pub(super) fn spared_by_limited(&mut self, r: CardRef) -> bool {
+        let batch = self.lasting.batch;
+        if let Some((_, at, effect)) = self.lasting.sigils.spared.filter(|s| s.0 == batch)
+            && let Some(e) = self.card_at(at).and_then(|id| self.card(id)).and_then(|c| c.effects.get(effect))
+            && e.continuous.iter().any(|c| matches!(*c, Continuous::Rule { kind: rule::EFFECT_DESTROY_PROOF, pred } if self.script_pred_on(at, pred, r)))
+        {
+            return true;
+        }
+        let Some((at, effect)) = self.sigil_rule_at(rule::EFFECT_DESTROY_PROOF, r) else { return false };
+        self.lasting.sigils.spared = Some((batch, at, effect));
+        self.use_sigil_rule(rule::EFFECT_DESTROY_PROOF, r)
+    }
+
+    /// `p` Normal Summons (`a`): if a sigil lets them choose the position,
+    /// they are asked, and the Summon waits (Anime Rule #1).
+    pub(super) fn asks_summon_position(&mut self, a: &Action, p: PlayerId) -> bool {
+        let Action::NormalSummon { hand_idx, .. } = *a else { return false };
+        if std::mem::take(&mut self.lasting.sigils.position_chosen) || self.no_defense_summons(p) {
+            return false;
+        }
+        let Some(at) = self.sigil_effects(p).find(|(_, c)| matches!(c, Continuous::PlayersRule { kind: players_rule::NORMAL_IN_DEFENSE, .. })).map(|(at, _)| at) else { return false };
+        let (Some(sigil), Some(monster)) = (self.card_at(at), self.card_at(CardRef::hand(p, hand_idx))) else { return false };
+        self.lasting.sigils.positioned = Some(a.clone());
+        self.choosing_position = Some((p, sigil, monster));
+        true
+    }
+
+    /// The sigil at `at` keeps the first of `cards` that is in its player's
+    /// GY as the turn's fallen one.
+    pub(super) fn remember_fallen(&mut self, at: CardRef, cards: &[CardRef]) {
+        let turn = self.turn;
+        let Some(uid) = self.tracked(at).map(|t| t.uid) else { return };
+        if self.lasting.sigils.fallen.iter().any(|f| f.0 == uid && f.1 == turn) {
+            return;
+        }
+        if let Some(t) = cards.iter().find(|r| r.loc == Location::Grave && r.player == at.player).and_then(|&r| self.tracked(r)) {
+            self.lasting.sigils.fallen.retain(|f| f.1 == turn);
+            self.lasting.sigils.fallen.push((uid, turn, t));
+        }
+    }
+
+    pub(super) fn fallen(&self, at: CardRef) -> Vec<CardRef> {
+        let Some(uid) = self.tracked(at).map(|t| t.uid) else { return Vec::new() };
+        let kept = self.lasting.sigils.fallen.iter().filter(|f| f.0 == uid && f.1 == self.turn);
+        kept.filter_map(|f| self.find(f.2)).filter(|r| r.loc == Location::Grave).collect()
+    }
+
+    /// `p` can't activate cards or effects with the names the cards at
+    /// `cards` have now, for the rest of the Duel (Royal Guard).
+    pub(super) fn lock_names(&mut self, p: PlayerId, cards: &[CardRef]) {
+        for id in cards.iter().flat_map(|&r| self.names_of(r)).collect::<Vec<_>>() {
+            let key = self.name_key(id);
+            self.lasting.sigils.name_locks.push((p, key.to_string()));
+        }
+    }
+
+    pub(super) fn name_locked(&self, p: PlayerId, r: CardRef) -> bool {
+        let locks = &self.lasting.sigils.name_locks;
+        !locks.is_empty() && !self.is_sigil(r) && self.names_of(r).into_iter().any(|id| {
+            let key = self.name_key(id).to_string();
+            locks.iter().any(|(q, n)| *q == p && *n == key)
+        })
+    }
+
     /// The monster at `r` is about to be destroyed: the names it goes by,
     /// for `other_name_than_destroyed`.
     pub(super) fn note_destroyed_names(&mut self, r: CardRef) {
@@ -358,6 +454,12 @@ impl Duel {
 
     /// The monster at `r` is about to leave its Monster Zone.
     pub(super) fn sigils_hear_leaving(&mut self, r: CardRef) {
+        if !self.no_sigils() && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            let spells: Vec<Tracked> = self.equips_of(r).into_iter().filter(|(id, _)| self.card(*id).is_some_and(|c| c.kind == CardKind::Spell)).filter_map(|(_, at)| self.tracked(at)).collect();
+            if let Some(t) = self.tracked(r).filter(|_| !spells.is_empty()) {
+                self.lasting.sigils.equips_lost.push((r.player, t, spells));
+            }
+        }
         // Which monster it was (Oblivion Fusion Destruction).
         let found = self.sigils_answering(event::MONSTER_LEFT_FIELD, r.player, 0, Some(r), News::by(self.tracked(r)));
         if let Some(uid) = self.tracked(r).map(|t| t.uid).filter(|_| !found.is_empty()) {
@@ -373,6 +475,31 @@ impl Duel {
             }
             self.sigils_trigger_at(found, None);
         }
+        // Its Equip Spells are where they went: Inherited Blade.
+        while let Some(&(p, monster, _)) = self.lasting.sigils.equips_lost.get(self.lasting.sigils.equips_heard) {
+            self.lasting.sigils.equips_heard += 1;
+            if self.find(monster).is_none_or(|r| r.loc != Location::Monster) {
+                let destroyed = self.lasting.fell.iter().any(|f| f.uid == monster.uid && f.turn == self.turn);
+                self.sigils_hear(event::EQUIPS_LOST, p, u16::from(destroyed), None, News::by(Some(monster)));
+            }
+        }
+    }
+
+    /// The Equip Spells `monster` had as it left, in `p`'s GY now, that `p`
+    /// can equip to a monster they control.
+    pub(super) fn lost_equips(&self, p: PlayerId, monster: Option<Tracked>) -> Vec<CardRef> {
+        let Some((_, _, spells)) = monster.and_then(|m| self.lasting.sigils.equips_lost.iter().rev().find(|(_, t, _)| *t == m)) else { return Vec::new() };
+        let grave = &self.players[p].graveyard;
+        spells.iter().filter_map(|t| grave.find_uid(t.uid)).map(|i| CardRef::grave(p, i)).filter(|&e| !self.equip_hosts(p, e).is_empty()).collect()
+    }
+
+    /// The face-up monsters `p` controls that the Equip Spell at `e` fits,
+    /// if they have a zone for it.
+    pub(super) fn equip_hosts(&self, p: PlayerId, e: CardRef) -> Vec<CardRef> {
+        if self.players[p].free_spell_trap_zone().is_none() || self.grave_locked(p) {
+            return Vec::new();
+        }
+        (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).filter(|&m| self.equip_fits(e, m, p)).collect()
     }
 
     /// Where the card `uid` is, in a GY or banished.

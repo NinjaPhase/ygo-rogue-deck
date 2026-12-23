@@ -787,6 +787,11 @@ impl Duel {
     }
 
     pub fn prompt(&self) -> Prompt {
+        if self.lasting.sigils.positioned.is_some()
+            && let Some((player, card, monster)) = self.choosing_position
+        {
+            return Prompt { player, kind: PromptKind::ChoosePosition { card, monster } };
+        }
         if let Some(p) = &self.picking {
             return Prompt { player: p.player, kind: PromptKind::Pick { card: p.card } };
         }

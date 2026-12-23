@@ -488,7 +488,7 @@ impl Duel {
             return;
         }
         // Prohibition: its effects can't be used either.
-        if !self.is_sigil(r) && self.prohibitions() && self.prohibited_at(r) {
+        if !self.is_sigil(r) && self.prohibitions() && self.prohibited_at(r) || self.name_locked(player, r) {
             return;
         }
         let once = self.card(card).is_some_and(|c| c.effects[effect].once_while_face_up);
@@ -1185,9 +1185,11 @@ impl Duel {
         // Defense Position.
         let face_up_set = set && self.no_sets();
         let set = set && !face_up_set;
+        // Anime Rule #1.
+        let in_defense = std::mem::take(&mut self.lasting.sigils.in_defense);
         let position = if set {
             Position::FaceDownDefense
-        } else if face_up_set {
+        } else if face_up_set || in_defense {
             Position::FaceUpDefense
         } else {
             Position::FaceUpAttack

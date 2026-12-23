@@ -330,6 +330,7 @@ impl Duel {
             card_test::ITS_CARD_IS_FACE_UP => self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::CONTROL_FACE_UP).is_some() && !self.needs_face_up_card(env.me, id)),
             card_test::HELD_STRONGEST => env.this.and_then(|t| self.field_card(t)).is_some_and(|f| self.tracked(r).is_some_and(|t| f.strongest.contains(&t))),
             card_test::YOUR_WEAKEST => self.weakest_of(env.me, false) == Some(r),
+            card_test::TRAP_MONSTER => r.loc == Location::Monster && self.field_card(r).is_some_and(|f| f.position.is_face_up() && f.trap_monster.is_some()) && data.is_some_and(|c| c.kind == CardKind::Trap),
             card_test::NORMAL_SUMMONED_THIS_TURN => r.loc == Location::Monster && self.field_card(r).is_some_and(|f| f.normal_turn == Some(self.turn)),
             card_test::YOUR_STRONGEST => self.weakest_of(env.me, true) == Some(r),
             card_test::GIFT_UNUSED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.used_turn.contains(&(GIFT, self.turn))),
@@ -444,6 +445,9 @@ impl Duel {
             }
             "declared_second" => Value::Int(env.this.and_then(|t| self.kept_declaration(t, true)).map_or(-1, i32::from)),
             "standby_phases" => Value::Int(this.map(|f| f.own_standbys).or(left.map(|l| l.standbys)).unwrap_or(0) as i32),
+            "lost_equips" => Value::Cards(self.lost_equips(env.me, env.news.by)),
+            "fallen" => Value::Cards(env.this.map(|t| self.fallen(t)).unwrap_or_default()),
+            "battle_damage_this_turn" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.lasting.sigils.battle_damage[p]).filter(|d| d.0 == self.turn).map(|d| d.1).sum()),
             "first_standby_phase" => Value::Int((self.phase == Phase::Standby && self.turn_player == env.me && self.lasting.sigils.standbys[env.me] == 1) as i32),
             "carried" => Value::Int(env.this.and_then(|t| self.sigil_card(t)).map_or(0, |s| s.carried as i32)),
             "ritual_summons" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.lasting.sigils.rituals[p] as i32).sum()),
@@ -794,6 +798,68 @@ impl Duel {
                     }
                 }
             }
+            "carry_equips" => {
+                let mut left = as_cards(st.stack.pop());
+                while let Some(&spell) = left.first() {
+                    let hosts = self.equip_hosts(me, spell);
+                    if spell.loc != Location::Grave || hosts.is_empty() {
+                        left.remove(0);
+                        continue;
+                    }
+                    if ctx.picked.is_empty() && !ctx.pick_done {
+                        let name = self.card_at(spell).and_then(|id| self.card(id)).map(|c| c.name.clone()).unwrap_or_default();
+                        let prompt = format!("Choose a monster to equip with \"{name}\", or Done to leave it in the GY");
+                        self.picking = Some(Picking { good: true, ..Picking::new(me, ctx.card, prompt, hosts, 0, 1) });
+                        st.stack.push(Value::Cards(left));
+                        st.pc = at;
+                        return false;
+                    }
+                    ctx.pick_done = false;
+                    left.remove(0);
+                    if let Some(host) = std::mem::take(&mut ctx.picked).first().copied() {
+                        self.equip_from_grave(spell, host, me, ev);
+                        // It left the GY: those after it move up.
+                        for r in left.iter_mut().filter(|r| r.player == spell.player && r.idx > spell.idx) {
+                            r.idx -= 1;
+                        }
+                    }
+                }
+            }
+            "remember_fallen" => {
+                let what = as_cards(st.stack.pop());
+                if let Some(at) = ctx.this {
+                    self.remember_fallen(at, &what);
+                }
+            }
+            "lock_names" => {
+                let what = as_cards(st.stack.pop());
+                for p in as_players(st.stack.pop()) {
+                    self.lock_names(p, &what);
+                }
+            }
+            "summon_copy_from_outside" => {
+                let of = as_cards(st.stack.pop());
+                let copied = of.first().and_then(|&r| self.card_at(r)).filter(|&id| self.card(id).is_some_and(|c| c.is_monster()));
+                if let Some(id) = copied
+                    && self.players[me].free_monster_zone().is_some()
+                    && !self.special_locked(me, ctx.card)
+                    && !self.summon_banned(me, id)
+                    && !(self.prohibitions() && self.prohibited_name(id))
+                    && !self.cannot_place(me, id, true, &[])
+                {
+                    // Its player chooses the position.
+                    if ctx.positions.is_empty() {
+                        self.choosing_position = Some((me, ctx.card, id));
+                        self.choosing_set = false;
+                        st.stack.push(Value::Cards(of));
+                        st.pc = at;
+                        return false;
+                    }
+                    let position = if ctx.positions.remove(0) { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                    // As a Token is, but it is the card.
+                    self.summon_token(me, id, position, ctx.card, ev);
+                }
+            }
             "effect_proof_until_standby_phase_ends" => {
                 let until = self.standby_after(me);
                 for r in as_cards(st.stack.pop()) {
@@ -956,7 +1022,7 @@ impl Duel {
                 }
             }
             "halve_original_atk" => {
-                for r in as_cards(st.stack.pop()) {
+                for r in as_cards(st.stack.pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if face_up(self, r)
                         && let Some(m) = self.field_card_mut(r)
                     {
@@ -965,7 +1031,7 @@ impl Duel {
                 }
             }
             "halve_original_atk_this_turn" => {
-                for r in as_cards(st.stack.pop()) {
+                for r in as_cards(st.stack.pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if face_up(self, r)
                         && let Some(m) = self.field_card_mut(r)
                     {
@@ -1384,7 +1450,7 @@ impl Duel {
             "boost_original_this_turn" => {
                 let def = as_int(st.stack.pop());
                 let atk = as_int(st.stack.pop());
-                for r in as_cards(st.stack.pop()) {
+                for r in as_cards(st.stack.pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if face_up(self, r)
                         && let Some(t) = self.tracked(r)
                     {
@@ -1396,7 +1462,7 @@ impl Duel {
             }
             "original_def_this_turn" => {
                 let n = as_int(st.stack.pop());
-                for r in as_cards(st.stack.pop()) {
+                for r in as_cards(st.stack.pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if face_up(self, r)
                         && let Some(t) = self.tracked(r)
                     {
@@ -1411,8 +1477,13 @@ impl Duel {
                     && let (Some(ta), Some(tb)) = (self.tracked(a).filter(|_| a.loc == Location::Monster), self.tracked(b).filter(|_| b.loc == Location::Monster))
                 {
                     let (oa, ob) = (self.original_atk_now(a), self.original_atk_now(b));
-                    self.lasting.turn_base_atk.push((ta, turn, ob));
-                    self.lasting.turn_base_atk.push((tb, turn, oa));
+                    let kept = [a, b].map(|r| self.stats_kept(r));
+                    if !kept[0] {
+                        self.lasting.turn_base_atk.push((ta, turn, ob));
+                    }
+                    if !kept[1] {
+                        self.lasting.turn_base_atk.push((tb, turn, oa));
+                    }
                 }
             }
             "no_spell_cards" => {
@@ -1434,7 +1505,7 @@ impl Duel {
             }
             "set_def_this_turn" => {
                 let n = as_int(st.stack.pop());
-                for r in as_cards(st.stack.pop()) {
+                for r in as_cards(st.stack.pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if face_up(self, r)
                         && let Some(m) = self.field_card_mut(r)
                     {
@@ -1445,7 +1516,7 @@ impl Duel {
             "switch_stats_while_face_up" => {
                 let by = ctx.this.and_then(|t| self.tracked(t));
                 let until = if self.turn_player == me { turn + 1 } else { turn + 2 };
-                for r in as_cards(st.stack.pop()) {
+                for r in as_cards(st.stack.pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     let Some(by) = by.filter(|_| face_up(self, r)) else { continue };
                     let (atk, def) = (self.atk(r), self.def(r));
                     // What it was set to for this turn is switched with the

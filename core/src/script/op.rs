@@ -890,6 +890,14 @@ pub mod calls {
         // It is the first Standby Phase of the effect's user this Duel
         // (Twin Eyes).
         ("first_standby_phase", "", 'b'),
+        // The Equip Spells of the monster `equip_spells_lost` is about that
+        // are in the user's GY and can go to another monster of theirs.
+        ("lost_equips", "", 'c'),
+        // The card `remember_fallen` kept this turn, still in the GY.
+        ("fallen", "", 'c'),
+        // The battle damage they took this turn, all of it (Labyrinth
+        // Bastion).
+        ("battle_damage_this_turn", "p", 'i'),
         // What the run counted for this sigil in earlier Duels (Ritual Scar).
         ("carried", "", 'i'),
         // The Ritual Summons they performed this Duel.
@@ -1357,6 +1365,20 @@ pub mod calls {
         // A copy of each of those cards, from outside the Duel, goes to the
         // user's hand (Echo Glass).
         ("add_copy_from_outside", "c", 'n'),
+        // A copy of the first of those monsters, from outside the Duel, is
+        // Special Summoned to the user's field, whatever its Summoning
+        // conditions; its player chooses the position (Copycat Mirror).
+        ("summon_copy_from_outside", "c", 'n'),
+        // The user may equip each of those Equip Spells in their GY to a
+        // monster they control that it fits, one at a time (Inherited
+        // Blade).
+        ("carry_equips", "c", 'n'),
+        // The first of those cards that is in the user's GY is the turn's
+        // fallen one, unless there was one (Undying Legion).
+        ("remember_fallen", "c", 'n'),
+        // Those players can't activate cards or effects with those cards'
+        // names for the rest of the Duel (Royal Guard).
+        ("lock_names", "pc", 'n'),
         // Those monsters can't be destroyed by card effects until the end of
         // the user's next Standby Phase (Seal of the Sun).
         ("effect_proof_until_standby_phase_ends", "c", 'n'),
@@ -1983,6 +2005,13 @@ pub mod rule {
     /// `one_more_attack(<filter>)`: a sigil's; 1 more attack each Battle
     /// Phase than those monsters have (Berserker's Pact).
     pub const ONE_MORE_ATTACK: u16 = 261;
+    /// `atk_def_cannot_be_reduced(<filter>)`: a sigil's; those monsters lose
+    /// no ATK or DEF, and the opponent's effects don't set, halve or switch
+    /// them (Almighty).
+    pub const NO_STAT_LOSS: u16 = 262;
+    /// `atk_def_losses_halved(<filter>)`: a sigil's; the ATK and DEF they
+    /// lose, all added up, are halved, whatever the copies (Stand Tall).
+    pub const HALF_STAT_LOSS: u16 = 263;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -1996,7 +2025,7 @@ pub mod rule {
     pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero"];
+    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2163,6 +2192,8 @@ pub mod rule {
         ("summon_or_set_without_tributing", NO_TRIBUTES_NEEDED),
         ("unaffected_by_opponents_monsters", OPPONENT_MONSTER_IMMUNE),
         ("one_more_attack", ONE_MORE_ATTACK),
+        ("atk_def_cannot_be_reduced", NO_STAT_LOSS),
+        ("atk_def_losses_halved", HALF_STAT_LOSS),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2634,7 +2665,7 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 20] = [
+pub const SIGIL_EVENTS: [u16; 21] = [
     event::TURNED_FACE_UP,
     event::DUEL_START,
     event::SUMMONED,
@@ -2654,6 +2685,7 @@ pub const SIGIL_EVENTS: [u16; 20] = [
     event::LP_GAINED,
     event::LP_LOST,
     event::LP_COST_PREVENTED,
+    event::EQUIPS_LOST,
     event::ROLLED_DIE,
 ];
 
@@ -2714,8 +2746,21 @@ pub mod players_rule {
     pub const NEGATES_OWN_MONSTERS: i32 = 20;
     /// That many Normal Summons or Sets each turn (Conscription Drum).
     pub const NORMAL_SUMMONS: i32 = 21;
+    /// Both players are dealt that many cards before the Duel, whatever adds
+    /// to it or takes away (Broke Man's Rulebook).
+    pub const OPENING_HANDS_ARE: i32 = 22;
+    /// Every so many cards that would go to a GY, one is banished instead
+    /// (The Third Gate).
+    pub const BANISHES_EVERY: i32 = 23;
+    /// They may Normal Summon in face-up Defense Position (Anime Rule #1).
+    pub const NORMAL_IN_DEFENSE: i32 = 24;
+    /// The ATK and DEF their face-up Field Spell adds count once more for
+    /// each copy (Field Amplifier).
+    pub const DOUBLE_FIELD: i32 = 25;
     /// Those written `name(n)`.
-    pub const NAMES: [(&str, i32); 6] = [
+    pub const NAMES: [(&str, i32); 8] = [
+        ("opening_hands_are", OPENING_HANDS_ARE),
+        ("banishes_every", BANISHES_EVERY),
         ("normal_summons_per_turn", NORMAL_SUMMONS),
         ("opening_hand", OPENING_HAND),
         ("hand_limit", HAND_LIMIT),
@@ -2724,7 +2769,9 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 11] = [
+    pub const PLAIN: [(&str, i32); 13] = [
+        ("can_normal_summon_in_defense", NORMAL_IN_DEFENSE),
+        ("doubles_field_spell_gains", DOUBLE_FIELD),
         ("must_conduct_battle_phase", MUST_BATTLE),
         ("negates_own_monster_effects", NEGATES_OWN_MONSTERS),
         ("cannot_tribute_summon", NO_TRIBUTE_SUMMONS),
@@ -2827,6 +2874,10 @@ pub mod event {
     /// A sigil's `rolled_die(<whose>)`: they rolled a die, and its result
     /// stands (`$event.amount`: the first one's, of dice rolled together).
     pub const ROLLED_DIE: u16 = 192;
+    /// A sigil's `equip_spells_lost(<whose>[, by = destroyed])`: a face-up
+    /// monster that player controlled, with Equip Spells on it, left the
+    /// field, all of them gone now; 1: it was destroyed.
+    pub const EQUIPS_LOST: u16 = 193;
     /// A sigil's `duel_start()`: the first turn's Draw Phase starts, the
     /// opening hands dealt. Each sigil hears it for its own player.
     pub const DUEL_START: u16 = 84;
@@ -3418,6 +3469,9 @@ tests! {
     // Normal Summoned this turn, not Set or Flip Summoned, and face-up
     // since (Conscription Drum).
     NORMAL_SUMMONED_THIS_TURN = "normal_summoned_this_turn",
+    // On the field as a monster, a Trap Card that Special Summoned itself
+    // (Living Traps).
+    TRAP_MONSTER = "trap_monster",
 }
 
 /// What a `lists:` entry lists a card for.

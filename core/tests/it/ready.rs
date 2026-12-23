@@ -119,8 +119,8 @@ fn a_duel_sigil_is_not_offered_until_scripted_and_a_run_sigil_is() {
     data.gate(&db);
     let ready = |id: &str| data.sigil(id).unwrap().implemented;
     // Effects, a start-of-duel card: no script yet.
-    assert!(!ready("undying_legion"));
-    assert!(!ready("living_traps"));
+    assert!(!ready("ritual_archive"));
+    assert!(!ready("corpse_ritual"));
     // A stat boost, scripted.
     assert!(ready("warrior_blade"));
     // What they do needs the Type or archetype chosen in the run.
@@ -185,12 +185,12 @@ fn a_loadout_is_ready_only_with_whole_packs_staples_and_a_working_relic() {
     let profile = Profile::default();
     assert!(yugi.loadout_open(0, &profile));
     // A loadout whose relic has no script yet isn't.
-    let (c, k) = data
-        .characters
-        .iter()
-        .find_map(|c| c.loadouts.iter().position(|l| data.sigil(&l.relic).is_some_and(|s| !s.implemented)).map(|k| (c, k)))
-        .expect("some relic has no script");
-    assert!(!c.loadouts[k].ready && !c.loadout_open(k, &profile), "{} {k}", c.id);
+    let mut without = self::data();
+    without.sigils.iter_mut().find(|s| s.id == "sun_and_moon_dial").unwrap().implemented = false;
+    without.gate(&db);
+    let c = without.character("yugi_muto").unwrap();
+    assert!(!c.loadouts[0].ready && !c.loadout_open(0, &profile));
+    assert!(c.loadouts[1].ready);
     // Dragon Crest is scripted.
     let supremacy = &data.character("seto_kaiba").unwrap().loadouts[0];
     assert_eq!(supremacy.relic, "dragon_crest");

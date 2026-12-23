@@ -13,3 +13,10 @@ sigil deep_pockets {
         continuous: [ hand_limit_change(3) ];
     }
 }
+
+sigil broke_mans_rulebook {
+    effect {
+        label: "Both players start each Duel with 1 card in their hand, regardless of other opening-hand bonuses.";
+        continuous: [ opening_hands_are(1) ];
+    }
+}

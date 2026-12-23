@@ -4490,7 +4490,7 @@ impl Duel {
             Op::SetStats => {
                 let def = int(pop());
                 let atk = int(pop());
-                for r in cards(pop()) {
+                for r in cards(pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
                         m.final_stats = Some([atk, def]);
                     }
@@ -4498,7 +4498,7 @@ impl Duel {
             }
             Op::SetAtk => {
                 let n = int(pop());
-                for r in cards(pop()) {
+                for r in cards(pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
                         m.calc_atk = Some(n);
                     }
@@ -4877,7 +4877,7 @@ impl Duel {
             // Original ATK and DEF switched this turn (Shield & Sword).
             Op::SwapAtkDef => {
                 let turn = self.turn;
-                for r in cards(pop()) {
+                for r in cards(pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
                         m.swapped_turn = Some(turn);
                     }
@@ -4902,7 +4902,7 @@ impl Duel {
             Op::SetBaseStats => {
                 let def = int(pop());
                 let atk = int(pop());
-                for r in cards(pop()) {
+                for r in cards(pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
                         m.base_stats = Some([atk, def]);
                     }
@@ -5202,7 +5202,7 @@ impl Duel {
             // Till the end of the Battle Phase (Fairy Box).
             Op::SetAtkBattle => {
                 let n = int(pop());
-                for r in cards(pop()) {
+                for r in cards(pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if let Some(t) = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()).map(|m| m.tracked()) {
                         self.battle_atk.retain(|&(u, _)| u != t);
                         self.battle_atk.push((t, n));
@@ -5392,7 +5392,7 @@ impl Duel {
             Op::SetAtkTurn => {
                 let n = int(pop());
                 let turn = self.turn;
-                for r in cards(pop()) {
+                for r in cards(pop()).into_iter().filter(|&r| !self.stats_kept(r)).collect::<Vec<_>>() {
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
                         m.turn_atk = Some((n, turn));
                     }

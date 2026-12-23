@@ -24,3 +24,19 @@ sigil crump_card {
         resolve: [ boost(all(face_up, $user.monster_zone), 500, 500, until = face_up) ];
     }
 }
+
+sigil substitution_jutsu {
+    effect {
+        label: "Once per turn, when a card or effect your opponent activates targets a \"Ninja\" monster you control: You can return that monster to the hand, then Special Summon 1 \"Ninja\" monster with a different name from your hand or Deck in face-down Defense Position.";
+        condition: [ when(activated($opp)), count(face_up & monster & archetype("Ninja"), targets_of($event.card, $user.monster_zone)) > 0 ];
+        optional: true;
+        prompt: "Return the targeted \"Ninja\" monster to the hand?";
+        limit: once_per_turn;
+        resolve: [
+            select(face_up & monster & archetype("Ninja"), 1, targets_of($event.card, $user.monster_zone), 1),
+            return_to_hand($out.1),
+            special_summon(select(monster & archetype("Ninja") & summonable & name != $out.1.name, 1, $user.hand | $user.deck, select = true), position = set),
+            shuffle_deck($user)
+        ];
+    }
+}

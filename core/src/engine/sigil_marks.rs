@@ -35,6 +35,8 @@ const ON_FIELD: &[u16] = &[
     rule::ATTACKS_WITH_DEF,
     rule::OPPONENT_MONSTER_IMMUNE,
     rule::ONE_MORE_ATTACK,
+    rule::NO_STAT_LOSS,
+    rule::HALF_STAT_LOSS,
     rule::CANNOT_ATTACK,
 ];
 

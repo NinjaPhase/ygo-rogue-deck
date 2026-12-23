@@ -1,0 +1,14 @@
+// Fused sigils that negate activations or effects.
+
+sigil royal_guard {
+    effect {
+        label: "Your opponent cannot take control of monsters you control.";
+        continuous: [ control_cannot_switch(monster & controlled & owned) ];
+    }
+    effect {
+        label: "Once per Duel, negate your opponent's first Spell, Trap or monster effect activation that can be negated; for the rest of the Duel, your opponent cannot activate cards or effects with that card's name. (This applies to all Royal Guard sigils.)";
+        limit: once_per_duel_by_name;
+        condition: [ when(activated($opp)), count(negatable, $event.card) > 0 ];
+        resolve: [ lock_names($opp, $event.card), negate_activation($event.card) ];
+    }
+}

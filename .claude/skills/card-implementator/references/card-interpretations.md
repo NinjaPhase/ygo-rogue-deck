@@ -721,7 +721,8 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   activated starts a chain, and players can respond to it like any other
   effect. Its stat boosts and lasting rules just apply, with no chain.
   (user) The exceptions below don't.
-- `sigils-without-a-chain` - These 11 use no chain, as in the old engine.
+- `sigils-without-a-chain` - These 11 (and Undying Legion's note of which
+  Zombie fell, which does nothing by itself) use no chain, as in the old engine.
   Eight are a Summon you perform, like a monster's own summoning procedure,
   so the Summon itself can be negated: Spirit Sanctuary, Oblivion Fusion
   Destruction, Unbound Rite, Fusion Time, Spiritual Retribution, Silent Rite,
@@ -1122,5 +1123,53 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `union-buster` - Not optional: with a Union that lists the monster in your hand
   or Deck and a free Spell & Trap Zone, you pick one of them. It is
   equipped as by its own effect. As upstream. (for review)
+- `almighty-and-stand-tall` - Losses are what effects subtract: Equip Cards,
+  Field Spells, "loses ATK", sigils' and curses' too. All of a monster's losses
+  are added up, then halved (rounded up: 501 becomes 251) by Stand Tall, whatever
+  the copies, or ignored by Almighty; its gains are as ever. Under Reverse Trap
+  what would have been a gain is the loss. Almighty also stops the opponent's
+  effects that set, halve or switch ATK/DEF (Shrink, Mirror Wall), a rise too;
+  its own player's still apply, as upstream. Upstream lets losses it works out
+  anew each time through, to be faster; here the text holds for all. (for
+  review)
+- `field-amplifier` - The Field Spell must be its player's, face-up and not
+  negated. What it adds to monsters on either field counts again, as upstream;
+  what it subtracts doesn't. (for review)
+- `the-third-gate` - One count for both players' cards, however many Gates and
+  whoever has them. Cards sent together are counted one after the other. Tokens
+  and cards already banished by another effect aren't counted. A cost that
+  sends a card to the GY can still be paid. (for review)
+- `normal-summon-in-defense` - Anime Rule #1, Labyrinth Bastion. The position is
+  chosen as the Summon is made, before the Tributes; it can't be taken back.
+  Not for a Set, a Flip Summon or a Special Summon.
+- `labyrinth-bastion` - All battle damage the opponent took this turn, by any
+  monster; from 2 up, half of it rounded down, in your own End Phase only.
+- `dimensional-sovereign` - Every banished card counts, either player's, a
+  Spell or a face-down one too. (as upstream)
+- `undying-legion` - The first Zombie each turn that battle destroys and that is
+  in your GY then is the one that comes back, in either player's Battle Phase,
+  in the position you choose. No free zone or not summonable then: it stays.
+  LP you gain are halved, rounded as every LP multiplier.
+- `living-traps` - A Trap Monster is a Trap Card that is a face-up monster. The
+  first time you Special Summon one uses up the Set, taken or not. The one Set
+  has another name; it can't be activated that turn. (as upstream)
+- `harpie-nest` - Once each turn, whatever the copies: all face-up "Harpie"
+  monsters one effect would destroy stay, or the one in a battle (its battle
+  damage is taken). Not a sigil's destruction (rule `sigils-are-not-cards`).
+- `substitution-jutsu` - It goes on the chain of the activation. The monster
+  is back in the hand before that effect resolves, so it doesn't apply to it.
+  With no other "Ninja" to Summon, or no zone, it is still returned.
+- `copycat-mirror` - A card of the same name, not a Token of it (a Token's copy
+  is a Token), with nothing the monster gained; it is yours and goes to your GY.
+  A Trap Monster can't be copied. Of monsters Summoned together you pick one.
+  Its other half, the copy of a sigil, is made before the Duel. (for review)
+- `royal-guard` - The lock is on every name the card had as it was activated,
+  in the hand, on the field and in the GY; it can still be Set or Summoned.
+  A mandatory effect of such a card doesn't activate. Copies negate once.
+- `inherited-blade-and-legacy` - Any Equip Spell that monster had that is in
+  *your* GY, whoever controlled the Spell. It is equipped, not activated, and
+  only to a face-up monster it could be equipped to, with a free Spell & Trap
+  Zone. Several: each goes where you choose, or stays. Declining keeps
+  Inherited Blade's use for the turn. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

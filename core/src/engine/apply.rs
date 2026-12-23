@@ -21,8 +21,31 @@ impl Duel {
         Ok(ev)
     }
 
+    /// The Normal Summon `summon` goes on, its position chosen.
+    fn apply_positioned(&mut self, summon: Action, ev: &mut Vec<Event>) {
+        // Set still, so it isn't asked again; the prompt below it is what it
+        // was as the Summon was picked.
+        let kept = self.lasting.sigils.positioned.take();
+        self.lasting.sigils.position_chosen = true;
+        debug_assert!(kept.is_some());
+        self.apply_action(summon, ev);
+    }
+
     fn apply_action(&mut self, action: Action, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
+        // Anime Rule #1: the position first, then the Summon goes on.
+        if self.asks_summon_position(&action, self.prompt().player) {
+            return;
+        }
+        if let Action::ChoosePosition { defense } = action
+            && let Some(summon) = self.lasting.sigils.positioned.clone()
+        {
+            self.choosing_position = None;
+            self.lasting.sigils.in_defense = defense;
+            self.apply_positioned(summon, ev);
+            self.lasting.sigils.in_defense = false;
+            return;
+        }
         // Something done in this phase (Cold Wave needs its start).
         if self.prompt().kind == PromptKind::Idle && !matches!(action, Action::NextPhase | Action::ToEndPhase | Action::EndTurn) {
             self.phase_acted = true;

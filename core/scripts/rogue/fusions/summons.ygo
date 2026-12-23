@@ -167,3 +167,14 @@ sigil union_buster {
         ];
     }
 }
+
+sigil copycat_mirror {
+    effect {
+        label: "Once per turn, when your opponent Normal or Special Summons a face-up monster: You can Special Summon 1 copy of that monster from outside the Duel to your field, ignoring its Summoning conditions.";
+        condition: [ when(summoned($opp, NORMAL | SPECIAL)), free_zones($user) > 0, count(face_up & monster & !trap_monster, $event.cards) > 0 ];
+        optional: true;
+        prompt: "Special Summon a copy of that monster?";
+        limit: once_per_turn;
+        resolve: [ summon_copy_from_outside(select(face_up & monster & !trap_monster, 1, $event.cards)) ];
+    }
+}

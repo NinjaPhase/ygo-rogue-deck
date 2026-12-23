@@ -2,7 +2,7 @@
 //! Attribute, equips, and the lasting effects of face-up cards.
 
 use super::*;
-use crate::script::op::rule;
+use crate::script::op::{players_rule, rule};
 
 /// The names in `list` whose bit is set.
 pub(super) fn names_in(list: &[&str], bits: u32) -> Vec<String> {
@@ -95,7 +95,11 @@ impl Duel {
         // Cipher Soldier: during this damage calculation only, on top of
         // whatever sets the ATK (Fairy Box).
         let calc: i32 = match self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
-            Some(m) => m.boosts.iter().filter(|&&(_, _, t)| t == super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| self.gained(r, if k == 0 { a } else { d })).sum(),
+            Some(m) => {
+                let each = m.boosts.iter().filter(|&&(_, _, t)| t == super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| self.gained(r, if k == 0 { a } else { d }));
+                let (up, down) = each.fold((0, 0), |(u, l), n| (u + n.max(0), l + n.min(0)));
+                up + self.lessened(r, down)
+            }
             None => 0,
         };
         (self.stat_before_calc(r, k) + calc).max(0)
@@ -228,7 +232,10 @@ impl Duel {
         // Token Resonance: each gain, again for each copy.
         let times = 1 + self.double_gains(r);
         let more = |n: i32| if n > 0 { n * times } else { n };
-        let equips: i32 = self
+        // What adds, and what subtracts: sigils lessen the second.
+        let split = |n: i32| (n.max(0), n.min(0));
+        let add = |a: (i32, i32), n: i32| (a.0 + split(n).0, a.1 + split(n).1);
+        let equips = self
             .equips_of(r)
             .into_iter()
             .filter(|&(_, eq)| !immune(eq))
@@ -236,26 +243,30 @@ impl Duel {
             .filter_map(|(_, eq)| self.field_card(eq))
             .filter(|f| f.position.is_face_up())
             .map(|f| more(f.script_equip[k]))
-            .sum();
+            .fold((0, 0), add);
         // Gained till the end of this turn (Rush Recklessly).
         let turn: i32 = self
             .field_card(r)
             .and_then(|m| m.turn_boost)
             .filter(|&(_, _, t)| t == self.turn)
             .map_or(0, |(a, d, _)| if k == 0 { a } else { d });
-        let turn = turn + (times - 1) * self.field_card(r).and_then(|m| m.turn_gains).filter(|&(_, _, t)| t == self.turn).map_or(0, |(a, d, _)| if k == 0 { a } else { d });
+        let gains = self.field_card(r).and_then(|m| m.turn_gains).filter(|&(_, _, t)| t == self.turn).map_or(0, |(a, d, _)| if k == 0 { a } else { d });
         // Past this turn (Bazoo the Soul-Eater, Zombyra the Dark).
-        let lasting: i32 = self
-            .field_card(r)
-            .map_or(0, |m| m.boosts.iter().filter(|&&(_, _, t)| self.turn <= t && t != super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| more(if k == 0 { a } else { d })).sum());
-        let equips = equips + turn + lasting + if k == 0 { more(self.tributed_atk(r)) + more(self.union_attack_bonus(r)) } else { 0 };
+        let changes = self.field_card(r).map_or((0, 0), |m| {
+            m.boosts.iter().filter(|&&(_, _, t)| self.turn <= t && t != super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| more(if k == 0 { a } else { d })).fold(equips, add)
+        });
+        let changes = add(add(changes, gains * times), turn - gains);
+        let changes = if k == 0 { add(add(changes, more(self.tributed_atk(r))), more(self.union_attack_bonus(r))) } else { changes };
         let races = self.races_of(r);
         let attributes = self.attributes_of(r);
-        let field: i32 = self
+        // Field Amplifier: what its player's Field Spell adds, again.
+        let field_times = [0, 1].map(|p| 1 + self.players_rules(p, players_rule::DOUBLE_FIELD).len() as i32);
+        let changes = self
             .continuous()
             .into_iter()
             .filter(|&(_, at, _)| !immune(at))
-            .filter_map(|(p, at, c)| match c {
+            .filter_map(|(p, at, c)| {
+                let n = match c {
                 Continuous::Boost { races: rs, atk, def } if rs.iter().any(|x| races.iter().any(|y| y.eq_ignore_ascii_case(x))) => {
                     Some(if k == 0 { atk } else { def })
                 }
@@ -274,18 +285,20 @@ impl Duel {
                     Some(if k == 0 { atk } else { def } * self.script_count(p, at, per))
                 }
                 _ => None,
+                }?;
+                Some(if at.loc == Location::FieldZone && n > 0 { n * field_times[at.player] } else { n })
             })
             .map(more)
-            .sum();
+            .fold(changes, add);
         // Reverse Trap: what adds or subtracts is reversed till the end of
         // the turn, the End Phase included (ygopro's `RESET_PHASE+PHASE_END`);
         // a doubling (Limiter Removal) is not.
-        let sign = if self.reversed_turn == Some(self.turn) { -1 } else { 1 };
         let scaled: i32 = self
             .field_card(r)
             .and_then(|m| m.turn_scaled)
             .filter(|&(_, _, t)| t == self.turn)
             .map_or(0, |(a, d, _)| if k == 0 { a } else { d });
+        let (scaled, switched) = if scaled.min(switched) < 0 && self.sigil_rule(rule::NO_STAT_LOSS, r) { (scaled.max(0), switched.max(0)) } else { (scaled, switched) };
         // Metalmorph: attacking a monster, half its ATK (rounded up) for
         // each, in damage calculation only; Reverse Trap turns it to a loss.
         let half_target: i32 = match self.attacking() {
@@ -316,9 +329,11 @@ impl Duel {
         };
         // A "?" ATK or DEF is nothing until its card says what it is
         // (Megarock Dragon, The Wicked Eraser).
-        let total = (base.max(0) + sign * (equips + field + more(half_target) + more(mirage)) + scaled + switched).max(0);
+        let (up, down) = add(add(changes, more(half_target)), more(mirage));
+        let (up, down) = if self.reversed_turn == Some(self.turn) { (-down, -up) } else { (up, down) };
+        let total = (base.max(0) + up + self.lessened(r, down) + scaled + switched).max(0);
         // The Wicked Dreadroot: every monster but it, last of all.
-        let total = self.live_rules(rule::HALVES_OTHER_MONSTERS).into_iter().filter(|&(at, _)| at != r).fold(total, |a, _| (a + 1) / 2);
+        let total = self.live_rules(rule::HALVES_OTHER_MONSTERS).into_iter().filter(|&(at, _)| at != r && !(at.player != r.player && self.sigil_rule(rule::NO_STAT_LOSS, r))).fold(total, |a, _| (a + 1) / 2);
         // Dark Artist: attacked by a monster of those Attributes, its DEF
         // is halved (rounded up) in damage calculation.
         if k == 1
@@ -330,6 +345,7 @@ impl Duel {
                 c.continuous().any(|c| matches!(c, Continuous::HalveDefAgainst { attributes: xs } if xs.iter().any(|x| attrs.iter().any(|y| y.eq_ignore_ascii_case(x)))))
             })
             && !self.negated_at(r)
+            && !self.sigil_rule(rule::NO_STAT_LOSS, r)
         {
             return (total + 1) / 2;
         }
@@ -337,6 +353,7 @@ impl Duel {
         if k == 0
             && let Some(m) = self.field_card(r)
             && !m.halved_by.is_empty()
+            && !self.sigil_rule(rule::NO_STAT_LOSS, r)
         {
             let walls: Vec<Tracked> = self.mirror_walls(opponent(r.player)).into_iter().filter(|&w| !self.unaffected_by(r, w)).filter_map(|w| self.tracked(w)).collect();
             let n = m.halved_by.iter().filter(|w| walls.contains(w)).count();
@@ -551,6 +568,28 @@ impl Duel {
         }
         let holds = |at: CardRef, c: &Continuous| matches!(*c, Continuous::Rule { kind: rule::DOUBLE_GAINS, pred } if self.script_pred_on(at, pred, r));
         (0..2).flat_map(|p| self.sigil_effects(p)).filter(|&(at, c)| holds(at, c)).count() as i32
+    }
+
+    /// The ATK or DEF the monster at `r` loses in all (`n`, 0 or below), as
+    /// sigils lessen it: none (Almighty), or half, what is left rounded up
+    /// (Stand Tall).
+    fn lessened(&self, r: CardRef, n: i32) -> i32 {
+        if n == 0 || self.no_sigils() {
+            n
+        } else if self.sigil_rule(rule::NO_STAT_LOSS, r) {
+            0
+        } else if self.sigil_rule(rule::HALF_STAT_LOSS, r) {
+            n + -n / 2
+        } else {
+            n
+        }
+    }
+
+    /// The effect resolving is the opponent's, and a sigil keeps its effects
+    /// from setting, halving or switching the ATK/DEF of the monster at `r`
+    /// (Almighty).
+    pub(super) fn stats_kept(&self, r: CardRef) -> bool {
+        !self.no_sigils() && self.effect_player == Some(opponent(r.player)) && self.sigil_rule(rule::NO_STAT_LOSS, r)
     }
 
     /// `n` ATK or DEF, as the monster at `r` gains it.

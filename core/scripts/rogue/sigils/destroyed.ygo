@@ -37,3 +37,14 @@ sigil master_and_apprentice {
         resolve: [ special_summon(select(monster & archetype("Dark Magician") & free_summonable, 1, $user.hand), ignore_conditions = true) ];
     }
 }
+
+sigil inherited_blade {
+    effect {
+        label: "Once per turn, if a monster you control that is equipped with an Equip Spell is destroyed: You can equip that Equip Spell from your GY to another face-up monster you control.";
+        condition: [ when(equip_spells_lost($user, by = destroyed)), count(card, lost_equips()) > 0 ];
+        optional: true;
+        prompt: "Equip that Equip Spell to another monster you control?";
+        limit: once_per_turn;
+        resolve: [ carry_equips(lost_equips()) ];
+    }
+}
