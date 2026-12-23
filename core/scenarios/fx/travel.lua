@@ -28,7 +28,7 @@ local function during(name, times)
   end
 end
 local function resolves(cast)
-  wait = cast or 1630
+  wait = cast or 1110
   while prompt().detail:find("cause: Chain") do
     settle()
     wait = 0
@@ -54,7 +54,7 @@ wait = 0
 during("ankh", { 200, 360, 520, 700, 860, 960, 1080, 1180, 1400 })
 done()
 activate("Soul Release", { gy(1, 0), gy(0, 0) })
-resolves(1950)
+resolves(1430)
 during("erase", { 100, 200, 340, 500, 640, 800, 1000 })
 done()
 activate("Card Destruction")

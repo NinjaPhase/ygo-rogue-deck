@@ -35,9 +35,6 @@ pub struct Cast {
     /// The hand slot it leaves, and how many copies of it came earlier in
     /// that hand. `None`: it was there already.
     pub from: Option<(usize, usize)>,
-    /// Leaving the hand, it is put in its zone before it activates there
-    /// (a Quick-Play Spell activates straight from the hand).
-    pub placed: bool,
     /// Discarded from the hand for its own effect (Kuriboh): it stays up,
     /// and goes to its pile from there.
     pub spent: bool,
@@ -69,11 +66,6 @@ impl Cast {
     pub const BOLT: f32 = 640.0;
     /// With no target, it bursts out over the whole field instead.
     pub const BURST: f32 = 440.0;
-    /// Put in its zone first, as a Summon is: it falls, lands, and after a
-    /// beat activates there (ms after it starts).
-    pub const FALLS: f32 = 290.0;
-    pub const LANDS: f32 = 380.0;
-    const PLACED: f32 = 520.0;
     /// The opponent's is held here, to be read.
     const READ: f32 = 330.0;
 
@@ -110,47 +102,36 @@ impl Cast {
         if self.at.player == HUMAN { 0.0 } else { THEIRS }
     }
 
-    /// How long it takes to be put in its zone.
-    pub fn placing(&self) -> f32 {
-        if self.placed { Self::PLACED } else { 0.0 }
-    }
-
-    /// Ms into its activation (negative: still being put in its zone).
     pub fn motion(&self, ms: f32) -> f32 {
-        let ms = ms - self.placing();
         if ms < Self::READ { ms } else { (ms - self.pause()).max(Self::READ) }
     }
 
     fn seen(&self, t: f32) -> f32 {
-        self.placing() + if t > Self::READ { t + self.pause() } else { t }
+        if t > Self::READ { t + self.pause() } else { t }
     }
 
     pub fn dur(&self) -> Duration {
         Duration::from_secs_f32(self.seen(self.end()) / 1000.0)
     }
 
-    pub(super) fn jolts(&self) -> [(f32, f32); 3] {
+    pub(super) fn jolts(&self) -> [(f32, f32); 2] {
         let shown = match self.kind {
             CastKind::Spell | CastKind::Field => (210.0, 3.0),
             CastKind::Trap => (150.0, 8.0),
             CastKind::Monster if self.targets.is_empty() => (Self::BURST, 6.0),
             CastKind::Monster => (Self::BOLT, 5.0),
         };
-        [(Self::LANDS - self.placing(), if self.placed { 4.0 } else { 0.0 }), shown, (self.settles().1, if self.drops() { 5.0 } else { 0.0 })]
+        [shown, (self.settles().1, if self.drops() { 5.0 } else { 0.0 })]
     }
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
         // Each link higher than the one before.
         let up = 1.0 + 0.08 * (self.link.clamp(1, 7) - 1) as f32;
-        let at = self.placing();
         let mut out = match self.kind {
-            CastKind::Spell | CastKind::Field => vec![(at, Sfx::Activate, 1.0, up)],
-            CastKind::Trap => vec![(at, Sfx::Flip2, 0.9, 1.0), (at + 120.0, Sfx::Activate, 1.0, 1.12 * up)],
-            CastKind::Monster => vec![(at, Sfx::Activate, 1.0, up)],
+            CastKind::Spell | CastKind::Field => vec![(0.0, Sfx::Activate, 1.0, up)],
+            CastKind::Trap => vec![(0.0, Sfx::Flip2, 0.9, 1.0), (120.0, Sfx::Activate, 1.0, 1.12 * up)],
+            CastKind::Monster => vec![(0.0, Sfx::Activate, 1.0, up)],
         };
-        if self.placed {
-            out.extend([(0.0, Sfx::Whoosh, 0.5, 1.0), (Self::LANDS - 30.0, Sfx::Set, 1.0, 1.0)]);
-        }
         if self.kind == CastKind::Monster && self.targets.is_empty() {
             out.push((self.seen(Self::BURST - 10.0), Sfx::PackBoom, 0.45, 1.5));
         }
@@ -260,11 +241,6 @@ impl Fx {
     /// What kind of card `card` is, for its activation's look.
     pub fn learn(&mut self, card: CardId, kind: CardKind) {
         self.kinds.insert(card, kind);
-    }
-
-    /// `card` is a Quick-Play Spell.
-    pub fn learn_quick(&mut self, card: CardId) {
-        self.quick.insert(card);
     }
 
     /// `card`, whose effect `p` activated in the hand, if it was discarded

@@ -1,6 +1,5 @@
--- Activated from the hand: a Normal Spell lands in its zone first, a
--- Quick-Play Spell activates straight from the hand, and a monster discarded
--- for its effect (Thunder Dragon) activates, then goes on to the GY.
+-- Activated from the hand: a Spell rises over its zone, activates and
+-- is dropped into it; a monster discarded for its effect (Thunder Dragon) activates, then goes on to the GY.
 scenario {
   name = "Cards activated from the hand",
   desc = "Spells and monsters activated from the hand",

@@ -5,7 +5,7 @@
 //! The duel waits for the cues: the AI and the human act only once
 //! [`Fx::busy`] is false.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
 use duel_core::card::CardKind;
@@ -574,8 +574,6 @@ pub struct Fx {
     fought: Vec<(CardRef, CardId)>,
     /// What each card activated is (see [`Fx::learn`]).
     kinds: HashMap<CardId, CardKind>,
-    /// The Quick-Play Spells among them.
-    quick: HashSet<CardId>,
     /// The event, of those being queued, that went with the activation
     /// before it (Kuriboh's discard).
     paid: Option<usize>,
@@ -616,7 +614,6 @@ impl Fx {
             mixed: Vec::new(),
             fought: Vec::new(),
             kinds: HashMap::new(),
-            quick: HashSet::new(),
             paid: None,
             mats: Vec::new(),
             links: Vec::new(),
@@ -1268,7 +1265,7 @@ impl Fx {
                         None if at.loc == Location::Monster => CastKind::Monster,
                         _ => CastKind::Spell,
                     };
-                    let cast = Cast { kind, card: *card, at, defense: lies_defense(before, after, at), was_set: false, hand: hands[at.player], targets: Vec::new(), link: 0, from: None, placed: false, spent: false };
+                    let cast = Cast { kind, card: *card, at, defense: lies_defense(before, after, at), was_set: false, hand: hands[at.player], targets: Vec::new(), link: 0, from: None, spent: false };
                     let dur = cast.dur();
                     Cue::new(CueKind::Cast(cast), dur, None)
                 }
@@ -1331,7 +1328,6 @@ impl Fx {
                         // Its effect in the hand, and it is what was discarded for it.
                         let spent = if kind == CastKind::Monster && at.loc == Location::Hand { self.spent(first_cue, events, i, before, after, p, *card, &mut discarded) } else { None };
                         let at = spent.map_or(at, |g| g.at);
-                        let from = played(*card, at, false).from.filter(|_| from_hand);
                         let cast = Cast {
                             kind,
                             card: *card,
@@ -1341,8 +1337,8 @@ impl Fx {
                             hand: hands[p],
                             targets: aimed,
                             link: *link,
-                            from,
-                            placed: from.is_some() && !self.quick.contains(card),
+                            // Straight up out of the hand, then dropped.
+                            from: played(*card, at, false).from.filter(|_| from_hand),
                             spent: spent.is_some(),
                         };
                         let dur = cast.dur();
@@ -2274,22 +2270,6 @@ mod tests {
             assert!(c.spent && c.at == CardRef::hand(0, 1));
             assert!(matches!(fx.queue[1].kind, CueKind::ToGrave(g) if g.aloft && g.at == c.at), "{:?}", fx.queue);
             assert_eq!(fx.queue.len(), 2, "it goes once");
-        }
-    }
-
-    #[test]
-    fn only_a_quick_play_spell_activates_straight_from_the_hand() {
-        for quick in [false, true] {
-            let mut before = players(8000);
-            before[0].hand = vec![42].into();
-            let after = players(8000);
-            let mut fx = Fx::new([8000, 8000]);
-            fx.learn(42, CardKind::Spell);
-            if quick {
-                fx.learn_quick(42);
-            }
-            fx.push_events(&[Event::Activate { player: 0, card: 42, targets: vec![], link: 1, from: Some(CardRef::hand(0, 0)) }], &before, &after);
-            assert!(matches!(&fx.queue[0].kind, CueKind::Cast(c) if c.from == Some((0, 0)) && c.placed != quick), "{:?}", fx.queue);
         }
     }
 

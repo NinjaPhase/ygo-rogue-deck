@@ -1,6 +1,6 @@
 {
   "name": "Activated from the hand",
-  "desc": "On your turn 3. Pot of Greed, Black Pendant, Dian Keto and Yami go to their zones first, then activate there. Mystical Space Typhoon and Rush Recklessly (Quick-Play Spells) activate straight from the hand. Thunder Dragon is discarded for its effect: it activates out of the hand and goes on to the Graveyard. Kuriboh: end your turn, let the opponent's Summoned Skull attack, and discard it in damage calculation.",
+  "desc": "On your turn 3. Every Spell activates straight from the hand, over its zone, then drops into it. Thunder Dragon is discarded for its effect: it activates out of the hand and goes on to the Graveyard. Kuriboh: end your turn, let the opponent's Summoned Skull attack, and discard it in damage calculation.",
   "seed": 7,
   "round": 1,
   "board": {

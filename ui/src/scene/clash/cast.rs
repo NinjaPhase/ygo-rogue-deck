@@ -131,20 +131,8 @@ impl Draw<'_> {
         if c.spent && t >= falls {
             p = up;
         }
-        if c.placed && t < 0.0 {
-            // Up over its zone and down into it, as a Summon goes; only
-            // then does it activate.
-            let (u, i) = (t + c.placing(), c.from.map_or(0, |f| f.0));
-            self.zone_glow(c.at, l, 0.8 * env(u, 40.0, 200.0, Cast::FALLS, Cast::LANDS), 0.0);
-            let hand = start.map_or_else(|| in_hand(c.at.player, i, c.hand), posed);
-            let over = raised(c.at, 120.0, 0.8, 1.3);
-            p = if u < Cast::FALLS { between(hand, over, out_cubic(seg(u, 0.0, 250.0)), 30.0) } else { between(over, rest(false), in_cubic(seg(u, Cast::FALLS, Cast::LANDS)), 0.0) };
-        }
-        if c.placed {
-            self.land(c.at, t + c.placing() - Cast::LANDS, l, 0.8);
-        }
-        // From the hand: straight up over its zone.
-        if let Some((i, _)) = c.from.filter(|_| t < falls && !c.placed) {
+        // From the hand: straight up over its zone, as a Summon goes.
+        if let Some((i, _)) = c.from.filter(|_| t < falls) {
             let hand = start.map_or_else(|| in_hand(c.at.player, i, c.hand), posed);
             p = between(hand, up, out_cubic(seg(t, 0.0, 260.0)), 30.0);
         }
@@ -537,7 +525,7 @@ mod tests {
                 (CastKind::Field, CardRef::field_zone(player)),
             ] {
                 for targets in [vec![], vec![(CardRef::monster(foe, 1), 5), (CardRef::new(foe, Location::Grave, 0), 6)]] {
-                    out.push(Cast { kind, card: 1, at, defense: false, was_set: kind == CastKind::Trap, hand: 5, targets, link: 1, from: None, placed: false, spent: false });
+                    out.push(Cast { kind, card: 1, at, defense: false, was_set: kind == CastKind::Trap, hand: 5, targets, link: 1, from: None, spent: false });
                 }
             }
         }
@@ -580,20 +568,9 @@ mod tests {
     }
 
     #[test]
-    fn a_spell_from_the_hand_lies_in_its_zone_before_it_activates() {
-        let c = Cast { kind: CastKind::Spell, card: 1, at: CardRef::spell_trap(0, 2), defense: false, was_set: false, hand: 5, targets: vec![], link: 1, from: Some((3, 0)), placed: true, spent: false };
-        let at = |ms| cards(&drawn(|d| d.cast(&c, ms, None)))[0];
-        let (x, y) = spot(c.at);
-        for ms in [Cast::LANDS, c.placing() - 1.0, c.placing()] {
-            assert!((at(ms).x - x).abs() < 1e-3 && (at(ms).y - y).abs() < 1e-3 && at(ms).z < 0.03);
-        }
-        assert!(at(Cast::FALLS).z > 0.5 && at(c.placing() + 300.0).z > 0.5);
-    }
-
-    #[test]
     fn a_monster_discarded_for_its_effect_stays_up_till_it_goes() {
         for p in [0, 1] {
-            let c = Cast { kind: CastKind::Monster, card: 1, at: CardRef::hand(p, 2), defense: false, was_set: false, hand: 5, targets: vec![], link: 1, from: None, placed: false, spent: true };
+            let c = Cast { kind: CastKind::Monster, card: 1, at: CardRef::hand(p, 2), defense: false, was_set: false, hand: 5, targets: vec![], link: 1, from: None, spent: true };
             let last = cards(&drawn(|d| d.cast(&c, c.dur().as_secs_f32() * 1000.0, None)))[0];
             let up = aloft(c.at).p;
             assert!((last.x - up.x).abs() < 1e-3 && (last.y - up.y).abs() < 1e-3 && (last.z - up.z).abs() < 1e-3);

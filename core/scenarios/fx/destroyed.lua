@@ -26,7 +26,7 @@ end
 -- Up to the effect starting. Nothing to respond with: it follows its
 -- activation (`cast` ms long). `which`: the monster it asks for.
 local function resolves(cast, which)
-  wait = cast or 1630
+  wait = cast or 1110
   while prompt().detail:find("cause: Chain") do
     settle()
     wait = 0
