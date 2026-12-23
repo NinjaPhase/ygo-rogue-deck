@@ -24,6 +24,7 @@ mod replay;
 mod rogue;
 mod rogue_lp;
 mod rogue_packs;
+mod sigil_stock;
 mod sigils;
 mod sigils_activated;
 mod sigils_boosts;

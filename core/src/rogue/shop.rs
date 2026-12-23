@@ -284,7 +284,8 @@ impl ShopOffer {
                     let pool: Vec<CardId> = effect
                         .stock_pool(|id| aff.in_pool(id), |id| owns_fusion_material(db, id, aff.pool()))
                         .into_iter()
-                        .filter(|&id| db.get(id).is_some())
+                        // Not one owned at the copy limit, as upstream.
+                        .filter(|&id| db.get(id).is_some() && !aff.maxed(id))
                         .collect();
                     if !pool.is_empty() {
                         let id = pool[rng.gen_range(0..pool.len())];
