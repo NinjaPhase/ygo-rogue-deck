@@ -101,7 +101,8 @@ pub fn build_with(db: CardDb, setup: &Setup, cfg: DuelConfig) -> Result<Duel, St
     Ok(duel)
 }
 
-/// Move through phases (passing any window) until `turn`'s `phase`.
+/// Move through phases (passing any window) until `turn`'s `phase`. What a
+/// sigil asks on the way (Unstable DNA's Type) gets its first answer.
 fn advance(duel: &mut Duel, turn: u32, phase: Phase) -> Result<(), String> {
     for _ in 0..500 {
         let prompt = duel.prompt();
@@ -115,6 +116,7 @@ fn advance(duel: &mut Duel, turn: u32, phase: Phase) -> Result<(), String> {
         let a = [Action::Pass, Action::NextPhase, Action::EndTurn]
             .into_iter()
             .find(|a| legal.contains(a))
+            .or_else(|| legal.first().cloned())
             .ok_or_else(|| format!("stuck getting to turn {turn} {phase:?}: legal {legal:?}"))?;
         duel.apply(a).map_err(|e| e.to_string())?;
     }

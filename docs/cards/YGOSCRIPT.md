@@ -1607,6 +1607,28 @@ summon_tokens(clone_token, 1, position = attack,
 - Examples: `core/scripts/rogue/sigils/tokens.ygo` and `fusions/tokens.ygo`;
   tests: `core/tests/it/sigils_tokens.rs`.
 
+### What the Duel screen shows
+
+Nothing to script: the screen asks the engine (`Duel::sigils_on`, in
+`core/src/engine/sigil_marks.rs`) which sigils and curses change a face-up
+monster, and lists them in its info. A monster in the hand or in a pile
+being picked from is asked about as if it were played now.
+
+Only an engine change needs a line there:
+
+| You add | Also add it to |
+|---|---|
+| a `rule::` about one monster on the field | `ON_FIELD` |
+| a `rule::` about a monster in the hand | `IN_HAND` |
+| a `Continuous::Everywhere` kind | nothing; what it makes the monster is compared with and without the sigil |
+| a rule that changes ATK, DEF, Level, Type, Attribute or name, not as a boost | `other`, in `sigils_making` |
+| a call that gives a monster something that lasts (`piercing_while_face_up`) | `given`, in `vm_call` (`script/calls.rs`): how deep in the stack the monsters are, and until which turn |
+
+A `boost` in a `resolve` is noted already. An effect
+that starts no chain (`maintenance: true`) sends `Event::SigilApplied`: its
+face shows and the Duel Log says it takes effect.
+`core/tests/it/sigils_shown.rs` tests it all.
+
 ## 10. Recipes: common card shapes
 
 ```

@@ -4619,6 +4619,7 @@ impl Duel {
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
                         m.boosts.push((atk, def, until));
                     }
+                    self.note_by_sigil(ctx.card, r, until);
                 }
             }
             Op::BoostTurn | Op::BoostScaled => {
@@ -4640,6 +4641,7 @@ impl Duel {
                             m.turn_gains = Some((a + atk.max(0), d + def.max(0), turn));
                         }
                     }
+                    self.note_by_sigil(ctx.card, r, turn);
                 }
             }
             // Coins tossed, not called: how many came up Heads (Barrel

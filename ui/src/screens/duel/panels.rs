@@ -10,7 +10,7 @@ use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 
 use crate::app::{AppView, Screen};
-use crate::battle::Battle;
+use crate::battle::{Battle, SigilBadge};
 use crate::theme;
 use crate::widgets::card_detail;
 use crate::scene::hud;
@@ -27,7 +27,8 @@ impl AppView {
     /// pointer or highlight; its name, its picture with level, Attribute,
     /// Type and ATK/DEF beside it (lime raised, red lowered: by sigils in
     /// hand, by anything on the field), its text, and a one-line badge for
-    /// the sigils raising it (Select opens them beside the panel).
+    /// the sigils and curses changing it (Select opens them beside the
+    /// panel).
     pub(super) fn detail_panel(&self, b: &Battle, cx: &mut Context<AppView>) -> Option<Stateful<Div>> {
         // A sigil or curse (either player's): its face, whose it is, its
         // name and effect.
@@ -63,6 +64,9 @@ impl AppView {
         // pile): its stats if they played it now. On the field: what it
         // has now.
         let stats = b.detail_field_stats().or_else(|| b.detail_preview());
+        // What effects made it on the field: its Level, Type and Attribute.
+        let now = b.detail_field_card(card);
+        let card = now.as_ref().unwrap_or(card);
         let sigils = self.detail_sigils(b);
         // On the field: its timer and counters, a short badge on the
         // picture's top right (as the field shows them).
@@ -79,12 +83,12 @@ impl AppView {
                 .child(marquee("detail-name", &self.detail_name_scroll, self.detail_since, || cy::title(&info.name, 18.0)).flex_none())
                 .child(h_flex().flex_none().gap(px(14.0)).items_start().child(art).child(stats_beside(card, stats)))
                 .child(card_detail::text_box("detail-text", info.text, theme::fg(), 15.0, &self.detail_scroll))
-                .children((!sigils.is_empty()).then(|| sigil_badge(&sigils, &self.paths.sigils, b.sigil_panel, &self.paths.glyphs, cx))),
+                .children((!sigils.is_empty()).then(|| sigil_badge(&sigils, b.sigil_panel, &self.paths.glyphs, cx))),
         ))
     }
 
     /// Select (or a click on the badge): open or close the sigil drawer,
-    /// while the detail card has sigils boosting it (else nothing).
+    /// while sigils or curses change the detail card (else nothing).
     pub(crate) fn toggle_sigil_drawer(&mut self) {
         let Screen::Battle(b) = &self.screen else { return };
         if self.detail_sigils(b).is_empty() {
@@ -99,18 +103,22 @@ impl AppView {
         }
     }
 
-    /// The run's sigils boosting the detail card, each with what it does
-    /// now: a monster in the human's hand, on their field, or in a pile
-    /// they are picking from, in a Rogue run (none otherwise).
-    pub(crate) fn detail_sigils(&self, b: &Battle) -> Vec<(SigilDef, String)> {
-        let shown = b.detail_previewed() || b.detail_on_own_field();
-        let Some(card) = b.detail.filter(|_| shown).and_then(|id| b.duel.card(id)) else { return Vec::new() };
-        let Ok(data) = self.rogue_data() else { return Vec::new() };
-        let Some(run) = self.save.as_ref().and_then(|s| s.rogue.as_ref()) else { return Vec::new() };
-        if !card.is_monster() {
-            return Vec::new();
-        }
-        run.sigils_for(&data, card).into_iter().map(|s| (s.clone(), run.sigil_text(&data, None, s))).collect()
+    /// The sigils and curses, of both players, changing the detail card,
+    /// each with what it does now: a face-up monster on either field, one in
+    /// the human's hand, or one in a pile they are picking from.
+    pub(crate) fn detail_sigils(&self, b: &Battle) -> Vec<(SigilBadge, String)> {
+        let data = self.rogue_data().ok();
+        let run = self.save.as_ref().and_then(|s| s.rogue.as_ref());
+        b.detail_changed_by()
+            .map(|s| {
+                // The run's: its choice or copy too.
+                let text = match (&data, run, &s.def) {
+                    (Some(data), Some(run), Some(def)) if s.owner == crate::scene::HUMAN => run.sigil_text(data, None, def),
+                    _ => s.text.clone(),
+                };
+                (s.clone(), text)
+            })
+            .collect()
     }
 
     /// The sigil drawer (Select, while the detail card has sigils): docked
@@ -127,7 +135,13 @@ impl AppView {
             return None;
         }
         let dir = &self.paths.sigils;
-        let rows = v_flex().w_full().gap(px(8.0)).children(sigils.iter().map(|(s, text)| drawer_row(dir, s, text)));
+        let rows = v_flex().w_full().gap(px(8.0)).children(sigils.iter().map(|(s, text)| {
+            let theirs = (s.owner != crate::scene::HUMAN).then(|| b.sigil_owner(s));
+            match &s.def {
+                Some(def) => drawer_row(dir, def, text, theirs),
+                None => super::log_screen::badge_row(&s.name, text, s.curse, None),
+            }
+        }));
         let top = DRAWER_TOP;
         let bottom = hud::EDGE + detail_height(self.view_size.1);
         let close = nav::glyph(&self.paths.glyphs, cx.global::<PadNav>(), PadButton::Select);
@@ -180,18 +194,21 @@ const DRAWER_W: f32 = 300.0;
 const DRAWER_GAP: f32 = 10.0;
 /// The drawer's top: under the duel track (`hud`'s TRACK_TOP + its height).
 const DRAWER_TOP: f32 = 66.0;
-/// Most sigil icons the badge shows before "+N".
+/// Most sigil icons the badge shows, and how many when "+N" follows them.
 const BADGE_ICONS: usize = 4;
+const BADGE_ICONS_MORE: usize = 2;
 /// The badge's room for the count: three digits (runs reach 300 sigils).
 const COUNT_W: f32 = 36.0;
 
-/// The info panel's foot while sigils boost its card: one line however
+/// The info panel's foot while sigils or curses change its card: one line however
 /// many there are. Up to four icons overlapped (a cursed one ringed red),
 /// "+N" past them, the count, and Select; lit while the drawer is open. A
 /// click opens or closes the drawer too.
-fn sigil_badge(sigils: &[(SigilDef, String)], dir: &Path, open: bool, glyphs: &Path, cx: &mut Context<AppView>) -> Stateful<Div> {
-    let chips = sigils.iter().take(BADGE_ICONS).enumerate().map(|(i, (s, _))| {
-        let ring = if s.cursed { theme::ca(theme::BLOOD, 0.8) } else { theme::cya(0.5) };
+fn sigil_badge(sigils: &[(SigilBadge, String)], open: bool, glyphs: &Path, cx: &mut Context<AppView>) -> Stateful<Div> {
+    let shown = if sigils.len() > BADGE_ICONS { BADGE_ICONS_MORE } else { BADGE_ICONS };
+    let chips = sigils.iter().take(shown).enumerate().map(|(i, (s, _))| {
+        let red = s.curse || s.def.as_ref().is_some_and(|d| d.cursed);
+        let ring = if red { theme::ca(theme::BLOOD, 0.8) } else { theme::cya(0.5) };
         div()
             .size(px(26.0))
             .flex_none()
@@ -203,10 +220,20 @@ fn sigil_badge(sigils: &[(SigilDef, String)], dir: &Path, open: bool, glyphs: &P
             .flex()
             .items_center()
             .justify_center()
-            .child(crate::screens::rogue::sigil_icon(dir, s, 20.0))
+            .child(if s.curse {
+                cy::ico("skull", 17.0).text_color(theme::ca(0xffd0d8, 1.0)).into_any_element()
+            } else {
+                img(s.icon.clone()).size(px(20.0)).flex_none().object_fit(ObjectFit::Contain).into_any_element()
+            })
     });
-    let more = sigils.len().saturating_sub(BADGE_ICONS);
-    let word = if sigils.len() == 1 { "SIGIL" } else { "SIGILS" };
+    let more = sigils.len().saturating_sub(shown);
+    let curses = sigils.iter().filter(|(s, _)| s.curse).count();
+    let word = match (sigils.len(), curses) {
+        (1, 0) => "SIGIL",
+        (1, _) => "CURSE",
+        (n, c) if n == c => "CURSES",
+        _ => "SIGILS",
+    };
     let edge = if open { theme::cy() } else { theme::cya(0.3) };
     h_flex()
         .id("sigil-badge")
@@ -244,7 +271,8 @@ fn sigil_badge(sigils: &[(SigilDef, String)], dir: &Path, open: bool, glyphs: &P
 
 /// One of the drawer's rows: the sigil's icon in a square, its name, and
 /// its effect (a cursed one's boon and curse), a lime edge (red if cursed).
-pub(super) fn drawer_row(dir: &Path, s: &SigilDef, text: &str) -> Div {
+/// `theirs`: whose, when it isn't the human's.
+pub(super) fn drawer_row(dir: &Path, s: &SigilDef, text: &str, theirs: Option<String>) -> Div {
     let edge = if s.cursed { theme::c(theme::BLOOD) } else { theme::c(theme::LIME) };
     let effect = match s.parts() {
         Some((boon, curse)) => crate::screens::rogue::cursed_parts(boon, curse, 12.0).into_any_element(),
@@ -282,6 +310,7 @@ pub(super) fn drawer_row(dir: &Path, s: &SigilDef, text: &str) -> Div {
                         .child(cy::title(&s.name, 12.0).min_w_0().truncate())
                         .children(s.cursed.then(|| cy::ico("skull", 14.0).text_color(theme::c(theme::BLOOD)))),
                 )
+                .children(theirs.map(|w| h_flex().child(cy::tag(&w, theme::ca(0xa3123a, 1.0), white()))))
                 .child(effect),
         )
 }

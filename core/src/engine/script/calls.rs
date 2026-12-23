@@ -665,6 +665,24 @@ impl Duel {
         let Some(&(name, _, _)) = calls::ACTS.get(k) else { return true };
         let (me, turn) = (ctx.me, self.turn);
         let face_up = |d: &Self, r: CardRef| r.loc == Location::Monster && d.field_card(r).is_some_and(|m| m.position.is_face_up());
+        // What a sigil gives a monster, for its info: how deep in the stack
+        // the monsters are, and till when.
+        let given = match name {
+            "piercing_while_face_up" | "battle_proof_while_face_up" => Some((0, u32::MAX)),
+            "cannot_attack_this_turn" => Some((0, turn)),
+            "unaffected_until_opponents_turn_ends" => Some((0, if self.turn_player == me { turn + 1 } else { turn + 2 })),
+            "copy_monster" => Some((1, u32::MAX)),
+            "copy_monster_this_turn" | "become_monster_this_turn" => Some((1, turn)),
+            _ => None,
+        };
+        if let Some((depth, until)) = given
+            && ctx.card >= crate::SIGIL_ID_BASE
+            && let Some(Value::Cards(c)) = st.stack.iter().rev().nth(depth).cloned()
+        {
+            for r in c {
+                self.note_by_sigil(ctx.card, r, until);
+            }
+        }
         match name {
             "fusion_summon_with" | "fusion_summon_banishing" | "ritual_summon_from" => {
                 let from = as_cards(st.stack.pop());

@@ -76,8 +76,9 @@ Everything is optional. Cards are names (case ignored) or ids.
 - `lp` left out: the duel's starting LP (the run's, after sigils and curses).
 
 Sigils and curses with a script act in the Duel as usual (`ygoc --check
-sigils` and `curses` list them; `seeds/sigil_boosts.json`, `sigil_triggers.json` and `sigil_activated.json` show some at
+sigils` and `curses` list them; `seeds/sigil_boosts.json`, `sigil_triggers.json`, `sigil_activated.json` and `sigils_on_screen.json` show some at
 work). What a sigil does as the duel
-starts (a Token, a card to the hand) is laid over by the board, and a duel
+starts (a Token, a card to the hand) is laid over by the board, what one
+asks then (Unstable DNA's Type and Attribute) is the first on its list, and a duel
 on a laid-out board isn't quick-saved (its record doesn't replay to it):
 quitting it ends it.

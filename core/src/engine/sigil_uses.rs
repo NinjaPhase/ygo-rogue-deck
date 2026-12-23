@@ -160,7 +160,7 @@ impl Duel {
 
     /// The sigil (and which effect of it) whose rule of `kind` holds for the
     /// card at `r`: one with no limit, if there is one.
-    fn sigil_rule_at(&self, kind: u16, r: CardRef) -> Option<(CardRef, usize)> {
+    pub(super) fn sigil_rule_at(&self, kind: u16, r: CardRef) -> Option<(CardRef, usize)> {
         let mut limited = None;
         for p in 0..2 {
             for (i, s) in self.players[p].sigils.iter().enumerate() {
@@ -223,6 +223,9 @@ impl Duel {
             return;
         }
         let turn = self.turn;
+        if let Some(id) = self.sigil_rule_at(rule::ATTACKED_LOSES_ATK, attacker).and_then(|(at, _)| self.card_at(at)) {
+            self.note_by_sigil(id, defender, turn);
+        }
         if let Some(m) = self.field_card_mut(defender).filter(|m| m.position.is_face_up()) {
             m.turn_atk = Some((0, turn));
         }

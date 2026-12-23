@@ -178,12 +178,17 @@ impl AppView {
         let rogue = run.zip(data.as_deref());
         let sigils = self.info_sigils(b, rogue);
         let curses = self.info_curses(b, rogue);
+        let head = if b.sigils.iter().any(|s| s.owner == AI_SEAT && !s.curse) {
+            ("auto_awesome", "Opponent's sigils & curses")
+        } else {
+            ("skull", "Opponent's curses")
+        };
         let lists = h_flex()
             .w_full()
             .gap(px(16.0))
             .items_start()
             .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head("auto_awesome", "Your sigils")).child(sigils))
-            .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head("skull", "Opponent's curses")).child(curses));
+            .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head(head.0, head.1)).child(curses));
         h_flex()
             .size_full()
             .gap(px(16.0))
@@ -260,13 +265,13 @@ impl AppView {
             if held.is_empty() {
                 return list.child(empty("No sigils yet."));
             }
-            return list.children(held.into_iter().map(|s| super::panels::drawer_row(dir, s, &run.sigil_text(data, None, s))));
+            return list.children(held.into_iter().map(|s| super::panels::drawer_row(dir, s, &run.sigil_text(data, None, s), None)));
         }
         let mine: Vec<_> = b.sigils.iter().filter(|s| s.owner == HUMAN).collect();
         if mine.is_empty() {
             return list.child(empty("No sigils in this duel."));
         }
-        list.children(mine.into_iter().map(|s| badge_row(&s.name, &s.text, false, None)))
+        list.children(mine.into_iter().map(|s| sigil_row(dir, s)))
     }
 
     /// The opponent's curses (a Shadow Duel's), and any sigils of theirs in
@@ -288,7 +293,7 @@ impl AppView {
         // Sigils in the opponent's sigil zone: a sigil of theirs, or a
         // curse's duel card when the curses aren't listed above.
         for s in b.sigils.iter().filter(|s| s.owner == AI_SEAT && !(s.curse && tallied)) {
-            list = list.child(badge_row(&s.name, &s.text, s.curse, None));
+            list = list.child(sigil_row(&self.paths.sigils, s));
             any = true;
         }
         if !any {
@@ -404,6 +409,7 @@ impl AppView {
             .children((!cards.is_empty()).then(|| {
                 v_flex().gap(px(8.0)).child(cy::label("Cards in this step")).children(cards.into_iter().filter_map(|c| {
                     let info = b.card_info(c)?;
+                    let text = b.sigil_badge(c).map_or(info.text, |s| s.text.clone());
                     Some(
                         v_flex()
                             .w_full()
@@ -413,7 +419,7 @@ impl AppView {
                             .border_color(theme::ca(theme::GOLD, 0.6))
                             .bg(theme::ca(theme::GOLD, 0.05))
                             .child(cy::bold(13.0).text_color(theme::c(theme::GOLD)).child(info.name))
-                            .child(div().w_full().text_size(px(12.0)).line_height(px(16.0)).text_color(theme::muted()).child(info.text)),
+                            .child(div().w_full().text_size(px(12.0)).line_height(px(16.0)).text_color(theme::muted()).child(text)),
                     )
                 }))
             }))
@@ -487,8 +493,16 @@ fn line_row(b: &Battle, l: &LogLine) -> Div {
         )
 }
 
-/// A sigil or curse in the information tab.
-fn badge_row(name: &str, text: &str, curse: bool, count: Option<usize>) -> Div {
+/// A sigil or curse in the duel, in the information tab.
+fn sigil_row(dir: &std::path::Path, s: &crate::battle::SigilBadge) -> Div {
+    match &s.def {
+        Some(def) => super::panels::drawer_row(dir, def, &s.text, None),
+        None => badge_row(&s.name, &s.text, s.curse, None),
+    }
+}
+
+/// A curse in the information tab.
+pub(super) fn badge_row(name: &str, text: &str, curse: bool, count: Option<usize>) -> Div {
     let edge = if curse { theme::c(theme::BLOOD) } else { theme::c(theme::LIME) };
     h_flex()
         .w_full()

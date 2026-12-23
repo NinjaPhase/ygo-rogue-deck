@@ -120,6 +120,7 @@ impl Duel {
             for p in &mut self.players {
                 for m in p.monsters.iter_mut().flatten() {
                     m.boosts.retain(|&(_, _, t)| t != super::script::BATTLE_PHASE_BOOST);
+                    m.by_sigils.retain(|&(_, t)| t != super::script::BATTLE_PHASE_BOOST);
                 }
             }
             // Sword of Dragon's Soul's Dragons.

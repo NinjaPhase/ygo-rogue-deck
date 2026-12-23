@@ -101,6 +101,9 @@ pub enum Event {
     BattlePhaseEnded { player: PlayerId },
     /// A die was rolled for `player`'s effect.
     DiceRolled { player: PlayerId, result: u8 },
+    /// A sigil or curse of `player` applies an effect with no chain
+    /// (Ojamagic; a Summon by Fusion Time).
+    SigilApplied { player: PlayerId, card: CardId },
     /// `player`'s LP were 0 and their sigil `card` (its id: `sigil`) made
     /// them `lp` instead (Phoenix Feather).
     SavedAtZero { player: PlayerId, card: CardId, sigil: String, lp: i32 },

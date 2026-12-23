@@ -68,6 +68,7 @@ impl Duel {
         // A sigil's Summon, performed as one of your own would be (rule
         // `sigils-without-a-chain`).
         if self.is_sigil(source) && eff_unchained {
+            ev.push(Event::SigilApplied { player: me, card: id });
             self.resolve_unchained(me, source, id, effect, trigger, targets, true, ev);
             return;
         }
@@ -602,6 +603,7 @@ impl Duel {
         // A sigil's Summon with no chain, chosen among its effects.
         if c.trigger == Trigger::Ignition && self.is_sigil(c.source) && self.card(c.card).and_then(|d| d.effects.get(c.effect)).is_some_and(|e| e.maintenance) {
             self.count_use(c.player, c.source, c.card, c.effect);
+            ev.push(Event::SigilApplied { player: c.player, card: c.card });
             self.resolve_pending(c, targets, true, ev);
             return;
         }

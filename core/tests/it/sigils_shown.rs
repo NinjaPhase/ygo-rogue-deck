@@ -1,0 +1,155 @@
+//! What the Duel screen asks about sigils and curses: which of them change
+//! a monster (`Duel::sigils_on`), and the event of an effect with no chain.
+
+use duel_core::*;
+
+use crate::common::*;
+
+const CELTIC: CardId = 91152256; // EARTH warrior L4
+const SKULL: CardId = 70781052; // DARK fiend L6
+const SILVER_FANG: CardId = 90357090;
+const DARK_MAGICIAN: CardId = 46986414;
+
+fn put(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
+    place(d, p, zone, id, Position::FaceUpAttack);
+}
+
+/// The ids of those changing the monster at `r`.
+fn on(d: &mut Duel, r: CardRef) -> Vec<String> {
+    let by = d.sigils_on(r);
+    named(d, by)
+}
+
+fn named(d: &Duel, by: Vec<CardId>) -> Vec<String> {
+    let cfg = &d.record().cfg;
+    by.iter().map(|&c| (0..2).find_map(|p| d.players[p].sigils.iter().position(|s| s.id == c).map(|i| cfg.sigils[p][i].id.clone())).unwrap()).collect()
+}
+
+#[test]
+fn a_monster_lists_the_sigils_and_curses_changing_it() {
+    // Frailty is held by the cursed duelist, Empowered Rival by the boss.
+    let mut d = sigil_duel(&["tribute_power", "warrior_blade", "dark_orb", "frailty"], &["enemy_power"]);
+    put(&mut d, 0, 0, CELTIC);
+    put(&mut d, 0, 1, SKULL);
+    place(&mut d, 0, 2, SKULL, Position::FaceDownDefense);
+    put(&mut d, 1, 0, SKULL);
+    assert_eq!(on(&mut d, CardRef::monster(0, 0)), ["warrior_blade", "frailty"]);
+    assert_eq!(on(&mut d, CardRef::monster(0, 1)), ["tribute_power", "dark_orb", "frailty"]);
+    assert!(on(&mut d, CardRef::monster(0, 2)).is_empty(), "face-down");
+    assert_eq!(on(&mut d, CardRef::monster(1, 0)), ["enemy_power"], "the opponent's");
+    // Asking changes nothing.
+    assert_eq!(stats(&d, 0, 1), (2500 + 400 + 200 - 200, 1200 + 200));
+    assert_eq!(d.players[0].sigils.len() + d.players[1].sigils.len(), 5);
+}
+
+/// Every sigil and curse whose stats show in a monster's ATK/DEF is on its
+/// list, whatever its conditions; one that does nothing now isn't.
+#[test]
+fn the_list_agrees_with_the_stats() {
+    let (data, db) = (rogue_data(), db());
+    let ids: Vec<&str> = data.sigils.iter().filter(|s| db.sigil_scripted(&s.id)).map(|s| s.id.as_str()).collect();
+    let changed_by = |id: &str| {
+        let mut d = sigil_duel(&[id], &[]);
+        for (z, card) in [CELTIC, SKULL, DARK_MAGICIAN].into_iter().enumerate() {
+            put(&mut d, 0, z, card);
+        }
+        put(&mut d, 1, 0, SKULL);
+        let mut n = 0;
+        for (r, card) in [(CardRef::monster(0, 0), CELTIC), (CardRef::monster(0, 1), SKULL), (CardRef::monster(0, 2), DARK_MAGICIAN), (CardRef::monster(1, 0), SKULL)] {
+            let c = db.get(card).unwrap();
+            let changed = (d.atk(r), d.def(r)) != (c.atk, c.def);
+            n += usize::from(changed);
+            assert!(!changed || on(&mut d, r) == [id], "{id}: {}", c.name);
+        }
+        n
+    };
+    let n: usize = std::thread::scope(|s| {
+        let parts: Vec<_> = ids.chunks(ids.len().div_ceil(6)).map(|part| s.spawn(|| part.iter().map(|id| changed_by(id)).sum::<usize>())).collect();
+        parts.into_iter().map(|h| h.join().unwrap()).sum()
+    });
+    assert!(n > 80, "{n}");
+}
+
+/// A condition that doesn't hold: not listed.
+#[test]
+fn a_condition_that_fails_is_not_listed() {
+    // Empty-Hand Pact: while there are no cards in your hand.
+    let mut d = sigil_duel(&["empty_hand_pact"], &[]);
+    put(&mut d, 0, 0, CELTIC);
+    assert!(!d.players[0].hand.is_empty() && on(&mut d, CardRef::monster(0, 0)).is_empty());
+    d.players[0].hand.clear();
+    assert_eq!(on(&mut d, CardRef::monster(0, 0)), ["empty_hand_pact"]);
+}
+
+/// Two that do the same are both listed, and rules count as stats do.
+#[test]
+fn what_it_becomes_and_what_protects_it_are_listed() {
+    let mut d = sigil_duel(&["light_transplant", "light_transplant"], &[]);
+    put(&mut d, 0, 0, CELTIC);
+    assert_eq!(on(&mut d, CardRef::monster(0, 0)).len(), 2);
+    // Unstable DNA's declared Attribute overrides it: it does nothing now.
+    let mut d = sigil_duel(&["light_transplant", "unstable_dna"], &[]);
+    put(&mut d, 0, 0, CELTIC);
+    assert_ne!(d.attributes_of(CardRef::monster(0, 0)), ["LIGHT"]);
+    assert_eq!(on(&mut d, CardRef::monster(0, 0)), ["unstable_dna"]);
+}
+
+/// What an effect gave it stays listed as long as it lasts.
+#[test]
+fn a_gain_from_a_trigger_is_listed_while_it_lasts() {
+    use duel_core::rogue::*;
+    use rand::SeedableRng;
+    let base = rogue_data().sigil("pure_chaos").unwrap().clone();
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(0);
+    let e = generate_chaos_template(&db(), &base, &[CELTIC, CELTIC, CELTIC], &mut rng, "summon_atk").unwrap();
+    let cfg = DuelConfig { sigils: [vec![e.sigil.duel_card(&db()).unwrap()], Vec::new()], ..Default::default() };
+    let (mut d, _) = Duel::new(db(), [vec![CELTIC; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
+    to_phase(&mut d, Phase::Main1);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: Vec::new() }).unwrap();
+    run(&mut d);
+    let r = CardRef::monster(0, zone_of(&d, 0, CELTIC));
+    assert!(d.atk(r) > 1400);
+    assert_eq!(on(&mut d, r), ["pure_chaos"]);
+    // One there already gained nothing.
+    let other = (0..5).find(|&z| d.players[0].monsters[z].is_none()).unwrap();
+    put(&mut d, 0, other, CELTIC);
+    assert!(on(&mut d, CardRef::monster(0, other)).is_empty());
+}
+
+/// A card in the hand: as if it were played now.
+#[test]
+fn a_card_in_the_hand_lists_what_would_change_it() {
+    let mut d = sigil_duel(&["warrior_blade", "dark_orb", "frailty"], &[]);
+    d.players[0].hand = vec![CELTIC].into();
+    let by = d.sigils_on_preview(0, CELTIC, Some(CardRef::hand(0, 0)));
+    assert_eq!(named(&d, by), ["warrior_blade", "frailty"]);
+    assert!(monsters(&d, 0).is_empty(), "nothing was played");
+}
+
+/// A long run's hundreds of sigils: read once per card and change of the
+/// board, in no time a player would notice.
+#[test]
+fn a_full_run_of_sigils_is_quick_to_ask() {
+    let data = rogue_data();
+    let db = db();
+    let ids: Vec<&str> = data.sigils.iter().filter(|s| db.sigil_scripted(&s.id)).map(|s| s.id.as_str()).take(200).collect();
+    let deck = vec![SILVER_FANG; 40];
+    let (mut d, _) = Duel::new(db, [deck.clone(), deck], DuelConfig { sigils: [sigil_cards(&ids), Vec::new()], ..Default::default() }).unwrap();
+    put(&mut d, 0, 0, SKULL);
+    let t = std::time::Instant::now();
+    let n = d.sigils_on(CardRef::monster(0, 0)).len();
+    eprintln!("{n} of {} in {:?}", ids.len(), t.elapsed());
+    assert!(n > 10);
+}
+
+/// No chain, so no `Activate`: an event of its own.
+#[test]
+fn an_effect_with_no_chain_says_it_applies() {
+    let sigils = [Vec::new(), sigil_cards(&["ojamagic+"])];
+    let deck = vec![SILVER_FANG; 40];
+    let (mut d, mut ev) = Duel::new(db(), [deck.clone(), deck], DuelConfig { sigils, ..Default::default() }).unwrap();
+    ev.extend(run(&mut d));
+    let card = d.players[1].sigils[0].id;
+    let applied: Vec<_> = ev.iter().filter(|e| matches!(e, Event::SigilApplied { .. })).collect();
+    assert_eq!(applied, [&Event::SigilApplied { player: 1, card }]);
+}

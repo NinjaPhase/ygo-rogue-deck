@@ -64,6 +64,7 @@ mod restrict;
 mod sigils;
 mod sigil_damage;
 mod sigil_start;
+mod sigil_marks;
 mod sigil_uses;
 
 #[derive(Debug, Clone)]

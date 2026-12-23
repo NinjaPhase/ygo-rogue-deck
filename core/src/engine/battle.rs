@@ -810,6 +810,7 @@ impl Duel {
             for m in p.monsters.iter_mut().flatten() {
                 m.calc_atk = None;
                 m.boosts.retain(|&(_, _, t)| t != super::script::DAMAGE_CALC_BOOST);
+                m.by_sigils.retain(|&(_, t)| t != super::script::DAMAGE_CALC_BOOST);
             }
         }
     }

@@ -262,7 +262,7 @@ impl AppView {
                             v.push((PadButton::X, "Phases"));
                         }
                         if b.usable_sigils().is_some() {
-                            v.push((PadButton::Rb, "Use a sigil"));
+                            v.push((PadButton::Rb, "Use sigil"));
                         }
                         v.push((PadButton::A, "Hold: full chain"));
                         if b.window_prompt().is_some_and(|w| w.no_index().is_some()) {
@@ -274,7 +274,7 @@ impl AppView {
                     v.push((PadButton::Y, "Duel info"));
                     // The sigil drawer, while the card shown has sigils.
                     if b.sigil_panel && !self.detail_sigils(b).is_empty() {
-                        v.push((PadButton::Select, "Close sigils"));
+                        v.push((PadButton::Select, "Close"));
                     } else if !self.detail_sigils(b).is_empty() {
                         v.push((PadButton::Select, "Sigils"));
                     }

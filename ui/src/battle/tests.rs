@@ -771,7 +771,7 @@ fn sigil_battle(ids: &[&str], hand: &[CardId], extra: &[CardId]) -> Battle {
     b.sigils = b.duel.players[HUMAN]
         .sigils
         .iter()
-        .map(|c| SigilBadge { card: c.id, owner: HUMAN, name: String::new(), icon: Default::default(), text: String::new(), curse: false })
+        .map(|c| SigilBadge { card: c.id, owner: HUMAN, name: String::new(), icon: Default::default(), text: String::new(), curse: false, def: None })
         .collect();
     to_main1(&mut b);
     bare(&mut b, hand);

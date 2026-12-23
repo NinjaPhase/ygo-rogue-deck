@@ -195,6 +195,7 @@ impl AppView {
                     icon: self.paths.sigils.join(def.as_ref().map_or("", |s| s.icon.as_str())),
                     text,
                     curse: hex.is_some(),
+                    def,
                 })
             })
             .collect()

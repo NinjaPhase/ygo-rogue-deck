@@ -648,6 +648,7 @@ impl Duel {
                             continue;
                         }
                         self.count_use(p.player, source, p.card, p.effect);
+                        ev.push(Event::SigilApplied { player: p.player, card: p.card });
                     }
                     self.resolve_pending(Pending { source, ..p }, &[], false, ev);
                 }

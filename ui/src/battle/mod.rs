@@ -50,6 +50,8 @@ pub struct SigilBadge {
     pub text: String,
     /// A Shadow Duel curse (shown with a skull, not an icon).
     pub curse: bool,
+    /// The sigil's data (a curse has none).
+    pub def: Option<duel_core::rogue::SigilDef>,
 }
 
 /// The duel information screen's tabs (LB / RB).
@@ -132,12 +134,16 @@ pub struct Battle {
     /// The phase overlay (X, or a right click) is open.
     pub phase_overlay: bool,
     /// The sigil drawer (Select) is open beside the card info panel; it
-    /// shows while the detail card has sigils boosting it.
+    /// shows while sigils or curses change the detail card.
     pub sigil_panel: bool,
     /// The detail card's ATK/DEF if the human played it now (see
     /// [`Battle::refresh_preview`]): the scene's version and the card it was
     /// read for, and the reading.
     preview: Option<(u64, CardId, Option<(i32, i32)>)>,
+    /// The sigils and curses changing the detail card (see
+    /// [`Battle::refresh_preview`]): the scene's version, the card and where
+    /// it was, and their cards.
+    changed_by: Option<(u64, CardId, Option<CardRef>, Vec<CardId>)>,
     /// "Surrender?" is waiting for an answer.
     pub confirm_surrender: bool,
     /// A seeded duel: the Decks' menus have the testing tools (Add a Card,
@@ -222,6 +228,7 @@ impl Battle {
             phase_overlay: false,
             sigil_panel: false,
             preview: None,
+            changed_by: None,
             confirm_surrender: false,
             seeded: false,
             seed_search: None,
@@ -905,10 +912,39 @@ impl Battle {
             })
     }
 
+    /// Read which sigils and curses change the detail card: a face-up
+    /// monster on either field as it is, one the human could play as if they
+    /// did now.
+    fn refresh_changed_by(&mut self) {
+        let field = self.detail_at.filter(|&r| {
+            r.loc == Location::Monster && self.duel.field_card(r).is_some_and(|m| Some(m.card) == self.detail && m.position.is_face_up())
+        });
+        let Some(id) = self.detail.filter(|_| field.is_some() || self.detail_previewed()) else {
+            self.changed_by = None;
+            return;
+        };
+        if self.changed_by.as_ref().is_some_and(|(v, c, at, _)| (*v, *c, *at) == (self.version, id, self.detail_at)) {
+            return;
+        }
+        let by = match field {
+            Some(r) => self.duel.sigils_on(r),
+            None => self.duel.sigils_on_preview(HUMAN, id, self.detail_at.filter(|r| r.player == HUMAN && self.duel.card_at(*r) == Some(id))),
+        };
+        self.changed_by = Some((self.version, id, self.detail_at, by));
+    }
+
+    /// The sigils and curses changing the detail card, as last read by
+    /// [`Battle::refresh_preview`].
+    pub fn detail_changed_by(&self) -> impl Iterator<Item = &SigilBadge> {
+        let by = self.changed_by.as_ref().filter(|x| self.detail == Some(x.1) && self.detail_at == x.2).map_or(&[][..], |x| &x.3);
+        by.iter().filter_map(|&c| self.sigil_badge(c))
+    }
+
     /// Read the detail card's ATK/DEF as if the human played it now (with
     /// sigils, curses, Field Spells and other cards' effects), once per
     /// card and change of the scene.
     pub fn refresh_preview(&mut self) {
+        self.refresh_changed_by();
         let Some(id) = self.detail.filter(|_| self.detail_previewed()) else {
             self.preview = None;
             return;
@@ -926,13 +962,28 @@ impl Battle {
         (self.detail == Some(id) && self.detail_previewed()).then_some(stats).flatten()
     }
 
-    /// Whether the detail card is one of the human's face-up monsters.
-    pub fn detail_on_own_field(&self) -> bool {
-        self.detail_at.is_some_and(|r| {
-            r.loc == Location::Monster
-                && r.player == HUMAN
-                && self.duel.field_card(r).is_some_and(|m| Some(m.card) == self.detail && m.position.is_face_up())
-        })
+    /// The detail card with the Level, Type and Attribute it has now, while
+    /// it is a face-up monster on the field or in the human's hand. Of
+    /// several, its own stays if it still has it.
+    pub fn detail_field_card(&self, card: &duel_core::CardData) -> Option<duel_core::CardData> {
+        let r = self.detail_at.filter(|_| card.is_monster())?;
+        let shown = match r.loc {
+            Location::Monster => self.duel.field_card(r).is_some_and(|m| Some(m.card) == self.detail && m.position.is_face_up()),
+            Location::Hand => r.player == HUMAN && self.duel.card_at(r) == self.detail,
+            _ => false,
+        };
+        if !shown {
+            return None;
+        }
+        let of = |own: &Option<String>, now: Vec<String>| match own {
+            Some(x) if now.is_empty() || now.iter().any(|n| n.eq_ignore_ascii_case(x)) => Some(x.clone()),
+            _ => now.first().cloned(),
+        };
+        let mut c = card.clone();
+        c.level = self.duel.level_of(r);
+        c.race = of(&card.race, self.duel.races_of(r));
+        c.attribute = of(&card.attribute, self.duel.attributes_of(r));
+        Some(c)
     }
 
     /// The detail card's ATK/DEF on the field now (with equips, field

@@ -288,6 +288,10 @@ pub struct FieldCard {
     /// [`GIFT_BATTLE_PROOF`]: Pure Chaos). Turned face-down, it is gone.
     #[serde(default)]
     pub gifts: u8,
+    /// The sigils and curses whose effects gave it something, each till
+    /// which turn (as `boosts`): for its info ([`crate::Duel::sigils_on`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub by_sigils: Vec<(CardId, u32)>,
     /// An equip card: the Standby Phases of its monster's controller it
     /// has been on it (Germ Infection).
     #[serde(default)]
@@ -567,6 +571,7 @@ impl FieldCard {
             swapped_turn: None,
             leave_damage: 0,
             gifts: 0,
+            by_sigils: Vec::new(),
             standbys: 0,
             marked: false,
             counters: 0,
@@ -634,6 +639,7 @@ impl FieldCard {
         self.battle_win_turn = None;
         self.gemini = false;
         self.gifts = 0;
+        self.by_sigils.clear();
     }
 }
 

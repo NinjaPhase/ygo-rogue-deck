@@ -891,7 +891,10 @@ impl Fx {
                         Some(if *delta < 0 { Sfx::Damage } else { Sfx::Recover }),
                     )
                 }
-                Event::SavedAtZero { player, lp, .. } => {
+                // No chain, so nothing else says which it is.
+                Event::SigilApplied { card, .. } => sigil_shown(*card),
+                Event::SavedAtZero { player, card, lp, .. } => {
+                    self.queue.push_back(sigil_shown(*card));
                     lp_now[*player] = *lp;
                     Cue::new(CueKind::Lp { player: *player, from: 0, to: *lp, shake: false }, LP, Some(Sfx::Recover))
                 }
@@ -1138,6 +1141,11 @@ impl Fx {
 /// Whether the monster at `at` was face-down in `before`.
 fn face_down_at(before: &[Player; 2], at: Option<CardRef>) -> bool {
     at.and_then(|r| before[r.player].monsters.get(r.idx)?.as_ref()).is_some_and(|m| !m.position.is_face_up())
+}
+
+/// A sigil's or curse's face, shown big as its effect starts.
+fn sigil_shown(card: duel_core::CardId) -> Cue {
+    Cue::new(CueKind::Showcase { card, style: ShowStyle::Activate, glow: None, at: None, token_from: None }, ACTIVATE, Some(Sfx::Activate))
 }
 
 /// A monster at `player`'s `zone` turning (position change or flip),
