@@ -844,7 +844,7 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   1. Each player draws their opening hand: 5, and what their sigils and
      curses add or take away, all added together (at least 0).
   2. The first turn's Draw Phase: effects "at the start of the Duel", the turn
-     player's first, then the opponent's; each player orders their own. They
+     player's first, then the opponent's (rule `sigil-trigger-order`). They
      use the chain. Then the normal draw, if there is one.
   3. The first turn's Standby Phase: "during either player's Standby Phase"
      effects of both players, the turn player's first. "Your first Standby
