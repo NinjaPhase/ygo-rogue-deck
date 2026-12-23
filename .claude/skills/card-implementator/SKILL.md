@@ -1,6 +1,6 @@
 ---
 name: card-implementator
-description: Card Implementator. Scripts Yu-Gi-Oh! cards for this game in YGOScript (.ygo sources compiled to bytecode and run by the duel engine's VM), end to end - list a set, read each card's text and rulings, write the script, compile with ygoc, test, make seeds, document, commit. Use it whenever the task is to implement, script, fix or review a card's effect, add or finish a set or booster (Vol.N, Booster N, a promo set, a Series 2 set), clear `unimplemented` cards in cards.db, answer how card text maps to YGOScript, record or apply a card ruling, or add a function, event or engine rule a card needs - even if the user just names a card ("make Ring of Destruction work", "Sangan doesn't trigger") or a set code, and even when the work is handed to a subagent.
+description: Card Implementator. Scripts Yu-Gi-Oh! cards for this game in YGOScript (.ygo sources compiled to bytecode and run by the duel engine's VM), end to end - list a set, read each card's text and rulings, write the script, compile with ygoc, test, make seeds, document, commit. Use it whenever the task is to implement, script, fix or review a card's effect, add or finish a set or booster (Vol.N, Booster N, a promo set, a Series 2 set), clear `unimplemented` cards in cards.db, answer how card text maps to YGOScript, record or apply a card ruling, script a Rogue Mode sigil, fused sigil, cursed sigil or curse, or add a function, event or engine rule a card needs - even if the user just names a card ("make Ring of Destruction work", "Sangan doesn't trigger") or a set code, and even when the work is handed to a subagent.
 ---
 
 # Card Implementator
@@ -18,6 +18,7 @@ references; read them when the step says so:
 |---|---|
 | `references/card-interpretations.md` | **Before you start** (sections 1 to 3), and whenever card text is unclear. What the text means and every ruling made so far, as keyed rules (`pick-by-default`) |
 | `references/ygoscript.md` | While writing scripts. The language: every field and function, conditions, actions, `continuous:` effects, and recipes for common card shapes (section 10) |
+| `references/sigils.md` | **Instead of the steps below, for a Rogue Mode sigil or curse**: from its Trello card to ticking its fusions |
 | `references/sources.md` | Step 2, and when a set is missing from `cards.db`. Where set lists, PSCT, rulings and ygopro scripts come from (Yugipedia refuses fetches) |
 | `references/testing.md` | Step 5. Test helpers and the traps that have broken tests before |
 | `references/seeds.md` | Step 6. Seed files and their format |
