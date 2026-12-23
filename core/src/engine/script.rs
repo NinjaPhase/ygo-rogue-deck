@@ -3864,6 +3864,7 @@ impl Duel {
                 decks.dedup();
                 for p in decks {
                     self.players[p].deck.shuffle(&mut self.rng);
+                    ev.push(Event::DeckShuffled { player: p });
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -5188,6 +5189,7 @@ impl Duel {
                 owners.dedup();
                 for p in owners {
                     self.players[p].deck.shuffle(&mut self.rng);
+                    ev.push(Event::DeckShuffled { player: p });
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -5563,6 +5565,7 @@ impl Duel {
                     self.deck_face_up.push(moved.uid);
                     ev.push(Event::ReturnedToDeck { player: r.player, card: moved.id, bottom: false });
                     self.shuffle_deck(r.player);
+                    ev.push(Event::DeckShuffled { player: r.player });
                 }
             }
             // Targets are chosen at activation (rule `target-means-target`).

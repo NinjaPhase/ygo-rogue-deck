@@ -60,7 +60,7 @@ impl AppView {
         b.fx.update(now);
         if let Some(r) = self.renderer.as_mut() {
             for g in b.fx.take_moves() {
-                r.send_to_grave(&g);
+                r.send_to_pile(&g);
             }
             for d in b.fx.take_draws() {
                 r.draw_card(&d);

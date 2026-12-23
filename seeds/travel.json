@@ -1,0 +1,23 @@
+{
+  "name": "Graveyard, Deck and hand",
+  "desc": "Each way a card moves, on your turn 3. Graceful Charity: drawn cards arc out of the Deck, two discards are flicked into one opening of the Graveyard. Monster Reborn: an ankh over whichever Graveyard you choose. The Warrior Returning Alive: Celtic Guardian comes up out of your Graveyard into your hand. Compulsory Evacuation Device (Set): a spring throws a monster back to the hand; Giant Trunade does every Set card. Soul Release: cards in either Graveyard turn negative and are wiped away. Reload: your hand goes into the Deck, which shuffles. Flip Needle Worm: 5 cards from the top of their Deck sink into their Graveyard.",
+  "seed": 7,
+  "round": 1,
+  "board": {
+    "turn": 3, "active": "you", "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Graceful Charity", "Monster Reborn", "The Warrior Returning Alive", "Soul Release", "Giant Trunade", "Reload"],
+      "monsters": [{ "card": "Needle Worm", "pos": "set", "zone": 1 }],
+      "spell_traps": [{ "card": "Compulsory Evacuation Device", "zone": 0 }],
+      "grave": ["Celtic Guardian", "Summoned Skull", "Dark Hole"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Raigeki", "Fissure", "Kuriboh"],
+      "monsters": [{ "card": "Vorse Raider", "zone": 1 }, { "card": "Giant Soldier of Stone", "pos": "def", "zone": 3 }],
+      "spell_traps": [{ "card": "Jar of Greed", "zone": 2 }, { "card": "Negate Attack", "zone": 3 }],
+      "grave": ["Jinzo", "Mystical Elf"]
+    }
+  }
+}

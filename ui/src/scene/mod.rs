@@ -222,6 +222,9 @@ pub struct Renderer {
     /// The card last played from a hand: where it went, and where it was
     /// drawn in the hand (its Summon or Set starts there).
     left_hand: Option<(CardRef, Placement)>,
+    /// The cards of the [`crate::fx::Travel`] playing that left a hand, and
+    /// where they were drawn there.
+    left_for_pile: Vec<(crate::fx::Ghost, Placement)>,
 }
 
 /// The field rectangle of a zone reference, if it has one.
@@ -781,29 +784,31 @@ fn deck_top(p: PlayerId) -> Placement {
 /// sliding over in step.
 fn start_draw(anim: &mut Animator, d: &crate::fx::Drawn, now: Instant) {
     let key = AnimKey::Hand(d.player, d.card, d.nth);
-    anim.shift_hand(d.player, key, anim::HAND_SHIFT);
-    let from = d.from.and_then(|g| {
-        anim.current(AnimKey::Field(g.at, g.card), now)
-            .or_else(|| zone_rect(g.at).map(|rect| layout::field_placement(g.at.player, rect, g.defense, g.face_down, 0.0)))
-    });
-    anim.start_from(key, from.unwrap_or_else(|| deck_top(d.player)), anim::DRAW, now);
+    let (from, motion) = match d.from {
+        None => (deck_top(d.player), anim::DRAW),
+        Some(g) if matches!(g.at.loc, Location::Grave | Location::Banished) => (over_pile(g.at), anim::FLOAT),
+        Some(g) => {
+            let mut from = zone_rect(g.at).map_or_else(|| deck_top(d.player), |rect| layout::field_placement(g.at.player, rect, g.defense, g.face_down, 0.0));
+            // Spinning as it goes.
+            from.roll += 2.0 * std::f32::consts::TAU;
+            (from, anim::THROWN)
+        }
+    };
+    anim.shift_hand(d.player, key, anim::hand_shift(motion));
+    anim.start_from(key, from, motion, now);
 }
 
-/// Start a card's flight from where it was last drawn (a field zone or a
-/// hand slot) to its owner's graveyard.
-fn start_to_grave(anim: &mut Animator, g: &crate::fx::Ghost, now: Instant) {
+/// Where a card raised out of `pile` waits before it flies to the hand:
+/// over it, facing the camera.
+fn over_pile(pile: CardRef) -> Placement {
+    let (x, y) = zone_rect(pile).map_or((0.0, 0.0), |z| z.center());
+    Placement { pos: v3(x, y, 0.95), rot: v3(-camera::FIELD_ANGLE, 0.0, 0.0), roll: 0.0, face_down: false }
+}
+
+/// Where a card leaving a hand was last drawn there.
+fn left_from(anim: &Animator, g: &crate::fx::Ghost, now: Instant) -> Option<Placement> {
     let p = g.at.player;
-    let start = if g.at.loc == Location::Hand {
-        anim.current(AnimKey::Hand(p, g.card, g.nth), now)
-            .or_else(|| Some(layout::hand_placement(p, g.at.idx, g.at.idx + 1, p != HUMAN, false)))
-    } else {
-        anim.current(AnimKey::Field(g.at, g.card), now)
-            .or_else(|| zone_rect(g.at).map(|rect| layout::field_placement(p, rect, g.defense, g.face_down, 0.0)))
-    };
-    let pile = if g.to == Location::Banished { banished_ref(p) } else { grave_ref(p) };
-    if let Some(start) = start {
-        anim.start_from(AnimKey::Field(pile, g.card), start, PLAY, now);
-    }
+    (g.at.loc == Location::Hand).then(|| anim.current(AnimKey::Hand(p, g.card, g.nth), now).unwrap_or_else(|| layout::hand_placement(p, g.at.idx, g.at.idx + 1, p != HUMAN, false)))
 }
 
 /// A pile's top card to draw: the last one that has arrived (cards in
@@ -848,6 +853,7 @@ impl Renderer {
             font,
             fx: None,
             left_hand: None,
+            left_for_pile: Vec::new(),
         })
     }
 
@@ -878,14 +884,15 @@ impl Renderer {
         start_draw(&mut self.animator, d, now);
     }
 
-    /// Fly a card from the field zone `from` to its owner's graveyard.
-    pub fn send_to_grave(&mut self, g: &crate::fx::Ghost) {
-        self.send_to_grave_at(g, Instant::now());
+    /// A card is leaving for a pile: from a hand, it does so from where it
+    /// was last drawn. Call before the next render.
+    pub fn send_to_pile(&mut self, g: &crate::fx::Ghost) {
+        self.send_to_pile_at(g, Instant::now());
     }
 
-    /// [`Renderer::send_to_grave`] starting at `now`.
-    pub fn send_to_grave_at(&mut self, g: &crate::fx::Ghost, now: Instant) {
-        start_to_grave(&mut self.animator, g, now);
+    /// [`Renderer::send_to_pile`] starting at `now`.
+    pub fn send_to_pile_at(&mut self, g: &crate::fx::Ghost, now: Instant) {
+        self.left_for_pile.extend(left_from(&self.animator, g, now).map(|from| (*g, from)));
     }
 
     /// Render the scene at `w` x `h` pixels. Also returns whether cards are
@@ -935,7 +942,16 @@ impl Renderer {
         if let Some(c) = &view.fx.clash {
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
             let start = self.left_hand.filter(|&(to, _)| c.draws(to)).map(|(_, from)| from);
-            items.extend(clash::draw(c, &cam, &self.textures, dot, start));
+            items.extend(clash::draw(c, &cam, &self.textures, dot, start, &self.left_for_pile));
+        }
+        if !view.fx.clash.as_ref().is_some_and(|c| matches!(c.playing, clash::Playing::Travel(_))) {
+            self.left_for_pile.clear();
+        }
+        // Cards flying to a hand, in their light.
+        let flights = self.animator.flights(now);
+        if !flights.is_empty() {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            items.extend(clash::draw_flights(&flights, &cam, &self.textures, dot));
         }
         if over && !view.fx.standing.is_empty() {
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
@@ -1286,7 +1302,7 @@ mod tests {
                 nth: 0,
                 token: false,
                 token_from: None,
-                to: Location::Grave,
+                to: grave_ref(HUMAN),
             }],
             time: 0.2,
             ..Default::default()
@@ -1362,7 +1378,7 @@ mod tests {
             nth: 0,
             token: false,
             token_from: None,
-            to: Location::Grave,
+            to: grave_ref(HUMAN),
         };
         v.fx.ghosts = vec![ghost];
         let mut anim = Animator::default();
@@ -1374,31 +1390,12 @@ mod tests {
         assert!(anim.current(AnimKey::Field(zone, 502), now).is_some(), "it is held in its zone");
         assert!(items.iter().all(|i| !matches!(i, DrawItem::Quad { alpha, .. } if *alpha < 1.0)));
 
-        // Its move starts from the zone and ends on the graveyard.
-        let later = now + std::time::Duration::from_millis(1);
-        start_to_grave(&mut anim, &ghost, later);
-        v.fx = FxView::default();
-        let from = anim.current(AnimKey::Field(grave_ref(HUMAN), 502), later).unwrap();
-        build(&t, &mut anim, &cam, &v, later);
-        let at = anim.current(AnimKey::Field(grave_ref(HUMAN), 502), later + PLAY.dur).unwrap();
-        assert_eq!(from, layout::field_placement(HUMAN, layout::spell_zone(HUMAN, 1), false, false, 0.0));
-        assert_eq!(at, layout::field_placement(HUMAN, layout::grave_zone(HUMAN), false, false, 0.0));
-
-        // A discard flies from where it was drawn in the hand.
+        // A discard leaves from where it was drawn in the hand.
         let hand_card = duel.players[HUMAN].hand[0];
-        let hand_at = anim.current(AnimKey::Hand(HUMAN, hand_card, 0), later).unwrap();
-        let discard = crate::fx::Ghost {
-            card: hand_card,
-            at: CardRef::hand(HUMAN, 0),
-            defense: false,
-            face_down: false,
-            nth: 0,
-            token: false,
-            token_from: None,
-            to: Location::Grave,
-        };
-        start_to_grave(&mut anim, &discard, later);
-        assert_eq!(anim.current(AnimKey::Field(grave_ref(HUMAN), hand_card), later), Some(hand_at));
+        let hand_at = anim.current(AnimKey::Hand(HUMAN, hand_card, 0), now).unwrap();
+        let discard = crate::fx::Ghost::new(hand_card, CardRef::hand(HUMAN, 0), grave_ref(HUMAN));
+        assert_eq!(left_from(&anim, &discard, now), Some(hand_at));
+        assert_eq!(left_from(&anim, &ghost, now), None);
 
         assert_eq!(pile_top(&[1, 2, 1], &[1]), (Some(2), Some(1)), "only one copy is on its way");
         assert_eq!(pile_top(&[1], &[1]), (None, None));

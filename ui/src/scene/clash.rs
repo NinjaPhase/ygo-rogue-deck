@@ -4,7 +4,8 @@
 //! lights run to its pile; the damage flies out of the hit to the LP it
 //! comes off. Everything is worked out from the time alone. Summons are
 //! drawn the same way, in [`summon`], activations in [`cast`], what
-//! changes a monster in [`alter`], and what an effect destroys in [`ruin`].
+//! changes a monster in [`alter`], what an effect destroys in [`ruin`], and cards on their way
+//! between the field, the hands and the piles in [`travel`].
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::OnceLock;
@@ -17,12 +18,14 @@ use super::math::{Vec3, v3};
 use super::textures::Textures;
 use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
-use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Ruin, Stamp, StatChange, Turned, Wreck};
+use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Ruin, Stamp, StatChange, Travel, Turned, Wreck};
 
 pub mod alter;
 pub mod cast;
 mod ruin;
 pub mod summon;
+mod travel;
+pub use travel::draw_flights;
 use summon::SummonView;
 
 /// The mockup's field pixels to a world unit (its card is 80 wide, ours
@@ -79,6 +82,9 @@ pub enum Playing {
     Stats(Vec<StatChange>),
     Turn(Vec<Turned>),
     Control(Control),
+    Travel(Travel),
+    /// Whose Decks are shuffled.
+    Shuffle([bool; 2]),
 }
 
 /// The battle or Summon on the field now.
@@ -111,6 +117,9 @@ impl ClashView {
             Playing::Stats(cs) => cs.iter().any(|c| c.body.at == r),
             Playing::Turn(ts) => ts.iter().any(|t| t.at == r),
             Playing::Control(c) => c.to == r,
+            // (A hand or a pile has other cards.)
+            Playing::Travel(t) => zone_rect(r).is_some() && !matches!(r.loc, Location::Grave | Location::Banished) && t.cards.iter().any(|c| c.ghost.at == r),
+            Playing::Shuffle(_) => false,
         }
     }
 
@@ -259,7 +268,8 @@ struct Draw<'a> {
 
 /// Draw items for `view`, over the field and the hands. `start`: where the
 /// card Summoned or Set was in the hand, as last drawn.
-pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Option<Placement>) -> Vec<DrawItem> {
+/// `left`: the cards that left a hand in it, and from where.
+pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Option<Placement>, left: &[(crate::fx::Ghost, Placement)]) -> Vec<DrawItem> {
     let mut d = Draw { cam, t, dot, k: cam.height / 800.0, tokens: &view.tokens, items: Vec::new() };
     match &view.playing {
         Playing::Clash(c) => d.clash(c, c.motion(view.ms), view.lights),
@@ -273,6 +283,8 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Stats(c) => d.stats(c, view.ms),
         Playing::Turn(t) => d.turn(t, view.ms),
         Playing::Control(c) => d.control(c, view.ms),
+        Playing::Travel(t) => d.travel(t, view.ms, left),
+        Playing::Shuffle(who) => d.shuffle(*who, view.ms),
     }
     d.items
 }
@@ -778,7 +790,7 @@ mod tests {
 
     fn clash(from: CardRef, target: Option<CardRef>, defense: bool, dead: &[CardRef], damage: Option<(usize, i32, i32)>) -> ClashView {
         let wreck = |&at: &CardRef| Wreck {
-            ghost: Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: Location::Grave },
+            ghost: Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: CardRef::new(at.player, Location::Grave, 0) },
             pile: Some(CardRef::new(at.player, Location::Grave, 0)),
         };
         ClashView {
@@ -836,7 +848,7 @@ mod tests {
         for mut v in cases {
             let Playing::Clash(c) = v.playing.clone() else { panic!() };
             while v.ms < c.dur().as_secs_f32() * 1000.0 {
-                for i in draw(&v, &cam, &t, TexId::fake(99), None) {
+                for i in draw(&v, &cam, &t, TexId::fake(99), None, &[]) {
                     if let DrawItem::Poly { verts, tint, .. } = i {
                         assert!(verts.iter().all(|(p, _)| p.iter().all(|x| x.is_finite())) && tint.iter().all(|x| x.is_finite()));
                     }

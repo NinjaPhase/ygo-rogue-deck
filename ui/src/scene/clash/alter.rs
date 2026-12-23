@@ -615,7 +615,7 @@ mod tests {
         for (from, to) in [(CardRef::monster(1, 3), CardRef::monster(0, 0)), (CardRef::monster(0, 2), CardRef::monster(1, 4))] {
             for home in [false, true] {
                 for now in [(false, false), (true, false), (true, true)] {
-                    let ghost = Ghost { card: 2, at: from, defense: now.0, face_down: now.1, nth: 0, token: false, token_from: None, to: Location::Monster };
+                    let ghost = Ghost { card: 2, at: from, defense: now.0, face_down: now.1, nth: 0, token: false, token_from: None, to };
                     let c = Control { from: ghost, to, now, home, by: Some(CardRef::spell_trap(to.player, 0)) };
                     rests(cards(&drawn(|d| d.control(&c, 0.0)))[0], lying(from, now.0, now.1));
                     for i in 0..40 {

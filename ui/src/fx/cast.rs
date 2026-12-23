@@ -286,7 +286,7 @@ impl Fx {
         if matches!(at.loc, Location::Hand | Location::Grave) && after[player].graveyard.contains(&card) {
             let grave = CardRef::new(player, Location::Grave, 0);
             stamp.at = grave;
-            let ghost = Ghost { card, at: grave, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: Location::Grave };
+            let ghost = Ghost { card, at: grave, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: grave };
             stamp.wreck = Some(Wreck { ghost, pile: Some(grave) });
         } else {
             self.stamped.push((at, card));

@@ -36,6 +36,8 @@ pub enum Blend {
     Normal,
     /// Adds light: foils, glows and sparks brighten what they cover.
     Light,
+    /// Turns what it covers into its negative, in its own colour.
+    Negative,
 }
 
 /// A texture uploaded to the GPU.
@@ -135,6 +137,8 @@ pub struct Gpu {
     pipeline: wgpu::RenderPipeline,
     /// [`Blend::Light`]'s pipeline.
     light: wgpu::RenderPipeline,
+    /// [`Blend::Negative`]'s pipeline.
+    negative: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     smooth: wgpu::Sampler,
     crisp: wgpu::Sampler,
@@ -393,6 +397,14 @@ impl Gpu {
             },
             alpha: over,
         });
+        let negative = make_pipeline(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::OneMinusDst,
+                dst_factor: wgpu::BlendFactor::Zero,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: over,
+        });
         let crisp = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("crisp"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -420,6 +432,7 @@ impl Gpu {
             queue,
             pipeline,
             light,
+            negative,
             wrap,
             layout,
             smooth,
@@ -635,6 +648,7 @@ impl Gpu {
                 pass.set_pipeline(match b.blend {
                     Blend::Normal => &self.pipeline,
                     Blend::Light => &self.light,
+                    Blend::Negative => &self.negative,
                 });
                 pass.set_bind_group(0, &self.textures[b.tex.0 as usize].bind_group, &[]);
                 pass.draw(b.verts.clone(), 0..1);

@@ -160,7 +160,7 @@ impl HeadlessHost {
         }
         b.fx.update(now);
         for g in b.fx.take_moves() {
-            self.renderer.send_to_grave_at(&g, now);
+            self.renderer.send_to_pile_at(&g, now);
         }
         for d in b.fx.take_draws() {
             self.renderer.draw_card_at(&d, now);

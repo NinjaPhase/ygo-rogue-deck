@@ -97,6 +97,7 @@ impl Draw<'_> {
             Arrive::Tribute => 0.35 * env(t, 0.0, 300.0, 1050.0, 1450.0),
             Arrive::Special => 0.30 * env(ms, 0.0, 200.0, s.dur().as_secs_f32() * 1000.0 - 400.0, s.dur().as_secs_f32() * 1000.0 - 80.0),
             Arrive::Flip => 0.20 * env(t, 0.0, 200.0, 620.0, 940.0),
+            Arrive::Revive => 0.50 * env(ms, 0.0, 250.0, s.dur().as_secs_f32() * 1000.0 - 400.0, s.dur().as_secs_f32() * 1000.0 - 80.0),
             Arrive::Fusion => 0.55 * env(t, 100.0, 400.0, 1500.0, 1950.0),
             Arrive::Ritual => 0.60 * env(t, 80.0, 400.0, 1650.0, 2100.0),
             Arrive::Set => 0.12 * env(t, 0.0, 200.0, 560.0, 860.0),
@@ -106,6 +107,9 @@ impl Draw<'_> {
         if let Some(r) = s.spell {
             let l = if s.how == Arrive::Ritual { RITUAL } else { SPELL };
             self.zone_glow(r, l, env(t, 0.0, 120.0, 1400.0, 1800.0), 0.0);
+        }
+        if s.how == Arrive::Revive {
+            self.revived(s, ms);
         }
         for (i, c) in s.cards.iter().enumerate() {
             let t = s.motion(i, ms);
@@ -118,6 +122,8 @@ impl Draw<'_> {
                 Arrive::Normal => self.dropped(c, t, from),
                 Arrive::Tribute => self.pedestal(s, c, t, from),
                 Arrive::Special => self.gated(c, t, ms),
+                // All together, above.
+                Arrive::Revive => {}
                 Arrive::Flip => self.flipped(c, t),
                 Arrive::Set => self.locked(c, t, from),
                 Arrive::Fusion => self.vortex(s, c, t, ms),
@@ -580,13 +586,13 @@ mod tests {
     }
 
     fn view(how: Arrive, player: usize, cards: usize) -> SummonView {
-        let ghost = |at| Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: Location::Grave };
+        let ghost = |at| Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: CardRef::new(at.player, Location::Grave, 0) };
         let pile = Some(CardRef::new(player, Location::Grave, 0));
         SummonView {
             summon: Summon {
                 how,
                 cards: (0..cards)
-                    .map(|i| Arrival { card: 1, at: if how == Arrive::Set { CardRef::spell_trap(player, i) } else { CardRef::monster(player, i) }, defense: i == 1, face_down: how == Arrive::Set, from: Some((0, 0)) })
+                    .map(|i| Arrival { card: 1, at: if how == Arrive::Set { CardRef::spell_trap(player, i) } else { CardRef::monster(player, i) }, defense: i == 1, face_down: how == Arrive::Set, from: Some((0, 0)), grave: (how == Arrive::Revive).then_some(i % 2) })
                     .collect(),
                 used: [CardRef::monster(player, 3), CardRef::hand(player, 2), CardRef::new(player, Location::Deck, 0)].map(|at| Wreck { ghost: ghost(at), pile }).to_vec(),
                 spell: Some(CardRef::spell_trap(player, 4)),
@@ -602,7 +608,7 @@ mod tests {
         use Arrive::*;
         let cam = Camera::new(1280.0, 800.0);
         let t = Textures::fake();
-        for (how, n) in [(Normal, 1), (Tribute, 1), (Special, 3), (Flip, 1), (Set, 1), (Fusion, 1), (Ritual, 1), (Token, 4)] {
+        for (how, n) in [(Normal, 1), (Tribute, 1), (Special, 3), (Revive, 3), (Flip, 1), (Set, 1), (Fusion, 1), (Ritual, 1), (Token, 4)] {
             for player in [0, 1] {
                 let v = view(how, player, n);
                 let end = v.summon.dur().as_secs_f32() * 1000.0;

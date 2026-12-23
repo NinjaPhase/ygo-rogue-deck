@@ -22,6 +22,8 @@ pub struct Motion {
     pub arc: f32,
     /// Ease in and out (a flight) rather than only out (a nudge).
     pub ease_in_out: bool,
+    /// It leaves a trail of light.
+    pub trail: bool,
 }
 
 /// Small adjustments: hover lift, hand reflow, position changes.
@@ -29,6 +31,7 @@ pub const NUDGE: Motion = Motion {
     dur: DURATION,
     arc: 0.0,
     ease_in_out: false,
+    trail: false,
 };
 
 /// A card played from hand, arcing onto the field.
@@ -36,23 +39,52 @@ pub const PLAY: Motion = Motion {
     dur: Duration::from_millis(350),
     arc: 0.6,
     ease_in_out: true,
+    trail: false,
 };
 
 /// A card drawn from the Deck, arcing into the hand (and turning face-up on
 /// the way, for a hand the human sees).
 pub const DRAW: Motion = Motion {
-    dur: Duration::from_millis(320),
-    arc: 0.5,
+    dur: Duration::from_millis(460),
+    arc: 1.1,
     ease_in_out: true,
+    trail: true,
 };
 
-/// The rest of a hand sliding over to make room for a drawn card, in step
-/// with it.
-pub const HAND_SHIFT: Motion = Motion {
-    dur: Duration::from_millis(320),
-    arc: 0.0,
-    ease_in_out: true,
+/// A card thrown back to the hand from the field.
+pub const THROWN: Motion = Motion {
+    dur: Duration::from_millis(500),
+    arc: 1.1,
+    ease_in_out: false,
+    trail: true,
 };
+
+/// A card up out of a pile, floating to the hand.
+pub const FLOAT: Motion = Motion {
+    dur: Duration::from_millis(440),
+    arc: 0.4,
+    ease_in_out: true,
+    trail: true,
+};
+
+/// The rest of a hand sliding over to make room for a card flying in with
+/// `m`, in step with it.
+pub const fn hand_shift(m: Motion) -> Motion {
+    Motion { arc: 0.0, ease_in_out: true, trail: false, ..m }
+}
+
+/// A card flying in a trail of light.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Flight {
+    pub at: Placement,
+    /// The Deck it was drawn from, which lights up.
+    pub from: Option<Vec3>,
+    /// Ms since it did, and how far through it is (0..1).
+    pub ms: f32,
+    pub k: f32,
+    /// Where it was just before, the latest first.
+    pub trail: Vec<Vec3>,
+}
 
 /// Identifies one drawn card across frames.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -166,6 +198,18 @@ impl Animator {
         self.tweens.retain(|_, t| std::mem::take(&mut t.seen));
     }
 
+    /// The cards flying in a trail of light.
+    pub fn flights(&self, now: Instant) -> Vec<Flight> {
+        let flying = self.tweens.values().filter(|t| t.motion.trail && t.progress(now) < 1.0);
+        flying
+            .map(|t| {
+                let k = t.progress(now);
+                let ago = |i: u32| now.checked_sub(crate::settings::scaled(Duration::from_millis(16)) * i).unwrap_or(now).max(t.start);
+                Flight { at: t.at(now), from: (t.motion == DRAW).then_some(t.from.pos), ms: k * t.motion.dur.as_secs_f32() * 1000.0, k, trail: (1..9).map(|i| t.at(ago(i)).pos).collect() }
+            })
+            .collect()
+    }
+
     /// Whether any card is still moving.
     pub fn busy(&self, now: Instant) -> bool {
         self.tweens.values().any(|t| t.progress(now) < 1.0)
@@ -229,7 +273,7 @@ mod tests {
         for k in [mine, other, theirs] {
             a.place(k, at(0.0), t0);
         }
-        a.shift_hand(0, other, HAND_SHIFT);
+        a.shift_hand(0, other, hand_shift(DRAW));
         a.place(mine, at(1.0), t0);
         a.place(other, at(1.0), t0);
         a.place(theirs, at(1.0), t0);
@@ -237,10 +281,10 @@ mod tests {
         assert_ne!(a.place(mine, at(1.0), later), at(1.0), "still sliding with the drawn card");
         assert_eq!(a.place(other, at(1.0), later), at(1.0), "the drawn card itself is left alone");
         assert_eq!(a.place(theirs, at(1.0), later), at(1.0), "the other hand is left alone");
-        assert_eq!(a.place(mine, at(1.0), t0 + HAND_SHIFT.dur), at(1.0));
+        assert_eq!(a.place(mine, at(1.0), t0 + DRAW.dur), at(1.0));
         // The next move is an ordinary nudge again.
-        a.place(mine, at(2.0), t0 + HAND_SHIFT.dur);
-        assert!(!a.busy(t0 + HAND_SHIFT.dur + DURATION));
+        a.place(mine, at(2.0), t0 + DRAW.dur);
+        assert!(!a.busy(t0 + DRAW.dur + DURATION));
     }
 
     #[test]

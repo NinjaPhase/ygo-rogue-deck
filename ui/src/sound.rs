@@ -83,10 +83,13 @@ pub enum Sfx {
     /// Chained on; a target picked out.
     Chain,
     Target,
+    Banished,
+    CardDrop,
+    Shuffle,
 }
 
 impl Sfx {
-    pub const ALL: [Sfx; 45] = [
+    pub const ALL: [Sfx; 48] = [
         Sfx::Activate,
         Sfx::Set,
         Sfx::Summon,
@@ -132,6 +135,9 @@ impl Sfx {
         Sfx::Token,
         Sfx::Chain,
         Sfx::Target,
+        Sfx::Banished,
+        Sfx::CardDrop,
+        Sfx::Shuffle,
     ];
 
     pub fn file(self) -> &'static str {
@@ -181,6 +187,9 @@ impl Sfx {
             Sfx::Token => "token.wav",
             Sfx::Chain => "chain.wav",
             Sfx::Target => "target.wav",
+            Sfx::Banished => "banished.wav",
+            Sfx::CardDrop => "carddrop.wav",
+            Sfx::Shuffle => "shuffle.wav",
         }
     }
 }

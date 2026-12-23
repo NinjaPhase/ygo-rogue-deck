@@ -272,7 +272,7 @@ impl Fx {
     /// each went (negative: it is still to break).
     pub fn leaving(&self, now: Instant) -> Vec<(Ghost, f32)> {
         match self.current_ms(now) {
-            Some((CueKind::ToGrave(g), ms)) => vec![(*g, ms)],
+            Some((CueKind::Travel(t), ms)) => t.cards.iter().enumerate().map(|(i, c)| (c.ghost, ms - t.starts(i))).collect(),
             Some((CueKind::Ruin(r), ms)) => r.cards.iter().enumerate().map(|(i, c)| (c.wreck.ghost, ms - r.lets_go(i))).collect(),
             _ => Vec::new(),
         }
@@ -280,7 +280,7 @@ impl Fx {
 
     /// `cue` is of a Token, or has some: they pop, and go to no pile.
     pub(super) fn pop_tokens(cue: &mut Cue, is_token: impl Fn(CardId) -> bool) {
-        if let CueKind::ToGrave(mut g) = cue.kind
+        if let CueKind::ToGrave(mut g) | CueKind::Draw(Drawn { from: Some(mut g), .. }) = cue.kind
             && g.at.loc != Location::Hand
             && is_token(g.card)
         {

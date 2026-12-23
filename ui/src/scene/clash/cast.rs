@@ -578,7 +578,7 @@ mod tests {
     #[test]
     fn a_negated_card_breaks_under_its_stamp_or_goes_back_down() {
         for at in [CardRef::spell_trap(1, 2), CardRef::monster(0, 0), CardRef::hand(1, 0)] {
-            let ghost = Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: Location::Grave };
+            let ghost = Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: CardRef::new(at.player, Location::Grave, 0) };
             let kept = Stamp { card: 2, at, defense: false, by: Some(CardRef::spell_trap(0, 0)), link: 1, wreck: None };
             let broken = Stamp { wreck: Some(Wreck { ghost, pile: Some(CardRef::new(at.player, Location::Grave, 0)) }), ..kept };
             for (s, left) in [(kept, 1), (broken, 0)] {
