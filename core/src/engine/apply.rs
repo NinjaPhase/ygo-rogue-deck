@@ -32,7 +32,7 @@ impl Duel {
         if cost > 0 {
             let p = self.prompt().player;
             if self.costs_hand_lp(p, &action) {
-                self.pay_lp_cost(p, cost, ev);
+                self.pay_lp_cost(p, cost, None, ev);
             }
         }
         match action {
@@ -427,8 +427,10 @@ impl Duel {
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
         }
-        for (player, n) in std::mem::take(&mut self.grave_damage) {
+        for (player, n, by) in std::mem::take(&mut self.grave_damage) {
+            let before = self.effect_player.replace(by);
             self.take_damage(player, n, false, ev);
+            self.effect_player = before;
         }
         // Freed the Matchless General, Tyrant Dragon: a face-up Spell/Trap
         // that keeps targeting the monster (Spellbinding Circle, Call of

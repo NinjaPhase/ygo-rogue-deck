@@ -57,6 +57,8 @@ pub(super) struct Lasting {
     pub(super) diverted: Vec<(usize, PlayerId, bool)>,
     /// The chain link resolving deals damage as this card.
     pub(super) damage_by: Option<CardId>,
+    /// Fire Princess's damage for LP gained is being dealt.
+    pub(super) burning: bool,
     /// Banished face-down, with the card that keeps it (Different Dimension
     /// Capsule).
     pub(super) set_aside: Vec<(Tracked, Uid)>,
@@ -682,7 +684,12 @@ impl Duel {
     /// `p` took effect damage: the face-up cards that answer it (Dark Room
     /// of Nightmare), but not from a card of their own name.
     pub(super) fn effect_damage_taken(&mut self, p: PlayerId, n: i32) {
-        self.sigils_hear(crate::script::op::event::EFFECT_DAMAGE, p, 0, None, News::amount(n));
+        self.sigils_hear(crate::script::op::event::EFFECT_DAMAGE, p, u16::from(self.effect_player == Some(opponent(p))) | u16::from(!self.damage_echo_resolving()) << 1, None, News::amount(n));
+        // Dark Room of Nightmare and Damage Echo would answer each other
+        // forever (rule `damage-echo-and-scorched-hourglass`).
+        if self.damage_echo_resolving() {
+            return;
+        }
         let by = self.lasting.damage_by.map(|id| self.name_key(id));
         for (at, id, whose) in self.watchers(Trigger::EffectDamage) {
             if whose.contains(&p) && by.as_ref() != Some(&self.name_key(id)) {
@@ -703,7 +710,9 @@ impl Duel {
                 && self.tracked(at).is_some_and(|t| link.curses.contains(&t))
             {
                 self.lasting.damage_by = self.card_at(at);
+                let before = self.effect_player.replace(at.player);
                 self.take_damage(link.player, n, false, ev);
+                self.effect_player = before;
                 self.lasting.damage_by = None;
             }
         }
@@ -746,7 +755,9 @@ impl Duel {
             if let Some(k) = self.lasting.dora.iter().position(|&(p, l, t, _)| p == r.player && t == turn && l - 1 == level) {
                 let (p, l, _, card) = self.lasting.dora.remove(k);
                 self.lasting.damage_by = Some(card);
+                let before = self.effect_player.replace(p);
                 self.take_damage(opponent(p), l * 500, false, ev);
+                self.effect_player = before;
                 self.lasting.damage_by = None;
             }
         }

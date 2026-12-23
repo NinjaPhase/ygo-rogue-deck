@@ -1,0 +1,342 @@
+//! Damage and LP: what sigils and curses change about damage dealt and
+//! taken, LP gained and LP paid, all in one order (rules
+//! `order-of-damage-changes`, `order-of-lp-gains`, `order-of-lp-costs`,
+//! CARD_INTERPRETATIONS.md section 14).
+//!
+//! Effect damage: turned into LP; stopped by a card; the sigils' multipliers,
+//! multiplied together and rounded down once; "less 400"; "you take no
+//! damage instead"; the curses' multipliers, rounded down once.
+//! Battle damage (`Duel::battle_outcome`): what cards do to it; made effect
+//! damage; the sigils' multipliers; "you take no damage instead"; the
+//! curses' multipliers.
+
+use super::*;
+use crate::effects::EffectDecl;
+use crate::script::op::{event, lp_rule, rule, times};
+
+/// Which multipliers apply: the sigils', then the curses'.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    Sigils,
+    Curses,
+}
+
+/// A sigil's effect that stops damage: where the sigil is, which effect.
+pub(crate) type Stopper = (CardRef, usize);
+
+/// A Doomsday Clock: how often it dealt damage, and the damage it stopped
+/// since.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Clock {
+    strikes: i32,
+    stored: i32,
+}
+
+impl Duel {
+    pub(super) fn no_sigils(&self) -> bool {
+        self.players.iter().all(|p| p.sigils.is_empty())
+    }
+
+    /// `n`, times every multiplier of `kind` (`op::times`) for `p`, rounded
+    /// down once. `by`: whose effect or monster deals it.
+    fn multiplied(&self, stage: Stage, p: PlayerId, kind: i32, by: Option<PlayerId>, n: i32) -> i32 {
+        let (mut num, mut den) = (n as i128, 1i128);
+        for q in 0..2 {
+            for (_, c) in self.sigil_effects(q) {
+                let Continuous::Times { who, kind: k, num: a, den: b } = *c else { continue };
+                if (k & times::CURSE != 0) != (stage == Stage::Curses) || k & kind == 0 || !players_for(who, q).contains(&p) {
+                    continue;
+                }
+                // "Effect damage you inflict".
+                if k & times::INFLICTED != 0 && by != Some(q) {
+                    continue;
+                }
+                num *= a as i128;
+                den *= b as i128;
+            }
+        }
+        (num / den) as i32
+    }
+
+    /// The numbers of the rules of `kind` (`op::lp_rule`) for `p`, and the
+    /// player whose they are.
+    fn lp_rules(&self, kind: i32, p: PlayerId) -> Vec<(CardRef, i32, i32)> {
+        let mut out = Vec::new();
+        for q in 0..2 {
+            out.extend(self.sigil_effects(q).filter_map(|(at, c)| match *c {
+                Continuous::LpRule { who, kind: k, n, more } if k == kind && players_for(who, q).contains(&p) => Some((at, n, more)),
+                _ => None,
+            }));
+        }
+        out
+    }
+
+    /// The first of `p`'s sigils that says "you take no damage instead" of
+    /// this (`kind`) and has a use left.
+    fn stopper(&self, kind: i32, p: PlayerId, fits: impl Fn(i32) -> bool) -> Option<Stopper> {
+        self.players[p].sigils.iter().enumerate().find_map(|(i, s)| {
+            let at = CardRef::sigil(p, i);
+            let holds = |e: &EffectDecl| e.continuous.iter().any(|c| matches!(*c, Continuous::LpRule { kind: k, n, .. } if k == kind && fits(n)));
+            self.card(s.id)?.effects.iter().enumerate().find(|&(k, e)| holds(e) && !self.sigil_used(at, k)).map(|(k, _)| (at, k))
+        })
+    }
+
+    fn use_stopper(&mut self, (at, effect): Stopper) {
+        if let Some(id) = self.card_at(at) {
+            self.count_use(at.player, at, id, effect);
+        }
+    }
+
+    // ------------------------------------------------------ turned around
+
+    /// Reversed Remedy, either player's.
+    fn remedy(&self) -> bool {
+        (0..2).any(|p| !self.lp_rules(lp_rule::ALL_REVERSED, p).is_empty())
+    }
+
+    /// Effect damage to `p` is LP they gain, and LP they would gain is
+    /// damage: Reversed Remedy or Effect Reverser, not both (they cancel
+    /// out).
+    fn turned_around(&self, p: PlayerId) -> bool {
+        if self.no_sigils() {
+            return false;
+        }
+        // Amplified, only by the cursed player's effects.
+        let reverser = self.lp_rules(lp_rule::EFFECTS_REVERSED, p).into_iter().any(|(at, by_holder, _)| by_holder == 0 || self.effect_player == Some(at.player));
+        self.remedy() != reverser
+    }
+
+    /// `p` can't gain LP (Zombie's Bargain).
+    fn no_lp_gain(&self, p: PlayerId) -> bool {
+        !self.no_sigils() && !self.lp_rules(lp_rule::NO_GAIN, p).is_empty()
+    }
+
+    // ------------------------------------------------------ battle damage
+
+    /// The battle damage `n` that `p` would take from `src`, as sigils and
+    /// curses make it: how much, whether it is effect damage now (Scorching
+    /// Strikes), and the sigil that stops it (Straw Doll).
+    pub(super) fn changed_battle_damage(&self, p: PlayerId, src: CardRef, n: i32, battlers: &[CardRef]) -> (i32, bool, Option<Stopper>) {
+        if self.no_sigils() || n <= 0 {
+            return (n, false, None);
+        }
+        let by = opponent(p);
+        // It never is battle damage: nothing below changes it.
+        if let Some(&(_, num, den)) = self.lp_rules(lp_rule::BATTLE_TO_EFFECT, p).first() {
+            return ((n as i64 * num as i64 / den as i64) as i32, true, None);
+        }
+        // Bedrock: once for each copy.
+        let doubled = self.live_rules(rule::BATTLE_DAMAGE_DOUBLED_WITH).into_iter().filter(|&(at, pred)| at.player == by && battlers.iter().any(|&r| self.script_pred_on(at, pred, r))).count();
+        let n = self.multiplied(Stage::Sigils, p, times::BATTLE, Some(src.player), n.saturating_mul(1 << doubled.min(16)));
+        if n > 0
+            && let Some(s) = self.stopper(lp_rule::STOPS_BATTLE, p, |own| own != 0 || self.turn_player != p)
+        {
+            return (0, false, Some(s));
+        }
+        (self.multiplied(Stage::Curses, p, times::BATTLE, Some(src.player), n), false, None)
+    }
+
+    /// A battle's damage is known: the sigils that stopped some are used.
+    pub(super) fn use_stoppers(&mut self, stopped: [Option<Stopper>; 2]) {
+        for s in stopped.into_iter().flatten() {
+            self.use_stopper(s);
+        }
+    }
+
+    // ------------------------------------------------------ effect damage
+
+    /// `p` takes `n` effect damage. Whose effect: `effect_player`.
+    pub(super) fn effect_damage(&mut self, p: PlayerId, n: i32, ev: &mut Vec<Event>) {
+        if n <= 0 || self.is_over() {
+            return;
+        }
+        if self.turned_around(p) {
+            // As much LP: not LP gained by an effect, so nothing turns it
+            // back and Withered Hope doesn't halve it.
+            if !self.no_lp_gain(p) {
+                self.change_lp(p, n, false, ev);
+            }
+            return;
+        }
+        self.fixed_effect_damage(p, n, false, ev);
+    }
+
+    /// [`Self::effect_damage`] that doesn't become LP. `sigils`: a sigil's
+    /// own, whatever effect is resolving.
+    pub(super) fn fixed_effect_damage(&mut self, p: PlayerId, n: i32, sigils: bool, ev: &mut Vec<Event>) {
+        if n <= 0 || self.is_over() || self.effect_damage_spared(p) {
+            return;
+        }
+        let by_sigil = sigils || self.sigil_resolving();
+        let mut reflected = 0;
+        let mut n = n;
+        if !self.no_sigils() {
+            n = self.multiplied(Stage::Sigils, p, times::EFFECT, self.effect_player, n);
+            // Life Shield, Retribution Ward: each copy. A Ward's damage is
+            // cut by no Ward.
+            for (_, less, inflicts) in self.lp_rules(lp_rule::LESS_EFFECT_DAMAGE, p) {
+                if inflicts != 0 && self.lasting.sigils.reflecting {
+                    continue;
+                }
+                let off = less.min(n);
+                n -= off;
+                reflected += if inflicts != 0 { off } else { 0 };
+            }
+            // Fire Extinguisher (a card's only), Doomsday Clock (any).
+            if n > 0
+                && let Some(s) = self.stopper(lp_rule::STOPS_EFFECT, p, |any| any != 0 || !by_sigil)
+            {
+                self.use_stopper(s);
+                self.clock(s.0).stored += n;
+                n = 0;
+            }
+            n = self.multiplied(Stage::Curses, p, times::EFFECT, self.effect_player, n);
+        }
+        if n > 0 {
+            self.change_lp(p, -n, false, ev);
+            self.happenings.push(Happening::Damage { player: p, direct: false });
+            self.effect_damage_taken(p, n);
+            self.lp_lost(p, n);
+        }
+        if reflected > 0 {
+            let before = (self.effect_player.replace(p), std::mem::replace(&mut self.lasting.sigils.reflecting, true));
+            self.fixed_or_turned(opponent(p), reflected, ev);
+            (self.effect_player, self.lasting.sigils.reflecting) = before;
+        }
+    }
+
+    /// A sigil's own damage, with no effect of it resolving.
+    fn fixed_or_turned(&mut self, p: PlayerId, n: i32, ev: &mut Vec<Event>) {
+        if self.turned_around(p) {
+            self.effect_damage(p, n, ev);
+        } else {
+            self.fixed_effect_damage(p, n, true, ev);
+        }
+    }
+
+    /// `p` lost LP to damage or a cost (Heartstrings).
+    pub(super) fn lp_lost(&mut self, p: PlayerId, n: i32) {
+        self.sigils_hear(event::LP_LOST, p, 0, None, News::amount(n));
+    }
+
+    /// What the Doomsday Clock at `at` counts.
+    fn clock(&mut self, at: CardRef) -> &mut Clock {
+        let uid = self.tracked(at).map(|t| t.uid).unwrap_or_default();
+        let clocks = &mut self.lasting.sigils.clocks;
+        let i = clocks.iter().position(|(u, _)| *u == uid).unwrap_or_else(|| {
+            clocks.push((uid, Clock::default()));
+            clocks.len() - 1
+        });
+        &mut clocks[i].1
+    }
+
+    /// `clock_strikes(p, n, more)`: the sigil at `at` deals `p` `n` damage,
+    /// `more` for each time it already did, and what it stopped since.
+    pub(super) fn clock_strikes(&mut self, at: CardRef, p: PlayerId, n: i32, more: i32, ev: &mut Vec<Event>) {
+        let Clock { strikes, stored } = *self.clock(at);
+        let before = self.players[p].lp;
+        self.effect_damage(p, n + more * strikes + stored, ev);
+        // Damage that was stopped, or was LP instead, isn't inflicted.
+        if self.players[p].lp < before {
+            let c = self.clock(at);
+            c.strikes += 1;
+            c.stored = 0;
+        }
+    }
+
+    // --------------------------------------------------------------- gains
+
+    /// `p` gains `n` LP by an effect, `from` its card.
+    pub(super) fn gain_lp(&mut self, p: PlayerId, n: i32, from: Option<CardRef>, ev: &mut Vec<Event>) {
+        if n <= 0 || self.is_over() || self.no_lp_gain(p) {
+            return;
+        }
+        // Bad Reaction to Simochi, Reversed Remedy: damage instead, that
+        // nothing turns back into LP.
+        let simochi = self.continuous().into_iter().any(|(q, _, c)| matches!(c, Continuous::GainsBecomeDamage { who } if players_for(who, q).contains(&p)));
+        if simochi || self.turned_around(p) {
+            self.fixed_effect_damage(p, n, false, ev);
+            return;
+        }
+        let n = self.multiplied(Stage::Sigils, p, times::GAIN, None, n);
+        let n = self.multiplied(Stage::Curses, p, times::GAIN, None, n);
+        let was = std::mem::replace(&mut self.lasting.sigils.lp_from, from);
+        self.change_lp(p, n, false, ev);
+        self.lasting.sigils.lp_from = was;
+    }
+
+    // --------------------------------------------------------------- costs
+
+    /// `p` can pay `n` LP: always under Reversed Remedy, that makes it LP
+    /// they gain.
+    pub(super) fn can_pay_lp(&self, p: PlayerId, n: i32) -> bool {
+        self.players[p].lp >= n || !self.no_sigils() && self.remedy()
+    }
+
+    /// Reversed Remedy: `p` gains the LP they would pay. Whether they did
+    /// (so it isn't paid).
+    pub(super) fn cost_turned_around(&mut self, p: PlayerId, n: i32, ev: &mut Vec<Event>) -> bool {
+        if self.no_sigils() || !self.remedy() {
+            return false;
+        }
+        if !self.no_lp_gain(p) {
+            self.change_lp(p, n, false, ev);
+        }
+        true
+    }
+
+    /// What `p`'s sigils and curses make them pay to activate the card, or
+    /// the monster's effect, `id`: each one's on its own. `card`: it is a
+    /// Spell or Trap Card's activation.
+    fn activation_costs(&self, p: PlayerId, id: CardId, card: bool) -> Vec<i32> {
+        if self.players[p].sigils.is_empty() {
+            return Vec::new();
+        }
+        let kind = match self.card(id).map(|c| c.kind) {
+            Some(CardKind::Spell) if card => lp_rule::SPELL_COST,
+            Some(CardKind::Trap) if card => lp_rule::TRAP_COST,
+            Some(CardKind::Monster) => lp_rule::MONSTER_COST,
+            _ => return Vec::new(),
+        };
+        self.lp_rules(kind, p).into_iter().map(|(_, n, _)| n).collect()
+    }
+
+    /// `p` has the LP their sigils and curses ask to activate the Spell or
+    /// Trap Card `id`.
+    pub(super) fn affords_card(&self, p: PlayerId, id: CardId) -> bool {
+        self.can_pay_lp(p, self.activation_costs(p, id, true).into_iter().sum())
+    }
+
+    /// The LP `p` must pay besides the cost printed on it to activate `eff`
+    /// of the card at `source`, before it is on the chain.
+    pub(super) fn activation_lp(&self, p: PlayerId, source: CardRef, eff: &EffectDecl) -> i32 {
+        if self.players[p].sigils.is_empty() || eff.maintenance || matches!(eff.trigger, Trigger::Procedure | Trigger::Continuous) || self.is_sigil(source) {
+            return 0;
+        }
+        let Some(id) = self.card_at(source) else { return 0 };
+        let set = self.field_card(source).is_some_and(|f| !f.position.is_face_up());
+        let card = (source.loc == Location::Hand || is_field(source.loc) && set) && !eff.field_effect;
+        self.activation_costs(p, id, card).into_iter().sum()
+    }
+
+    /// The last link's costs are paid, as it is activated: what its player's
+    /// sigils and curses ask, then its own.
+    pub(super) fn pay_last_link(&mut self, ev: &mut Vec<Event>) {
+        self.pay_activation_costs(ev);
+        self.script_pay(self.chain.len() - 1, ev);
+        self.lasting.sigils.extra_paid = false;
+    }
+
+    fn pay_activation_costs(&mut self, ev: &mut Vec<Event>) {
+        let Some((p, id, card)) = self.chain.last().filter(|l| !self.is_sigil(l.source)).map(|l| (l.player, l.card, l.card_activation)) else { return };
+        for n in self.activation_costs(p, id, card) {
+            self.pay_lp_cost(p, n, None, ev);
+        }
+        self.lasting.sigils.extra_paid = true;
+    }
+
+    /// The LP the link at `li` still costs its player that way.
+    pub(super) fn link_activation_lp(&self, li: usize) -> i32 {
+        self.chain.get(li).filter(|l| !self.is_sigil(l.source)).map_or(0, |l| self.activation_costs(l.player, l.card, l.card_activation).into_iter().sum())
+    }
+}

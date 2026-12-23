@@ -56,6 +56,14 @@ pub(super) struct SigilState {
     /// What each sigil had its player declare as the Duel started
     /// (`declared()`, `declared_second()`), kept for the whole Duel.
     declared: Vec<(crate::pile::Uid, [Option<u16>; 2])>,
+    /// What each Doomsday Clock counts.
+    pub(super) clocks: Vec<(crate::pile::Uid, super::sigil_damage::Clock)>,
+    /// A Retribution Ward is inflicting what it took off: no Ward cuts that.
+    pub(super) reflecting: bool,
+    /// What the Jammers ask for the last link is paid: its own cost is next.
+    pub(super) extra_paid: bool,
+    /// The card whose effect gives the LP being gained.
+    pub(super) lp_from: Option<CardRef>,
     /// How many Standby Phases each player has had this Duel.
     pub(super) standbys: [u32; 2],
 }
@@ -76,7 +84,17 @@ impl Duel {
     /// (`lp_gained(..., except = echoes)`), whichever of its effects it is
     /// (rule `healing-echo-and-vampires-feast`).
     fn echo_resolving(&self) -> bool {
-        self.lasting.effect_card.and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Event && e.event == event::LP_GAINED && e.event_kinds != 0))
+        self.echoes(event::LP_GAINED, 1)
+    }
+
+    /// ... or to effect damage inflicted (`took_effect_damage(..., except =
+    /// echoes)`: rule `damage-echo-and-scorched-hourglass`).
+    pub(super) fn damage_echo_resolving(&self) -> bool {
+        self.echoes(event::EFFECT_DAMAGE, 2)
+    }
+
+    fn echoes(&self, event: u16, except: u16) -> bool {
+        self.lasting.effect_card.and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Event && e.event == event && e.event_kinds & except != 0))
     }
 
     /// The effect `effect` of the sigil at `source` is used up: this turn
@@ -212,8 +230,21 @@ impl Duel {
         // `together = true`: once for the monsters one step destroyed.
         found.retain(|t| {
             let (Todo::Effect(c) | Todo::Unchained(c)) = t else { return true };
+            let (is, effect, news) = (c.is, c.effect, c.news);
             let together = self.card(c.card).and_then(|d| d.effects.get(c.effect)).is_some_and(|e| e.event == event::MONSTER_DESTROYED && e.event_kinds & event::TOGETHER != 0);
-            !together || !self.spawned.iter().any(|s| matches!(s, Todo::Effect(w) | Todo::Unchained(w) if w.is == c.is && w.effect == c.effect && w.news.batch == c.news.batch))
+            if !together {
+                return true;
+            }
+            // Their ATK add up (Anime Rule #2).
+            for s in &mut self.spawned {
+                if let Todo::Effect(w) | Todo::Unchained(w) = s
+                    && (w.is, w.effect, w.news.batch) == (is, effect, news.batch)
+                {
+                    w.news.amount += news.amount & !1; // each halved on its own
+                    return false;
+                }
+            }
+            true
         });
         self.sigils_trigger(found);
     }

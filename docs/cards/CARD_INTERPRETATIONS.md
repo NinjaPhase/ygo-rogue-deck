@@ -3012,5 +3012,58 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `sphinx-cards` - "Sphinx" cards are those with Sphinx in their name,
   Criosphinx and Hieracosphinx too. "Mentions "Sphinx" in its text": Pyramid
   of Light and Exxod, Master of The Guard. As upstream. (for review)
+- `order-of-damage-changes` - Damage is changed in this order.
+  Effect damage: (1) turned into LP (`reversed-remedy-and-effect-reverser`);
+  (2) stopped by a card (Des Wombat, Hallowed Life Barrier); (3) the sigils'
+  multipliers, multiplied together, then rounded down once; (4) "reduce that
+  damage by 400", each copy, never below 0; (5) "you take no damage instead"
+  (Fire Extinguisher, Doomsday Clock), used only if damage is left; (6) the
+  curses' multipliers, rounded down once. Battle damage: (1) all that cards do
+  to it; (2) made effect damage (`scorching-strikes`); (3) the sigils'
+  multipliers; (4) Straw Doll; (5) the curses'. Only then is damage taken, and
+  only damage above 0 sets anything off. As upstream. (for review)
+- `scorching-strikes` - The opponent's battle damage is effect damage from the
+  start: nothing that changes or answers battle damage applies, everything for
+  effect damage does. It is halved once whatever the copies, and is never
+  turned into LP. Damage a card makes effect damage already (Gravekeeper's
+  Vassal) is not touched. As upstream. (for review)
+- `damage-echo-and-scorched-hourglass` - Neither answers damage from any effect
+  of the other, nor of another copy, the Hourglass's own Standby Phase damage
+  included: they would set each other off forever. For the same reason Dark
+  Room of Nightmare doesn't answer them; they do answer Dark Room. (for review)
+- `retribution-ward` - What a Ward takes off is inflicted at once, with no
+  chain, and is never reduced by a Ward. (for review)
+- `fire-extinguisher` - Only damage from a card's effect; a sigil's or curse's
+  doesn't use it up. As its text says.
+- `doomsday-clock` - It stops the first effect damage each turn, a sigil's
+  too. What it stopped is added to its next damage, and kept until damage is
+  really inflicted: a strike that is stopped or turned into LP doesn't raise
+  it either. Each copy counts its own. (for review)
+- `order-of-lp-gains` - A player who can't gain LP gains none, and it isn't
+  turned into anything (Zombie's Bargain). Else a gain turned into damage
+  (Bad Reaction to Simochi, Reversed Remedy, Effect Reverser) is effect damage
+  from there on, never turned back. Else the sigils' multipliers, then the
+  curses' (Withered Hope), each rounded down once. As upstream. (for review)
+- `reversed-remedy-and-effect-reverser` - Several Reversed Remedies are one;
+  one with an Effect Reverser cancel out. The LP gained is the damage before
+  anything changed it, and Withered Hope doesn't halve it (Zombie's Bargain
+  does stop it). As upstream. (for review)
+- `order-of-lp-costs` - Each Jammer and Trapbound Idol is a payment of its own
+  ("each time you pay LP" answers each), made as the card or effect is
+  activated and before its own cost. Without the LP for all of it together it
+  can't be activated; a mandatory monster effect then does nothing. A
+  monster's upkeep and summon procedures aren't activated, so they cost
+  nothing more. Spell Economics doesn't waive them. As upstream. (for review)
+- `reversed-remedy-costs` - LP costs can always be paid, whatever the
+  player's LP, and are LP gained instead: nothing is paid, so nothing answers
+  it. Effect Reverser leaves costs alone. As upstream. (for review)
+- `losing-lp` - "Each time you lose LP" (Heartstrings) is damage and LP costs,
+  not an effect that says "lose LP". As upstream. (for review)
+- `fusion-fever` - No Normal Summon or Set that Tributes, nor any effect that
+  Tribute Summons. Without Tributes (a Level 4, or by an effect) is allowed,
+  and so is Tributing for a Ritual Summon or a cost. (for review)
+- `demonic-pact` - The cost prevented is one "Pandemonium" spared and the
+  player chose not to pay. "For an Archfiend card" is the card whose cost it
+  is, not Chain Energy's or a Jammer's LP. As upstream. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

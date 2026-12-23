@@ -100,9 +100,9 @@ fn every_plain_boost_sigil_gives_what_its_data_says() {
             assert_eq!(stats(&d, 0, 0), ((c.atk + a).max(0), (c.def + b).max(0)), "{}: {}", s.id, c.name);
             assert_eq!(stats(&d, 1, 0), (c.atk.max(0), c.def.max(0)), "{}: the opponent's {}", s.id, c.name);
         }
-        assert!(gains > 0 || !s.names.is_empty() || ["level_bonus", "divine_might", "spirit_sanctuary", "toon_kingdom"].contains(&s.id.as_str()), "{} raised nothing", s.id);
+        assert!(gains > 0 || !s.names.is_empty() || ["level_bonus", "divine_might", "sun_gods_ascension", "spirit_sanctuary", "toon_kingdom"].contains(&s.id.as_str()), "{} raised nothing", s.id);
     }
-    assert_eq!(n, 60);
+    assert_eq!(n, 64);
 }
 
 /// A script's label is the sigil's or curse's text (or the part of it that

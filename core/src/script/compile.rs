@@ -72,6 +72,8 @@ struct Cx<'a> {
     banishing: bool,
     /// Compiling a sigil or curse, not a card.
     rogue: bool,
+    /// Compiling a curse.
+    curse: bool,
 }
 
 pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardCode, Error> {
@@ -81,7 +83,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
         BlockKind::Card => idents.code(&card.ident).map_err(|m| err(&card.pos, m))?,
         _ => 0,
     };
-    let mut cx = Cx { file, idents, out: Vec::new(), spans: Vec::new(), preds: Vec::new(), targets: Vec::new(), outs: Vec::new(), tributing: false, banishing: false, rogue: card.kind != BlockKind::Card };
+    let mut cx = Cx { file, idents, out: Vec::new(), spans: Vec::new(), preds: Vec::new(), targets: Vec::new(), outs: Vec::new(), tributing: false, banishing: false, rogue: card.kind != BlockKind::Card, curse: card.kind == BlockKind::Curse };
     cx.op(Op::Card);
     put_u32(&mut cx.out, code);
     for (name, kind, pos) in &card.lists {
@@ -666,7 +668,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
-    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "level_four_in_hand", "first_standby_phase", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
+    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "level_four_in_hand", "first_standby_phase", "can_pay_lp", "first_lp_payment", "declared_attack", "clock_strikes", "cost_prevented", "battle_damage_doubled_with", "battle_damage_taken", "effect_damage_taken", "damage_taken", "effect_damage_inflicted", "lp_gains", "cannot_gain_lp", "effect_damage_less", "stops_battle_damage", "stops_effect_damage", "battle_damage_becomes_effect_damage", "lp_changes_reversed", "effects_reversed", "activation_cost", "cannot_tribute_summon", "lp_lost", "lp_cost_prevented", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
     "lower_of", "cannot_be_tributed_this_turn", "pierced", "material_listed_on", "return_control_to_owners", "no_draw_next_draw_phase", "double_battle_damage_to", "union_attack",
     "attacks_per_equip",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
@@ -848,6 +850,31 @@ fn who_mask(e: &Expr) -> Option<u16> {
         _ => None,
     }
 }
+
+/// `3 / 2`, `2` or `0`: a multiplier's two numbers.
+fn fraction(e: &Expr) -> Option<(i32, i32)> {
+    match &e.kind {
+        ExprKind::Int(n) if (0..100).contains(n) => Some((*n as i32, 1)),
+        ExprKind::Binary(BinOp::Div, a, b) => match (&a.kind, &b.kind) {
+            (ExprKind::Int(a), ExprKind::Int(b)) if (0..100).contains(a) && (1..100).contains(b) => Some((*a as i32, *b as i32)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A sigil's or curse's rules about damage and LP (`op::lp_rule`), and how
+/// each is used.
+const LP_RULES: &[(&str, &str)] = &[
+    ("cannot_gain_lp", "cannot_gain_lp($user)"),
+    ("effect_damage_less", "effect_damage_less($user, 400), with `inflict = true` to inflict what it takes off"),
+    ("stops_battle_damage", "stops_battle_damage($user), with `turn = $opp` for only the opponent's turn"),
+    ("stops_effect_damage", "stops_effect_damage($user), with `from = card` for only a card's"),
+    ("battle_damage_becomes_effect_damage", "battle_damage_becomes_effect_damage($opp, 1 / 2)"),
+    ("lp_changes_reversed", "lp_changes_reversed($user | $opp)"),
+    ("effects_reversed", "effects_reversed($user | $opp), with `by = $user` for only the holder's effects"),
+    ("activation_cost", "activation_cost(spell, 300), or `trap` or `monster`"),
+];
 
 /// Whose cards an expression reaches: (the user's, the opponent's).
 fn owners(e: &Expr, slots: &HashMap<String, Expr>) -> (bool, bool) {
@@ -1303,6 +1330,53 @@ impl Cx<'_> {
                     _ => self.err(&n.pos, format!("a number of cards: `{f}(1)`")),
                 }
             }
+            ("cannot_tribute_summon", []) if self.rogue => Ok((op::continuous::PLAYERS_RULE, 0, op::players_rule::NO_TRIBUTE_SUMMONS, 0, 0)),
+            // A sigil's or curse's: damage taken, LP gained, times a number.
+            (_, args) if self.rogue && op::times::NAMES.iter().any(|(x, _)| x == f) => {
+                let kind = op::times::NAMES.iter().find(|(x, _)| x == f).expect("named").1 | if self.curse { op::times::CURSE } else { 0 };
+                match args {
+                    [w, by] => match (who_mask(w), fraction(by)) {
+                        (Some(who), Some((n, d))) => Ok((op::continuous::TIMES, who, kind, n, d)),
+                        _ => self.err(&e.pos, format!("`{f}` takes whose and a number to multiply by: {f}($user, 1 / 2)")),
+                    },
+                    _ => self.err(&e.pos, format!("`{f}` takes whose and a number to multiply by: {f}($user, 1 / 2)")),
+                }
+            }
+            (_, args) if self.rogue && LP_RULES.iter().any(|(x, _)| x == f) => {
+                use op::lp_rule as lp;
+                let usage = LP_RULES.iter().find(|(x, _)| x == f).expect("named").1;
+                let named = |i: usize, k: &str, v: &str| match args.get(i).map(|a| &a.kind) {
+                    None => Some(false),
+                    Some(ExprKind::Named(x, y)) if x == k && matches!(&y.kind, ExprKind::Ident(w) | ExprKind::Var(w) if w == v) => Some(true),
+                    _ => None,
+                };
+                let lp_amount = |i: usize| match args.get(i).map(|a| &a.kind) {
+                    Some(ExprKind::Int(n)) if *n > 0 => Some(*n as i32),
+                    _ => None,
+                };
+                let who = args.first().and_then(who_mask);
+                let user = who.filter(|&w| w == op::who::USER);
+                let found = match (f.as_str(), args.len()) {
+                    ("cannot_gain_lp", 1) => who.map(|w| (w, lp::NO_GAIN, 0, 0)),
+                    ("effect_damage_less", 2 | 3) => who.zip(lp_amount(1)).zip(named(2, "inflict", "true")).map(|((w, n), i)| (w, lp::LESS_EFFECT_DAMAGE, n, i32::from(i))),
+                    ("stops_battle_damage", 1 | 2) => user.zip(named(1, "turn", "opp")).map(|(w, theirs)| (w, lp::STOPS_BATTLE, i32::from(!theirs), 0)),
+                    ("stops_effect_damage", 1 | 2) => user.zip(named(1, "from", "card")).map(|(w, card)| (w, lp::STOPS_EFFECT, i32::from(!card), 0)),
+                    ("battle_damage_becomes_effect_damage", 2) => who.zip(fraction(&args[1])).map(|(w, (n, d))| (w, lp::BATTLE_TO_EFFECT, n, d)),
+                    ("lp_changes_reversed", 1) => who.map(|w| (w, lp::ALL_REVERSED, 0, 0)),
+                    ("effects_reversed", 1 | 2) => who.zip(named(1, "by", "user")).map(|(w, mine)| (w, lp::EFFECTS_REVERSED, i32::from(mine), 0)),
+                    ("activation_cost", 2) => lp_amount(1).and_then(|n| match &args[0].kind {
+                        ExprKind::Ident(k) if k == "spell" => Some((op::who::USER, lp::SPELL_COST, n, 0)),
+                        ExprKind::Ident(k) if k == "trap" => Some((op::who::USER, lp::TRAP_COST, n, 0)),
+                        ExprKind::Ident(k) if k == "monster" => Some((op::who::USER, lp::MONSTER_COST, n, 0)),
+                        _ => None,
+                    }),
+                    _ => None,
+                };
+                match found {
+                    Some((w, kind, n, more)) => Ok((op::continuous::LP_RULE, w, kind, n, more)),
+                    None => self.err(&e.pos, format!("`{f}` is used as {usage}")),
+                }
+            }
             ("only_draws_from_deck", []) if self.rogue => Ok((op::continuous::PLAYERS_RULE, 0, op::players_rule::ONLY_DRAWS, 0, 0)),
             // A sigil's: what monsters are, wherever they are.
             ("race_everywhere" | "attribute_everywhere" | "archetype_everywhere", args) if self.rogue => {
@@ -1505,6 +1579,17 @@ impl Cx<'_> {
             ("normal_draw", 1) if whose == Some(op::who::USER) => (op::event::NORMAL_DRAW, whose, 0),
             ("monster_left_field", 1) => (op::event::MONSTER_LEFT_FIELD, whose, 0),
             ("lp_paid", 1) => (op::event::LP_PAID, whose, 0),
+            ("lp_lost", 1) => (op::event::LP_LOST, whose, 0),
+            ("lp_cost_prevented", 1) => (op::event::LP_COST_PREVENTED, whose, 0),
+            // 1: the other player's effect; 2: not one of a sigil with this
+            // condition.
+            ("took_effect_damage", 2 | 3) => {
+                let echoes = args.len() == 3 && named(2, "except").and_then(word).as_deref() == Some("echoes");
+                if whose != Some(op::who::OPP) || named(1, "by").and_then(word).as_deref() != Some("$user") || args.len() == 3 && !echoes {
+                    return self.err(&ev.pos, "damage you inflict: took_effect_damage($opp, by = $user), with `except = echoes` to leave out a sigil's with this same condition");
+                }
+                (op::event::EFFECT_DAMAGE, whose, if echoes { 3 } else { 1 })
+            }
             ("lp_gained", 1) => (op::event::LP_GAINED, whose, 0),
             ("lp_gained", 2) => match named(1, "except").and_then(word).as_deref() {
                 Some("echoes") => (op::event::LP_GAINED, whose, 1),
@@ -1518,6 +1603,8 @@ impl Cx<'_> {
             },
             ("monster_destroyed", 3) => match (named(1, "by").and_then(word).as_deref(), named(2, "together").and_then(word).as_deref()) {
                 (Some("effect"), Some("true")) => (op::event::MONSTER_DESTROYED, whose, 2 | op::event::TOGETHER),
+                // 4: by its controller's opponent's effect.
+                (Some("$user"), Some("true")) if whose == Some(op::who::OPP) => (op::event::MONSTER_DESTROYED, whose, 4 | op::event::TOGETHER),
                 _ => return self.err(&ev.pos, "once for monsters destroyed together: monster_destroyed($user, by = effect, together = true)"),
             },
             // 2: by an effect of the opponent's card.

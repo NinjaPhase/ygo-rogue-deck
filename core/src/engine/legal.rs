@@ -11,8 +11,13 @@ impl Duel {
         // Chain Energy: what is played from the hand costs LP.
         let p = self.prompt().player;
         let cost = self.hand_cost();
-        if cost > 0 && self.players[p].lp < cost {
-            out.retain(|a| !self.costs_hand_lp(p, a));
+        if cost > 0 {
+            // With what the Jammers ask for the same activation.
+            let extra = |a: &Action| match a {
+                Action::Activate { source, .. } => self.card_at(*source).and_then(|id| self.usable_effect(*source, id)).map_or(0, |(_, e)| self.activation_lp(p, *source, e)),
+                _ => 0,
+            };
+            out.retain(|a| !self.costs_hand_lp(p, a) || self.can_pay_lp(p, cost + extra(a)));
         }
         // Prohibition: its name's cards can't be used.
         if self.prohibitions() {
@@ -382,7 +387,7 @@ impl Duel {
     /// hand at `hand_idx`, one or more of them counting as 2
     /// (`double_tribute`: Kaiser Sea Horse). Every one of them is needed.
     fn double_tributes(&self, p: PlayerId, hand_idx: usize, n: usize) -> Vec<Vec<usize>> {
-        if n < 2 {
+        if n < 2 || self.no_tribute_summons(p) {
             return Vec::new();
         }
         let hand = CardRef::hand(p, hand_idx);
@@ -530,7 +535,7 @@ impl Duel {
         if n == 0 {
             return if free { vec![vec![]] } else { vec![] };
         }
-        if self.no_tributes() {
+        if self.no_tributes() || self.no_tribute_summons(p) {
             return vec![];
         }
         let mut can: Vec<usize> = (0..MONSTER_ZONES)
@@ -823,7 +828,7 @@ impl Duel {
     /// activation would be legal now, conditions and targets but not cost
     /// or limits, then that Trap's targets.
     pub(super) fn borrow_options(&self, eff: &EffectDecl, p: PlayerId, source: CardRef, cause: Option<WindowCause>) -> Vec<Vec<CardRef>> {
-        if !self.script_conditions_hold(eff, p, Some(source), None) || self.grave_banish_banned(p) {
+        if !self.script_conditions_hold(eff, p, Some(source), None) || self.grave_banish_banned(p) || !self.can_pay_lp(p, self.activation_lp(p, source, eff)) {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -1370,6 +1375,11 @@ impl Duel {
             return Vec::new();
         }
         if self.is_sigil(source) && self.sigil_used(source, eff.script.effect as usize) {
+            return Vec::new();
+        }
+        // The Jammers, Trapbound Idol: not without the LP.
+        let extra = self.activation_lp(me, source, eff);
+        if extra > 0 && !self.can_pay_lp(me, extra) {
             return Vec::new();
         }
         // Used this turn already (`limit: once_per_turn_by_name`), or its name

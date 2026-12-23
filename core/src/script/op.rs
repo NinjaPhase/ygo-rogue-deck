@@ -890,6 +890,13 @@ pub mod calls {
         // It is the first Standby Phase of the effect's user this Duel
         // (Twin Eyes).
         ("first_standby_phase", "", 'b'),
+        // They can pay that much LP (always under Reversed Remedy).
+        ("can_pay_lp", "pi", 'b'),
+        // They paid LP for the first time this Duel just now (Solar
+        // Covenant).
+        ("first_lp_payment", "p", 'b'),
+        // They declared an attack this turn (Quiet Library).
+        ("declared_attack", "p", 'b'),
         // The first number doubled as many times as the second (Dark Snake
         // Syndrome).
         ("doubled", "ii", 'i'),
@@ -1317,6 +1324,12 @@ pub mod calls {
         // That Field Spell is activated from the Deck, as a chain of its
         // own once this one is done (Heavenly Court).
         ("activate_field_spell", "c", 'n'),
+        // The sigil deals them that much damage, the second number more for
+        // each time it did, and what it stopped since (Doomsday Clock).
+        ("clock_strikes", "pii", 'n'),
+        // "Pandemonium" spares this card's player that much LP
+        // (`archfiend_upkeep`).
+        ("cost_prevented", "i", 'n'),
         // They can't activate Trap Cards for the rest of the turn; the
         // effects of face-up ones are used still (Forced Ceasefire,
         // Triangle Ecstasy Spark).
@@ -1907,9 +1920,13 @@ pub mod rule {
     /// `level_four_in_hand(<filter>)`: a sigil's; monsters in the hand it
     /// holds for are Level 4 (Shadow of Anubis).
     pub const LEVEL_FOUR_IN_HAND: u16 = 249;
+    /// `battle_damage_doubled_with(<filter>)`: a sigil's; the battle damage
+    /// its player's opponent takes from battles with a monster it holds for
+    /// is doubled (Bedrock).
+    pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing"];
+    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2067,6 +2084,7 @@ pub mod rule {
         ("field_spell_types", FIELD_SPELL_TYPES),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
+        ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
         ("additional_normal_summon", ADDITIONAL_NORMAL_SUMMON),
         ("normal_summon_without_tributing", NO_TRIBUTES_FOR),
         ("cannot_be_tributed_for_summon", NO_TRIBUTE_SUMMON),
@@ -2182,6 +2200,14 @@ pub mod continuous {
     /// curse's; what they change for its player. The numbers: which of them
     /// (`players_rule`), and `n`.
     pub const PLAYERS_RULE: u16 = 124;
+    /// `battle_damage_taken(<whose>, 3 / 2)`, `effect_damage_taken`,
+    /// `damage_taken`, `effect_damage_inflicted`, `lp_gains`: a sigil's or
+    /// curse's; that damage, or those LP, times a number. The numbers: which
+    /// (`times`), and the fraction.
+    pub const TIMES: u16 = 126;
+    /// The other rules of a sigil or curse about damage and LP: which
+    /// (`lp_rule`), and its two numbers.
+    pub const LP_RULE: u16 = 127;
     // Later cards Rogue Mode uses (170 to 184).
     /// `summon_without_tributes()`: it can be Normal Summoned (not Set)
     /// without Tributing (Mist Archfiend).
@@ -2524,7 +2550,7 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 16] = [
+pub const SIGIL_EVENTS: [u16; 18] = [
     event::DUEL_START,
     event::SUMMONED,
     event::ACTIVATED,
@@ -2541,6 +2567,8 @@ pub const SIGIL_EVENTS: [u16; 16] = [
     event::MONSTER_LEFT_FIELD,
     event::LP_PAID,
     event::LP_GAINED,
+    event::LP_LOST,
+    event::LP_COST_PREVENTED,
 ];
 
 /// What a sigil or curse changes for its player (`continuous::PLAYERS_RULE`).
@@ -2556,8 +2584,55 @@ pub mod players_rule {
     /// Cards of the Deck go to the hand only by being drawn (Mulligan's
     /// Offer).
     pub const ONLY_DRAWS: i32 = 4;
+    /// They can't Tribute Summon or Tribute Set (Fusion Fever).
+    pub const NO_TRIBUTE_SUMMONS: i32 = 5;
     pub const NAMES: [(&str, i32); 4] =
         [("opening_hand", OPENING_HAND), ("hand_limit", HAND_LIMIT), ("hand_limit_change", HAND_LIMIT_CHANGE), ("extra_normal_draw", EXTRA_NORMAL_DRAW)];
+}
+
+/// What a sigil's or curse's multiplier is for (`continuous::TIMES`).
+pub mod times {
+    /// Battle damage they take.
+    pub const BATTLE: i32 = 1;
+    /// Effect damage they take.
+    pub const EFFECT: i32 = 2;
+    /// LP they gain.
+    pub const GAIN: i32 = 4;
+    /// Only what the sigil's own player inflicts.
+    pub const INFLICTED: i32 = 8;
+    /// A curse's: after the sigils' (rule `order-of-damage-changes`).
+    pub const CURSE: i32 = 16;
+    pub const NAMES: [(&str, i32); 5] =
+        [("battle_damage_taken", BATTLE), ("effect_damage_taken", EFFECT), ("damage_taken", BATTLE | EFFECT), ("effect_damage_inflicted", EFFECT | INFLICTED), ("lp_gains", GAIN)];
+}
+
+/// What a sigil or curse changes about damage and LP (`continuous::LP_RULE`).
+pub mod lp_rule {
+    /// `cannot_gain_lp(<whose>)`.
+    pub const NO_GAIN: i32 = 0;
+    /// `effect_damage_less(<whose>, 400[, inflict = true])`: `n` less, and
+    /// inflicted on the opponent.
+    pub const LESS_EFFECT_DAMAGE: i32 = 1;
+    /// `stops_battle_damage($user[, turn = $opp])`: with a `limit:`; `n` is
+    /// 0 when only in the opponent's turn.
+    pub const STOPS_BATTLE: i32 = 2;
+    /// `stops_effect_damage($user[, from = card])`: with a `limit:`; `n` is
+    /// 0 when only a card's.
+    pub const STOPS_EFFECT: i32 = 3;
+    /// `battle_damage_becomes_effect_damage(<whose>, 1 / 2)`: `n` over
+    /// `more` of it.
+    pub const BATTLE_TO_EFFECT: i32 = 4;
+    /// `lp_changes_reversed(<whose>)`: effect damage and LP costs are LP
+    /// gained, LP gained are damage (Reversed Remedy).
+    pub const ALL_REVERSED: i32 = 5;
+    /// `effects_reversed(<whose>[, by = $user])`: the same, not costs; `n`
+    /// is 1 when only by the holder's effects (Effect Reverser).
+    pub const EFFECTS_REVERSED: i32 = 6;
+    /// `activation_cost(spell | trap | monster, 300)`: the LP its player
+    /// pays to activate a Spell Card, a Trap Card, a monster's effect.
+    pub const SPELL_COST: i32 = 7;
+    pub const TRAP_COST: i32 = 8;
+    pub const MONSTER_COST: i32 = 9;
 }
 
 /// What `race_everywhere(...)` and the like make monsters.
@@ -2591,6 +2666,12 @@ pub mod event {
     /// A sigil's `lp_gained(<whose>[, except = echoes])`: `$event.amount` is
     /// how much. Kinds 1: not by a sigil that has such a condition.
     pub const LP_GAINED: u16 = 83;
+    /// A sigil's `lp_lost(<whose>)`: LP they lost to damage or a cost
+    /// (Heartstrings).
+    pub const LP_LOST: u16 = 190;
+    /// A sigil's `lp_cost_prevented(<whose>)`: "Pandemonium" spared them the
+    /// LP of the monster it is about (Demonic Pact).
+    pub const LP_COST_PREVENTED: u16 = 191;
     /// A sigil's `duel_start()`: the first turn's Draw Phase starts, the
     /// opening hands dealt. Each sigil hears it for its own player.
     pub const DUEL_START: u16 = 84;

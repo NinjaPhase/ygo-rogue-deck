@@ -31,7 +31,9 @@ impl Duel {
             && let Some(i) = self.borrowed.iter().position(|&(c, p)| c == uid && p == me)
         {
             self.borrowed.remove(i);
+            let before = self.effect_player.replace(me);
             self.take_damage(me, 2000, false, ev);
+            self.effect_player = before;
         }
         let several = self.ignition_choice(source, id);
         let only = several.as_ref().and_then(|e| e.first().copied()).and_then(|i| self.card(id)?.effects.get(i).map(|e| (i, e)));
@@ -233,7 +235,7 @@ impl Duel {
     pub(super) fn pay_and_offer(&mut self, ev: &mut Vec<Event>) {
         let Some(me) = self.chain.last().map(|l| l.player) else { return };
         let before = self.left_atk.len();
-        self.script_pay(self.chain.len() - 1, ev);
+        self.pay_last_link(ev);
         if let Some(n) = self.lp_amount_answer.take()
             && let Some(src) = self.chain.last().map(|l| l.source)
             && let Some(f) = self.field_card_mut(src)
@@ -646,7 +648,7 @@ impl Duel {
         }
         // Its cost (Blast Juggler Tributes itself).
         let before = self.left_atk.len();
-        self.script_pay(self.chain.len() - 1, ev);
+        self.pay_last_link(ev);
         self.keep_cost_left(before);
         if !self.lasting.sigils.answering && matches!(self.todo.front(), Some(Todo::Effect(_))) {
             self.building = true;
@@ -1063,7 +1065,7 @@ impl Duel {
         }
         self.push_link(&c, targets, true, ev);
         let before = self.left_atk.len();
-        self.script_pay(self.chain.len() - 1, ev);
+        self.pay_last_link(ev);
         self.keep_cost_left(before);
         self.resolve_chain(ev);
     }
@@ -1073,7 +1075,7 @@ impl Duel {
     pub(super) fn start_activation(&mut self, c: &Pending, ev: &mut Vec<Event>) {
         self.push_link(c, &[], true, ev);
         let before = self.left_atk.len();
-        self.script_pay(self.chain.len() - 1, ev);
+        self.pay_last_link(ev);
         self.keep_cost_left(before);
         self.offer_chain(ev);
     }

@@ -26,6 +26,7 @@ mod rogue_packs;
 mod sigils;
 mod sigils_activated;
 mod sigils_boosts;
+mod sigils_damage;
 mod sigils_limits;
 mod sigils_start;
 mod sigils_traits;

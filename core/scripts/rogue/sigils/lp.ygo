@@ -28,3 +28,33 @@ sigil infernal_tithe {
         resolve: [ boost(all(face_up & race == FIEND, $user.monster_zone), 400, 0, until = end_of_turn) ];
     }
 }
+
+sigil sanctuary_hymn {
+    effect {
+        label: "While \"The Sanctuary in the Sky\" is face-up on the field, each time you gain LP by the effect of a Fairy monster, inflict damage to your opponent equal to the LP you gained.";
+        condition: [ when(lp_gained($user)), on_field(name == the_sanctuary_in_the_sky), count(monster & race == FAIRY, $event.card) > 0 ];
+        resolve: [ damage($opp, $event.amount) ];
+    }
+}
+
+sigil this_life_is_mine {
+    effect {
+        label: "The first time you pay LP to activate a card each Duel, recover the same amount.";
+        condition: [ when(lp_paid($user)) ];
+        limit: once_per_duel;
+        resolve: [ gain_lp($user, $event.amount) ];
+    }
+}
+
+sigil demonic_pact {
+    effect {
+        label: "Recover half the LP cost each time you pay it for an \"Archfiend\" card.";
+        condition: [ when(lp_paid($user)), count(archetype("Archfiend"), $event.card) > 0, $event.amount >= 2 ];
+        resolve: [ gain_lp($user, $event.amount / 2) ];
+    }
+    effect {
+        label: "If \"Pandemonium\" prevents an \"Archfiend\" monster's Standby Phase cost, recover half of the prevented amount.";
+        condition: [ when(lp_cost_prevented($user)), $event.amount >= 2 ];
+        resolve: [ gain_lp($user, $event.amount / 2) ];
+    }
+}

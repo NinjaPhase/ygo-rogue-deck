@@ -111,31 +111,22 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
   repeats, and appends the cards to the player's Main Deck before the duel
   shuffles it.
 
-- **Dulled Edge, Open Wound and Fireproof Vest** are a `damage_scale` static
-  (`num`/`den` on battle or effect damage of one side) on a player curse
-  card, one per copy. As upstream registers them after the relics, they
-  come after the sigils' changes (`Duel::curse_damage`): battle damage
-  after `damage_taken` and Straw Doll, effect damage after Burn Proficiency
-  and Damage Echo. Each curse's copies multiply, rounded down once. Dulled
-  Edge is ÷2 (÷3), Open Wound ×3/2 (×2), Fireproof Vest ×1/2 (×0).
-- **Withered Hope** is a `recover_scale` static (×1/2 per copy, rounded
-  down; amplified ×0). Like upstream's `Duel.Recover` wrapper it scales
-  only LP gained by an effect (`recover` ops and sigil rules), not LP from
-  reversed effect damage or Reversed Remedy's costs.
+- **Dulled Edge, Open Wound and Fireproof Vest** are `battle_damage_taken`
+  and `effect_damage_taken` in their scripts (`curses/damage.ygo`), one per
+  copy: ÷2 (÷3), ×3/2 (×2), ×1/2 (×0). They come after the sigils' changes and
+  are rounded down once (rule `order-of-damage-changes`).
+- **Withered Hope** is `lp_gains($user, 1 / 2)` (amplified ×0): only LP gained
+  by an effect, not LP from reversed effect damage or Reversed Remedy's costs
+  (rule `order-of-lp-gains`).
 - **Reversed Might** is `swap_base_stats` (Sword and Shield's); amplified,
   `swap_base_stats_of` the player's own monsters.
-- **The Jammers** are an `activation_lp_cost` static (`spell`, `trap` or
-  `monster`). `Duel::activation_lp_cost` adds it to Trapbound Idol's Spell
-  cost: a Spell or Trap activated from the hand or Set, or any monster
-  effect (mandatory ones too). It is paid as the card or effect activates;
-  without the LP it can't be activated (a mandatory monster effect does
-  nothing). Spell Economics doesn't waive it: upstream's cost is paid by a
-  rule effect, not a Spell.
-- **Effect Reverser** is a `reverse_effects` static: effect damage to the
-  `to` side heals, and their LP gains by effects hurt, when the effect is
-  the `by` side's (base: anyone's, both sides; amplified: the player's, to
-  the boss). LP costs are left alone. With Reversed Remedy the two cancel
-  out (upstream's `RogueRemedyUndo`).
+- **The Jammers** are `activation_cost(spell | trap | monster, 300)`
+  (amplified 600), added to Trapbound Idol's Spell cost (rule
+  `order-of-lp-costs`).
+- **Effect Reverser** is `effects_reversed($user | $opp)`; amplified,
+  `effects_reversed($opp, by = $user)`: only what the player does to the boss.
+  With Reversed Remedy the two cancel out (rule
+  `reversed-remedy-and-effect-reverser`).
 - **Shield Breaker** is `no_monster_set` (Berserker's Pact's, upstream's
   `EFFECT_CANNOT_MSET`). Amplified, also `defense_summon_ban` with
   upstream's `DEFENSE_SUMMON_EFFECTS` list: the player can't activate those

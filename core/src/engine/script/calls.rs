@@ -428,6 +428,12 @@ impl Duel {
             "declared_second" => Value::Int(env.this.and_then(|t| self.kept_declaration(t, true)).map_or(-1, i32::from)),
             "standby_phases" => Value::Int(this.map(|f| f.own_standbys).or(left.map(|l| l.standbys)).unwrap_or(0) as i32),
             "first_standby_phase" => Value::Int((self.phase == Phase::Standby && self.turn_player == env.me && self.lasting.sigils.standbys[env.me] == 1) as i32),
+            "can_pay_lp" => {
+                let n = as_int(st.stack.pop());
+                Value::Int(as_players(st.stack.pop()).iter().all(|&p| self.can_pay_lp(p, n)) as i32)
+            }
+            "first_lp_payment" => Value::Int(as_players(st.stack.pop()).iter().all(|&p| self.lp_paid[p].len() == 1) as i32),
+            "declared_attack" => Value::Int(as_players(st.stack.pop()).iter().any(|p| self.lasting.attacked.iter().any(|(q, _)| q == p)) as i32),
             "doubled" => {
                 let times = as_int(st.stack.pop()).clamp(0, 24);
                 let n = as_int(st.stack.pop());
@@ -704,6 +710,19 @@ impl Duel {
             "add_guardian_and_its_card" => {
                 for p in as_players(st.stack.pop()) {
                     self.add_guardian_and_its_card(p, ev);
+                }
+            }
+            "clock_strikes" => {
+                let more = as_int(st.stack.pop());
+                let n = as_int(st.stack.pop());
+                if let (Some(at), Some(&p)) = (ctx.this, as_players(st.stack.pop()).first()) {
+                    self.clock_strikes(at, p, n, more, ev);
+                }
+            }
+            "cost_prevented" => {
+                let n = as_int(st.stack.pop());
+                if let Some(at) = ctx.this {
+                    self.sigils_hear(crate::script::op::event::LP_COST_PREVENTED, me, 0, Some(at), News::amount(n));
                 }
             }
             "activate_field_spell" => {

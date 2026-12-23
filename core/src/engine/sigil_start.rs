@@ -62,6 +62,11 @@ impl Duel {
         !self.players_rules(p, players_rule::ONLY_DRAWS).is_empty()
     }
 
+    /// `p` can't Tribute Summon or Tribute Set (Fusion Fever).
+    pub(super) fn no_tribute_summons(&self, p: PlayerId) -> bool {
+        !self.players_rules(p, players_rule::NO_TRIBUTE_SUMMONS).is_empty()
+    }
+
     /// The Field Spell at `r` goes face-up to `p`'s Field Zone, the one there
     /// to the GY. Not activated.
     pub(super) fn place_field_spell(&mut self, p: PlayerId, r: CardRef, ev: &mut Vec<Event>) -> Option<CardRef> {
@@ -85,7 +90,7 @@ impl Duel {
         let Some(source) = self.place_field_spell(p, r, ev) else { return };
         let Some(card) = self.card_at(source) else { return };
         let Some(effect) = self.activation_effect(card) else { return };
-        if self.spell_traps_locked(p) || self.activation_banned(source) || self.activation_negated_at(source) || self.activation_banned_for(p, source, true) {
+        if !self.affords_card(p, card) || self.spell_traps_locked(p) || self.activation_banned(source) || self.activation_negated_at(source) || self.activation_banned_for(p, source, true) {
             return;
         }
         let trigger = self.card(card).and_then(|c| c.effects.get(effect)).map_or(Trigger::Activate, |e| e.trigger);
@@ -95,7 +100,7 @@ impl Duel {
     /// That Field Spell's activation starts its chain, if the card is still
     /// there.
     pub(super) fn activate_placed(&mut self, c: Pending, ev: &mut Vec<Event>) {
-        if self.tracked(c.source) != c.is || !self.chain.is_empty() {
+        if self.tracked(c.source) != c.is || !self.chain.is_empty() || !self.affords_card(c.player, c.card) {
             return;
         }
         self.chain_cause = None;

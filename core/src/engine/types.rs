@@ -684,4 +684,8 @@ pub(crate) struct BattleOutcome {
     pub(crate) kept: [bool; 2],
     /// The battle damage each player would take, and the monster dealing it.
     pub(crate) damage: [Option<(CardRef, i32)>; 2],
+    /// A sigil makes that damage effect damage (Scorching Strikes).
+    pub(crate) burned: [bool; 2],
+    /// The sigil that stopped it, with a `limit:` this uses (Straw Doll).
+    pub(crate) stopped: [Option<super::sigil_damage::Stopper>; 2],
 }

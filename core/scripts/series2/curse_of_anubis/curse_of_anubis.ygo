@@ -192,7 +192,7 @@ card imperial_order {
     effect {
         label: "Once per turn, during the Standby Phase, you must pay 700 LP (this is not optional), or this card is destroyed.";
         condition: [ during(($user | $opp).standby_phase) ];
-        resolve: [ if(lp($user) >= 700, [ pay_lp($user, 700) ], [ destroy(this) ]) ];
+        resolve: [ if(can_pay_lp($user, 700), [ pay_lp($user, 700) ], [ destroy(this) ]) ];
     }
 }
 

@@ -284,11 +284,11 @@ impl Duel {
         // Zone): its owner takes damage (dealt once the step is done), from
         // each such card.
         let is_monster = self.card(card).is_some_and(|c| c.is_monster());
-        for (_, _, c) in self.continuous() {
+        for (by, _, c) in self.continuous() {
             if let Continuous::GraveDamage { n, monsters } = c
                 && (!monsters || is_monster && from_monsters_of.is_some())
             {
-                self.grave_damage.push((owner, n));
+                self.grave_damage.push((owner, n, by));
             }
         }
         if proper {
@@ -370,31 +370,34 @@ impl Duel {
     /// `p` takes `n` damage (battle or effect): Traps answer it (Numinous
     /// Healer).
     pub(super) fn take_damage(&mut self, p: PlayerId, n: i32, battle: bool, ev: &mut Vec<Event>) {
+        if !battle {
+            return self.effect_damage(p, n, ev);
+        }
         if n <= 0 || self.is_over() || self.damage_spared(p) {
-            return;
-        }
-        // Pikeru's Circle of Enchantment.
-        if !battle && self.lasting.no_effect_damage.contains(&(p, self.turn)) {
-            return;
-        }
-        // Des Wombat: while it is face-up on its controller's field.
-        if !battle && self.live_rules(rule::NO_EFFECT_DAMAGE_WHILE).iter().any(|&(at, _)| at.player == p) {
             return;
         }
         // Hallowed Life Barrier: none from the opponent's cards (a battle's
         // is always from the opponent's monster).
-        if (battle || self.effect_player == Some(opponent(p))) && self.opponent_damage_spared(p) {
+        if self.opponent_damage_spared(p) {
             return;
         }
-        self.change_lp(p, -n, battle, ev);
-        let direct = battle && self.attacking().is_some_and(|(_, t)| t == AttackTarget::Direct);
-        if battle {
-            self.last_battle_damage[p] = n;
-        }
+        self.change_lp(p, -n, true, ev);
+        self.last_battle_damage[p] = n;
+        let direct = self.attacking().is_some_and(|(_, t)| t == AttackTarget::Direct);
         self.happenings.push(Happening::Damage { player: p, direct });
-        if !battle {
-            self.effect_damage_taken(p, n);
-        }
+        self.lp_lost(p, n);
+    }
+
+    /// A card keeps `p` from taking effect damage now, by the effect
+    /// resolving.
+    pub(super) fn effect_damage_spared(&self, p: PlayerId) -> bool {
+        self.damage_spared(p)
+            // Pikeru's Circle of Enchantment.
+            || self.lasting.no_effect_damage.contains(&(p, self.turn))
+            // Des Wombat: while it is face-up on its controller's field.
+            || self.live_rules(rule::NO_EFFECT_DAMAGE_WHILE).iter().any(|&(at, _)| at.player == p)
+            // Hallowed Life Barrier: none from the opponent's cards.
+            || self.effect_player == Some(opponent(p)) && self.opponent_damage_spared(p)
     }
 
     /// `p` takes no damage at all now (Crush Card Virus).
@@ -562,10 +565,10 @@ impl Duel {
         // What sigils answer, as the monster was on the field.
         let (heard, heard_grave) = if r.loc == Location::Monster {
             use crate::script::op::event;
-            let news = News { batch: self.lasting.batch, ..News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k))) };
+            let news = News { batch: self.lasting.batch, amount: self.atk(r).max(0), ..News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k))) };
             self.note_destroyed_names(r);
             let grave = if owner == r.player { self.sigils_answering(event::DESTROYED_TO_GRAVEYARD, r.player, u16::from(!battle), Some(r), news) } else { Vec::new() };
-            (self.sigils_answering(event::MONSTER_DESTROYED, r.player, if battle { 1 } else { 2 }, Some(r), news), grave)
+            (self.sigils_answering(event::MONSTER_DESTROYED, r.player, if battle { 1 } else { 2 | u16::from(self.effect_player == Some(opponent(r.player))) << 2 }, Some(r), news), grave)
         } else {
             Default::default()
         };
@@ -738,12 +741,16 @@ impl Duel {
     }
 
     /// `p` pays `n` LP as a cost: remembered by turn, each payment on its
-    /// own (Life Absorbing Machine).
-    pub(super) fn pay_lp_cost(&mut self, p: PlayerId, n: i32, ev: &mut Vec<Event>) {
+    /// own (Life Absorbing Machine). `card`: the card they pay it for.
+    pub(super) fn pay_lp_cost(&mut self, p: PlayerId, n: i32, card: Option<CardRef>, ev: &mut Vec<Event>) {
+        if n > 0 && self.cost_turned_around(p, n, ev) {
+            return;
+        }
         self.change_lp(p, -n, false, ev);
         self.lp_paid[p].push((self.turn, n));
         if n > 0 {
-            self.sigils_hear(crate::script::op::event::LP_PAID, p, 0, None, News::amount(n));
+            self.sigils_hear(crate::script::op::event::LP_PAID, p, 0, card, News::amount(n));
+            self.lp_lost(p, n);
         }
     }
 
@@ -782,11 +789,6 @@ impl Duel {
         if delta == 0 || self.is_over() {
             return;
         }
-        // Bad Reaction to Simochi: a gain is damage instead.
-        if delta > 0 && !battle && self.continuous().into_iter().any(|(q, _, c)| matches!(c, Continuous::GainsBecomeDamage { who } if players_for(who, q).contains(&p))) {
-            self.take_damage(p, delta, false, ev);
-            return;
-        }
         let lp = (self.players[p].lp + delta).max(0);
         self.players[p].lp = lp;
         ev.push(Event::LpChanged { player: p, delta, lp, battle });
@@ -796,19 +798,26 @@ impl Duel {
         // Fire Princess: each gain (at once, no chain) deals the opponent
         // damage, for each of them face-up.
         if delta > 0 {
-            self.sigils_hear(crate::script::op::event::LP_GAINED, p, 0, None, News::amount(delta));
-            let burns: Vec<i32> = self
+            self.sigils_hear(crate::script::op::event::LP_GAINED, p, 0, self.lasting.sigils.lp_from, News::amount(delta));
+            // LP gained from such damage (Reversed Remedy) start none, or two
+            // of them would go on forever.
+            if std::mem::replace(&mut self.lasting.burning, true) {
+                return;
+            }
+            let burns: Vec<(i32, Option<CardId>)> = self
                 .continuous()
                 .into_iter()
-                .filter_map(|(q, _, c)| match c {
-                    Continuous::GainDamage { n } if q == p => Some(n),
+                .filter_map(|(q, at, c)| match c {
+                    Continuous::GainDamage { n } if q == p => Some((n, self.card_at(at))),
                     _ => None,
                 })
                 .collect();
-            for n in burns {
-                self.change_lp(opponent(p), -n, false, ev);
-                self.effect_damage_taken(opponent(p), n);
+            for (n, by) in burns {
+                let before = (self.effect_player.replace(p), std::mem::replace(&mut self.lasting.effect_card, by));
+                self.take_damage(opponent(p), n, false, ev);
+                (self.effect_player, self.lasting.effect_card) = before;
             }
+            self.lasting.burning = false;
         }
     }
 

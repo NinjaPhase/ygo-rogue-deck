@@ -1567,7 +1567,13 @@ impl Duel {
                             // Spell Economics: a Spell Card's activation costs no LP.
                             let activation = !self.field_card(source).is_some_and(|f| f.position.is_face_up()) && matches!(source.loc, Location::Hand | Location::SpellTrap | Location::FieldZone);
                             let free = activation && self.card_at(source).is_some_and(|id| self.spell_economics_for(env.me, id));
-                            if !half && who.iter().any(|&p| self.players[p].lp < n && !(free && p == env.me)) {
+                            // The Jammers' LP too, till they are paid.
+                            let decl = || {
+                                let k = s.effects.iter().position(|x| std::ptr::eq(x, e))?;
+                                self.card(self.card_at(source)?)?.effects.iter().find(|x| usize::from(x.script.effect) == k)
+                            };
+                            let extra = if self.lasting.sigils.extra_paid || self.no_sigils() { 0 } else { decl().map_or(0, |x| self.activation_lp(env.me, source, x)) };
+                            if !half && who.iter().any(|&p| !(free && p == env.me) && !self.can_pay_lp(p, n + if p == env.me { extra } else { 0 })) {
                                 return Plan::Fail;
                             }
                         }
@@ -2522,7 +2528,7 @@ impl Duel {
             if ins.op == Op::LpAmount {
                 let (step, n) = (ins.args[0].int() as i32, ins.args[1].int() as usize);
                 let top = st.stack.iter().rev().take(n).filter_map(|v| if let Value::Int(x) = v { Some(*x) } else { None }).max()?;
-                let most = ((top + step - 1).div_euclid(step) * step).min(self.players[link.player].lp.div_euclid(step) * step);
+                let most = ((top + step - 1).div_euclid(step) * step).min((self.players[link.player].lp - self.link_activation_lp(li)).div_euclid(step) * step);
                 return Some((1..).map(|k| k * step).take_while(|&a| a <= most).collect());
             }
             match self.vm_step(&s.bytes, &mut st, &env).ok()? {
@@ -3595,10 +3601,10 @@ impl Duel {
                     // Chain Energy: from the hand, for LP.
                     let cost = self.hand_cost();
                     if r.loc == Location::Hand && cost > 0 {
-                        if self.players[to].lp < cost {
+                        if !self.can_pay_lp(to, cost) {
                             continue;
                         }
-                        self.pay_lp_cost(to, cost, ev);
+                        self.pay_lp_cost(to, cost, None, ev);
                     }
                     if ctx.grave_paid.contains(&r) {
                         self.grave_tribute_paid.push(r);
@@ -4342,7 +4348,7 @@ impl Duel {
                 let Some(Value::Players(ps)) = pop() else { return true };
                 for p in ps {
                     if i.op == Op::GainLp {
-                        self.change_lp(p, amount, false, ev);
+                        self.gain_lp(p, amount, ctx.this.filter(|&r| self.card_at(r) == Some(ctx.card)), ev);
                     } else if let Some(p) = self.damage_to(p, ctx.link) {
                         self.lasting.damage_by = Some(ctx.card);
                         self.take_damage(p, amount, false, ev);
@@ -5553,7 +5559,7 @@ impl Duel {
                         n
                     };
                     if n > 0 {
-                        self.pay_lp_cost(p, n, ev);
+                        self.pay_lp_cost(p, n, ctx.this.filter(|&r| self.card_at(r) == Some(ctx.card)), ev);
                     }
                 }
             }

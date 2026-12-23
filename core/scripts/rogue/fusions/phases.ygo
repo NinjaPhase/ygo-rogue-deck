@@ -14,3 +14,20 @@ sigil spell_counter_engine {
         ];
     }
 }
+
+sigil sun_gods_ascension {
+    effect {
+        label: "Divine-Beast monsters you control gain 1500 ATK.";
+        continuous: [ boost(race == DIVINE_BEAST & controlled, 1500, 0) ];
+    }
+    effect {
+        label: "Divine-Beast monsters you control cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & race == DIVINE_BEAST & controlled) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase, if you control a face-up Divine-Beast monster: Gain 1,000 LP for each face-up Divine-Beast monster you control.";
+        condition: [ during($user.standby_phase), count(face_up & race == DIVINE_BEAST, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 1000 * count(face_up & race == DIVINE_BEAST, $user.monster_zone)) ];
+    }
+}

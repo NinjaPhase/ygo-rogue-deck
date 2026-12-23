@@ -263,8 +263,8 @@ proc archfiend_pays(n) [
     pay_lp($user, n),
     // It is the opponent of the player of "Battle-Scarred" who pays: this
     // card's own player again, if they took control of it.
-    if(count(name == battle_scarred & effective, linked_to(this) & $user.field) > 0 & lp($opp) >= n, [ pay_lp($opp, n) ]),
-    if(count(name == battle_scarred & effective, linked_to(this) & $opp.field) > 0 & lp($user) >= n, [ pay_lp($user, n) ])
+    if(count(name == battle_scarred & effective, linked_to(this) & $user.field) > 0 & can_pay_lp($opp, n), [ pay_lp($opp, n) ]),
+    if(count(name == battle_scarred & effective, linked_to(this) & $opp.field) > 0 & can_pay_lp($user, n), [ pay_lp($user, n) ])
 ];
 
 template archfiend_upkeep(n) effect {
@@ -272,7 +272,7 @@ template archfiend_upkeep(n) effect {
     maintenance: true;
     resolve: [
         if(on_field(name == pandemonium & effective),
-            [ if(lp($user) >= n, [ if(ask("Pay LP for your \"Archfiend\" monster anyway?"), [ archfiend_pays(n) ]) ]) ],
-            [ if(lp($user) >= n, [ archfiend_pays(n) ], [ destroy(this) ]) ])
+            [ if(can_pay_lp($user, n), [ if(ask("Pay LP for your \"Archfiend\" monster anyway?"), [ archfiend_pays(n) ], [ cost_prevented(n) ]) ], [ cost_prevented(n) ]) ],
+            [ if(can_pay_lp($user, n), [ archfiend_pays(n) ], [ destroy(this) ]) ])
     ];
 }

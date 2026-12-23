@@ -1192,6 +1192,7 @@ CARD_INTERPRETATIONS.md first: it is **not a card**.
 | `summons.ygo` | answer a Summon |
 | `battle.ygo` | act for a battle: a monster destroyed by battle, battle damage, an attack |
 | `destroyed.ygo` | answer a monster being destroyed, or leaving the field |
+| `damage.ygo` | change the damage dealt or taken (cursed sigils and curses: LP gained and paid too) |
 | `cards.ygo` | answer cards that move or are activated: drawn, sent to the GY, returned to the hand |
 | `lp.ygo` | answer LP: paid, gained, or lost to an effect |
 | `activated.ygo` | you activate yourself, in your Main Phase |
@@ -1270,8 +1271,9 @@ curse frailty {
   `limited-rules-are-used-when-needed`). Only
   `cannot_be_destroyed_by_battle`, `can_change_position_at_once`,
   `additional_normal_summon` and `normal_summon_without_tributing` count their
-  uses; another needs `use_sigil_rule` in the engine where it is used, and its
-  name in `op::rule::LIMITED`.
+  uses, and `stops_battle_damage` and `stops_effect_damage` (below); another
+  needs `use_sigil_rule` in the engine where it is used, and its name in
+  `op::rule::LIMITED`.
 - **Lasting rules** (section 8) take a filter with `controlled`:
   `can_attack_directly(face_up & controlled)`. One that protects "this
   monster" on a card protects every monster the filter holds for.
@@ -1288,6 +1290,41 @@ curse frailty {
   - `extra_normal_draw(1)`: "Draw 1 additional card for your normal draw".
   - `only_draws_from_deck()`: "You cannot add cards from your Deck to your
     hand except by drawing them".
+- **Damage and LP** (rules `order-of-damage-changes`, `order-of-lp-gains`,
+  `order-of-lp-costs`), each in a `continuous:` list. The engine puts them in
+  order (`core/src/engine/sigil_damage.rs`): a script only says what it does,
+  and a curse's multiplier applies after the sigils' by itself. The first
+  argument is whose damage or LP it is; a multiplier is `3 / 2`, `1 / 2`, `2`
+  or `0`:
+  - `battle_damage_taken($opp, 3 / 2)`: battle damage they take. Both kinds:
+    `damage_taken($user, 1 / 2)`.
+  - `effect_damage_taken($opp, 1 / 2)`: effect damage they take, whoever
+    inflicts it. "Effect damage **you inflict** to your opponent":
+    `effect_damage_inflicted($opp, 3 / 2)`.
+  - `effect_damage_less($user, 400)`: "reduce that damage by 400 (min. 0)";
+    with `inflict = true`, the opponent takes what it takes off.
+  - `battle_damage_doubled_with(<filter>)`: the battle damage the opponent
+    takes from battles with a monster it holds for (Bedrock).
+  - `battle_damage_becomes_effect_damage($opp, 1 / 2)`: that much of it
+    (Scorching Strikes).
+  - `stops_battle_damage($user[, turn = $opp])` and `stops_effect_damage($user[,
+    from = card])` with a `limit:` : "the first time you would take ... damage,
+    you take no damage instead". `from = card`: not a sigil's or curse's.
+  - `lp_gains($user, 1 / 2)`: LP they gain. `cannot_gain_lp($user)`.
+  - `lp_changes_reversed($user | $opp)`: effect damage and LP costs become LP,
+    LP gained becomes damage (Reversed Remedy). `effects_reversed(...)`: the
+    same but for costs, with `by = $user` only by the holder's effects (Effect
+    Reverser).
+  - `activation_cost(spell, 300)`, `trap` or `monster`: the LP its player pays
+    to activate one, before the card's own cost. "monster" is any monster
+    effect that activates.
+- **`cannot_tribute_summon()`** (`continuous:`): "You cannot Tribute Summon or
+  Tribute Set monsters".
+- **For a trigger:** `first_lp_payment($user)` (this is their first LP payment
+  of the Duel), `declared_attack($user)` (they declared an attack this turn),
+  `can_pay_lp($user, 500)` (write this, never `lp($user) >= 500`, before a
+  `pay_lp`: Reversed Remedy makes every cost payable), and the action
+  `clock_strikes($opp, 300, 100)` (Doomsday Clock).
 - **A card brought in as the Duel starts** ("Once per Duel, during either
   player's Standby Phase, if you have "X" in your Deck: Add it to your
   hand"). It isn't tied to the first turn: with none in the Deck nothing
@@ -1360,16 +1397,20 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(destroys_by_battle($user.monster_zone))` | the monster destroyed | the one that destroyed it / the destroyed monster's original ATK |
 | `when(battle_damage($user.monster_zone, $opp))` | the monster that dealt it | the damage |
 | `when(attack_declared($user))` | the attacker | its target (none: a direct attack) |
-| `when(monster_destroyed($user[, by = battle \| effect]))`: Tokens too | the monster | by battle, the one that destroyed it |
+| `when(monster_destroyed($user[, by = battle \| effect]))`: Tokens too | the monster | by battle, the one that destroyed it / its ATK as it was destroyed |
 | `when(monster_destroyed($user, by = effect, together = true))`: once for the monsters destroyed together; the filter `other_name_than_destroyed` leaves out all their names (Grandmaster's Scroll) | the first of them | |
+| `when(monster_destroyed($opp, by = $user, together = true))`: "you destroy an opponent's monster by card effect", once for those destroyed together (Anime Rule #2) | the first of them | / their ATK, added up |
 | `when(destroyed_to_graveyard($user))`: a monster of theirs, to their GY | the monster | as above |
 | `when(monster_left_field($user))` | the monster, if it isn't in the hand or Deck | |
-| `when(sent_to_graveyard($user, by = $opp))`: a monster, by the opponent's card effect | the monster | |
+| `when(sent_to_graveyard($user))`: a monster, to their GY from anywhere; `by = $opp`: by the opponent's card effect | the monster | |
 | `when(monster_returned_to_hand($user \| $opp))`: once for each monster | the monster | |
 | `when(drew($opp))`: once for cards drawn together, not the opening hand | one of them | how many |
-| `when(lp_paid($user))` | | the LP paid |
-| `when(lp_gained($user))`; `except = echoes`: not by any effect of a sigil that has this same condition (Healing Echo, Vampire's Feast) | | the LP gained |
+| `when(lp_paid($user))` | the card it was paid for (none for Chain Energy's and the Jammers' LP) | the LP paid |
+| `when(lp_gained($user))`; `except = echoes`: not by any effect of a sigil that has this same condition (Healing Echo, Vampire's Feast) | the card whose effect gave them | the LP gained |
+| `when(lp_lost($user))`: to damage or a cost, not to "lose LP" | | the LP lost |
+| `when(lp_cost_prevented($user))`: "Pandemonium" spares them an "Archfiend" monster's LP and they don't pay | the monster | the LP |
 | `when(took_effect_damage($user))` | | the damage |
+| `when(took_effect_damage($opp, by = $user))`: "you inflict effect damage to your opponent"; `except = echoes`: not by any effect of a sigil that has this same condition (Damage Echo) | | the damage |
 | `when(activated($opp))`, `when(card_activated($opp))`: goes on that chain; only cards' activations (rule `sigils-answer-cards`) | the card | |
 
 - `$event.by` is cards (`count(race == DRAGON, $event.by) > 0`,

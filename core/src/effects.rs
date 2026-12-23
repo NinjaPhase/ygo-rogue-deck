@@ -715,6 +715,13 @@ pub enum Continuous {
     /// What a sigil or curse changes for its player: the opening hand, the
     /// hand size limit, the normal draw (`kind`: `op::players_rule`).
     PlayersRule { kind: i32, n: i32 },
+    /// A sigil's or curse's `effect_damage_taken($user, 1 / 2)` and the like:
+    /// damage those players take, or LP they gain, times `num / den` (`kind`:
+    /// `op::times`).
+    Times { who: Controller, kind: i32, num: i32, den: i32 },
+    /// What a sigil or curse changes about those players' damage and LP
+    /// (`kind`: `op::lp_rule`, which says what `n` and `more` are).
+    LpRule { who: Controller, kind: i32, n: i32, more: i32 },
     /// `set_spells_first()` (Anti-Spell Fragrance).
     SpellsSetFirst,
 }

@@ -74,7 +74,7 @@ impl Duel {
             // Silent Doom's monster.
             && !self.tracked(r).is_some_and(|t| self.lasting.no_attack.contains(&t))
             // The LP its attack costs (Dark Elf).
-            && self.players[r.player].lp >= self.attack_cost(r)
+            && self.can_pay_lp(r.player, self.attack_cost(r))
             // The cards it sends from the Deck (Gravekeeper's Servant).
             && self.players[r.player].deck.len() as i32 >= self.attack_mill(r)
             // A monster to Tribute (Panther Warrior).
@@ -278,7 +278,7 @@ impl Duel {
         self.used_this_battle.clear();
         // Its cost, paid as it declares the attack (Dark Elf).
         if cost > 0 {
-            self.pay_lp_cost(tp, cost, ev);
+            self.pay_lp_cost(tp, cost, Some(CardRef::monster(tp, attacker)), ev);
         }
         for _ in 0..mill {
             let Some(top) = self.players[tp].deck.len().checked_sub(1) else { break };
@@ -623,13 +623,23 @@ impl Duel {
                     self.battle_negated.push(t);
                 }
             }
+            self.use_stoppers(outcome.stopped);
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((source, n)) = d {
+                    // Scorching Strikes' never becomes LP.
+                    if outcome.burned[to] {
+                        let before = self.effect_player.replace(opponent(to));
+                        self.fixed_effect_damage(to, n, true, ev);
+                        self.effect_player = before;
+                        continue;
+                    }
                     // Gravekeeper's Vassal's is effect damage.
                     let as_effect = self.damage_as_effect(source, to);
                     let lp = self.players[to].lp;
                     self.lasting.damage_by = self.card_at(source).filter(|_| as_effect);
+                    let before = std::mem::replace(&mut self.effect_player, as_effect.then_some(source.player));
                     self.take_damage(to, n, !as_effect, ev);
+                    self.effect_player = before;
                     self.lasting.damage_by = None;
                     if !as_effect && source.player != to && self.players[to].lp < lp {
                         self.sigils_hear(crate::script::op::event::BATTLE_DAMAGE, to, 0, Some(source), News::amount(n));
@@ -640,7 +650,9 @@ impl Duel {
                     if let Some((r, _)) = mine
                         && self.monster_equip(r, |c| matches!(c, Continuous::ReflectBattleDamage)).is_some()
                     {
+                        let before = self.effect_player.replace(to);
                         self.take_damage(opponent(to), n, false, ev);
+                        self.effect_player = before;
                     }
                 }
             }
@@ -651,6 +663,7 @@ impl Duel {
                 if let Some((by, _)) = d
                     && by.player != to
                     && !self.damage_as_effect(by, to)
+                    && !outcome.burned[to]
                     && let Some(c) = self.card_at(by)
                 {
                     self.lasting.direct_hit = self.tracked(by).filter(|_| self.attack_target_ref().is_none());
@@ -856,6 +869,23 @@ impl Duel {
                 && (self.double_damage[p] || doublers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src)))
             {
                 out.damage[p] = Some((src, n * 2));
+            }
+        }
+        // Then sigils and curses (rule `order-of-damage-changes`); not a
+        // card's battle damage that is effect damage.
+        let (a_ref, target) = self.attacking()?;
+        let d_ref = match target {
+            AttackTarget::Monster(z) => Some(CardRef::monster(self.defender_side(a_ref.player), z)),
+            AttackTarget::Direct => None,
+        };
+        let battlers: Vec<CardRef> = std::iter::once(a_ref).chain(d_ref).collect();
+        for p in 0..2 {
+            if let Some((src, n)) = out.damage[p]
+                && !self.damage_as_effect(src, p)
+            {
+                let (n, burned, stopped) = self.changed_battle_damage(p, src, n, &battlers);
+                (out.burned[p], out.stopped[p]) = (burned, stopped);
+                out.damage[p] = (n > 0).then_some((src, n));
             }
         }
         Some(out)

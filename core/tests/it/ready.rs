@@ -119,7 +119,7 @@ fn a_duel_sigil_is_not_offered_until_scripted_and_a_run_sigil_is() {
     data.gate(&db);
     let ready = |id: &str| data.sigil(id).unwrap().implemented;
     // Effects, a start-of-duel card: no script yet.
-    assert!(!ready("lancer_spear"));
+    assert!(!ready("gaias_bulwark"));
     assert!(!ready("living_traps"));
     // A stat boost, scripted.
     assert!(ready("warrior_blade"));
@@ -129,13 +129,13 @@ fn a_duel_sigil_is_not_offered_until_scripted_and_a_run_sigil_is() {
     let offered = data.obtainable(&[]);
     assert!(offered.iter().any(|s| s == "merchant_sigil"));
     assert!(offered.iter().any(|s| s == "warrior_blade"));
-    assert!(!offered.iter().any(|s| s == "lancer_spear"));
+    assert!(!offered.iter().any(|s| s == "gaias_bulwark"));
     // A curse is drawn once what it does in a Duel is scripted, its
     // amplified version too.
     assert!(data.curses.iter().filter(|c| c.implemented).all(|c| c.works_in_duel(&db)));
     let drawn = |id: &str| data.curse(id).unwrap().implemented;
     assert!(drawn("frailty") && drawn("drain") && drawn("tax"));
-    assert!(!drawn("spell_jammer") && !drawn("ojamagic"));
+    assert!(!drawn("shield_breaker") && !drawn("ojamagic"));
 }
 
 #[test]

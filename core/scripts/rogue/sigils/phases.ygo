@@ -155,3 +155,12 @@ sigil disturbed_sleep {
         resolve: [ change_position(all(face_down, ($user | $opp).monster_zone), position = attack) ];
     }
 }
+
+sigil quiet_library {
+    effect {
+        label: "Once per turn, at the start of your End Phase, if you did not declare an attack this turn, gain 250 LP.";
+        condition: [ during($user.end_phase), !declared_attack($user) ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 250) ];
+    }
+}
