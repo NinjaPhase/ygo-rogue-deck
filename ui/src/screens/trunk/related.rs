@@ -349,7 +349,7 @@ fn card_el(r: &Relation, rel: &Related, list: bool, view: TrunkView, cx: &mut Co
             .when(deck > 0, |d| d.child(count_badge(deck.to_string(), theme::c(theme::LIME), theme::c(0x0b1a00))))
     } else {
         // Not owned: a faded ghost, its edge magenta when lit.
-        mini_card(key.clone(), path, MINI_W, left, deck, false, t)
+        mini_card(key.clone(), Some(path), MINI_W, left, deck, false, t)
             .when(!have && t > 0.0, |d| d.child(div().absolute().inset_0().border_2().border_color(theme::mg().opacity(t))))
             .when(flash > 0.0, |d| d.child(div().absolute().inset_0().bg(theme::c(theme::LIME).opacity(0.45 * flash))))
     };

@@ -46,14 +46,21 @@ pub(super) fn shown_entries(state: &TrunkState, save: &SaveData, db: &CardDb, ro
 pub(super) fn trunk_panel(view: TrunkView, trunk: &[TrunkEntry], cx: &mut Context<AppView>) -> Div {
     let TrunkView { state, save, img_dir, db, .. } = view;
     let muted = theme::muted();
+    // Only the rows in view (and a couple each side) show their faces, so
+    // those are drawn first (a face is drawn the first time it is shown:
+    // ~100 ms on the Deck); the rest as they scroll in.
+    let stride = MINI_W * crate::widgets::card_detail::CARD_RATIO + 12.0;
+    let top_row = (-crate::scale::design(state.trunk_scroll.offset().y) / stride).floor().max(0.0) as usize;
+    let near = top_row.saturating_sub(2)..=top_row + 8;
     let tiles: Vec<_> = trunk
         .iter()
-        .map(|(id, art, n)| {
+        .enumerate()
+        .map(|(k, (id, art, n))| {
             let (id, n, art) = (*id, *n, art.clone());
             let ghost = n == 0;
             let key: ElementId = ("trunk", tile_key(id, art.as_deref())).into();
             let t = cx.global::<PadNav>().hot_t(&key);
-            let path = card_art_path(img_dir, id, art.as_deref());
+            let path = near.contains(&(k / MINI_COLS)).then(|| card_art_path(img_dir, id, art.as_deref()));
             // Owned from before it was gated, its effect not scripted yet:
             // dimmed and marked, and it can't go in the deck.
             let building = !db.is_ready(id);

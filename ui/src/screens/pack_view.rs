@@ -224,13 +224,19 @@ pub fn modal(view: &PackView, set: &CardSet, db: &CardDb, img_dir: &Path, glyphs
             .child(card_detail::text_box("pack-card-text", c.text.clone(), theme::fg(), 13.0, &view.text))
     });
 
-    // The right: the cards.
+    // The right: the cards. Only the rows in view (and one each side) show
+    // their faces, so those are drawn first (a face is drawn the first
+    // time it is shown: ~100 ms on the Deck); the rest as they scroll in.
+    let stride = PACK_TILE * card_detail::CARD_RATIO + PACK_ROW_GAP;
+    let top_row = (-crate::scale::design(view.scroll.offset().y) / stride).floor().max(0.0) as usize;
+    let near = top_row.saturating_sub(1)..=top_row + PACK_ROWS + 1;
     let tiles: Vec<AnyElement> = cards
         .iter()
         .enumerate()
         .map(|(k, &(id, rarity))| {
             let key = ElementId::from(("pack-card", k));
             let lit = shown.is_some_and(|s| s.0 == id);
+            let face = near.contains(&(k / PACK_COLS)).then(|| card_detail::card_image(card_art_path(img_dir, id, set.art(id)), PACK_TILE - 2.0));
             let pic = div()
                 .id(key.clone())
                 .relative()
@@ -239,7 +245,7 @@ pub fn modal(view: &PackView, set: &CardSet, db: &CardDb, img_dir: &Path, glyphs
                 .h(px(PACK_TILE * card_detail::CARD_RATIO))
                 .border_1()
                 .border_color(if lit { theme::cy() } else { theme::cya(0.25) })
-                .child(card_detail::card_image(card_art_path(img_dir, id, set.art(id)), PACK_TILE - 2.0))
+                .children(face)
                 // Its rarity's badge off the top-right corner, as the pack
                 // opening's ("SR"); none for a Common.
                 .children(crate::screens::pack_fx::badge(rarity).map(|text| crate::screens::pack_open::badge(text, rarity, 0.8).absolute().top(px(-7.0)).right(px(-7.0))));
