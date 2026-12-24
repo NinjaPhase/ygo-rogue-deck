@@ -1773,6 +1773,8 @@ In `continuous:`:
 | Rule | |
 |---|---|
 | `spirit_holds_six_counters(cond)` | while `cond`, the Spirit can hold 6 (Arcana II) |
+| `counts_as_two_tributes(filter), double_tribute(filter)` | together, in one `continuous:`: monsters of the first filter can be 2 Tributes for a Tribute Summon or Set of one of the second (Baby Dragon) |
+| `can_attack_again_in_a_row(filter)` | a monster it holds for that attacked can attack once more than it could, before another attacks; with `limit: once_per_turn;`, one of them each turn (Baby Dragon) |
 | `raises_ranks(filter)` | while a face-up card fits, each active group is 1 Rank higher, III at most (True Form) |
 | `passive_removes_fewer(n)` | what `passive_removes_fewer_by()` reads (Quick Recall) |
 

@@ -22,12 +22,14 @@ use crate::widgets::nav::{self, PadNav, Target};
 
 mod buff;
 mod circuit;
+mod cutout;
 mod loadout;
 mod ready;
 mod select;
 mod side;
 
 pub(crate) use buff::buff_screen;
+pub(crate) use cutout::portrait;
 pub(crate) use loadout::loadout_screen;
 pub(crate) use ready::spirit_ready_screen;
 pub(crate) use select::select_screen;

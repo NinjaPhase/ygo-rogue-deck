@@ -81,7 +81,7 @@ fn rogue_slot(slot: usize, s: &SaveSummary, data: Option<&RogueData>, rounds: u3
                 .pt(px(26.0))
                 .pb(px(10.0))
                 .bg(linear_gradient(180.0, linear_color_stop(transparent_black(), 0.0), linear_color_stop(theme::ca(0x02070d, 0.95), 0.6)))
-                .child(cy::spaced(&c.name.to_uppercase(), 12.0, 0.14).font_family(theme::DISPLAY).font_weight(FontWeight::BOLD))
+                .child(cy::spaced(&c.name.to_uppercase(), if c.name.len() > 12 { 10.5 } else { 12.0 }, if c.name.len() > 12 { 0.06 } else { 0.14 }).font_family(theme::DISPLAY).font_weight(FontWeight::BOLD))
         }));
     let round = h_flex()
         .gap_2()

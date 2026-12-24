@@ -34,6 +34,10 @@ pub struct DuelSpirit {
     pub card: CardId,
     /// The Types of its focus monsters.
     pub races: Vec<String>,
+    /// Its focus monsters are those of this Level or lower, whatever their
+    /// Type (Baby Dragon).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_level: Option<u8>,
     /// The ids among its player's sigils that are groups, whose
     /// `SigilCard::carried` is their Rank.
     pub groups: Vec<String>,

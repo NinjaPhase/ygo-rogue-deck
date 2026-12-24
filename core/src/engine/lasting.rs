@@ -420,7 +420,7 @@ impl Duel {
         let tp = self.turn_player;
         (0..MONSTER_ZONES).any(|z| {
             let r = CardRef::monster(tp, z);
-            self.must_attack(r) && self.may_attack(r) && !self.attack_targets(z).is_empty()
+            self.must_attack(r) && self.has_attacks_left(r) && self.may_attack(r) && !self.attack_targets(z).is_empty()
         })
     }
 

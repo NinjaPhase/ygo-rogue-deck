@@ -7,6 +7,9 @@ use super::sigils::News;
 use super::*;
 use crate::script::op::{event, players_rule, rule};
 
+/// The passives and groups with `add_spirit_counters` in their script.
+pub const PLACES_COUNTERS: [&str; 2] = ["violet_arcanist", "arcana"];
+
 /// The most Spell Counters a Duel Spirit holds, unless an effect says 6.
 const COUNTERS: u32 = 3;
 const MORE_COUNTERS: u32 = 6;
@@ -29,6 +32,12 @@ impl Duel {
     /// The Spell Counters on `p`'s Duel Spirit.
     pub fn spirit_counters(&self, p: PlayerId) -> u32 {
         self.lasting.sigils.spirit_counters[p]
+    }
+
+    /// Whether `p` has anything that places Spell Counters on their Duel
+    /// Spirit: if not, a count of them means nothing to them.
+    pub fn uses_spirit_counters(&self, p: PlayerId) -> bool {
+        self.spirit_counters(p) > 0 || self.cfg.sigils[p].iter().any(|s| PLACES_COUNTERS.contains(&s.id.as_str()))
     }
 
     /// The most it can hold now.
@@ -61,7 +70,10 @@ impl Duel {
 
     /// The monster at `r` is one of `p`'s Duel Spirit's focus.
     pub(super) fn is_focus(&self, r: CardRef, p: PlayerId) -> bool {
-        self.spirit(p).is_some_and(|s| self.races_of(r).iter().any(|t| s.races.iter().any(|f| f.eq_ignore_ascii_case(t))))
+        self.spirit(p).is_some_and(|s| {
+            let small = |most: u8| (1..=most).contains(&self.level_of(r));
+            s.max_level.is_some_and(small) || self.races_of(r).iter().any(|t| s.races.iter().any(|f| f.eq_ignore_ascii_case(t)))
+        })
     }
 
     /// The card at `r` has the name of `p`'s Duel Spirit.

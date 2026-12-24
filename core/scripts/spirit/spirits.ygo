@@ -1,5 +1,35 @@
 // The Duel Spirits' passives (assets/data/spirit/passives.json).
 
+// Command Knight's.
+sigil knights_command {
+    effect {
+        label: "Warrior monsters you control gain 200 ATK.";
+        continuous: [ boost(race == WARRIOR & controlled, 200, 0) ];
+    }
+    effect {
+        label: "Once per turn, if you Normal Summon a Warrior monster: You can Special Summon 1 Level 4 or lower Warrior monster from your hand.";
+        condition: [ when(summoned($user, NORMAL)), count(race == WARRIOR, $event.card) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Level 4 or lower Warrior monster from your hand?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == WARRIOR & level <= 4 & summonable, 1, $user.hand)) ];
+    }
+}
+
+// Baby Dragon's. The second attack is declared as any other, and uses the
+// limit only when the monster has no attack of its own left.
+sigil untapped_power {
+    effect {
+        label: "Level 3 or lower monsters you control can be treated as 2 Tributes each for the Tribute Summon of a Normal Monster.";
+        continuous: [ counts_as_two_tributes(face_up & level <= 3 & controlled), double_tribute(monster & normal) ];
+    }
+    effect {
+        label: "Once per turn, if a Level 3 or lower monster you control attacks, that monster can attack once again in a row.";
+        limit: once_per_turn;
+        continuous: [ can_attack_again_in_a_row(face_up & level <= 3 & controlled) ];
+    }
+}
+
 // Dark Magician's. Quick Recall makes the cost 2.
 sigil violet_arcanist {
     effect {

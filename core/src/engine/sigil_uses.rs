@@ -82,6 +82,24 @@ impl Duel {
         self.rules(rule::ONE_LESS_TRIBUTE).into_iter().filter(|&(at, pred)| at.player == r.player && self.script_pred_on(at, pred, r)).count()
     }
 
+    /// A sigil of the player whose hand `hand` is in lets the monster at `r`
+    /// be 2 Tributes for that one (Baby Dragon).
+    pub(super) fn sigil_doubles_tribute(&self, r: CardRef, hand: CardRef) -> bool {
+        (0..self.players[hand.player].sigils.len()).map(|i| CardRef::sigil(hand.player, i)).any(|at| {
+            self.card_at(at).and_then(|id| self.card(id)).into_iter().flat_map(|c| &c.effects).any(|e| {
+                let holds = |rule: u16, to: CardRef| e.continuous.iter().any(|c| matches!(*c, Continuous::Rule { kind, pred } if kind == rule && self.script_pred_on(at, pred, to)));
+                holds(rule::TWO_TRIBUTES, r) && holds(rule::DOUBLE_TRIBUTE, hand)
+            })
+        })
+    }
+
+    /// The monster at `r` was the last to attack this Battle Phase, and a
+    /// sigil lets it attack again in a row (Baby Dragon): once its own
+    /// attacks are used up, the next uses the sigil's.
+    pub(super) fn attacks_again(&self, r: CardRef) -> bool {
+        self.field_card(r).is_some_and(|m| m.attacks_this_turn > 0 && self.bp_attacker == Some(m.uid)) && self.sigil_rule(rule::ATTACKS_AGAIN, r)
+    }
+
     /// A sigil negates every Spell effect, or every Trap effect, that was
     /// activated, or its player's monster effects (Spells No More, Traps No
     /// More, Iron Silence): that of the link `l`.

@@ -144,7 +144,7 @@ pub(super) fn circuit(state: &RogueState, run: &RogueRun, build: &Build, dirs: &
     let own = theme::c(OWN);
     let spirit = run.duel_spirit(build.data);
     let on_spirit = ui.look == Look::Spirit;
-    let core_art = spirit.and_then(|(_, s)| hex_art(&dirs.img.join(format!("{}.jpg", s.card)), 126.0, 134.0));
+    let core_art = spirit.and_then(|(c, _)| hex_art(&dirs.character(c)?, 126.0, 134.0));
     let core = div()
         .id("spirit-core")
         .relative()

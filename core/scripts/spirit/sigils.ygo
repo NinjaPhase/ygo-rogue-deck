@@ -221,3 +221,21 @@ sigil stamp_book {
         continuous: [ boost(controlled, 400, 0, while = different(attribute, monster & normal, $user.graveyard) >= 3) ];
     }
 }
+
+// The Duel Spirits' starting sigils (`relic` in their files).
+
+sigil roll_call {
+    effect {
+        label: "At the start of the Duel: Add 1 Level 4 or lower Warrior monster from your Deck to your hand.";
+        condition: [ when(duel_start()), count(monster & race == WARRIOR & level <= 4 & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(monster & race == WARRIOR & level <= 4 & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil watering_can {
+    effect {
+        label: "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF.";
+        limit: once_per_turn;
+        resolve: [ target(face_up & level <= 3, 1, $user.monster_zone, 1), boost(all(face_up, $target.1), 300, 300, until = face_up) ];
+    }
+}

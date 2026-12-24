@@ -25,6 +25,8 @@ const JAR: CardId = 83968380;
 const ATT: Position = Position::FaceUpAttack;
 const SET: Position = Position::FaceDownDefense;
 const PASSIVE: &str = "violet_arcanist";
+const KNIGHT: &str = "knights_command";
+const DRAGON: &str = "untapped_power";
 
 /// What `ids` are in a Duel: `arcana:2` is Arcana at Rank II.
 fn cards(ids: &[&str]) -> (Vec<SigilCard>, Vec<String>) {
@@ -124,10 +126,241 @@ fn counters(d: &mut Duel, n: usize) {
     d.players[0].graveyard.clear();
 }
 
+/// Pass the windows, using what triggered, until a card is to be picked.
+fn run_to_pick(d: &mut Duel) {
+    loop {
+        match d.prompt().kind {
+            PromptKind::Window { .. } => d.apply(Action::Pass).unwrap(),
+            PromptKind::ChooseTargets { source } => d.apply(Action::Activate { source, targets: vec![] }).unwrap(),
+            _ => break,
+        };
+    }
+    assert!(matches!(d.prompt().kind, PromptKind::Pick { .. }), "{:?}", d.prompt());
+}
+
+/// The cards that can be picked now.
+fn picks(d: &Duel) -> Vec<CardId> {
+    d.legal_actions().iter().filter_map(|a| match a { Action::Pick { card } => d.card_at(*card), _ => None }).collect()
+}
+
 fn deck_has(d: &mut Duel, ids: &[CardId]) {
     for &c in ids {
         d.players[0].deck.push(duel_core::pile::Card::from(c));
     }
+}
+
+// ------------------------------------ Command Knight, Baby Dragon, their sigils
+
+const BUSTER: CardId = 78193831; // Buster Blader: warrior L7, an Effect Monster
+const WASTELAND: CardId = 5438492; // Warrior Lady of the Wasteland: EARTH warrior L4
+const SKULL: CardId = 70781052; // Summoned Skull: Normal L6
+const HAYABUSA: CardId = 21015833; // Hayabusa Knight: warrior L3, attacks twice
+
+/// The Tributes `id`, in player 0's hand, can be Normal Summoned with.
+fn tributes_for(d: &Duel, id: CardId) -> Vec<Vec<usize>> {
+    let at = hand_ref(d, 0, id).idx;
+    d.legal_actions().into_iter().filter_map(|a| match a { Action::NormalSummon { hand_idx, tributes } if hand_idx == at => Some(tributes), _ => None }).collect()
+}
+
+fn summon(d: &mut Duel, id: CardId) {
+    let (hand_idx, tributes) = (hand_ref(d, 0, id).idx, tributes_for(d, id).remove(0));
+    d.apply(Action::NormalSummon { hand_idx, tributes }).unwrap();
+}
+
+/// Player 0's monster in `zone` can declare an attack now.
+fn can_attack(d: &Duel, zone: usize) -> bool {
+    !attack_options(d, zone).is_empty()
+}
+
+/// Player 0's Battle Phase, the opponent with an open field and many LP.
+fn to_battle(d: &mut Duel) {
+    d.players[1].lp = 50_000;
+    to_phase(d, Phase::Battle);
+}
+
+fn attack(d: &mut Duel, zone: usize, target: AttackTarget) {
+    d.apply(Action::Attack { attacker: zone, target }).unwrap();
+    pass_windows(d);
+}
+
+#[test]
+fn command_knight_gives_warriors_atk() {
+    let mut d = spirit(&[KNIGHT], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    place(&mut d, 1, 0, CELTIC, ATT);
+    assert_eq!((stats(&d, 0, 0), stats(&d, 0, 1), stats(&d, 1, 0)), ((1600, 1200), (1200, 800), (1400, 1200)));
+}
+
+#[test]
+fn command_knight_brings_a_second_warrior_once_per_turn() {
+    let hand = [CELTIC, WASTELAND, SKILLED, WASTELAND, BUSTER, FANG];
+    let mut d = spirit(&[KNIGHT], &hand);
+    summon(&mut d, CELTIC);
+    run_to_pick(&mut d);
+    assert_eq!(picks(&d), [WASTELAND; 2], "Level 4 or lower Warriors only");
+    run(&mut d);
+    // Zones fill from the centre.
+    assert_eq!(monsters(&d, 0), [WASTELAND, CELTIC]);
+    // Another Normal Summon the same turn: used up.
+    d.players[0].normal_summoned_this_turn = false;
+    d.players[0].hand = vec![CELTIC, WASTELAND].into();
+    summon(&mut d, CELTIC);
+    assert!(!use_trigger(&mut d));
+
+    // Not for another Type, and not with no Warrior to bring.
+    let mut d = spirit(&[KNIGHT], &hand);
+    summon(&mut d, FANG);
+    assert!(!use_trigger(&mut d));
+    let mut d = spirit(&[KNIGHT], &[CELTIC, FANG, BUSTER]);
+    summon(&mut d, CELTIC);
+    assert!(!use_trigger(&mut d));
+    // It may be passed on.
+    let mut d = spirit(&[KNIGHT], &hand);
+    summon(&mut d, CELTIC);
+    pass_windows(&mut d);
+    assert_eq!(monsters(&d, 0), [CELTIC]);
+}
+
+#[test]
+fn baby_dragons_small_monsters_are_two_tributes_for_a_normal_monster() {
+    let mut d = spirit(&[DRAGON], &[BLUE_EYES, BUSTER, SKULL]);
+    place(&mut d, 0, 0, FANG, ATT);
+    assert_eq!(tributes_for(&d, BLUE_EYES), [vec![0]]);
+    assert!(tributes_for(&d, BUSTER).is_empty(), "an Effect Monster");
+    assert_eq!(tributes_for(&d, SKULL), [vec![0]]);
+    summon(&mut d, BLUE_EYES);
+    pass_windows(&mut d);
+    assert_eq!((monsters(&d, 0), d.players[0].graveyard.to_vec()), (vec![BLUE_EYES], vec![FANG]));
+
+    // Level 4, face-down, the opponent's: 1 Tribute, or none.
+    let mut d = spirit(&[DRAGON], &[BLUE_EYES]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    place(&mut d, 0, 1, FANG, SET);
+    place(&mut d, 1, 0, FANG, ATT);
+    assert_eq!(tributes_for(&d, BLUE_EYES), [vec![0, 1]]);
+    place(&mut d, 0, 2, FANG, SET);
+    d.players[0].monsters[1].as_mut().unwrap().position = Position::FaceUpDefense;
+    assert!(tributes_for(&d, BLUE_EYES).contains(&vec![1]), "one of any number");
+    // Only its own player's.
+    let mut d = spirit(&[], &[BLUE_EYES]);
+    place(&mut d, 0, 0, FANG, ATT);
+    assert!(tributes_for(&d, BLUE_EYES).is_empty());
+}
+
+#[test]
+fn baby_dragon_attacks_again_in_a_row_once_per_turn() {
+    let mut d = spirit(&[DRAGON], &[]);
+    for (z, id) in [(0, FANG), (1, FANG), (2, CELTIC)] {
+        place(&mut d, 0, z, id, ATT);
+    }
+    to_battle(&mut d);
+    // Not a Level 4 one.
+    attack(&mut d, 2, AttackTarget::Direct);
+    assert!(!can_attack(&d, 2));
+    attack(&mut d, 0, AttackTarget::Direct);
+    assert!(can_attack(&d, 0) && can_attack(&d, 1), "again, or another");
+    attack(&mut d, 0, AttackTarget::Direct);
+    assert_eq!(d.players[1].lp, 50_000 - 1400 - 1200 * 2);
+    assert!(!can_attack(&d, 0), "once again");
+    attack(&mut d, 1, AttackTarget::Direct);
+    assert!(!can_attack(&d, 1), "once per turn");
+}
+
+#[test]
+fn baby_dragons_second_attack_is_in_a_row() {
+    let mut d = spirit(&[DRAGON], &[]);
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    to_battle(&mut d);
+    attack(&mut d, 0, AttackTarget::Direct);
+    attack(&mut d, 1, AttackTarget::Direct);
+    assert!(!can_attack(&d, 0), "another attacked in between");
+    assert!(can_attack(&d, 1), "not used yet");
+    // The next turn it can again.
+    attack(&mut d, 1, AttackTarget::Direct);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    to_battle(&mut d);
+    attack(&mut d, 0, AttackTarget::Direct);
+    assert!(can_attack(&d, 0));
+}
+
+#[test]
+fn baby_dragons_attack_comes_after_the_monsters_own() {
+    let mut d = spirit(&[DRAGON], &[]);
+    place(&mut d, 0, 0, HAYABUSA, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    to_battle(&mut d);
+    for _ in 0..2 {
+        attack(&mut d, 0, AttackTarget::Direct);
+    }
+    // Its own two didn't use the Spirit's: the other can have it, or it.
+    let mut other = d.clone();
+    attack(&mut other, 1, AttackTarget::Direct);
+    assert!(can_attack(&other, 1));
+    attack(&mut d, 0, AttackTarget::Direct);
+    assert!(!can_attack(&d, 0));
+    attack(&mut d, 1, AttackTarget::Direct);
+    assert!(!can_attack(&d, 1));
+}
+
+#[test]
+fn roll_call_lets_you_choose_the_warrior() {
+    let mut d = new_duel(&["roll_call"], &[CELTIC, WASTELAND, BUSTER, POT]);
+    run_to_pick(&mut d);
+    let mut from = picks(&d);
+    // Those drawn in the opening hand aren't in the Deck.
+    let drawn = |id: CardId| d.players[0].hand.to_vec().contains(&id);
+    let mut want: Vec<CardId> = [WASTELAND, CELTIC].into_iter().filter(|&c| !drawn(c)).collect();
+    from.sort();
+    want.sort();
+    assert_eq!(from, want);
+    let (hand, deck) = (d.players[0].hand.len(), d.players[0].deck.len());
+    let (n, last) = (from.len() - 1, d.legal_actions());
+    d.apply(last[n].clone()).unwrap();
+    answering(&mut d, true);
+    assert_eq!((d.players[0].hand.len(), d.players[0].deck.len()), (hand + 1, deck - 1));
+
+    // With none in the Deck nothing is asked.
+    let mut d = new_duel(&["roll_call"], &[BUSTER]);
+    assert!(!matches!(d.prompt().kind, PromptKind::Pick { .. }));
+    pass_windows(&mut d);
+    assert!(!matches!(d.prompt().kind, PromptKind::Pick { .. }));
+}
+
+#[test]
+fn watering_can_grows_a_small_monster_for_good() {
+    let mut d = spirit(&["watering_can"], &[]);
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 0, 1, CELTIC, ATT);
+    place(&mut d, 0, 2, FANG, SET);
+    place(&mut d, 1, 0, FANG, ATT);
+    assert_eq!(options_at(&d, sigil(0)), [vec![CardRef::monster(0, 0)]]);
+    use_sigil(&mut d, 0);
+    run(&mut d);
+    assert_eq!(stats(&d, 0, 0), (1500, 1100));
+    assert!(!usable(&d, 0));
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(stats(&d, 0, 0), (1500, 1100));
+    use_sigil(&mut d, 0);
+    run(&mut d);
+    assert_eq!(stats(&d, 0, 0), (1800, 1400));
+}
+
+/// Baby Dragon's focus is a Level: Level 3 or lower, of any Type.
+#[test]
+fn a_focus_can_be_a_level() {
+    let (mine, groups) = cards(&["stand_together"]);
+    let baby = DuelSpirit { card: 88819587, max_level: Some(3), groups, ..Default::default() };
+    let cfg = DuelConfig { sigils: [mine, Vec::new()], spirits: [Some(baby), None], ..Default::default() };
+    let mut d = Duel::new(db(), [vec![FANG; 40], vec![FANG; 40]], cfg).unwrap().0;
+    to_phase(&mut d, Phase::Main1);
+    for (z, id) in [(0, 88819587), (1, FANG), (2, CELTIC), (3, RELINQUISHED)] {
+        place(&mut d, 0, z, id, ATT);
+    }
+    assert_eq!((0..4).map(|z| atk(&d, 0, z)).collect::<Vec<_>>(), [1200, 1700, 1400, 500]);
 }
 
 // ------------------------------------------------- the Spirit and its passive
@@ -1021,6 +1254,19 @@ fn effects() -> Vec<(String, String, String)> {
         }
     }
     out
+}
+
+/// Only a Spirit whose passive or group places Spell Counters shows them.
+#[test]
+fn who_uses_spell_counters() {
+    let mut places: Vec<String> = effects().into_iter().filter(|e| e.2.contains("add_spirit_counters(")).map(|e| e.0).collect();
+    places.dedup();
+    places.sort();
+    let mut known = duel_core::engine::PLACES_COUNTERS;
+    known.sort();
+    assert_eq!(places, known);
+    let uses = |id: &str| spirit(&[id], &[]).uses_spirit_counters(0);
+    assert_eq!([PASSIVE, KNIGHT, DRAGON].map(uses), [true, false, false]);
 }
 
 /// Only a colon, a semicolon or "Once per turn/Duel, you can" starts a chain.

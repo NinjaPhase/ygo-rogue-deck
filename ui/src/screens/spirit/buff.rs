@@ -9,7 +9,7 @@ const CARD_W: f32 = 288.0;
 const CARD_H: f32 = 372.0;
 
 pub(crate) fn buff_screen(state: &RogueState, run: &RogueRun, data: &RogueData, dirs: &Paths, cx: &mut Context<AppView>) -> Div {
-    let (Some(offer), Some((who, spirit))) = (run.buff_offer(), run.duel_spirit(data)) else { return div() };
+    let (Some(offer), Some((who, _))) = (run.buff_offer(), run.duel_spirit(data)) else { return div() };
     let own = theme::c(OWN);
     let held: Vec<_> = run.buffs(data).collect();
     let left = v_flex()
@@ -28,7 +28,7 @@ pub(crate) fn buff_screen(state: &RogueState, run: &RogueRun, data: &RogueData, 
                 .items_center()
                 .justify_center()
                 .child(hex_fill(own, 0.0))
-                .children(hex_art(&dirs.img.join(format!("{}.jpg", spirit.card)), 222.0, 228.0)),
+                .children(dirs.character(who).and_then(|p| hex_art(&p, 222.0, 228.0))),
         )
         .child(div().font_family(theme::BODY).font_weight(FontWeight::BOLD).text_size(px(18.0)).child(who.name.clone()))
         .child(

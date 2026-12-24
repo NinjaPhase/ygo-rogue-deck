@@ -72,7 +72,7 @@ FEATURES = ["updater"]
 DATA = ["assets/data", "assets/img/gamepad", "assets/img/icons"]
 # Supplied separately (not in the repo). `assets/fonts` is built into the
 # game; `assets/img/cards` (the uncropped art) isn't read.
-ART = ["assets/img/cards_cropped", "assets/img/card_face", "assets/img/duelists", "assets/img/packs", "assets/img/sigils", "assets/img/ui",
+ART = ["assets/img/cards_cropped", "assets/img/card_face", "assets/img/duelists", "assets/img/packs", "assets/img/sigils", "assets/img/spirits", "assets/img/ui",
        "assets/sound", "assets/textures"]
 # Build settings passed on to WSL when they're set in Windows' environment.
 SETTINGS = ["DUEL_SAVE_KEY", "DUEL_TELEMETRY_URL", "DUEL_TELEMETRY_KEY", "DUEL_UPDATE_REPO"]

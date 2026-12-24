@@ -391,10 +391,13 @@ impl Duel {
             }
             // Kaiser Sea Horse as 2 of its Tributes.
             for tributes in self.double_tributes(p, hand_idx, needed) {
-                if !self.normal_locked(p) && !self.summon_banned(p, id) && summon_ok {
+                let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
+                if !self.normal_locked(p) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
                     out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
                 }
-                out.push(Action::SetMonster { hand_idx, tributes });
+                if !self.cannot_place(p, id, self.no_sets(), &gone) {
+                    out.push(Action::SetMonster { hand_idx, tributes });
+                }
             }
             // Gilford the Lightning: with 3 Tributes, a Summon only.
             if let Some(n) = self.extra_tributes(p, id)
@@ -410,7 +413,8 @@ impl Duel {
 
     /// The ways to Tribute fewer than `n` monsters for the monster in `p`'s
     /// hand at `hand_idx`, one or more of them counting as 2
-    /// (`double_tribute`: Kaiser Sea Horse). Every one of them is needed.
+    /// (`double_tribute`: Kaiser Sea Horse; a sigil's, Baby Dragon). Every one
+    /// of them is needed.
     fn double_tributes(&self, p: PlayerId, hand_idx: usize, n: usize) -> Vec<Vec<usize>> {
         if n < 2 || self.no_tributing(p) {
             return Vec::new();
@@ -421,7 +425,7 @@ impl Duel {
             let double = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| {
                 c.continuous().any(|c| matches!(c, Continuous::Rule { kind: rule::DOUBLE_TRIBUTE, pred } if self.script_pred_on(r, *pred, hand)))
             });
-            if double && !self.negated_at(r) { 2 } else { 1 }
+            if double && !self.negated_at(r) || self.sigil_doubles_tribute(r, hand) { 2 } else { 1 }
         };
         if !(0..MONSTER_ZONES * 2).any(|z| self.card_at(crate::action::tribute_ref(p, z)).is_some() && worth(z) == 2) {
             return Vec::new();

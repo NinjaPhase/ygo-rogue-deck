@@ -88,6 +88,8 @@ pub struct Paths {
     pub sigils: PathBuf,
     /// Rogue duelists' portraits.
     pub duelists: PathBuf,
+    /// The Duel Spirits' cutouts (Spirit Mode).
+    pub spirits: PathBuf,
     /// Skin textures (field, card back, ...).
     pub skin: PathBuf,
     /// Controller glyphs.
@@ -103,15 +105,23 @@ impl Paths {
             packs: path_from("DUEL_PACKS", "assets/img/packs"),
             sigils: path_from("DUEL_SIGILS", "assets/img/sigils"),
             duelists: path_from("DUEL_DUELISTS", "assets/img/duelists"),
+            spirits: path_from("DUEL_SPIRITS", "assets/img/spirits"),
             skin: skin_dir(),
             glyphs: path_from("DUEL_GAMEPAD", "assets/img/gamepad"),
             ui_img: path_from("DUEL_UI_IMG", "assets/img/ui"),
         }
     }
 
-    /// A duelist's portrait, or a Duel Spirit's card art, if it is there.
+    /// A Duel Spirit's cutout, if it has one.
+    pub fn cutout(&self, c: &duel_core::rogue::CharacterDef) -> Option<PathBuf> {
+        (c.spirit.is_some() && !c.portrait.is_empty()).then(|| self.spirits.join(&c.portrait)).filter(|p| p.is_file())
+    }
+
+    /// A duelist's portrait, or a Duel Spirit's cutout or else its card's
+    /// art, if it is there.
     pub fn character(&self, c: &duel_core::rogue::CharacterDef) -> Option<PathBuf> {
         let path = match &c.spirit {
+            Some(_) if self.cutout(c).is_some() => return self.cutout(c),
             Some(s) => self.img.join(format!("{}.jpg", s.card)),
             None => self.duelists.join(&c.portrait),
         };

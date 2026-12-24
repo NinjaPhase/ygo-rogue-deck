@@ -12,6 +12,8 @@ use crate::scale::px;
 
 /// Pixels per logical pixel (sharp on a 2x screen).
 const SCALE: f32 = 2.0;
+/// Behind a picture with a clear background.
+const GROUND: [u8; 3] = [0x0a, 0x1c, 0x2a];
 
 /// The hexagon's corners, in fractions of its box.
 pub const CORNERS: [(f32, f32); 6] = [(0.5, 0.0), (0.95, 0.25), (0.95, 0.75), (0.5, 1.0), (0.05, 0.75), (0.05, 0.25)];
@@ -56,8 +58,9 @@ fn cut(src: &image::RgbaImage, w: f32, h: f32) -> image::RgbaImage {
             let (ex, ey) = (bx - ax, by - ay);
             d.min((ex * (py - ay) - ey * (px - ax)) / ex.hypot(ey))
         });
-        let [r, g, b, a] = p.0;
-        p.0 = [b, g, r, (a as f32 * (inside + 0.5).clamp(0.0, 1.0)) as u8];
+        let a = p.0[3] as f32 / 255.0;
+        let [r, g, b] = [0, 1, 2].map(|i| (p.0[i] as f32 * a + GROUND[i] as f32 * (1.0 - a)) as u8);
+        p.0 = [b, g, r, (255.0 * (inside + 0.5).clamp(0.0, 1.0)) as u8];
     }
     out
 }

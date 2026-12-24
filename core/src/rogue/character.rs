@@ -93,7 +93,8 @@ impl Loadout {
 pub struct CharacterDef {
     pub id: String,
     pub name: String,
-    /// A file in the duelist image folder (`assets/img/duelists`).
+    /// A file in the duelist image folder (`assets/img/duelists`); a Duel
+    /// Spirit's, in `assets/img/spirits` (empty: its card's art).
     pub portrait: String,
     #[serde(default)]
     pub status: CharacterStatus,
@@ -136,12 +137,19 @@ pub struct SpiritDef {
     /// The Types of its focus monsters.
     #[serde(default)]
     pub races: Vec<String>,
+    /// Its focus monsters are those of this Level or lower.
+    #[serde(default)]
+    pub max_level: Option<u8>,
     /// The id of its passive.
     #[serde(default)]
     pub passive: String,
     /// Its passive places Spell Counters on it.
     #[serde(default)]
     pub holds_counters: bool,
+    /// In the game, but not to be chosen yet: shown blacked out. Nothing
+    /// unlocks it so far.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 impl CharacterDef {
@@ -157,9 +165,10 @@ impl CharacterDef {
         self.status == CharacterStatus::Playable && !self.loadouts.is_empty() && !self.playable()
     }
 
-    /// Whether `profile` has met their unlock rule (true with none).
+    /// Whether `profile` has met their unlock rule (true with none, but for
+    /// a locked Duel Spirit).
     pub fn unlocked(&self, profile: &super::Profile) -> bool {
-        self.unlock_by.as_ref().is_none_or(|r| r.met(profile))
+        !self.spirit.as_ref().is_some_and(|s| s.locked) && self.unlock_by.as_ref().is_none_or(|r| r.met(profile))
     }
 
     /// Whether a run can start as them now: playable and unlocked.

@@ -1,0 +1,76 @@
+//! The Duel Spirits' pictures: cut out of their background, and blacked out
+//! while a Spirit is locked.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use duel_core::rogue::CharacterDef;
+use image::{Rgba, RgbaImage};
+
+use super::*;
+
+/// The outline of a blacked out one, in its picture's pixels.
+const RIM: i32 = 2;
+
+/// `who`, `w` by `h`: the cutout, or its card's art if it has none.
+/// `locked`: blacked out.
+pub(crate) fn portrait(dirs: &Paths, who: &CharacterDef, w: f32, h: f32, locked: bool) -> Div {
+    match (dirs.cutout(who), &who.spirit) {
+        (Some(p), _) => {
+            let source = if locked { black(p) } else { p.into() };
+            div().relative().flex_none().w(px(w)).h(px(h)).child(img(source).absolute().inset_0().size_full().object_fit(ObjectFit::Contain))
+        }
+        (None, Some(s)) => art(dirs, s.card, w, h).when(locked, |d| d.opacity(0.4)),
+        (None, None) => div().flex_none().w(px(w)).h(px(h)),
+    }
+}
+
+/// The cutout at `path`, all black within a thin line of light.
+fn black(path: PathBuf) -> ImageSource {
+    ImageSource::Custom(Arc::new(move |window: &mut Window, cx: &mut App| window.use_asset::<Black>(&path, cx)))
+}
+
+enum Black {}
+
+impl Asset for Black {
+    type Source = PathBuf;
+    type Output = Result<Arc<RenderImage>, ImageCacheError>;
+
+    fn load(path: PathBuf, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+        let task = cx.background_executor().spawn(async move {
+            let pic = image::open(&path).map_err(|e| ImageCacheError::Asset(format!("{}: {e}", path.display()).into()))?;
+            Ok(Arc::new(RenderImage::new(vec![image::Frame::new(blacken(&pic.to_rgba8()))])))
+        });
+        async move { task.await }
+    }
+}
+
+/// `pic`'s shape in black, with its outline, as GPUI wants it (BGRA).
+fn blacken(pic: &RgbaImage) -> RgbaImage {
+    let (w, h) = (pic.width() as i32, pic.height() as i32);
+    let alpha = |x: i32, y: i32| if (0..w).contains(&x) && (0..h).contains(&y) { f32::from(pic.get_pixel(x as u32, y as u32)[3]) / 255.0 } else { 0.0 };
+    let rim = theme::CYAN;
+    RgbaImage::from_fn(pic.width(), pic.height(), |x, y| {
+        let (x, y) = (x as i32, y as i32);
+        let near = (-RIM..=RIM).flat_map(|dy| (-RIM..=RIM).map(move |dx| (dx, dy))).filter(|(dx, dy)| dx * dx + dy * dy <= RIM * RIM).map(|(dx, dy)| alpha(x + dx, y + dy)).fold(0.0, f32::max);
+        let inside = alpha(x, y);
+        let out = inside + near * 0.7 * (1.0 - inside);
+        let c = |shift: u32| (((rim >> shift) & 0xff) as f32 * near * 0.7 * (1.0 - inside) / out.max(0.001)) as u8;
+        Rgba([c(0), c(8), c(16), (out * 255.0) as u8])
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Rgba, RgbaImage, blacken};
+
+    #[test]
+    fn a_locked_spirit_is_a_black_shape() {
+        let mut pic = RgbaImage::new(9, 9);
+        pic.put_pixel(4, 4, Rgba([200, 100, 50, 255]));
+        let out = blacken(&pic);
+        assert_eq!(out.get_pixel(4, 4), &Rgba([0, 0, 0, 255]), "nothing of the picture shows");
+        assert!(out.get_pixel(4, 2)[3] > 100, "its outline does");
+        assert_eq!(out.get_pixel(0, 0)[3], 0);
+    }
+}

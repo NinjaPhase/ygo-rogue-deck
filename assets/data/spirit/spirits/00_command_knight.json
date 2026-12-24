@@ -1,0 +1,31 @@
+{
+  "id": "command_knight",
+  "name": "Command Knight",
+  "portrait": "command_knight.png",
+  "status": "playable",
+  "spirit": {
+    "card": 10375182,
+    "focus": "Warrior monsters",
+    "races": [
+      "warrior"
+    ],
+    "passive": "knights_command"
+  },
+  "loadouts": [
+    {
+      "name": "Command Knight",
+      "packs": [
+        "TRISTAN-TAYLOR",
+        "TRISTAN-TAYLOR",
+        "LOD",
+        "LOD"
+      ],
+      "staples": [
+        10375182,
+        5438492,
+        32807846
+      ],
+      "relic": "roll_call"
+    }
+  ]
+}

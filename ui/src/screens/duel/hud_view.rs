@@ -26,7 +26,7 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             Some((CueKind::Life(l), ms)) if l.changes().any(|c| c.player == p) => Some((if l.burn { 0xff9a3b } else { 0x8dff3b }, clash::life::glow(l, p, ms))),
             _ => None,
         },
-        counters: d.spirit(p).map(|_| (d.spirit_counters(p), d.spirit_counter_max(p))),
+        counters: d.uses_spirit_counters(p).then(|| (d.spirit_counters(p), d.spirit_counter_max(p))),
         coins: {
             let promised = d.coins_if_won(p).iter().map(|c| c.1).sum();
             (promised > 0 || d.ranks(p).iter().any(|(id, _)| id == "treasury")).then(|| (d.coins(p), promised))

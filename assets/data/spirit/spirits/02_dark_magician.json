@@ -1,7 +1,7 @@
 {
   "id": "dark_magician",
   "name": "Dark Magician",
-  "portrait": "",
+  "portrait": "dark_magician.png",
   "status": "playable",
   "spirit": {
     "card": 46986414,
@@ -10,7 +10,8 @@
       "spellcaster"
     ],
     "passive": "violet_arcanist",
-    "holds_counters": true
+    "holds_counters": true,
+    "locked": true
   },
   "loadouts": [
     {

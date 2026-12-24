@@ -2,6 +2,7 @@
   "name": "Spirit Mode, Old Guard",
   "desc": "Old Guard III: your Normal Monsters gain 200 ATK/DEF (500 ATK with Plain Steel, more with Matching Scarves: 3 EARTH ones) and card effects can't destroy them: try Dark Hole. Attack Summoned Skull with Kagemusha for Tin Soldier. One comes back from the GY in your next Standby Phase.",
   "mode": "spirit",
+  "character": "dark_magician",
   "seed": 7,
   "round": 6,
   "sigils": [

@@ -3445,6 +3445,16 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   for, rerolls included. Put in at the shop, it does nothing until the next
   win; taken out after the win, that shop keeps it. A spare never counts.
   (user)
+- `attacks-again-in-a-row` - Baby Dragon's passive. No Chain Link: the monster
+  can just declare another attack, at a monster or directly, as long as no
+  other has attacked since. Attacks it has of its own come first and don't use
+  it up. An attack that was negated still was one. A replay is the same attack.
+  Its Level is checked as it attacks again. (for review)
+- `small-monsters-as-two-tributes` - Baby Dragon's passive counts for a Tribute
+  Set too, as Kaiser Sea Horse. A face-down monster has no Level, so it is 1
+  Tribute. Any number of them can be Tributed, each worth 2. (for review)
+- `roll-call` - You choose the monster, and must add one if there is one. Both
+  players' opening hands are drawn first. (user; the rest for review)
 - `normal-monsters-and-sigils` - Old Guard, Storybook and their sigils. On the
   field a Normal Monster is a face-up one, a Token included; a Fusion Monster
   with no effect isn't one. A Token never goes to the GY. A Tribute Summon is a

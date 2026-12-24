@@ -274,6 +274,12 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             put_smart(&mut cx.out, n);
             put_smart(&mut cx.out, who);
         }
+        // Which monsters are 2 Tributes, and for which: one says nothing
+        // without the other.
+        let lasting = |name: &str| eff.continuous.iter().find(|c| matches!(&c.kind, ExprKind::Call(f, _) if f == name));
+        if let Some(c) = lasting("counts_as_two_tributes").filter(|_| lasting("double_tribute").is_none()) {
+            return cx.err(&c.pos, "`counts_as_two_tributes` goes with the monsters it is for, in the same `continuous:`: double_tribute(monster & normal)");
+        }
         for c in &eff.continuous {
             // A sigil's lasting rule used a number of times (Gaia Plate).
             if cx.rogue && eff.limit.is_some() && !matches!(&c.kind, ExprKind::Call(f, _) if op::rule::LIMITED.contains(&f.as_str())) {
@@ -669,7 +675,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 pub const FUNCTIONS: &[&str] = &[
     "coins", "weak_to", "pay_coins", "coins_if_you_win", "banished_from_graveyard",
     "needs", "spirit_counters", "rank", "total_ranks", "passive_removes_fewer", "passive_removes_fewer_by", "add_spirit_counters", "remove_spirit_counters", "equips_one_of", "can_be_equipped_with", "equip_from_deck",
-    "spell_counters_removed", "first_spell_activated", "first_spell_resolved", "field_monster_sent_to_graveyard", "equip_card_sent_to_graveyard", "destroyed_by_group_effect", "raises_ranks", "spirit_holds_six_counters",
+    "spell_counters_removed", "first_spell_activated", "first_spell_resolved", "field_monster_sent_to_graveyard", "equip_card_sent_to_graveyard", "destroyed_by_group_effect", "raises_ranks", "spirit_holds_six_counters", "counts_as_two_tributes", "can_attack_again_in_a_row",
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
     "attack_in_defense_with_def", "summon_or_set_without_tributing", "unaffected_by_opponents_monsters", "one_more_attack", "must_conduct_battle_phase", "negates_own_monster_effects", "normal_summons_per_turn", "lists_name_of", "add_copy_from_outside", "effect_proof_until_standby_phase_ends",
     "set_spells_act_in_opponents_turn", "set_spells_act_as_quick_play", "must_set_spells_first", "closes_outer_zones", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead",

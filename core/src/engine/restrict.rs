@@ -161,7 +161,7 @@ impl Duel {
         !self.live_rules(rule::MUST_ATTACK).is_empty()
             && (0..MONSTER_ZONES).any(|z| {
                 let r = CardRef::monster(self.turn_player, z);
-                self.must_attack_rule(r) && (self.field_card(r).is_some_and(|m| m.attacks_this_turn == 0) || self.sigil_rule(rule::MUST_ATTACK, r)) && self.may_attack(r) && !self.attack_targets(z).is_empty()
+                self.must_attack_rule(r) && (self.field_card(r).is_some_and(|m| m.attacks_this_turn == 0) || self.sigil_rule(rule::MUST_ATTACK, r)) && self.has_attacks_left(r) && self.may_attack(r) && !self.attack_targets(z).is_empty()
             })
     }
 

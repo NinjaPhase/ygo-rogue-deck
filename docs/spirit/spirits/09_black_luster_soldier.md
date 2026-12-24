@@ -26,7 +26,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 ## How it plays
 
 Find the Ritual, Summon one giant, then arm it. The mirror of
-[Relinquished](02_relinquished.md).
+[Relinquished](04_relinquished.md).
 
 ## To settle
 

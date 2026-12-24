@@ -14,7 +14,7 @@ sigils are in [COMMON_SIGILS.md](COMMON_SIGILS.md).
 | **Beanstalk** + **Lone Wolf** | One small Warrior that grows every turn and with every win | Notched Blade |
 | **Jack-in-the-Box** + **Dojo** | Your monsters hide, theirs cannot | Smoke Pellet |
 | **Jack-in-the-Box** + **Mudslide** | A wall of defenders that weakens every attacker | Pillow Fort |
-| **Front Line** + **Round Table** | 63 of the 164 Warrior monsters are Level 4 | Muster Roll |
+| **Front Line** + **Round Table** | 63 of the 164 Warrior monsters are Level 4 | Roll Call |
 | **Lone Wolf** + **Armory** + **Barrier** | Everything on one monster that is hard to destroy | Thrown Gauntlet, Dented Shield, Bubble Wrap |
 | **Arcana** + **Armory** | An Equip Spell Card places a counter and arms a monster | Runesmith's Hammer |
 | **Conduit** + **Armory** | Armed monsters hold counters too | Inlaid Gem |
@@ -46,7 +46,7 @@ sigils are in [COMMON_SIGILS.md](COMMON_SIGILS.md).
 | **Barrier** | Dented Shield | Armory |
 | **Tag Team** | Sword Belt | Armory |
 | **Little Army** | Battle Standard | Round Table |
-| **Front Line** | Muster Roll | Round Table |
+| **Front Line** | Roll Call | Round Table |
 | **Beanstalk** | Notched Blade | Lone Wolf |
 | **Barrier** | Bubble Wrap | Lone Wolf |
 | **Daylight** | Exile's Cloak | Rift |

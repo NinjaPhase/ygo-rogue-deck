@@ -49,6 +49,20 @@ impl Duel {
         !self.attacks_barred(p)
     }
 
+    /// The monster at `r` has an attack of its own left (`attacks_again`: a
+    /// sigil's come after them).
+    pub(super) fn has_attacks_left(&self, r: CardRef) -> bool {
+        self.field_card(r).is_some_and(|m| {
+            if self.attacks_all(r) {
+                // Asura Priest: once at each monster, not after a direct
+                // attack (attack_targets leaves out the rest).
+                !m.attacked_targets.contains(&None)
+            } else {
+                i32::from(m.attacks_this_turn) < self.attacks_allowed(r) || self.chain_attack_ready(r)
+            }
+        })
+    }
+
     /// Whether the monster at `r` may declare an attack now (not counting
     /// whether it has a target).
     pub fn may_attack(&self, r: CardRef) -> bool {
@@ -57,14 +71,8 @@ impl Duel {
             && r.player == self.turn_player
             && self.in_attacking_position(r)
             && self.field_card(r).is_some_and(|m| m.no_attack_turn != Some(self.turn)
-                && !m.no_attack_turns.contains(&self.turn)
-                && if self.attacks_all(r) {
-                    // Asura Priest: once at each monster, not after a
-                    // direct attack (attack_targets leaves out the rest).
-                    !m.attacked_targets.contains(&None)
-                } else {
-                    i32::from(m.attacks_this_turn) < self.attacks_allowed(r) || self.chain_attack_ready(r)
-                })
+                && !m.no_attack_turns.contains(&self.turn))
+            && (self.has_attacks_left(r) || self.attacks_again(r))
             && self.can_attack(r.player)
             && !self.barred_with_others(r)
             && !self.not_the_only_attacker(r)
@@ -188,7 +196,7 @@ impl Duel {
         }
         // Asura Priest: each monster once; directly only before it attacked
         // a monster (or in the replay of an attack whose target left).
-        let asura = self.attacks_all(a);
+        let asura = self.attacks_all(a) && (self.replaying == Some(attacker) || !self.attacks_again(a));
         let attacked: Vec<u32> = if asura { self.field_card(a).map(|m| m.attacked_targets.iter().flatten().copied().collect()).unwrap_or_default() } else { Vec::new() };
         let open_asura = |z: &usize| !asura || self.players[op].monsters[*z].as_ref().is_none_or(|m| !attacked.contains(&m.uid));
         let direct_ok = !asura || attacked.is_empty() || self.replaying == Some(attacker);
@@ -261,13 +269,23 @@ impl Duel {
         let r = CardRef::monster(tp, attacker);
         let cost = self.attack_cost(r);
         let mill = self.attack_mill(r);
-        let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
-        m.attacked_this_turn = true;
-        m.attacks_this_turn = m.attacks_this_turn.saturating_add(1);
         let target_uid = match target {
             AttackTarget::Monster(z) => self.players[opponent(tp)].monsters[z].as_ref().map(|d| d.uid),
             AttackTarget::Direct => None,
         };
+        // A replay's new target is still the same attack.
+        let replay = self.attack.is_some_and(|(at, _, card)| at == r && self.is(r, card));
+        // One more than its own attacks is a sigil's (Baby Dragon).
+        let all = self.attacks_all(r);
+        let its_own = self.has_attacks_left(r) && !(all && self.field_card(r).is_some_and(|m| m.attacked_targets.contains(&target_uid) || target_uid.is_none() && !m.attacked_targets.is_empty()));
+        if !replay && !its_own && self.attacks_again(r) {
+            self.use_sigil_rule(rule::ATTACKS_AGAIN, r);
+        }
+        let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
+        m.attacked_this_turn = true;
+        if !replay {
+            m.attacks_this_turn = m.attacks_this_turn.saturating_add(1);
+        }
         let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
         m.attacked_targets.push(target_uid);
         let (card, id) = (m.tracked(), m.card);

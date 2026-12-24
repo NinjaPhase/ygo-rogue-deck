@@ -264,6 +264,6 @@ impl RogueRun {
             }
         }
         cards.extend(self.buffs(data).filter_map(|b| b.duel_card(db)));
-        Some((DuelSpirit { card: spirit.card, races: spirit.races.clone(), groups, coins: 0, won: self.won_cards().to_vec() }, cards))
+        Some((DuelSpirit { card: spirit.card, races: spirit.races.clone(), max_level: spirit.max_level, groups, coins: 0, won: self.won_cards().to_vec() }, cards))
     }
 }

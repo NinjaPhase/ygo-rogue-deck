@@ -31,5 +31,7 @@
   {"id": "bookmark", "name": "Bookmark", "icon": "GoldenCardSleeve.png", "price": 80, "groups": ["storybook"], "effect_text": "Once per turn, you can send 1 Normal Monster from your Deck to the GY."},
   {"id": "bedtime_story", "name": "Bedtime Story", "icon": "SanctuaryHymn.png", "price": 50, "groups": ["storybook"], "effect_text": "Each time a Normal Monster is sent to your GY, gain 300 LP."},
   {"id": "pressed_flower", "name": "Pressed Flower", "icon": "Pollinator.png", "price": 65, "groups": ["storybook"], "effect_text": "Once per turn, during your End Phase, you can add 1 Level 3 or lower Normal Monster from your GY to your hand."},
-  {"id": "stamp_book", "name": "Stamp Book", "icon": "UnderdogsEmblem.png", "price": 65, "groups": ["storybook"], "effect_text": "While there are Normal Monsters with 3 or more different Attributes in your GY, monsters you control gain 400 ATK."}
+  {"id": "stamp_book", "name": "Stamp Book", "icon": "UnderdogsEmblem.png", "price": 65, "groups": ["storybook"], "effect_text": "While there are Normal Monsters with 3 or more different Attributes in your GY, monsters you control gain 400 ATK."},
+  {"id": "roll_call", "name": "Roll Call", "icon": "VanguardCall.png", "price": 65, "groups": [], "effect_text": "At the start of the Duel: Add 1 Level 4 or lower Warrior monster from your Deck to your hand."},
+  {"id": "watering_can", "name": "Watering Can", "icon": "SpringGrowth.png", "price": 65, "groups": [], "effect_text": "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF."}
 ]

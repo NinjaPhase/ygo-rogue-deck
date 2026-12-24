@@ -263,7 +263,7 @@ pub(super) fn info(state: &RogueState, run: &RogueRun, build: &Build, dirs: &Pat
                 // The next Shadow Duel, while one opens a slot.
                 let boss = (run.round..build.data.rounds().saturating_sub(1)).find(|&r| build.data.round(r).shadow);
                 let next = boss.map(|r| note(format!("Win round {} for a buff and a sigil slot", r + 1)));
-                (art(dirs, s.card, 91.0, 91.0).into_any_element(), 93.0, c.name.clone(), div().child(format!("Focus: {}", s.focus)), div().w_full().child(line(passive, theme::fg())).children(next), theme::c(OWN))
+                (portrait(dirs, c, 91.0, 91.0, false).into_any_element(), 93.0, c.name.clone(), div().child(format!("Focus: {}", s.focus)), div().w_full().child(line(passive, theme::fg())).children(next), theme::c(OWN))
             }
             None => return div(),
         },

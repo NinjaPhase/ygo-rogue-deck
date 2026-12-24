@@ -3,18 +3,19 @@
 A run played as a **Duel Spirit**. It is Rogue Mode's run (nine Duels, its
 opponents, packs, shop, LP, card roulette and Shadow Duel curses) with sigils
 of its own that go in a few **slots**, form **groups**, and **buffs** for the
-Spirit in place of cursed sigils. Dark Magician is the only Spirit so far.
+Spirit in place of cursed sigils. Command Knight and Baby Dragon can be played;
+Dark Magician is locked.
 
 ## How it plays
 
 | | |
 |---|---|
-| **Duel Spirit** | A monster, its **focus** (Dark Magician's: Spellcaster monsters), a **passive** effect, its starting packs and staple cards. It isn't on the field |
+| **Duel Spirit** | A monster, its **focus** (Dark Magician's: Spellcaster monsters), a **passive** effect, its starting sigil, packs and staple cards. It isn't on the field |
 | **Slots** | 3 at the start, 4 and 5 after the first two Shadow Duels, 6 with the buff Wider Circuit. Only sigils in a slot do anything |
 | **Spares** | A sigil bought with every slot full, or taken out, waits as a spare. They are changed between Duels, in the Loadout |
 | **Groups** | Each sigil belongs to one or two of those built. 2 sigils of a group in slots: Rank I; 3: Rank II; 4 or more: Rank III. A Rank adds to the ones before it |
 | **Buffs** | After each of the first two Shadow Duels, 1 of 3 (2 of the Spirit's own, 1 any Spirit can have), with 1 reroll. Wider Circuit is offered only after the second |
-| **Spell Counters** | On the Spirit, by your name plate in the Duel: 3 at most, 6 from Arcana's Rank II |
+| **Spell Counters** | On the Spirit, by your name plate in the Duel: 3 at most, 6 from Arcana's Rank II. Shown only with a passive or group that places them |
 | **Coins** | Some sigils and Treasury count or pay the run's coins in a Duel. The Duel then shows them by your name plate, with those promised for a win |
 | **Card roulette** | Pot Luck and its sigils change it: more wheels, a move to the card at the left or right, a free reroll, rarer cards, a second spin |
 
@@ -35,7 +36,9 @@ are left out: what they would do to groups isn't ruled yet.
 | `ui/src/screens/spirit/` | Its screens. The shop, packs, roulette and Duel are Rogue's |
 | `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color` |
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |
-| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook |
+| `assets/data/spirit/spirits/` | Each Spirit, in the list's order: `focus` in words, `races` and `max_level` for the engine, `relic` (its starting sigil), `locked` |
+| `assets/img/spirits/` | The Spirits' cutouts (`portrait`). A locked one is blacked out by the game (`ui/src/screens/spirit/cutout.rs`) |
+| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, and a Duel as Command Knight and as Baby Dragon |
 
 Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 

@@ -64,7 +64,7 @@ Warrior monsters against defenders. Pool: 12%. Asks you to: attack what hides.
 | **Quartermaster's Crate** | At the start of the Duel: Add 1 random Equip Spell Card from your Deck to your hand. | Armory, Spellbook | Rare |
 | **Whetstone** | Each time an Equip Card you control is sent to the GY, inflict 300 damage to your opponent. | Armory, Reflection Mirror | Common |
 | **Battle Standard** | Warrior monsters you control gain 200 ATK/DEF. | Round Table, Little Army | Common |
-| **Muster Roll** | At the start of the Duel: Add 1 random Level 4 or lower Warrior monster from your Deck to your hand. | Round Table, Front Line | Rare |
+| **Roll Call** | At the start of the Duel: Add 1 Level 4 or lower Warrior monster from your Deck to your hand. | Round Table, Front Line | Rare |
 | **Anvil** | Warrior monsters you control gain 200 ATK for each Equip Card you control (max. 600). | Armory, Round Table | Rare |
 | **Dented Shield** | Once per turn, if a monster you control would be destroyed, you can send 1 Equip Card equipped to that monster to the GY instead. | Armory, Barrier | Rare |
 | **Thrown Gauntlet** | While the only monster you control is a Warrior monster, that monster gains 600 ATK. | Armory, Lone Wolf | Rare |
@@ -85,7 +85,7 @@ Warrior monsters against defenders. Pool: 12%. Asks you to: attack what hides.
 | Build | Sigils | Ranks | How it plays |
 |---|---|---|---|
 | **The champion** | Thrown Gauntlet, Notched Blade, Tea Set | Lone Wolf II | One Warrior gains 1000 ATK, 200 more for each win, and draws a card every turn |
-| **The knights** | Battle Standard, Muster Roll, Anvil | Round Table II | Each Warrior makes the others stronger, and a fallen one finds the next |
+| **The knights** | Battle Standard, Roll Call, Anvil | Round Table II | Each Warrior makes the others stronger, and a fallen one finds the next |
 | **The scrapyard** | Whetstone, Dented Shield, Anvil | Armory II | Each Equip Card you lose deals 300 damage, and 1 comes back per turn |
 | **The exile** | Rift Blade, Straw Hat, Broom | Rift II, Dojo I | Your opponent's GY empties, and each banished card gives ATK |
 | **The ninja** | Smoke Pellet, Wooden Sword, Straw Hat | Dojo II | Strike a defender, then hide before your opponent can strike back. Each hit banishes a card from the Deck |

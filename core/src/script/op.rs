@@ -2078,6 +2078,15 @@ pub mod rule {
     /// Counters its player's Duel Spirit holds is 6 while it is true
     /// (Arcana).
     pub const SPIRIT_HOLDS_SIX: u16 = 268;
+    /// `counts_as_two_tributes(<filter>)`: a sigil's, beside a
+    /// `double_tribute(<filter>)` in the same effect; a monster of its
+    /// player's it holds for can be 2 Tributes for the Tribute Summon or Set
+    /// of a monster that one holds for (Baby Dragon).
+    pub const TWO_TRIBUTES: u16 = 269;
+    /// `can_attack_again_in_a_row(<filter>)`: a sigil's; a monster it holds
+    /// for that attacked can attack once more than it could, before any other
+    /// monster attacks. With a limit, used by that attack (Baby Dragon).
+    pub const ATTACKS_AGAIN: u16 = 270;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2091,7 +2100,7 @@ pub mod rule {
     pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead"];
+    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2265,6 +2274,8 @@ pub mod rule {
         ("summons_gadgets_instead", SUMMONED_NOT_ADDED),
         ("raises_ranks", RAISES_RANKS),
         ("spirit_holds_six_counters", SPIRIT_HOLDS_SIX),
+        ("counts_as_two_tributes", TWO_TRIBUTES),
+        ("can_attack_again_in_a_row", ATTACKS_AGAIN),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),

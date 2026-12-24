@@ -1,0 +1,77 @@
+{
+  "name": "Spirit Mode, Baby Dragon",
+  "desc": "Baby Dragon's passive: Tribute 1 small monster for a Level 7 or 8 Normal Monster, and attack twice in a row with one. Watering Can from the Sigils button (RB).",
+  "mode": "spirit",
+  "character": "baby_dragon",
+  "seed": 7,
+  "round": 2,
+  "sigils": [
+    "watering_can"
+  ],
+  "deck": [
+    "Baby Dragon",
+    "Baby Dragon",
+    "Baby Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    89631139,
+    89631139,
+    "Summoned Skull",
+    "Summoned Skull",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Petit Dragon",
+    "Petit Dragon",
+    "Time Wizard",
+    "Time Wizard",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Kuriboh",
+    "Kuriboh",
+    "Man-Eater Bug",
+    "Man-Eater Bug",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Scapegoat",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Red-Eyes Black Dragon",
+        89631139,
+        "Silver Fang",
+        "Kuriboh"
+      ],
+      "monsters": [
+        "Baby Dragon",
+        "Silver Fang",
+        "Petit Dragon"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Kuriboh"
+      ]
+    }
+  }
+}

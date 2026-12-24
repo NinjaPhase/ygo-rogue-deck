@@ -25,12 +25,20 @@ fn db() -> CardDb {
 
 /// A Spirit save whose run is Dark Magician's, past its starting packs.
 fn started(seed: u64) -> SaveData {
+    started_as("dark_magician", seed)
+}
+
+/// [`started`], as `who`.
+fn started_as(who: &str, seed: u64) -> SaveData {
     let (db, data) = (db(), spirit_data());
     let mut s = SaveData::new(Mode::Spirit, 0, StartKind::Scratch, &db, Some(&data), seed);
     assert_eq!(run(&s).stage, Stage::ChooseCharacter);
-    s.choose_character(&data, "dark_magician", 0).unwrap();
+    // Dark Magician is locked: these runs are his all the same.
+    let mut open = data.clone();
+    open.characters.iter_mut().filter_map(|c| c.spirit.as_mut()).for_each(|c| c.locked = false);
+    s.choose_character(&open, who, 0).unwrap();
     let packs = s.open_starting_packs(&db, &data, seed).unwrap();
-    assert_eq!(packs.iter().map(|p| p.set.as_str()).collect::<Vec<_>>(), ["ARKANA", "ARKANA", "MFC", "MFC"]);
+    assert_eq!(packs.iter().map(|p| p.set.clone()).collect::<Vec<_>>(), data.character(who).unwrap().loadouts[0].packs);
     s.rogue.as_mut().unwrap().starter_packs_opened();
     s
 }
@@ -56,14 +64,50 @@ fn ranks(s: &SaveData) -> Vec<(String, u32)> {
 }
 
 #[test]
-fn dark_magician_is_ready_and_starts_with_his_cards() {
+fn command_knight_and_baby_dragon_are_open() {
+    let mut data = spirit_data();
+    data.gate(&db());
+    let open: Vec<_> = data.characters.iter().filter(|c| c.open(&Profile::default())).map(|c| c.id.as_str()).collect();
+    assert_eq!(open, ["command_knight", "baby_dragon"]);
+    for (who, sigil, cards) in [("command_knight", "roll_call", [10375182, 5438492, 32807846]), ("baby_dragon", "watering_can", [88819587, 74677422, 71625222])] {
+        let s = started_as(who, 3);
+        assert_eq!((run(&s).sigils.clone(), run(&s).spares().len()), (vec![sigil.to_string()], 0), "in the first slot");
+        assert!(cards.into_iter().all(|id| s.owned(id) > 0));
+        // Not sold again, but the other's can be.
+        let left = data.obtainable(&run(&s).all_sigils());
+        assert_eq!((left.iter().any(|x| x == sigil), left.iter().filter(|x| *x == "roll_call" || *x == "watering_can").count()), (false, 1));
+    }
+    let baby = data.character("baby_dragon").unwrap().spirit.as_ref().unwrap();
+    assert_eq!((baby.max_level, baby.races.len()), (Some(3), 0));
+}
+
+/// With no buffs of its own, a Spirit is offered 3 of any Spirit's.
+#[test]
+fn a_spirit_with_no_buffs_of_its_own_still_chooses_from_three() {
+    let data = spirit_data();
+    let boss = (0..data.rounds()).find(|&r| data.round(r).shadow).unwrap();
+    let mut s = started_as("baby_dragon", 4);
+    for round in 0..=boss {
+        win(&mut s, u64::from(round));
+    }
+    let first = run(&s).buff_offer().unwrap().options.clone();
+    assert_eq!(first.len(), 3);
+    assert!(first.iter().all(|id| data.sigil(id).unwrap().spirit.is_none()));
+    s.rogue.as_mut().unwrap().reroll_buffs(&data, 9).unwrap();
+    assert_eq!(run(&s).buff_offer().unwrap().options.len(), 3);
+}
+
+#[test]
+fn dark_magician_is_locked_and_starts_with_his_cards() {
     let mut data = spirit_data();
     data.gate(&db());
     let c = data.character("dark_magician").unwrap();
-    assert!(c.playable() && c.unlocked(&Profile::default()));
+    assert!(c.playable() && !c.unlocked(&Profile::default()), "in the game, not to be chosen");
+    let mut s = SaveData::new(Mode::Spirit, 0, StartKind::Scratch, &db(), Some(&data), 1);
+    assert!(s.choose_character(&data, "dark_magician", 0).is_err());
     assert!(data.runs_open());
     assert!(data.sigils.iter().all(|s| s.implemented));
-    assert_eq!(data.characters.iter().filter(|c| c.playable()).count(), 1);
+    assert_eq!(data.characters.iter().filter(|c| c.playable()).count(), 3);
     let s = started(3);
     for id in [46986414, 73752131, 2314238] {
         assert!(s.owned(id) > 0);
@@ -83,7 +127,7 @@ fn sigils_fill_the_slots_then_become_spares() {
     assert_eq!(ranks(&s), [("arcana".into(), 2), ("reflection_mirror".into(), 1), ("spellbook".into(), 0)]);
     // Neither is offered again.
     let left = data.obtainable(&run(&s).all_sigils());
-    assert_eq!(left.len(), 29);
+    assert_eq!(left.len(), 31);
     assert!(!left.contains(&"whetstone".to_string()) && !left.contains(&"arcana".to_string()));
 
     let r = s.rogue.as_mut().unwrap();
@@ -248,7 +292,7 @@ fn whole_runs_play_to_the_end() {
             t.spawn(move || {
                 let (db, data) = (db(), spirit_data());
                 let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
-                let mut s = started(seed);
+                let mut s = started_as(["command_knight", "baby_dragon", "dark_magician"][seed as usize % 3], seed);
                 for round in 0..data.rounds() {
                     // Some new sigils, the Deck of all that fits, other slots.
                     let mut left = data.obtainable(&run(&s).all_sigils());

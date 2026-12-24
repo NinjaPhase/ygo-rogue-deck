@@ -38,6 +38,8 @@ const ON_FIELD: &[u16] = &[
     rule::NO_STAT_LOSS,
     rule::HALF_STAT_LOSS,
     rule::CANNOT_ATTACK,
+    rule::TWO_TRIBUTES,
+    rule::ATTACKS_AGAIN,
 ];
 
 /// Those about a monster in the hand.

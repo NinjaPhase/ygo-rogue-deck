@@ -2,6 +2,7 @@
   "name": "Spirit Mode, the card roulette",
   "desc": "After a won Duel with Pot Luck III: 3 wheels (Better Odds, Trophy Shelf), one of them can be moved to the card at its left or right, the first reroll is free (Free Spin), Normal Monsters come twice (Scrapbook), and it spins a second time.",
   "mode": "spirit",
+  "character": "dark_magician",
   "screen": "roulette",
   "seed": 9,
   "round": 6,

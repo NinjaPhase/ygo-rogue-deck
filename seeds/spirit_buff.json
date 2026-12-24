@@ -2,6 +2,7 @@
   "name": "Spirit Mode, a buff",
   "desc": "The choice of a buff after the second Shadow Duel.",
   "mode": "spirit",
+  "character": "dark_magician",
   "screen": "buff",
   "seed": 3,
   "round": 6,
