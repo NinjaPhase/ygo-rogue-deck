@@ -29,7 +29,7 @@
   Spirit: sigil slots, groups with Ranks and buffs, where it all is and how to
   add to it.
 - [spirit/COMMON_SIGILS.md](spirit/COMMON_SIGILS.md): sigils and groups for any
-  run, designed and not built yet.
+  run, designed and not built yet. Their tables: [spirit/sigils/](spirit/sigils/README.md).
 
 ## Rogue Mode
 

@@ -1,0 +1,17 @@
+{
+  "theme": "Coins and shops",
+  "about": "Coins that also count in Duels, so a shop sigil earns its slot.",
+  "groups": [
+    {"id": "treasury", "kind": "group", "name": "Treasury", "built_on": "Coins and shops", "pool": "Any Deck", "asks": "Save or spend", "ranks": ["Each time you win a Duel, earn 15 additional coins.", "Monsters you control gain 100 ATK for each 100 coins you have (max. 300).", "Once per Duel, you can pay 50 coins; draw 2 cards."]}
+  ],
+  "sigils": [
+    {"id": "piggy_bank", "name": "Piggy Bank", "groups": ["treasury", "old_guard"], "rarity": "common", "effect_text": "Each time you win a Duel, earn 20 additional coins."},
+    {"id": "hand_me_downs", "name": "Hand-Me-Downs", "groups": ["treasury", "storybook"], "rarity": "common", "effect_text": "Each time you win a Duel, add 1 random Normal Monster from your opponent's Deck to your Trunk."},
+    {"id": "loyalty_card", "name": "Loyalty Card", "groups": ["treasury", "front_line"], "rarity": "rare", "effect_text": "Cards, packs, and sigils in shops cost 20% less."},
+    {"id": "prize_belt", "name": "Prize Belt", "groups": ["treasury", "tag_team"], "rarity": "common", "effect_text": "Each time a Level 4 monster you control destroys a monster by battle, earn 5 additional coins if you win the Duel (max. 25)."},
+    {"id": "pocket_money", "name": "Pocket Money", "groups": ["treasury", "little_army"], "rarity": "common", "effect_text": "Each time you win a Duel, earn 3 additional coins for each Level 3 or lower monster in your Deck."},
+    {"id": "shop_sign", "name": "Shop Sign", "groups": ["treasury", "jack_in_the_box"], "rarity": "rare", "effect_text": "Shops sell 1 additional sigil."},
+    {"id": "pawn_ticket", "name": "Pawn Ticket", "groups": ["treasury", "twilight"], "rarity": "common", "effect_text": "Each time you banish a card from your GY, earn 5 additional coins if you win the Duel (max. 25)."},
+    {"id": "wanted_poster", "name": "Wanted Poster", "groups": ["treasury", "element_wheel"], "rarity": "common", "effect_text": "Each time a monster you control destroys a monster weak to its Attribute by battle, earn 5 additional coins if you win the Duel (max. 25)."}
+  ]
+}

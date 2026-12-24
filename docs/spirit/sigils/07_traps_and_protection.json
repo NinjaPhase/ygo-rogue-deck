@@ -1,0 +1,9 @@
+{
+  "theme": "Trap Cards and protection",
+  "about": "Groups for later: no sigils designed yet.",
+  "groups": [
+    {"id": "ambush", "kind": "group", "name": "Ambush", "built_on": "Trap Cards", "pool": "Any Deck", "asks": "Set Trap Cards", "ranks": ["Your first Trap Card activated per turn inflicts 300 damage to your opponent.", "After your first Trap Card activated per turn resolves, draw 1 card.", "You can activate 1 Trap Card per turn during the turn it was Set."]},
+    {"id": "barrier", "kind": "group", "name": "Barrier", "built_on": "Focus monsters", "pool": "Any Deck", "asks": "Protect your focus monsters", "ranks": ["The first time per turn a focus monster you control would be destroyed by battle, that monster is not destroyed.", "The Rank I effect also applies to destruction by card effects.", "After the Rank I effect applies, destroy the monster that battled your monster, or the card whose effect would have destroyed your monster."]}
+  ],
+  "sigils": []
+}
