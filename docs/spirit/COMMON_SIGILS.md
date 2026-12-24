@@ -24,47 +24,32 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 
 ## The sigils and groups
 
-They are in [sigils/](sigils/README.md), one `.json` file for each theme, with a
-page of tables. To change one, edit its file, then run
-`python tools/spirit/sigil_tables.py`: it checks the files and writes the tables.
+59 sigils in 18 groups: 30 Common, 21 Rare, 6 Super, 2 Ultra. Each theme has a file
+in `sigils/`, with its groups and sigils. A sigil is in the file of its first group.
+Pool is the share of the game's scripted Main Deck monsters.
 
-| File | Groups |
-|---|---|
-| [00_coins_and_shops.json](sigils/00_coins_and_shops.json) | Treasury |
-| [01_normal_monsters.json](sigils/01_normal_monsters.json) | Old Guard, Storybook |
-| [02_level_3_or_lower.json](sigils/02_level_3_or_lower.json) | Little Army, Giant Slayers, Hornet Nest, Beanstalk, Jack-in-the-Box |
-| [03_level_4.json](sigils/03_level_4.json) | Front Line, Tag Team |
-| [04_light_and_dark.json](sigils/04_light_and_dark.json) | Twilight, Daylight, Nightfall |
-| [05_elements.json](sigils/05_elements.json) | Element Wheel, Brushfire, Mudslide |
-| [06_any_attribute.json](sigils/06_any_attribute.json) | Spectrum, Monochrome |
-| [07_traps_and_protection.json](sigils/07_traps_and_protection.json) | Ambush, Barrier |
-
-The fields are the game's own (`assets/data/spirit/`), but for these:
-
-| Field | What it is |
-|---|---|
-| `theme`, `about` | The file's heading in the tables |
-| `built_on`, `pool`, `asks` | A group's row in the overview |
-| `rarity` | `common`, `rare`, `super` or `ultra`, as for cards. New: the game's sigils have none yet |
-
-A sigil still needs an `icon` and a `price` to go in the game, and a group an
-`icon`, a `glyph` and a `color`.
-
-## The wheel
-
-Attribute weaknesses. Each Attribute is **weak to** one other:
-
-| Attribute | Beats | Because | Opponents' monsters it beats |
-|---|---|---|---|
-| **LIGHT** | DARK | Light drives out the dark | 34% |
-| **WATER** | EARTH | Water wears down earth | 26% |
-| **DARK** | LIGHT | Dark swallows light | 18% |
-| **WIND** | WATER | Wind whips up water | 9% |
-| **FIRE** | WIND | Fire feeds on wind | 8% |
-| **EARTH** | FIRE | Earth smothers fire | 5% |
-
-EARTH has the most monsters to choose from (31%), so it gets the rarest target;
-WATER, with 11%, gets a common one. DIVINE is outside the wheel.
+| Group | Built on | Pool | Asks you to | Sigils | File |
+|---|---|---|---|---|---|
+| **Treasury** | Coins and shops | Any Deck | Save or spend | 8 | [00_coins_and_shops](sigils/00_coins_and_shops.md) |
+| **Old Guard** | Normal Monsters on the field | 45% | Play plain cards | 6 | [01_normal_monsters](sigils/01_normal_monsters.md) |
+| **Storybook** | Normal Monsters in your GY | 45% | Fill the GY with different ones | 6 | [01_normal_monsters](sigils/01_normal_monsters.md) |
+| **Little Army** | Level 3 or lower monsters, many at once | 38% | Fill the field | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Giant Slayers** | Level 3 or lower monsters against big ones | 38% | Attack upwards | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Hornet Nest** | Level 3 or lower monsters that are destroyed | 38% | Let them die | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Beanstalk** | Level 3 or lower monsters that grow, then are Tributed | 38% | Keep them alive | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Jack-in-the-Box** | Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower | 6% (FLIP) | Set them, then flip them | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Front Line** | Level 4 monsters side by side | 36% | Keep 2 on the field | 6 | [03_level_4](sigils/03_level_4.md) |
+| **Tag Team** | Level 4 monsters attacking in turn | 36% | Attack in the right order | 6 | [03_level_4](sigils/03_level_4.md) |
+| **Twilight** | LIGHT and DARK monsters together | 42% | Mix the two, and fill the GY | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
+| **Daylight** | LIGHT monsters and gaining LP | 13% | Gain LP often | 7 | [04_light_and_dark](sigils/04_light_and_dark.md) |
+| **Nightfall** | DARK monsters and your GY | 29% | Fill the GY with DARK monsters | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
+| **Element Wheel** | Attribute weaknesses | Any Deck | Pick your battles | 7 | [05_elements](sigils/05_elements.md) |
+| **Brushfire** | FIRE and WIND monsters, and effect damage | 15% | Attack with everything | 6 | [05_elements](sigils/05_elements.md) |
+| **Mudslide** | EARTH and WATER monsters, and battle positions | 43% | Hold, and bog your opponent down | 6 | [05_elements](sigils/05_elements.md) |
+| **Spectrum** | Many Attributes | Any Deck | Control one of each | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
+| **Monochrome** | One Attribute | Any Deck | Control only one | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
+| **Ambush** | Trap Cards | Any Deck | Set Trap Cards | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
+| **Barrier** | Focus monsters | Any Deck | Protect your focus monsters | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
 
 ## Rarity
 

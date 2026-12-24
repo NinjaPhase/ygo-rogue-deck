@@ -38,7 +38,7 @@ Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 ## Adding to it
 
 Planned next: [the common sigils and groups](COMMON_SIGILS.md),
-one file for each theme in [sigils/](sigils/README.md).
+one file for each theme in `sigils/`.
 
 - **A sigil:** its entry in `sigils.json` (`groups`: two ids of
   `groups.json`; `effect_text`; `icon`, from `assets/img/sigils/`), its script

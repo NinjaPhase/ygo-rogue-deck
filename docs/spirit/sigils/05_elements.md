@@ -1,0 +1,65 @@
+# EARTH, WATER, FIRE and WIND monsters
+
+Attribute weaknesses, and two pairs of elements that work together.
+
+Designed, not built yet. How the text reads, and every other group, is in
+[COMMON_SIGILS.md](../COMMON_SIGILS.md).
+
+## Groups
+
+### Element Wheel
+
+Attribute weaknesses. Asks you to: pick your battles.
+
+Each Attribute is **weak to** one other:
+
+| Attribute | Beats | Because | Opponents' monsters it beats |
+|---|---|---|---|
+| **LIGHT** | DARK | Light drives out the dark | 34% |
+| **WATER** | EARTH | Water wears down earth | 26% |
+| **DARK** | LIGHT | Dark swallows light | 18% |
+| **WIND** | WATER | Wind whips up water | 9% |
+| **FIRE** | WIND | Fire feeds on wind | 8% |
+| **EARTH** | FIRE | Earth smothers fire | 5% |
+
+EARTH has the most monsters to choose from (31%), so it gets the rarest target;
+WATER, with 11%, gets a common one. DIVINE is outside the wheel.
+
+| Rank | Effect |
+|---|---|
+| **Rank I** | Each monster you control gains 300 ATK while battling a monster weak to its Attribute. |
+| **Rank II** | The Rank I effect gives 600 ATK instead of 300. |
+| **Rank III** | Once per turn, if a monster you control destroys a monster weak to its Attribute by battle: Draw 1 card. |
+
+### Brushfire
+
+FIRE and WIND monsters, and effect damage. Pool: 15%. Asks you to: attack with everything.
+
+| Rank | Effect |
+|---|---|
+| **Rank I** | Each time a FIRE or WIND monster you control attacks, inflict 200 damage to your opponent. |
+| **Rank II** | Each time your opponent takes effect damage, FIRE monsters and WIND monsters you control gain 100 ATK until the end of this turn. |
+| **Rank III** | Once per turn, if your opponent takes effect damage: You can return 1 Spell/Trap Card your opponent controls to the hand. |
+
+### Mudslide
+
+EARTH and WATER monsters, and battle positions. Pool: 43%. Asks you to: hold, and bog your opponent down.
+
+| Rank | Effect |
+|---|---|
+| **Rank I** | Monsters your opponent controls lose 100 ATK for each EARTH or WATER monster you control. |
+| **Rank II** | Once per turn, if a monster your opponent controls attacks an EARTH or WATER monster you control: Change that attacking monster to Defense Position after damage calculation. |
+| **Rank III** | The battle positions of Defense Position monsters your opponent controls cannot be changed. |
+
+## Sigils
+
+| Sigil | Effect | Groups | Rarity |
+|---|---|---|---|
+| **Weather Vane** | Once per turn, you can change the Attribute of all monsters your opponent controls to 1 Attribute of your choice until the end of this turn. | Element Wheel, Spectrum | Ultra |
+| **Kindling** | Each time a FIRE monster you control destroys a monster by battle, inflict 300 damage to your opponent. | Brushfire, Element Wheel | Common |
+| **Bellows** | FIRE monsters and WIND monsters you control gain 200 ATK/DEF. | Brushfire, Element Wheel | Common |
+| **Paper Kite** | Once per turn, if you Normal Summon a WIND monster: You can return 1 Spell/Trap Card your opponent controls to the hand. | Brushfire, Little Army | Super |
+| **Matchbox** | Once per turn, you can discard 1 FIRE or WIND monster; inflict 500 damage to your opponent. | Brushfire, Monochrome | Rare |
+| **Rain Barrel** | Each time a WATER monster you control is sent to the GY, gain 300 LP. | Mudslide, Element Wheel | Common |
+| **Paving Stone** | The first time per turn an EARTH monster you control would be destroyed by battle, that monster is not destroyed. | Mudslide, Monochrome | Rare |
+| **Clay Pot** | EARTH monsters and WATER monsters you control gain 200 ATK/DEF. | Mudslide, Spectrum | Common |
