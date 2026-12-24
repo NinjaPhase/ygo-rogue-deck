@@ -506,11 +506,11 @@ pub fn settings_screen(section: Section, s: &Settings, fullscreen: bool, send_lo
             })
         };
         panel = panel
-            .child(option(true, "Send duel logs", "Finished duels and runs go to the developer, to improve the game.", cx))
+            .child(option(true, "Share my Duels", "Real Duels help us fix cards, improve the AI and balance runs.", cx))
             .child(if cfg!(target_family = "wasm") {
-                option(false, "Don't send them", "Nothing about your duels leaves this browser.", cx)
+                option(false, "Don't share", "Nothing about your Duels leaves this browser.", cx)
             } else {
-                option(false, "Keep them here", "Duels are still logged on this computer only.", cx)
+                option(false, "Don't share", "Duels are logged on this device only.", cx)
             });
     }
     if section == Section::Updates {

@@ -62,6 +62,7 @@ fn main() {
             std::process::exit(seed::main(&args[1..]));
         }
     }
+    app::telemetry::note_troubles();
     // Finish an update a past run staged, before anything else.
     updater::boot();
     #[cfg(target_family = "wasm")]

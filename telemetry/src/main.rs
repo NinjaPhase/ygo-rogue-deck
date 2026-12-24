@@ -8,7 +8,7 @@
 //! - `BIND` (default `0.0.0.0:8080`), `DB_PATH` (default `/data/duels.db`),
 //!   `INGEST_PER_MINUTE` (default 120), `TOKENS_PER_MINUTE` (default 60).
 
-use duel_telemetry::{AppState, Config, app, db};
+use duel_telemetry::{AppState, Config, app, db, live};
 
 fn secret(name: &str, min: usize) -> Result<String, String> {
     let value = match std::env::var(format!("{name}_FILE")) {
@@ -84,8 +84,13 @@ async fn main() {
             _ = term.recv() => {},
         }
     };
-    if let Err(e) = axum::serve(listener, app(AppState::new(cfg, conn))).with_graceful_shutdown(shutdown).await {
+    let state = AppState::new(cfg, conn);
+    tokio::spawn(live::sweep(state.clone()));
+    if let Err(e) = axum::serve(listener, app(state.clone())).with_graceful_shutdown(shutdown).await {
         eprintln!("duel_telemetry: {e}");
         std::process::exit(1);
     }
+    // Duels still being played: as far as they got. (Their games come back
+    // to the next server and send it all again.)
+    live::close(&state).await;
 }

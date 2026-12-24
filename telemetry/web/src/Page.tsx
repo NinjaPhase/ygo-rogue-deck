@@ -1,12 +1,12 @@
 import { createEffect, createMemo, createSignal, For, Show, useContext, type Component } from "solid-js";
 import type { Element } from "solid-js";
 import { Title } from "@solidjs/meta";
-import type { Catalog, Report, Slowdowns } from "./api";
+import type { Catalog, LiveDuel, Report, Slowdowns } from "./api";
 import { DashboardContext } from "./state";
 import { Empty, Icon, Segments, Table, type Column, type Sort } from "./ui";
 
 /** What a page's functions are given. */
-export interface Data { r: Report; c: Catalog; mode: string; slow?: Slowdowns }
+export interface Data { r: Report; c: Catalog; mode: string; slow?: Slowdowns; live?: LiveDuel[]; /** Still hearing from the server. */ there?: boolean }
 export interface Kpi { label: string; value: string; sub: string; bad?: boolean }
 export interface Tab<T = any> {
   id: string;
@@ -26,7 +26,7 @@ export interface Tab<T = any> {
   empty: [string, string];
   detail: (row: T, d: Data) => Element;
 }
-export interface PageDef { path: string; icon: string; label: (mode: string) => string; tabs: Tab[]; /** Needs the slowdowns too. */ slow?: boolean }
+export interface PageDef { path: string; icon: string; label: (mode: string) => string; tabs: Tab[]; /** Needs the slowdowns too. */ slow?: boolean; /** Needs the Duels being played. */ live?: boolean }
 
 const BLANK: Kpi = { label: "\u00a0", value: "–", sub: "\u00a0" };
 
@@ -36,8 +36,8 @@ export const Page: Component<{ def: PageDef }> = props => {
   const dash = useContext(DashboardContext);
   const tab = createMemo(() => props.def.tabs.find(t => t.id === dash.one("tab")) ?? props.def.tabs[0]);
   const data = createMemo<Data | undefined>(() => {
-    const r = dash.report(), slow = dash.slow();
-    return r && (!props.def.slow || slow) ? { r, c: dash.catalog(), mode: r.mode, slow } : undefined;
+    const r = dash.report(), slow = dash.slow(), live = props.def.live ? dash.playing() : undefined;
+    return r && (!props.def.slow || slow) && (!props.def.live || live) ? { r, c: dash.catalog(), mode: r.mode, slow, live, there: dash.there() } : undefined;
   });
   const [find, setFind] = createSignal("");
   // Each tab keeps how it is sorted and what is chosen in it.

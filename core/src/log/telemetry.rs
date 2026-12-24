@@ -1,6 +1,9 @@
 //! Who this install is and where its duel logs go: kept in
 //! `saves/settings.txt` (see [`crate::settings_file`]) as `player_id`,
-//! `send_logs` (`on` / `off`), `telemetry_token` and `telemetry_url`.
+//! `send_logs` (`on` / `off`), `telemetry_consent`, `telemetry_token` and
+//! `telemetry_url`.
+//!
+//! Nothing is sent until the player has said yes to it ([`Telemetry::asks`]).
 //!
 //! The game has a **bootstrap key** built in (`telemetry/keys/telemetry.key` when it
 //! was built; see `telemetry/keys/README.md`). The key can do one thing: trade this
@@ -20,13 +23,19 @@ pub const BUILT_IN_URL: &str = match option_env!("DUEL_TELEMETRY_URL") {
     None => "https://ygospirit.duckdns.org/telemetry",
 };
 
+/// What the player is asked now: raise it when more is sent than they said yes
+/// to, and they are asked again. (1: Duels as they are played, and runs.)
+pub const CONSENT: u32 = 1;
+
 /// Made on first run with a new random player id.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Telemetry {
     /// This install (a UUID), in every log it sends.
     pub player_id: String,
-    /// Send finished duels' logs to the server.
+    /// Send duels' logs to the server (once they said so: `consent`).
     pub enabled: bool,
+    /// The [`CONSENT`] they last answered (0: never asked).
+    pub consent: u32,
     /// The app token the server gave this player (kept between runs).
     pub token: Option<String>,
     pub url: Option<String>,
@@ -49,19 +58,20 @@ pub fn is_uuid(s: &str) -> bool {
 }
 
 impl Telemetry {
-    /// A new install's: a new player id, sending on.
+    /// A new install's: a new player id, still to be asked.
     pub fn new() -> Self {
-        Self { player_id: new_uuid(), enabled: true, token: None, url: None }
+        Self { player_id: new_uuid(), enabled: true, consent: 0, token: None, url: None }
     }
 
     /// Read it from the settings file `path`; a new player id (saved there)
     /// if it has none, or one that is not a UUID.
     pub fn load_or_create(path: &Path) -> Self {
-        let mut t = Self { player_id: String::new(), enabled: true, token: None, url: None };
+        let mut t = Self { player_id: String::new(), enabled: true, consent: 0, token: None, url: None };
         for (k, v) in settings_file::read(path) {
             match k.as_str() {
                 "player_id" => t.player_id = v,
                 "send_logs" => t.enabled = v != "off",
+                "telemetry_consent" => t.consent = v.parse().unwrap_or(0),
                 "telemetry_token" => t.token = Some(v).filter(|v| !v.is_empty()),
                 "telemetry_url" => t.url = Some(v).filter(|v| !v.is_empty()),
                 _ => {}
@@ -79,12 +89,27 @@ impl Telemetry {
         let pairs = [
             ("player_id", Some(self.player_id.clone())),
             ("send_logs", Some(if self.enabled { "on" } else { "off" }.to_string())),
+            ("telemetry_consent", (self.consent > 0).then(|| self.consent.to_string())),
             ("telemetry_token", self.token.clone()),
             ("telemetry_url", self.url.clone()),
         ];
         if let Err(e) = settings_file::update(path, &pairs) {
-            eprintln!("telemetry ({}): {e}", path.display());
+            super::trouble(&format!("{}: {e}", path.display()));
         }
+    }
+
+    /// Keep only a new app token in the settings file `path`: the player may
+    /// have changed the rest meanwhile.
+    pub fn save_token(&self, path: &Path) {
+        if let Err(e) = settings_file::update(path, &[("telemetry_token", self.token.clone())]) {
+            super::trouble(&format!("{}: {e}", path.display()));
+        }
+    }
+
+    /// The player's answer: whether to send.
+    pub fn answer(&mut self, yes: bool) {
+        self.enabled = yes;
+        self.consent = CONSENT;
     }
 
     /// The bootstrap key: `DUEL_TELEMETRY_KEY`, else the one built in.
@@ -106,9 +131,20 @@ impl Telemetry {
             .find(|u| !u.is_empty())
     }
 
-    /// Logs are sent: on, there is a server, and a token or a key to get one.
+    /// Logs could be sent, if the player says so (one who turned it off
+    /// already said no).
+    pub fn asks(&self) -> bool {
+        self.enabled && self.consent < CONSENT && self.can_send()
+    }
+
+    /// Logs are sent: on, the player said yes, and they can be.
     pub fn sends(&self) -> bool {
-        self.enabled && self.url().is_some() && (self.token.is_some() || Self::key().is_some())
+        self.enabled && self.consent >= CONSENT && self.can_send()
+    }
+
+    /// There is a server, and a token or a key to get one.
+    fn can_send(&self) -> bool {
+        self.url().is_some() && (self.token.is_some() || Self::key().is_some())
     }
 }
 
@@ -141,6 +177,39 @@ mod tests {
         // A player id that is not a UUID gets a new one.
         std::fs::write(&path, "player_id=abc\nsend_logs=off\n").unwrap();
         assert!(is_uuid(&Telemetry::load_or_create(&path).player_id));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn nothing_is_sent_until_the_player_says_yes() {
+        let dir = std::env::temp_dir().join(format!("duel-consent-{}", super::super::new_id()));
+        let path = dir.join("settings.txt");
+        std::fs::create_dir_all(&dir).unwrap();
+        // (A token, as the build testing this may have no key.)
+        let read = |text: &str| {
+            std::fs::write(&path, format!("telemetry_token=tok\n{text}")).unwrap();
+            let t = Telemetry::load_or_create(&path);
+            (t.asks(), t.sends())
+        };
+        // A new install, and one from when it was on by itself: asked.
+        assert_eq!(read(""), (true, false));
+        assert_eq!(read("send_logs=on\n"), (true, false));
+        // One who had turned it off isn't.
+        assert_eq!(read("send_logs=off\n"), (false, false));
+        for (yes, after) in [(true, (false, true)), (false, (false, false))] {
+            read("send_logs=on\n");
+            let mut t = Telemetry::load_or_create(&path);
+            t.answer(yes);
+            t.save(&path);
+            let t = Telemetry::load_or_create(&path);
+            assert_eq!((t.asks(), t.sends()), after);
+        }
+        // A token got meanwhile doesn't undo a no.
+        let mut old = Telemetry::load_or_create(&path);
+        (old.enabled, old.token) = (true, Some("new".into()));
+        old.save_token(&path);
+        let t = Telemetry::load_or_create(&path);
+        assert_eq!((t.enabled, t.token.as_deref()), (false, Some("new")));
         let _ = std::fs::remove_dir_all(dir);
     }
 

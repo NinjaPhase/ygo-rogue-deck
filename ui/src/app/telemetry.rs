@@ -27,6 +27,13 @@ fn runs_dir() -> PathBuf {
     duels.parent().unwrap_or(&duels).join("runs")
 }
 
+/// What goes wrong with sending is written beside the logs, and nowhere the
+/// player sees.
+pub(crate) fn note_troubles() {
+    let duels = logs_dir();
+    log::trouble_to(duels.parent().unwrap_or(&duels).join("telemetry.log"));
+}
+
 /// Telemetry's keys live in `settings.txt` with the game's settings.
 pub(crate) fn telemetry_file() -> PathBuf {
     crate::settings::Settings::file()
@@ -37,28 +44,38 @@ impl AppView {
     /// there is nowhere to keep them.
     fn logging_on(&self) -> bool {
         if cfg!(target_family = "wasm") {
-            return cfg!(feature = "telemetry") && self.telemetry.enabled;
+            return cfg!(feature = "telemetry") && self.telemetry.sends();
         }
         std::env::var("DUEL_LOG").map_or(true, |v| v != "0")
     }
 
+    /// The player hasn't been asked yet whether their duels may be sent.
+    /// (`seed` and `control` turn sending off, so they never ask.)
+    pub(crate) fn asks_to_send(&self) -> bool {
+        cfg!(feature = "telemetry") && self.telemetry.asks()
+    }
+
     /// Send finished duel logs to the telemetry server, in the background
-    /// (when on and there is a token). Unsent ones are tried again later.
+    /// (once the player said yes). Unsent ones are tried again later.
     pub(crate) fn send_logs(&self) {
         #[cfg(feature = "telemetry")]
-        if self.telemetry.enabled {
+        if self.telemetry.sends() {
             log::upload::send_pending_in_background(telemetry_file(), logs_dir(), runs_dir());
         }
     }
 
-    /// Turn sending duel logs on or off (kept in `settings.txt`).
+    /// The player's answer: send duel logs or not (kept in `settings.txt`).
     pub(crate) fn set_send_logs(&mut self, on: bool) {
         // Re-read: an upload may have saved a new app token there.
         self.telemetry = log::Telemetry::load_or_create(&telemetry_file());
-        self.telemetry.enabled = on;
+        self.telemetry.answer(on);
         self.telemetry.save(&telemetry_file());
         if on {
             self.send_logs();
+        }
+        #[cfg(feature = "telemetry")]
+        if let Some(r) = self.battle_mut().and_then(|b| b.recorder.as_mut()).filter(|_| !on) {
+            r.cut_live();
         }
     }
 
@@ -106,8 +123,18 @@ impl AppView {
             });
         }
         match log::Recorder::to_dir(header, &logs_dir()) {
-            Ok(r) => battle.start_log(r),
-            Err(e) => eprintln!("[duel log] {}: {e}", logs_dir().display()),
+            Ok(r) => {
+                #[cfg(feature = "telemetry")]
+                let r = {
+                    let mut r = r;
+                    if self.telemetry.sends() && !self.seeded {
+                        r.go_live(telemetry_file());
+                    }
+                    r
+                };
+                battle.start_log(r)
+            }
+            Err(e) => log::trouble(&format!("duel log: {}: {e}", logs_dir().display())),
         }
     }
 

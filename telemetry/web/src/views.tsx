@@ -1,7 +1,7 @@
 // The pages, each as data: its tabs, their numbers, columns and details.
 import { For, Show } from "solid-js";
 import type { ChartConfiguration } from "chart.js";
-import type { Build, Card, Character, Duel, Early, Ending, Group, Hotspot, Killer, Opponent, Pair, Piece, Report, Round, Run, Tally } from "./api";
+import type { Build, Card, Character, Duel, Early, Ending, Group, Hotspot, Killer, LiveDuel, Opponent, Pair, Piece, Report, Round, Run, Tally } from "./api";
 import { COLORS } from "./chart";
 import type { Data, Kpi, PageDef, Tab } from "./Page";
 import { apart, day, dec, entry, FEW, lift, none, num, pct, plural, points, rate, SIGNS, UNFAIR, won, type Lift } from "./stats";
@@ -470,6 +470,41 @@ const losses: Tab<Ending> = {
   ),
 };
 
+// ---- Live
+const STATE = { playing: "Playing", away: "Away", over: "Over" };
+/** Its own mode's names: the list has every mode's Duels. */
+const player = (d: Data, r: LiveDuel) => (r.character ? entry(d.c, r.mode, "characters", r.character).name : r.player);
+const clock = (unix: number) => new Date(unix * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const live: Tab<LiveDuel> = {
+  id: "all", label: "Being played",
+  kpis: d => {
+    const all = d.live ?? [], n = (s: LiveDuel["state"]) => all.filter(r => r.state === s).length;
+    return [
+      kpi("Being played", num(n("playing")), "right now"), kpi("Away", num(n("away")), "quit, asleep or offline"),
+      kpi("Just over", num(n("over")), "in the last minute"), kpi("Connection", d.there ? "Live" : "Lost", d.there ? "new plays show by themselves" : "trying again", !d.there),
+    ];
+  },
+  rows: d => d.live ?? [], id_of: r => r.duel_id, words: (r, d) => `${r.opponent} ${player(d, r)} ${r.player} ${r.mode} ${r.action}`,
+  columns: d => [
+    text("state", "State", 10, r => STATE[r.state]), text("who", "Played as", 16, r => player(d, r)), text("opponent", "Opponent", 18, r => r.opponent),
+    count("turn", "Turn", 8, r => r.turn), count("lp", "LP", 9, r => r.lp[r.seat]), count("their", "Theirs", 9, r => r.lp[1 - r.seat]), text("action", "Last play", 30, r => r.action),
+  ],
+  sort: { id: "state", up: false },
+  note: "Every mode's Duels, whatever the filters say. One left alone for 10 minutes goes to Duels, as unfinished.",
+  empty: ["Nobody is playing", "A Duel shows here as soon as it begins, from builds that send as they play."],
+  detail: (r, d) => (
+    <>
+      <Head title={r.opponent} sub={`${STATE[r.state]}, turn ${r.turn}, played as ${player(d, r)}`} />
+      <a href={`/duel/${r.duel_id}`} rel="external" target="_blank" class="mt-5 flex h-9 items-center justify-center gap-2 border border-line bg-raised hover:border-cy">
+        <Icon name="visibility" />Watch this Duel
+      </a>
+      <Section title="Life points"><Facts rows={[["Player", num(r.lp[r.seat])], ["Opponent", num(r.lp[1 - r.seat])]]} /></Section>
+      <Section title="Last play"><p class="line-clamp-3 h-[60px] leading-5">{r.action || "–"}</p><p class="text-dim">{clock(r.played_at)}</p></Section>
+      <Section title="Duel"><Facts rows={[["Mode", r.mode], ["Round", r.round === null ? "–" : `${r.round + 1}${r.shadow ? ", Shadow Duel" : ""}`], ["Began", day(r.started_at)], ["Player", r.player], ["Version", r.version]]} /></Section>
+    </>
+  ),
+};
+
 // ---- Performance
 const KINDS: Record<string, string> = { think: "AI thinking", apply: "Engine", log: "Writing the log", stall: "Screen frozen", wall: "Slow step" };
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
@@ -497,6 +532,7 @@ const slow: Tab<Hotspot> = {
 
 export const PAGES: PageDef[] = [
   { path: "/", icon: "home", label: () => "Overview", tabs: [rounds, killers, early] },
+  { path: "/live", icon: "visibility", label: () => "Live", tabs: [live], live: true },
   { path: "/runs", icon: "flag", label: () => "Runs", tabs: [runs] },
   { path: "/spirits", icon: "auto_awesome", label: m => (m === "spirit" ? "Duel Spirits" : "Duelists"), tabs: [characters] },
   { path: "/groups", icon: "stacks", label: () => "Groups", tabs: [groups, pairs] },

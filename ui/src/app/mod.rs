@@ -43,7 +43,7 @@ mod pack;
 mod prefs;
 #[cfg(feature = "seed")]
 mod seed;
-mod telemetry;
+pub(crate) mod telemetry;
 mod transition;
 
 use telemetry::telemetry_file;
@@ -607,7 +607,8 @@ impl Render for AppView {
             Screen::Update(job) => screens::update::render(job, age, cx),
             Screen::Title { error } => {
                 let e = error.clone();
-                self.render_title(e.as_ref(), cx)
+                let asks = self.asks_to_send();
+                self.render_title(e.as_ref(), cx).children(asks.then(|| screens::consent::popup(cx)))
             }
             &Screen::Settings(sec) => {
                 screens::settings::settings_screen(sec, &self.settings, window.is_fullscreen(), self.telemetry.enabled, cx)

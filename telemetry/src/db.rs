@@ -201,6 +201,26 @@ pub fn upsert(c: &Connection, i: &Ingest, text: &str, received_at: &str) -> rusq
     Ok(!existed)
 }
 
+/// Store what came of a duel as it was played: over nothing, or over less of
+/// the same player's. Never an unfinished one over a finished one. Returns
+/// whether it was stored.
+pub fn keep(c: &Connection, i: &Ingest, text: &str, received_at: &str) -> rusqlite::Result<bool> {
+    let r = &i.row;
+    if r.steps == 0 {
+        return Ok(false);
+    }
+    let there: Option<(String, Option<String>, u32)> = c
+        .query_row("SELECT player_id, reason, steps FROM duels WHERE duel_id = ?1", [&r.duel_id], |q| Ok((q.get(0)?, q.get(1)?, q.get(2)?)))
+        .optional()?;
+    if let Some((player, reason, steps)) = there
+        && (!player.eq_ignore_ascii_case(&r.player_id) || reason.is_some() || (r.reason.is_none() && steps > r.steps as u32))
+    {
+        return Ok(false);
+    }
+    upsert(c, i, text, received_at)?;
+    Ok(true)
+}
+
 /// What to list.
 #[derive(Debug, Default, Clone, serde::Deserialize)]
 pub struct Filter {

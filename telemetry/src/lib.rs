@@ -11,6 +11,9 @@
 //!   game then asks for a new one);
 //! - the **read** token: everything.
 //!
+//! Duels being played come in over a WebSocket, and are watched over another:
+//! see [`live`]. Its token is the first message.
+//!
 //! The dashboard (every other address, from `web/`) and the viewer's pages (`/logs`,
 //! `/duel/{id}`) hold no data: they ask for the read token once (kept in the
 //! browser) and fetch from `/v1`.
@@ -19,6 +22,7 @@ pub mod analytics;
 pub mod db;
 pub mod facts;
 pub mod jwt;
+pub mod live;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -82,6 +86,7 @@ pub struct AppState {
     db: Mutex<Connection>,
     ingests: Limiter,
     tokens: Limiter,
+    pub live: live::Live,
 }
 
 pub type Shared = Arc<AppState>;
@@ -89,7 +94,7 @@ pub type Shared = Arc<AppState>;
 impl AppState {
     pub fn new(cfg: Config, db: Connection) -> Shared {
         let (ingests, tokens) = (Limiter::new(cfg.ingest_per_minute), Limiter::new(cfg.tokens_per_minute));
-        Arc::new(Self { cfg, db: Mutex::new(db), ingests, tokens })
+        Arc::new(Self { cfg, db: Mutex::new(db), ingests, tokens, live: live::Live::default() })
     }
 }
 
@@ -123,7 +128,11 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 /// Who the request's bearer token says it is, if anyone.
 fn caller(state: &AppState, headers: &HeaderMap) -> Option<Caller> {
     let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
-    let token = value.strip_prefix("Bearer ").or_else(|| value.strip_prefix("bearer "))?.trim();
+    who(state, value.strip_prefix("Bearer ").or_else(|| value.strip_prefix("bearer "))?.trim())
+}
+
+/// Whose token this is, if anyone's.
+fn who(state: &AppState, token: &str) -> Option<Caller> {
     if token.is_empty() {
         return None;
     }
@@ -178,6 +187,8 @@ pub fn app(state: Shared) -> Router {
         .route("/v1/duels", post(ingest).get(list))
         .route("/v1/duels/{id}", get(one))
         .route("/v1/runs", post(run))
+        .route("/v1/live", get(live::watch))
+        .route(log::wire::ROUTE, get(live::send))
         .route("/v1/analytics", get(numbers))
         .route("/v1/catalog", get(catalog))
         .route("/v1/players/{id}", get(player))
@@ -374,6 +385,7 @@ async fn ingest(State(st): State<Shared>, headers: HeaderMap, body: Bytes) -> Re
         return error(StatusCode::FORBIDDEN, "this log is another player's");
     }
     let duel_id = checked.row.duel_id.clone();
+    st.live.finished(&duel_id, &checked.row.player_id);
     let res = {
         let c = st.db.lock().expect("db");
         db::upsert(&c, &checked, &text, &log::utc_now())
@@ -538,5 +550,7 @@ async fn slowdowns(State(st): State<Shared>, headers: HeaderMap, Query(q): Query
     }
 }
 
+#[cfg(test)]
+mod live_tests;
 #[cfg(test)]
 mod tests;

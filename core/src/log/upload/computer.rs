@@ -62,7 +62,7 @@ impl Sender<'_> {
         self.t.url().ok_or_else(no_server)
     }
 
-    fn token(&mut self, renew: bool) -> Result<String, SendError> {
+    pub(in crate::log) fn token(&mut self, renew: bool) -> Result<String, SendError> {
         if !renew && let Some(t) = &self.t.token {
             return Ok(t.clone());
         }
@@ -70,7 +70,7 @@ impl Sender<'_> {
         let token = fetch_token(&self.url()?, &key, &self.t.player_id).map_err(SendError::Other)?;
         self.t.token = Some(token.clone());
         if let Some(p) = self.save_to {
-            self.t.save(p);
+            self.t.save_token(p);
         }
         Ok(token)
     }
@@ -90,7 +90,7 @@ impl Sender<'_> {
     /// Send every run record in `dir` not sent as it is now (see
     /// [`crate::log::runs`]). One written again meanwhile stays, to be sent again.
     pub fn send_runs(&mut self, dir: &Path) -> (usize, Option<String>) {
-        if !self.t.enabled {
+        if !self.t.sends() {
             return (0, None);
         }
         let (mut n, mut refused) = (0, None);
@@ -128,7 +128,7 @@ impl Sender<'_> {
     /// the error that stopped it, if one did (the rest wait), or the last
     /// log the server refused (they don't hold up the others).
     pub fn send_pending(&mut self, dir: &Path) -> (usize, Option<String>) {
-        if !self.t.enabled {
+        if !self.t.sends() {
             return (0, None);
         }
         let (mut n, mut refused) = (0, None);
@@ -155,7 +155,7 @@ pub fn send_pending_in_background(telemetry_file: PathBuf, dir: PathBuf, runs: P
         let mut sender = Sender { t: &mut t, save_to: Some(&telemetry_file) };
         let duels = sender.send_pending(&dir).1;
         for e in duels.into_iter().chain(sender.send_runs(&runs).1) {
-            eprintln!("[duel log upload] {e}");
+            crate::log::trouble(&format!("duel logs: {e}"));
         }
     });
 }
