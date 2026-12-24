@@ -32,10 +32,10 @@ pub fn save() -> Result<PathBuf, String> {
     }
     let saves = crate::paths::saves_dir();
     let dir = saves.parent().unwrap_or(&saves).join("logs/profiles");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    duel_core::plat::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let stamp = duel_core::plat::time::SystemTime::now().duration_since(duel_core::plat::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let path = dir.join(format!("profile-{stamp}.txt"));
-    std::fs::write(&path, duel_core::prof::summary().report()).map_err(|e| format!("{}: {e}", path.display()))?;
+    duel_core::plat::fs::write(&path, duel_core::prof::summary().report()).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
 }
 

@@ -12,3 +12,7 @@ fontdue = "0.9"
 [[bin]]
 name = "card-sample"
 path = "src/bin/card_sample.rs"
+
+[[bin]]
+name = "web-assets"
+path = "src/bin/web_assets.rs"

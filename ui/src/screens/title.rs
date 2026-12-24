@@ -11,6 +11,7 @@ use crate::screens::settings::Section;
 use crate::theme::{self, MENU_LEFT};
 use crate::widgets::cy;
 use crate::widgets::nav::{self, PadNav, Target};
+use crate::files::img;
 
 /// A baked hero card image's size (make_hero.py's CANVAS), the card's
 /// centre at its centre.
@@ -245,7 +246,8 @@ impl AppView {
                         this.screen = Screen::Settings(Section::default());
                         cx.notify();
                     }))
-                    .child(nav::menu_item(Target::new("quit"), "Quit", false, cx, |this, _, cx| this.quit_to_desktop(cx)))
+                    // (A page can't close itself.)
+                    .children((!cfg!(target_family = "wasm")).then(|| nav::menu_item(Target::new("quit"), "Quit", false, cx, |this, _, cx| this.quit_to_desktop(cx))))
                     .children(error.map(|e| div().text_color(theme::c(theme::RED)).child(e.clone()))),
             )
     }

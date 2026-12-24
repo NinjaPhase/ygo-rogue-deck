@@ -13,6 +13,7 @@ pub mod log;
 pub mod net;
 pub mod phase;
 pub mod pile;
+pub mod plat;
 pub mod prof;
 pub mod rogue;
 #[cfg(feature = "scenario")]
@@ -40,6 +41,7 @@ pub enum DuelError {
     Io(#[from] std::io::Error),
     #[error("json error: {0}")]
     Json(#[from] serde_json::Error),
+    #[cfg(not(target_family = "wasm"))]
     #[error("card database error: {0}")]
     Sqlite(#[from] rusqlite::Error),
     #[error("card scripts: {0}")]

@@ -6,7 +6,7 @@
 //! [`Fx::busy`] is false.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::time::{Duration, Instant};
+use duel_core::plat::time::{Duration, Instant};
 
 use duel_core::card::CardKind;
 use duel_core::state::{FieldCard, Player};

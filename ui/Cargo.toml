@@ -6,12 +6,13 @@ edition.workspace = true
 [dependencies]
 duel_core = { path = "../core" }
 card_face = { path = "../card_face" }
-gpui-kit = "1"
+# Its defaults but for `web-threads`, which needs nightly Rust and a page
+# isolated from others (only browser builds have it).
+gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 wgpu = "31"
 pollster = "1"
 bytemuck = { version = "1", features = ["derive"] }
-rodio = "0.23"
 fontdue = "0.9"
 gilrs = "0.11"
 # `duel_ui control` (the `control` feature).
@@ -47,6 +48,17 @@ control = ["gpui-kit/driver", "dep:serde_json"]
 [dev-dependencies]
 # `cargo test` runs the scenarios headless.
 duel_core = { path = "../core", features = ["scenario"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+rodio = "0.23"
+
+# The game in a browser (docs/WEB.md).
+[target.'cfg(target_family = "wasm")'.dependencies]
+wgpu = { version = "31", features = ["webgl"] }
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["console", "Document", "Element", "HtmlAudioElement", "HtmlCanvasElement", "HtmlMediaElement", "Window"] }
 
 [target.'cfg(windows)'.dependencies]
 # Only for the controller diagnostics (`wgi_probe`); the version gilrs uses.

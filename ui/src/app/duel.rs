@@ -1,7 +1,7 @@
 //! Starting, resuming, saving and recording duels, and the VS screen before one.
 
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use duel_core::plat::time::{Duration, Instant};
 
 use duel_core::rogue::{self, Stage};
 use duel_core::save::SavedBattle;
@@ -16,6 +16,7 @@ use crate::scene::{HUMAN, Renderer};
 use crate::screens::vs_intro::{VsInfo, VsIntro};
 use crate::sound::Bgm;
 use super::{AppView, Screen, now_seed};
+use crate::files::Files;
 
 /// Time between automatic steps (AI actions, Draw/Standby/End Phases),
 /// after the effects of the previous one have played.
@@ -233,12 +234,12 @@ impl AppView {
     /// and its file is there.
     fn run_portrait(&self) -> Option<PathBuf> {
         if let Some(foe) = self.story_foe() {
-            return foe.portrait.map(|f| self.paths.duelists.join(f)).filter(|p| p.is_file());
+            return foe.portrait.map(|f| self.paths.duelists.join(f)).filter(|p| p.file_on_disk());
         }
         let run = self.save.as_ref()?.rogue.as_ref()?;
         let data = self.rogue_data().ok()?;
         let file = run.opponent(&data).portrait.as_ref()?;
-        Some(self.paths.duelists.join(file)).filter(|p| p.is_file())
+        Some(self.paths.duelists.join(file)).filter(|p| p.file_on_disk())
     }
 
     /// The run's character: their name, and their picture if it is there.

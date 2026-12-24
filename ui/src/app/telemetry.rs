@@ -26,9 +26,10 @@ pub(crate) fn telemetry_file() -> PathBuf {
     crate::settings::Settings::file()
 }
 
-/// Duels are logged unless `DUEL_LOG=0`.
+/// Duels are logged unless `DUEL_LOG=0` (in a browser, never: there is
+/// nowhere to keep them).
 fn logging_on() -> bool {
-    std::env::var("DUEL_LOG").map_or(true, |v| v != "0")
+    !cfg!(target_family = "wasm") && std::env::var("DUEL_LOG").map_or(true, |v| v != "0")
 }
 
 impl AppView {

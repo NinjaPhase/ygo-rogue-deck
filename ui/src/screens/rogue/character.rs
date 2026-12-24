@@ -22,6 +22,7 @@ use crate::widgets::nav::{self, PadNav, Target};
 use super::actions::{choose_character, focus_duelist, step_challenge};
 use super::sigils::sigil_icon;
 use super::{fusions, RogueState};
+use crate::files::{Files, img};
 
 /// Duelists per grid row, and a tile's size.
 const COLS: usize = 6;
@@ -147,7 +148,7 @@ pub(crate) fn character_screen(state: &RogueState, profile: &Profile, db: &CardD
 /// Duelist `i`'s tile; `open`: a run can start as them now.
 fn duelist_tile(i: usize, c: &CharacterDef, open: bool, picked: bool, state: &RogueState, dirs: &Paths, cx: &mut Context<AppView>) -> Stateful<Div> {
     let path = dirs.duelists.join(&c.portrait);
-    let pic = if path.is_file() {
+    let pic = if path.file_on_disk() {
         img(path)
             .absolute()
             .top_0()

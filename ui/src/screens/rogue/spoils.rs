@@ -27,7 +27,7 @@
 use std::f32::consts::PI;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use duel_core::rogue::{self, RogueRun, Spoils, Stage};
 use duel_core::{CardDb, CardId, Rarity, SaveData};
@@ -47,6 +47,7 @@ use crate::theme;
 use crate::widgets::card_detail::CARD_RATIO;
 use crate::widgets::cy::{self, Btn};
 use crate::widgets::nav::{self, PadNav, Target};
+use crate::files::img;
 
 /// The Story roulette's screen: the roulette while up, and a message
 /// (a reroll's error).
@@ -618,7 +619,7 @@ pub(crate) fn draw_layer(ro: &mut Roulette, renderer: &mut crate::scene::Rendere
     let prizes: Vec<CardId> = ro.reels.iter().map(|r| r.card).collect();
     let small = prizes.iter().chain(&ro.source).chain(ro.reels.iter().flat_map(|r| r.seq.iter().flatten())).copied();
     let arrived = renderer.prefetch_faces(prizes.iter().copied().filter(|_| big), small);
-    if ro.frame.is_some() && !ro.moving() && ro.frame_area == area && !arrived {
+    if ro.frame.is_some() && !ro.moving() && ro.frame_area == area && !arrived && !renderer.behind() {
         return;
     }
     // The area is in design pixels.
@@ -628,6 +629,9 @@ pub(crate) fn draw_layer(ro: &mut Roulette, renderer: &mut crate::scene::Rendere
         return;
     }
     let _s = duel_core::prof::span("spoils.render_3d");
+    if ro.frame.is_none() {
+        renderer.new_layer();
+    }
     match renderer.render_sprites(pw, ph, scale, &sprites(ro, area)) {
         Ok(canvas) => {
             let Some(buf) = image::RgbaImage::from_raw(canvas.w as u32, canvas.h as u32, canvas.px) else { return };

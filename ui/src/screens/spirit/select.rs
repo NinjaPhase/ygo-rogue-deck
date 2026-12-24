@@ -12,6 +12,7 @@ use crate::screens::rogue::character::{START_RUN, tile_key};
 use crate::widgets::card_detail::card_image;
 use crate::widgets::cy::Btn;
 use crate::widgets::tilted::tilted;
+use crate::files::{Files, img};
 
 const COLS: usize = 6;
 const TILE_W: f32 = 56.0;
@@ -85,7 +86,7 @@ pub(crate) fn select_screen(state: &RogueState, profile: &Profile, db: &CardDb, 
 fn tile(i: usize, c: &CharacterDef, open: bool, picked: bool, dirs: &Paths, cx: &mut Context<AppView>) -> Stateful<Div> {
     // In the game (locked: blacked out), or the card's art, faded.
     let known = c.playable();
-    let path = c.spirit.as_ref().filter(|_| !known).map(|s| dirs.img.join(format!("{}.jpg", s.card))).filter(|p| p.is_file());
+    let path = c.spirit.as_ref().filter(|_| !known).map(|s| dirs.img.join(format!("{}.jpg", s.card))).filter(|p| p.file_on_disk());
     let el = div()
         .id(tile_key(i))
         .relative()

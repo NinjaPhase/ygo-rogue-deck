@@ -16,6 +16,10 @@
 
 - [AI.md](AI.md): how a computer player decides, and how to teach it a card.
 
+## The browser version
+
+- [WEB.md](WEB.md): building it, and how it differs from the desktop game.
+
 ## Story Mode
 
 - [story/STORY.md](story/STORY.md): the EDS Initial Decks, the character

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use duel_core::{CardDb, CardId, RuleAgent};
 use gpui_kit::ImageSource;
+use crate::files::Files;
 
 /// The repo's root (where this was built): only debug builds and tests
 /// fall back to it, so a release carries no path from the machine that
@@ -15,8 +16,12 @@ pub const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 /// in and the folder it was started from that has an `assets/` folder;
 /// else, in a debug build, the repo's root; else the exe's folder.
 pub(crate) fn base() -> PathBuf {
+    // In a browser: beside the page.
+    if cfg!(target_family = "wasm") {
+        return PathBuf::new();
+    }
     let exe_dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf));
-    let found = [exe_dir.clone(), std::env::current_dir().ok()].into_iter().flatten().find(|dir| dir.join("assets").is_dir());
+    let found = [exe_dir.clone(), std::env::current_dir().ok()].into_iter().flatten().find(|dir| dir.join("assets").dir_on_disk());
     found.unwrap_or_else(|| if cfg!(debug_assertions) { PathBuf::from(ROOT) } else { exe_dir.unwrap_or_default() })
 }
 
@@ -114,7 +119,7 @@ impl Paths {
 
     /// A Duel Spirit's cutout, if it has one.
     pub fn cutout(&self, c: &duel_core::rogue::CharacterDef) -> Option<PathBuf> {
-        (c.spirit.is_some() && !c.portrait.is_empty()).then(|| self.spirits.join(&c.portrait)).filter(|p| p.is_file())
+        (c.spirit.is_some() && !c.portrait.is_empty()).then(|| self.spirits.join(&c.portrait)).filter(|p| p.file_on_disk())
     }
 
     /// A duelist's portrait, or a Duel Spirit's cutout or else its card's
@@ -125,7 +130,7 @@ impl Paths {
             Some(s) => self.img.join(format!("{}.jpg", s.card)),
             None => self.duelists.join(&c.portrait),
         };
-        path.is_file().then_some(path)
+        path.file_on_disk().then_some(path)
     }
 
     /// The card back.
@@ -142,7 +147,7 @@ pub fn skin_dir() -> PathBuf {
 /// A card's picture when it has no face: the skin's `unknown` card.
 pub fn unknown_card() -> PathBuf {
     let dir = skin_dir();
-    ["jpg", "png"].iter().map(|e| dir.join(format!("unknown.{e}"))).find(|p| p.exists()).unwrap_or_else(|| dir.join("unknown.jpg"))
+    ["jpg", "png"].iter().map(|e| dir.join(format!("unknown.{e}"))).find(|p| p.on_disk()).unwrap_or_else(|| dir.join("unknown.jpg"))
 }
 
 /// The picture of card `id`: its face, drawn from its artwork in

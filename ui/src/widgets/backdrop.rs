@@ -11,13 +11,14 @@
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use crate::scale::px;
 
 use crate::theme;
+use crate::files::img;
 
 /// The mockup's screen, which every position here is given in.
 const MW: f32 = 1280.0;

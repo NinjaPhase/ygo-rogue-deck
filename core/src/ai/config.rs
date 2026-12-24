@@ -86,7 +86,7 @@ impl RuleSet {
     pub fn load(path: impl AsRef<Path>) -> Result<Self, DuelError> {
         let path = path.as_ref();
         let mut seen = vec![canonical(path)];
-        let set: RuleSet = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+        let set: RuleSet = serde_json::from_str(&crate::plat::fs::read_to_string(path)?)?;
         resolve(set, path.parent().unwrap_or(Path::new(".")), &mut seen)
     }
 
@@ -113,7 +113,7 @@ fn resolve(set: RuleSet, dir: &Path, seen: &mut Vec<PathBuf>) -> Result<RuleSet,
         return Err(ai_error(format!("_extends cycle at {}", path.display())));
     }
     seen.push(key);
-    let text = std::fs::read_to_string(&path).map_err(|e| ai_error(format!("_extends {}: {e}", path.display())))?;
+    let text = crate::plat::fs::read_to_string(&path).map_err(|e| ai_error(format!("_extends {}: {e}", path.display())))?;
     let base: RuleSet = serde_json::from_str(&text)?;
     let base = resolve(base, path.parent().unwrap_or(dir), seen)?;
     Ok(set.over(base))

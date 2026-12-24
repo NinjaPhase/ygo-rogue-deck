@@ -4,11 +4,21 @@
 //! silent (EDOPro's `SoundManager::IsUsable`).
 
 use std::collections::HashMap;
+#[cfg(not(target_family = "wasm"))]
 use std::io::{BufReader, Cursor};
 use std::path::{Path, PathBuf};
+#[cfg(not(target_family = "wasm"))]
 use std::sync::Arc;
 
+#[cfg(not(target_family = "wasm"))]
 use rodio::{Decoder, MixerDeviceSink, Player, Source};
+
+#[cfg(target_family = "wasm")]
+mod page;
+#[cfg(target_family = "wasm")]
+use page::{MixerDeviceSink, Player};
+#[cfg(target_family = "wasm")]
+use duel_core::plat::Files;
 
 const SFX_VOLUME: f32 = 0.6;
 const MUSIC_VOLUME: f32 = 0.35;
@@ -245,11 +255,18 @@ impl Bgm {
     }
 }
 
+#[cfg(not(target_family = "wasm"))]
 type Effects = HashMap<Sfx, Arc<[u8]>>;
+/// In a browser: their files, played by it.
+#[cfg(target_family = "wasm")]
+type Effects = HashMap<Sfx, PathBuf>;
 type Music = HashMap<Bgm, Vec<PathBuf>>;
 
 /// Load the effects and list the music under `dir`.
 fn scan(dir: &Path) -> (Effects, Music) {
+    #[cfg(target_family = "wasm")]
+    let sfx = Sfx::ALL.iter().map(|&s| (s, dir.join(s.file()))).filter(|(_, p)| p.file_on_disk()).collect();
+    #[cfg(not(target_family = "wasm"))]
     let sfx = Sfx::ALL
         .iter()
         .filter_map(|&s| Some((s, Arc::<[u8]>::from(std::fs::read(dir.join(s.file())).ok()?))))
@@ -257,7 +274,7 @@ fn scan(dir: &Path) -> (Effects, Music) {
     let music = Bgm::ALL
         .iter()
         .map(|&b| {
-            let mut tracks: Vec<PathBuf> = std::fs::read_dir(dir.join("BGM").join(b.dir()))
+            let mut tracks: Vec<PathBuf> = duel_core::plat::fs::read_dir(dir.join("BGM").join(b.dir()))
                 .into_iter()
                 .flatten()
                 .flatten()
@@ -289,12 +306,12 @@ pub struct Audio {
     /// The track last picked for each scene, so the next pick differs.
     last: HashMap<Bgm, usize>,
     /// The effect last played, and when.
-    last_sfx: std::cell::Cell<Option<(Sfx, std::time::Instant)>>,
+    last_sfx: std::cell::Cell<Option<(Sfx, duel_core::plat::time::Instant)>>,
     /// Long effects kept to fade out early (a popup's thunder), each with
     /// its volume.
     kept: Vec<(Player, f32)>,
     /// Fading the kept effects out: since when, over how long.
-    fading: Option<(std::time::Instant, f32)>,
+    fading: Option<(duel_core::plat::time::Instant, f32)>,
     /// Volume levels, 0 (off) to `settings::LEVEL_MAX`.
     sfx_level: u8,
     music_level: u8,
@@ -303,9 +320,13 @@ pub struct Audio {
 
 impl Audio {
     pub fn new(dir: &Path) -> Self {
+        #[cfg(target_family = "wasm")]
+        let device = Some(MixerDeviceSink);
+        #[cfg(not(target_family = "wasm"))]
         let mut device = rodio::DeviceSinkBuilder::open_default_sink()
             .map_err(|e| eprintln!("audio: no output device ({e}); sound is off"))
             .ok();
+        #[cfg(not(target_family = "wasm"))]
         if let Some(d) = &mut device {
             d.log_on_drop(false);
         }
@@ -313,8 +334,8 @@ impl Audio {
         if sfx.is_empty() {
             eprintln!("audio: no sound effects in {}", dir.display());
         }
-        let seed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let seed = duel_core::plat::time::SystemTime::now()
+            .duration_since(duel_core::plat::time::UNIX_EPOCH)
             .map(|d| d.as_nanos() as u64)
             .unwrap_or(1);
         Self {
@@ -356,12 +377,15 @@ impl Audio {
         }
         // One press can reach two callers (a button and the setting it
         // moves): the same sound twice at once plays once.
-        let now = std::time::Instant::now();
+        let now = duel_core::plat::time::Instant::now();
         if self.last_sfx.get().is_some_and(|(was, at)| was == s && now.duration_since(at) < SAME_SOUND) {
             return;
         }
         self.last_sfx.set(Some((s, now)));
         let (Some(device), Some(bytes)) = (&self.device, self.sfx.get(&s)) else { return };
+        #[cfg(target_family = "wasm")]
+        Player::start(device, bytes, SFX_VOLUME * level_gain(self.sfx_level), false).leave();
+        #[cfg(not(target_family = "wasm"))]
         match Decoder::new(Cursor::new(bytes.clone())) {
             Ok(src) => device.mixer().add(src.amplify(SFX_VOLUME * level_gain(self.sfx_level))),
             Err(e) => eprintln!("audio: {}: {e}", s.file()),
@@ -376,11 +400,24 @@ impl Audio {
             return;
         }
         let (Some(device), Some(bytes)) = (&self.device, self.sfx.get(&s)) else { return };
+        #[cfg(not(target_family = "wasm"))]
         let src = match Decoder::new(Cursor::new(bytes.clone())) {
             Ok(src) => src.skip_duration(std::time::Duration::from_secs_f32(skip.max(0.0))).speed(rate),
             Err(e) => return eprintln!("audio: {}: {e}", s.file()),
         };
         let volume = SFX_VOLUME * level_gain(self.sfx_level) * gain;
+        #[cfg(target_family = "wasm")]
+        {
+            let player = Player::start(device, bytes, volume, false);
+            player.tune(rate, skip);
+            if keep {
+                self.kept.retain(|(p, _)| !p.empty());
+                self.kept.push((player, volume));
+            } else {
+                player.leave();
+            }
+        }
+        #[cfg(not(target_family = "wasm"))]
         if keep {
             let player = Player::connect_new(device.mixer());
             player.set_volume(volume);
@@ -395,7 +432,7 @@ impl Audio {
     /// Fade the kept sounds out over `secs`.
     pub fn fade_kept(&mut self, secs: f32) {
         if !self.kept.is_empty() && self.fading.is_none() {
-            self.fading = Some((std::time::Instant::now(), secs.max(0.01)));
+            self.fading = Some((duel_core::plat::time::Instant::now(), secs.max(0.01)));
         }
     }
 
@@ -437,6 +474,11 @@ impl Audio {
                     p.set_volume(v * k);
                 }
             }
+        }
+        // A browser plays nothing until the page is clicked.
+        #[cfg(target_family = "wasm")]
+        if let Some((_, player)) = &self.bgm {
+            player.nudge();
         }
         if let Some((scene, player)) = &self.bgm
             && scene.looped()
@@ -484,20 +526,27 @@ impl Audio {
         self.last.insert(scene, pick);
         let Some(device) = &self.device else { return };
         let path = &self.music[&scene][pick];
-        let player = Player::connect_new(device.mixer());
-        player.set_volume(MUSIC_VOLUME * level_gain(self.music_level));
-        let added = std::fs::File::open(path).map_err(|e| e.to_string()).and_then(|f| {
-            let reader = BufReader::new(f);
-            if scene.looped() {
-                Decoder::new_looped(reader).map(|src| player.append(src))
-            } else {
-                Decoder::new(reader).map(|src| player.append(src))
+        #[cfg(target_family = "wasm")]
+        {
+            self.bgm = Some((scene, Player::start(device, path, MUSIC_VOLUME * level_gain(self.music_level), scene.looped())));
+        }
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let player = Player::connect_new(device.mixer());
+            player.set_volume(MUSIC_VOLUME * level_gain(self.music_level));
+            let added = std::fs::File::open(path).map_err(|e| e.to_string()).and_then(|f| {
+                let reader = BufReader::new(f);
+                if scene.looped() {
+                    Decoder::new_looped(reader).map(|src| player.append(src))
+                } else {
+                    Decoder::new(reader).map(|src| player.append(src))
+                }
+                .map_err(|e| e.to_string())
+            });
+            match added {
+                Ok(()) => self.bgm = Some((scene, player)),
+                Err(e) => eprintln!("audio: {}: {e}", path.display()),
             }
-            .map_err(|e| e.to_string())
-        });
-        match added {
-            Ok(()) => self.bgm = Some((scene, player)),
-            Err(e) => eprintln!("audio: {}: {e}", path.display()),
         }
     }
 }

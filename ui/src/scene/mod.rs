@@ -8,12 +8,16 @@ pub mod gpu;
 pub mod hud;
 pub mod layout;
 pub mod math;
+#[cfg(target_family = "wasm")]
+pub mod readback;
+#[cfg(target_family = "wasm")]
+pub use readback::{on_page, place};
 pub mod sprites;
 pub mod text;
 pub mod textures;
 
 use std::path::Path;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use duel_core::state::{MONSTER_ZONES, SPELL_TRAP_ZONES};
 use duel_core::{CardId, CardRef, Duel, Location, PlayerId};
@@ -26,6 +30,17 @@ use math::{Vec3, v3};
 use hud::{Hud, HudEffect};
 use text::Font;
 use textures::Textures;
+
+/// Whether the duel's field is drawn on the page under the game (only in a
+/// browser: see `readback`), so nothing opaque may lie under the panels.
+#[cfg(not(target_family = "wasm"))]
+pub fn on_page() -> bool {
+    false
+}
+
+/// Show the field's canvas, moved by `at`, or hide it (only in a browser).
+#[cfg(not(target_family = "wasm"))]
+pub fn place(_: Option<(f32, f32)>) {}
 
 /// The human player's seat (bottom of the screen).
 pub const HUMAN: PlayerId = 0;
@@ -870,6 +885,17 @@ impl Renderer {
         })
     }
 
+    /// What was last drawn isn't all there yet (only in a browser): draw
+    /// again soon.
+    pub fn behind(&self) -> bool {
+        self.gpu.behind() || self.textures.waiting()
+    }
+
+    /// The clear layer is about to show something new.
+    pub fn new_layer(&mut self) {
+        self.gpu.forget_clear();
+    }
+
     /// Decode and upload the art for these cards.
     pub fn preload(&mut self, ids: impl IntoIterator<Item = CardId>) {
         self.textures.preload(ids, &mut self.gpu);
@@ -921,6 +947,8 @@ impl Renderer {
     /// [`Renderer::render`] as of `now` (a scenario's clock, so runs
     /// without a window don't wait for real time).
     pub fn render_at(&mut self, w: usize, h: usize, view: &View, now: Instant) -> Result<Frame, String> {
+        #[cfg(target_family = "wasm")]
+        self.textures.take_drawn(&mut self.gpu);
         let cam = Camera::new(w as f32, h as f32);
         // Cards that came onto the field from no Deck (Tokens) were never
         // preloaded: load their art now.
@@ -1053,8 +1081,13 @@ impl Renderer {
         let _s = duel_core::prof::span("scene.gpu_draw");
         Ok(Frame {
             field: self.gpu.draw(&cam, &items)?,
-            over: if on_top.is_empty() { None } else { Some(self.gpu.draw_clear(&cam, &on_top)?) },
-            moving: self.animator.busy(now),
+            over: if on_top.is_empty() {
+                self.gpu.forget_clear();
+                None
+            } else {
+                Some(self.gpu.draw_clear(&cam, &on_top)?)
+            },
+            moving: self.animator.busy(now) || self.behind(),
         })
     }
 

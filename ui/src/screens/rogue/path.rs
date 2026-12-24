@@ -21,6 +21,7 @@ use super::{fusions, RogueState};
 use super::actions::{choose_path, close_deck_view, close_path_info, leave_guidance, open_deck_view, open_path_info, reveal_path};
 use super::ready::{danger, portrait, round_track};
 use super::sigils::sigil_icon;
+use crate::files::img;
 
 /// An opponent's card (the mockup's `.scr-path .choice`).
 const PATH_W: f32 = 220.0;

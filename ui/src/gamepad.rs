@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::{Duration, Instant};
+use duel_core::plat::time::{Duration, Instant};
 
 use gilrs::{Axis, Button, EventType, Gamepad, GamepadId, Gilrs, MappingSource};
 
@@ -96,9 +96,16 @@ pub fn since_start() -> f64 {
 /// or at once if no controller backend is available.
 pub fn spawn() -> Receiver<PadEvent> {
     let (tx, rx) = mpsc::channel();
+    // In a browser there is only the page's thread: read between frames.
+    #[cfg(target_family = "wasm")]
+    let spawned: std::io::Result<()> = {
+        wasm_bindgen_futures::spawn_local(run(tx));
+        Ok(())
+    };
+    #[cfg(not(target_family = "wasm"))]
     let spawned = std::thread::Builder::new()
         .name("gamepad".into())
-        .spawn(move || run(tx));
+        .spawn(move || pollster::block_on(run(tx)));
     #[cfg(windows)]
     crate::wgi_probe::spawn();
     match spawned {
@@ -125,7 +132,15 @@ fn describe(id: GamepadId, pad: &Gamepad<'_>) -> String {
     )
 }
 
-fn run(tx: Sender<PadEvent>) {
+/// Wait for the next look at the controllers.
+async fn pause() {
+    #[cfg(target_family = "wasm")]
+    duel_core::plat::web::sleep(POLL.as_millis() as i32).await;
+    #[cfg(not(target_family = "wasm"))]
+    std::thread::sleep(POLL);
+}
+
+async fn run(tx: Sender<PadEvent>) {
     log!("opening controller backend (gilrs 0.11, {})", if cfg!(windows) { "Windows.Gaming.Input" } else { "native" });
     let mut gilrs = match Gilrs::new() {
         Ok(g) => g,
@@ -246,7 +261,7 @@ fn run(tx: Sender<PadEvent>) {
                 return;
             }
         }
-        std::thread::sleep(POLL);
+        pause().await;
     }
 }
 

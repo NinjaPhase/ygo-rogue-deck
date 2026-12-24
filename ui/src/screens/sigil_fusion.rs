@@ -8,7 +8,7 @@
 
 use std::f32::consts::{PI, TAU};
 use std::path::Path;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use duel_core::rogue::{Fusion, RogueData};
 use gpui_kit::base::v_flex;

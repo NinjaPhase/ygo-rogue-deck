@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::effects::{Continuous, EffectDecl};
 use crate::DuelError;
+use crate::plat::Files;
 
 pub type CardId = u32;
 
@@ -84,6 +85,7 @@ impl Rarity {
         }
     }
 
+    #[cfg(not(target_family = "wasm"))]
     fn from_db(s: &str) -> Option<Self> {
         serde_json::from_value(serde_json::Value::String(s.into())).ok()
     }
@@ -91,7 +93,7 @@ impl Rarity {
 
 /// How a set's packs are drawn (`sets.short_print_chance` and
 /// `sets.rare_odds`; the defaults when a set gives none).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PackOdds {
     /// Chance that a common slot holds a Short Print instead of a Common.
     pub short_print_chance: f64,
@@ -136,7 +138,7 @@ pub enum Region {
 
 /// A card set (`sets` and `set_cards` tables): a booster the shop sells,
 /// or a deck list.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct CardSet {
     pub code: String,
     pub name: String,
@@ -344,7 +346,7 @@ impl CardData {
 
 /// How one card relates to another (the trunk's Related list), most
 /// specific first: the derive order of `Ord` is the list order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Link {
     /// Names it ("Dark Magician"), or is named by it.
     Name,
@@ -389,7 +391,7 @@ impl Link {
 
 /// A card related to another (`card_relations`, built by
 /// `tools/cards/relations.py`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Relation {
     pub id: CardId,
     pub link: Link,
@@ -557,10 +559,10 @@ impl CardDb {
     /// must be in the database (its `pending` cards wait for that).
     pub fn load_custom_packs(&mut self, dir: impl AsRef<Path>) -> Result<(), DuelError> {
         let dir = dir.as_ref();
-        if !dir.is_dir() {
+        if !dir.dir_on_disk() {
             return Ok(());
         }
-        let mut files: Vec<_> = std::fs::read_dir(dir)?
+        let mut files: Vec<_> = crate::plat::fs::read_dir(dir)?
             .filter_map(|e| e.ok().map(|e| e.path()))
             .filter(|p| p.extension().is_some_and(|x| x == "json"))
             .collect();
@@ -568,7 +570,7 @@ impl CardDb {
         let mut replaced = Vec::new();
         for f in files {
             let bad = |msg: String| DuelError::CustomPack(format!("{}: {msg}", f.display()));
-            let pack: CustomPack = serde_json::from_str(&std::fs::read_to_string(&f)?).map_err(|e| bad(e.to_string()))?;
+            let pack: CustomPack = serde_json::from_str(&crate::plat::fs::read_to_string(&f)?).map_err(|e| bad(e.to_string()))?;
             // A promo listing (the few cards we carry from a product) gives
             // way to the whole pack, keeping its prints' art and numbers.
             let promo = match self.set(&pack.code) {
@@ -691,10 +693,40 @@ impl CardDb {
         Ok(db)
     }
 
+    /// The cards, sets and relations as one file for the game in a browser,
+    /// which has no SQLite ([`CardDb::load_cards`] there reads it: the
+    /// database's path, ending `.cbor`). For a database just loaded with
+    /// [`CardDb::load_cards`]: effects aren't in it.
+    pub fn snapshot(&self) -> Vec<u8> {
+        let mut cards: Vec<&CardData> = self.cards.values().collect();
+        cards.sort_unstable_by_key(|c| c.id);
+        let mut out = Vec::new();
+        ciborium::into_writer(&(cards, &self.sets, &self.relations, &self.gx), &mut out).expect("written to memory");
+        out
+    }
+
+    /// The cards of a [`CardDb::snapshot`].
+    pub fn from_snapshot(bytes: &[u8]) -> Result<Self, DuelError> {
+        type Snapshot = (Vec<CardData>, Vec<CardSet>, HashMap<CardId, Vec<Relation>>, std::collections::HashSet<CardId>);
+        let (cards, sets, relations, gx): Snapshot = ciborium::from_reader(bytes).map_err(|e| DuelError::Scripts(format!("cards.cbor: {e}")))?;
+        let mut db = Self::from_cards(cards);
+        db.sets = sets;
+        db.relations = relations;
+        db.gx = gx;
+        Ok(db)
+    }
+
+    /// See [`CardDb::snapshot`].
+    #[cfg(target_family = "wasm")]
+    pub fn load_cards(path: impl AsRef<Path>) -> Result<Self, DuelError> {
+        Self::from_snapshot(&crate::plat::fs::read(path.as_ref().with_extension("cbor"))?)
+    }
+
     /// The cards of a card database without their effects (the compiler
     /// reads names from it). `subtypes` is a JSON array. The `effects`
     /// column (the old JSON effects) is kept as data but not read: card
     /// effects are YGOScript.
+    #[cfg(not(target_family = "wasm"))]
     pub fn load_cards(path: impl AsRef<Path>) -> Result<Self, DuelError> {
         use rusqlite::{Connection, OpenFlags};
 
@@ -927,12 +959,12 @@ impl CardDb {
         let dir = dir.as_ref();
         let read = |n: &str| {
             let p = dir.join(n);
-            std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))
+            crate::plat::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))
         };
-        if dir.join("cards.dat").exists() {
+        if dir.join("cards.dat").on_disk() {
             self.load_scripts(read("cards.dat")?, read("cards.idx")?)?;
         }
-        if dir.join("sigils.dat").exists() {
+        if dir.join("sigils.dat").on_disk() {
             self.load_sigils(read("sigils.dat")?, read("sigils.idx")?)?;
             // Beside the cards: `cards/`, `rogue/`.
             self.sigil_tokens = crate::rogue::custom_tokens(dir.join("../rogue")).map_err(|e| e.to_string())?;
@@ -957,6 +989,7 @@ impl CardDb {
 
 /// The GX era cards (`cards.era = 'gx'`); none in a database without the
 /// column.
+#[cfg(not(target_family = "wasm"))]
 fn load_gx(conn: &rusqlite::Connection) -> Result<std::collections::HashSet<CardId>, DuelError> {
     let has_era: bool =
         conn.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('cards') WHERE name = 'era')", [], |r| r.get(0))?;
@@ -970,6 +1003,7 @@ fn load_gx(conn: &rusqlite::Connection) -> Result<std::collections::HashSet<Card
 
 /// Booster sets and their card lists. A database without the `sets` table
 /// (older card files) simply has no sets.
+#[cfg(not(target_family = "wasm"))]
 fn load_sets(conn: &rusqlite::Connection) -> Result<Vec<CardSet>, DuelError> {
     let has_sets: bool = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'set_cards')",
@@ -1076,6 +1110,7 @@ fn load_sets(conn: &rusqlite::Connection) -> Result<Vec<CardSet>, DuelError> {
 }
 
 /// The `card_relations` table; none in a database without it.
+#[cfg(not(target_family = "wasm"))]
 fn load_relations(conn: &rusqlite::Connection) -> Result<HashMap<CardId, Vec<Relation>>, DuelError> {
     let has: bool = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_relations')",
@@ -1218,7 +1253,34 @@ impl DeckFile {
     }
 
     pub fn load_json(path: impl AsRef<Path>) -> Result<Self, DuelError> {
-        let s = std::fs::read_to_string(path)?;
+        let s = crate::plat::fs::read_to_string(path)?;
         Self::from_json_str(&s)
+    }
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod snapshot_tests {
+    use super::*;
+
+    /// A browser reads the cards from a snapshot: the same cards, in the
+    /// same sets, with the same relations and names.
+    #[test]
+    fn a_snapshot_holds_the_whole_database() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets/data/cards");
+        let db = CardDb::load_cards(dir.join("cards.db")).unwrap();
+        let back = CardDb::from_snapshot(&db.snapshot()).unwrap();
+        assert!(db.cards.len() > 2000);
+        assert_eq!(db.cards.len(), back.cards.len());
+        for (id, card) in &db.cards {
+            assert_eq!(format!("{card:?}"), format!("{:?}", back.cards[id]));
+        }
+        assert_eq!(format!("{:?}", db.sets), format!("{:?}", back.sets));
+        assert_eq!(db.relations.len(), back.relations.len());
+        for (id, relations) in &db.relations {
+            assert_eq!(format!("{relations:?}"), format!("{:?}", back.relations[id]));
+        }
+        assert_eq!(db.gx, back.gx);
+        assert_eq!(db.alt_arts, back.alt_arts);
+        assert_eq!(db.archetypes, back.archetypes);
     }
 }

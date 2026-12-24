@@ -6,7 +6,7 @@
 //! the first frame of a new text is still; the screen must keep drawing
 //! frames for it to move.
 
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use gpui_kit::*;
 use crate::scale::px;

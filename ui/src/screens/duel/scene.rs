@@ -2,7 +2,7 @@
 //! can reach in it.
 
 use std::sync::Arc;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use duel_core::CardRef;
 use gpui_kit::*;
@@ -16,6 +16,7 @@ use crate::scene::{Renderer, View};
 use crate::sound::Sfx;
 use crate::widgets::nav::{self, PadNav, Target};
 use super::hud_view::{build_hud, fx_view};
+use crate::files::img;
 
 /// The scene's controller highlight.
 #[derive(Debug, Clone, Copy, Default)]

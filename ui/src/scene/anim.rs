@@ -5,7 +5,7 @@
 //! the card eases from wherever it currently is to the new target.
 
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use duel_core::plat::time::{Duration, Instant};
 
 use duel_core::{CardId, CardRef, PlayerId};
 

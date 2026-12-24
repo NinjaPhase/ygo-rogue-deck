@@ -23,6 +23,7 @@ use crate::widgets::card_detail::{self, CARD_RATIO};
 use crate::widgets::cy::{self, Btn, Paint};
 use crate::widgets::nav::{self, PadNav, Target};
 use super::DETAIL_W;
+use crate::files::img;
 
 /// What a prompt is drawn with: the duel, card pictures, the glyphs, the
 /// window's size.

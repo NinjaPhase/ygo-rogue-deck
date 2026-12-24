@@ -11,7 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use duel_core::plat::time::{Duration, Instant};
 
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,6 +22,7 @@ use crate::app::AppView;
 use crate::widgets::cy::{self, Btn, Kind};
 use crate::gamepad::{Dir, PadButton};
 use crate::theme;
+use crate::files::img;
 
 /// Pixels the mouse must travel to take over from the controller.
 const MOUSE_SLOP: f32 = 4.0;

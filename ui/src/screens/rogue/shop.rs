@@ -23,6 +23,7 @@ use super::actions::reroll;
 use super::actions::{buy_card, buy_deck, buy_pack, buy_sigil, hover, hover_on, leave_shop, open_pack_view};
 use super::sigils::sigil_icon;
 use super::{fusions, RogueState, ShopItem};
+use crate::files::img;
 
 /// A card for sale's width (the mockup's `--cw`), and the gap between.
 const SHOP_CARD_W: f32 = 84.0;

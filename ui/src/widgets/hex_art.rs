@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use gpui_kit::*;
 use crate::scale::px;
+use crate::files::img;
 
 /// Pixels per logical pixel (sharp on a 2x screen).
 const SCALE: f32 = 2.0;
@@ -32,7 +33,7 @@ pub fn hex_art(path: &Path, w: f32, h: f32) -> Option<Img> {
         c.borrow_mut()
             .entry(key)
             .or_insert_with(|| {
-                let src = image::open(path).ok()?.to_rgba8();
+                let src = crate::files::open_image(path).ok()?.to_rgba8();
                 Some(Arc::new(RenderImage::new(vec![image::Frame::new(cut(&src, w, h))])))
             })
             .clone()

@@ -8,6 +8,7 @@ use duel_core::rogue::CharacterDef;
 use image::{Rgba, RgbaImage};
 
 use super::*;
+use crate::files::img;
 
 /// The outline of a blacked out one, in its picture's pixels.
 const RIM: i32 = 2;
@@ -38,7 +39,7 @@ impl Asset for Black {
 
     fn load(path: PathBuf, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         let task = cx.background_executor().spawn(async move {
-            let pic = image::open(&path).map_err(|e| ImageCacheError::Asset(format!("{}: {e}", path.display()).into()))?;
+            let pic = crate::files::open_image(&path).map_err(|e| ImageCacheError::Asset(format!("{}: {e}", path.display()).into()))?;
             Ok(Arc::new(RenderImage::new(vec![image::Frame::new(blacken(&pic.to_rgba8()))])))
         });
         async move { task.await }

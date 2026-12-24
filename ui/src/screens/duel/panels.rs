@@ -20,6 +20,7 @@ use crate::widgets::marquee::marquee;
 use crate::gamepad::PadButton;
 use crate::widgets::nav::{self, PadNav};
 use super::DETAIL_W;
+use crate::files::img;
 
 
 impl AppView {
@@ -64,7 +65,7 @@ impl AppView {
         let badges = b
             .detail_at
             .filter(|&r| b.duel.card_at(r) == Some(id))
-            .and_then(|r| super::hud_view::badges(b, std::time::Instant::now()).into_iter().find(|x| x.r == r));
+            .and_then(|r| super::hud_view::badges(b, duel_core::plat::time::Instant::now()).into_iter().find(|x| x.r == r));
         let art = div().relative().flex_none().child(card_detail::framed(path, ART_W)).children(badges.map(|x| art_badges(&x)));
         Some(detail_frame(
             self.view_size.1,

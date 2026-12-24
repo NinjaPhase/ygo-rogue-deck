@@ -3,7 +3,7 @@
 use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use crate::plat::time::{Duration, Instant};
 
 use super::describe::{describe_action, describe_actions, describe_event, describe_prompt};
 use super::{Actor, Decision, Header, Line, ResultLine, Snapshot, StepLine, StepTiming};

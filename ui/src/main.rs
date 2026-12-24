@@ -1,11 +1,15 @@
 // A release opens no console window beside the game.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_family = "wasm")]
+#[macro_use]
+mod web;
 mod app;
 mod battle;
 #[cfg(feature = "control")]
 mod control;
 mod faces;
+mod files;
 mod fx;
 mod gamepad;
 mod paths;
@@ -60,9 +64,16 @@ fn main() {
     }
     // Finish an update a past run staged, before anything else.
     updater::boot();
-    gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
-        .run(|cx| {
+    #[cfg(target_family = "wasm")]
+    web::boot(|| run(web::application()));
+    #[cfg(not(target_family = "wasm"))]
+    run(gpui_kit::application());
+}
+
+fn run(app: Application) {
+    #[cfg(not(target_family = "wasm"))]
+    let app = app.with_assets(gpui_kit::assets::Assets);
+    app.run(|cx| {
             gpui_kit::init(cx);
             theme::apply(cx);
             cx.set_global(widgets::nav::PadNav::default());
@@ -76,13 +87,31 @@ fn main() {
             let options = WindowOptions {
                 window_bounds: Some(window_bounds),
                 titlebar: Some(TitlebarOptions { title: Some(TITLE.into()), ..Default::default() }),
+                // (In a browser the duel's field is seen through it.)
+                #[cfg(target_family = "wasm")]
+                window_background: WindowBackgroundAppearance::Transparent,
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| cx.new(|cx| {
+            let window = gpui_kit::open_window(options, cx, |_, cx| cx.new(|cx| {
                 let mut view = app::AppView::new();
                 view.begin_update(cx);
                 view
-            }))
-                .detach_and_log_err(cx);
+            }));
+            #[cfg(not(target_family = "wasm"))]
+            window.detach_and_log_err(cx);
+            // GPUI Kit's own background would hide the duel's field too.
+            #[cfg(target_family = "wasm")]
+            cx.spawn(async move |cx| {
+                let (window, _) = window.await?;
+                window.update(cx, |root, _, cx| {
+                    if let Ok(root) = root.downcast::<gpui_kit::base::Root>() {
+                        root.update(cx, |root, cx| {
+                            root.style().background = Some(transparent_black().into());
+                            cx.notify();
+                        });
+                    }
+                })
+            })
+            .detach_and_log_err(cx);
         });
 }

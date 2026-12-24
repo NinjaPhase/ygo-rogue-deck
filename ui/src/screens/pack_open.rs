@@ -16,7 +16,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use duel_core::{CardDb, CardId, Rarity};
 use gpui_kit::base::{h_flex, v_flex};
@@ -32,6 +32,7 @@ use crate::widgets::nav::{self, Target};
 use crate::paths::card_path;
 use crate::widgets::card_detail::CARD_RATIO;
 use crate::widgets::card_tile::card_tile;
+use crate::files::img;
 
 pub const MODAL_W: f32 = 860.0;
 pub const MODAL_H: f32 = 600.0;
@@ -162,8 +163,8 @@ pub struct Opening {
 impl Opening {
     pub fn new(set_names: Vec<String>, packs: Vec<Vec<PackCard>>) -> Self {
         let done = packs.iter().all(Vec::is_empty);
-        let seed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let seed = duel_core::plat::time::SystemTime::now()
+            .duration_since(duel_core::plat::time::UNIX_EPOCH)
             .map_or(1, |d| d.subsec_nanos());
         Self {
             set_names,

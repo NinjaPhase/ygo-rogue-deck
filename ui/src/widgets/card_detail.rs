@@ -14,6 +14,7 @@ use crate::scale::px;
 use crate::widgets::card_icons;
 use crate::widgets::cy;
 use crate::theme;
+use crate::files::img;
 
 /// Card height / width.
 pub const CARD_RATIO: f32 = 1.457;
