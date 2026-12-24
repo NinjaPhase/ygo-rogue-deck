@@ -25,9 +25,9 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 
 ## The sigils and groups
 
-90 sigils in 24 groups, and 2 groups with none yet: 43 Common, 34 Rare, 10 Super, 3 Ultra. Each theme has a file
-in `sigils/`, with its groups and sigils. A sigil is in the file of its first group.
-Pool is the share of the game's scripted Main Deck monsters.
+99 sigils in 28 groups, and 2 groups with none yet: 48 Common, 37 Rare, 11 Super,
+3 Ultra. Each theme has a file in `sigils/`, with its groups and sigils. A sigil is
+in the file of its first group. Pool is the share of the game's scripted Main Deck monsters.
 
 | Group | Built on | Pool | Asks you to | Sigils | File |
 |---|---|---|---|---|---|
@@ -39,7 +39,7 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Giant Slayers** | Level 3 or lower monsters against big ones | 38% | Attack upwards | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Hornet Nest** | Level 3 or lower monsters that are destroyed | 38% | Let them die | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Beanstalk** | Level 3 or lower monsters that grow, then are Tributed | 38% | Keep them alive | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Jack-in-the-Box** | Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower | 6% (FLIP) | Set them, then flip them | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Jack-in-the-Box** | Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower | 6% (FLIP) | Set them, then flip them | 8 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Front Line** | Level 4 monsters side by side | 36% | Keep 2 on the field | 8 | [03_level_4](sigils/03_level_4.md) |
 | **Tag Team** | Level 4 monsters attacking in turn | 36% | Attack in the right order | 8 | [03_level_4](sigils/03_level_4.md) |
 | **Twilight** | LIGHT and DARK monsters together | 42% | Mix the two, and fill the GY | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
@@ -53,10 +53,14 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Ambush** | Trap Cards | Any Deck | Set Trap Cards | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
 | **Barrier** | Focus monsters | Any Deck | Protect your focus monsters | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
 | **Arcana** | Spellcaster monsters and Spell Counters | 10% | Activate Spell Cards | 8 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 9 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 10 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 8 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 8 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
 | **Conduit** | Spell Counters on your Duel Spirit and your cards | Any Deck | Keep a card that can hold them | 9 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 12 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 11 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Lone Wolf** | One Warrior monster, alone | 12% | Control only one | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Round Table** | Many Warrior monsters | 12% | Keep the knights coming | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Rift** | Banishing what Warrior monsters defeat | 12% | Leave nothing to bring back | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Dojo** | Warrior monsters against defenders | 12% | Attack what hides | 6 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 
 ## Rarity
 
