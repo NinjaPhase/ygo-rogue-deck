@@ -27,8 +27,8 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 
 ## The sigils and groups
 
-114 sigils in 29 groups, and Ambush with none yet: 52 Common, 41 Rare,
-15 Super, 6 Ultra. Each theme has a file in `sigils/`, with its groups and sigils. A sigil
+114 sigils in 29 groups, and Ambush with none yet: 52 Common, 39 Rare,
+15 Super, 8 Ultra. Each theme has a file in `sigils/`, with its groups and sigils. A sigil
 is in the file of its first group, but the [wildcards](sigils/10_wildcards.md) have
 their own. [MIXING.md](MIXING.md) says which groups go together.
 
@@ -76,7 +76,7 @@ Rarity sets how often a sigil is sold and what it costs:
 | **Common** | A plain boost, LP or a little damage | 50 |
 | **Rare** | A search, a condition worth building on | 65 |
 | **Super** | Cards or a free Special Summon every turn | 80 |
-| **Ultra** | Changes how a group works | 100 |
+| **Ultra** | Changes how a group or the shop works | 100 |
 
 ## What they make together
 
@@ -111,7 +111,8 @@ in later on purpose:
 - **Too many groups for 3 slots?** 3 random common sigils give a Rank I 46% of the time.
   It was 86% with 8 groups, which made groups too easy to get. If it is now too
   rare, the shop should lean towards your groups sooner.
-- **The Rarity odds:** how often each is sold, and whether later shops sell more
+- **The Rarity odds:** how often each is sold (so far only Loyalty Card and Shop
+  Sign are rarer: a tenth as often, in `weights.json`), and whether later shops sell more
   Super and Ultra sigils.
 - **FLIP monsters every turn:** Jack-in-the-Box II may be too strong with some of
   them ("Man-Eater Bug").

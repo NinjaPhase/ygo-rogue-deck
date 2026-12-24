@@ -121,7 +121,7 @@ impl ShopOffer {
     /// guaranteed until bought; the guided sigil only with Resupply
     /// (upstream: "Rerolls don't keep it").
     pub fn roll_reroll(db: &CardDb, data: &RogueData, guidance: Option<&Guidance>, aff: &Affinity, seed: u64) -> Self {
-        let owns = |pred: fn(&RunEffect) -> bool| aff.owned.iter().filter_map(|id| data.sigil(id)).any(|s| s.run.iter().any(pred));
+        let owns = |pred: fn(&RunEffect) -> bool| aff.stocking.iter().filter_map(|id| data.sigil(id)).any(|s| s.run.iter().any(pred));
         let boost = owns(|e| *e == RunEffect::KeepBoostOnReroll);
         let character = owns(|e| *e == RunEffect::RerollCharacterPack);
         Self::roll_with(db, data, guidance, aff, false, boost, character, seed)
@@ -145,7 +145,7 @@ impl ShopOffer {
         let sets = pack_sets(db);
         let category = guidance.and_then(|g| data.category(g.category.as_deref()?));
         let guided = category.filter(|_| boost);
-        let owned_effects: Vec<&RunEffect> = aff.owned.iter().filter_map(|id| data.sigil(id)).flat_map(|s| &s.run).collect();
+        let owned_effects: Vec<&RunEffect> = aff.stocking.iter().filter_map(|id| data.sigil(id)).flat_map(|s| &s.run).collect();
         let extra_packs: u32 = owned_effects.iter().filter_map(|e| if let RunEffect::ShopPacks { count } = e { Some(*count) } else { None }).sum();
         let extra_sigils: u32 = owned_effects.iter().filter_map(|e| if let RunEffect::ShopSigils { count } = e { Some(*count) } else { None }).sum();
         let pack_pool = random_pack_pool(db, data, aff, &mut rng);
@@ -241,7 +241,7 @@ impl ShopOffer {
             _ => Tiers::new(),
         };
         // Rusted Compass: 2 more.
-        let compass = if aff.owned.iter().any(|s| s == super::RUSTED_COMPASS) { super::COMPASS_SIGILS } else { 0 };
+        let compass = if aff.stocking.iter().any(|s| s == super::RUSTED_COMPASS) { super::COMPASS_SIGILS } else { 0 };
         let more = (SHOP_SIGILS + extra_sigils as usize + compass).saturating_sub(sigils.len());
         let taken = sigils.len();
         sigils.extend(aff.shop_sample(&options, more, &mut rng, &tiers, CATEGORY_RELIC_BOOST, taken));
@@ -272,7 +272,7 @@ impl ShopOffer {
     /// shop's own cards.
     fn sigil_stock(&mut self, db: &CardDb, data: &RogueData, aff: &Affinity, sets: &[&CardSet], rng: &mut impl Rng) {
         let effects: Vec<(&str, &RunEffect)> = aff
-            .owned
+            .stocking
             .iter()
             .filter_map(|id| data.sigil(id))
             .flat_map(|s| s.run.iter().map(move |e| (s.id.as_str(), e)))
@@ -324,7 +324,7 @@ impl ShopOffer {
             // after it stay; one the player can't afford isn't offered.
             if !decks.is_empty() && rng.r#gen::<f64>() < chance {
                 let deck = decks[rng.gen_range(0..decks.len())];
-                if aff.is_neutral() || aff.coins() >= discount(DECK_PRICE, discount_of(data, &aff.owned)) {
+                if aff.is_neutral() || aff.coins() >= discount(DECK_PRICE, discount_of(data, &aff.stocking)) {
                     self.deck = Some((deck.code.clone(), false));
                 }
             }
@@ -344,7 +344,7 @@ impl ShopOffer {
     /// ([`RunEffect::ShopPacks`]; Booster Box bought here), none already on
     /// sale.
     pub fn top_up_packs(&mut self, db: &CardDb, data: &RogueData, aff: &Affinity) {
-        let extra: u32 = aff.owned.iter().filter_map(|id| data.sigil(id)).flat_map(|s| &s.run).filter_map(|e| if let RunEffect::ShopPacks { count } = e { Some(*count) } else { None }).sum();
+        let extra: u32 = aff.stocking.iter().filter_map(|id| data.sigil(id)).flat_map(|s| &s.run).filter_map(|e| if let RunEffect::ShopPacks { count } = e { Some(*count) } else { None }).sum();
         let want = SHOP_PACKS + extra as usize;
         let mut rng = self.buy_rng(0x7061_636b ^ self.packs.len() as u64);
         let pool = random_pack_pool(db, data, aff, &mut rng);
@@ -608,7 +608,7 @@ pub fn weighted<T: Copy>(items: &[T], weight: impl Fn(&T) -> f64, rng: &mut impl
 /// Catalogue ([`RunEffect::CharacterPacks`]) the character packs too.
 fn random_pack_pool<'a>(db: &'a CardDb, data: &RogueData, aff: &Affinity, rng: &mut impl Rng) -> Vec<&'a CardSet> {
     let mut sets: Vec<&CardSet> = pack_sets(db).into_iter().filter(|s| s.shop_chance.is_none_or(|p| rng.gen_bool(p.clamp(0.0, 1.0)))).collect();
-    let catalogue = aff.owned.iter().filter_map(|id| data.sigil(id)).any(|s| s.run.contains(&RunEffect::CharacterPacks));
+    let catalogue = aff.stocking.iter().filter_map(|id| data.sigil(id)).any(|s| s.run.contains(&RunEffect::CharacterPacks));
     if catalogue {
         sets.extend(db.ready_sets().filter(|s| s.kind == SetKind::Character && !s.cards.is_empty()));
     }
@@ -641,7 +641,7 @@ pub fn stock_multipliers(db: &CardDb, data: &RogueData, aff: &Affinity, eligible
 /// Material in the card pool).
 fn fused_stock_pool(db: &CardDb, data: &RogueData, aff: &Affinity) -> std::collections::HashSet<CardId> {
     let mut out = std::collections::HashSet::new();
-    for s in aff.owned.iter().filter_map(|id| data.sigil(id)) {
+    for s in aff.stocking.iter().filter_map(|id| data.sigil(id)) {
         for e in &s.run {
             let RunEffect::FusedStock { of } = e else { continue };
             for stock in data.sigil(of).into_iter().flat_map(|p| &p.run) {

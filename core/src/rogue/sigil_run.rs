@@ -361,9 +361,10 @@ impl RogueRun {
         self.run_effects(data).any(|(_, e)| pred(e))
     }
 
-    /// The owned sigils' shop discount, in percent ([`RunEffect::Discount`]).
+    /// The sigils' shop discount, in percent ([`RunEffect::Discount`]), of
+    /// [`RogueRun::shop_sigils`].
     pub fn discount_percent(&self, data: &RogueData) -> u32 {
-        discount_of(data, &self.sigils)
+        discount_of(data, self.shop_sigils())
     }
 
     /// `price` after the owned sigils' shop discount.

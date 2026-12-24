@@ -274,6 +274,8 @@ pub struct Affinity<'a> {
     buys_cards: bool,
     /// Owned sigil ids.
     pub(crate) owned: Vec<String>,
+    /// Those whose effects on the shop hold ([`RogueRun::shop_sigils`]).
+    pub(crate) stocking: Vec<String>,
     favored: Vec<String>,
     deck_min: usize,
     /// Shops so far this run (the shop after round `n`'s win is `n`).
@@ -313,6 +315,7 @@ impl<'a> Affinity<'a> {
             coins_left_shop: 0,
             buys_cards: true,
             owned: Vec::new(),
+            stocking: Vec::new(),
             favored: Vec::new(),
             deck_min: super::ROGUE_DECK_MIN,
             round: 0,
@@ -328,7 +331,7 @@ impl<'a> Affinity<'a> {
 
     /// [`Affinity::none`], owning `owned`.
     pub fn neutral(data: &'a RogueData, owned: &[String]) -> Self {
-        Self { owned: owned.to_vec(), ..Self::none(data) }
+        Self { owned: owned.to_vec(), stocking: owned.to_vec(), ..Self::none(data) }
     }
 
     /// The weighting for `run`, whose Deck is `deck` and `extra` and whose
@@ -380,6 +383,7 @@ impl<'a> Affinity<'a> {
             coins_left_shop: run.coins_left_shop,
             buys_cards: !run.copies_deck(),
             owned: run.all_sigils(),
+            stocking: run.shop_sigils().to_vec(),
             favored: if run.spirit.is_some() { of_your_groups(data, run) } else { loadout.map(|(_, l)| l.favored.clone()).unwrap_or_default() },
             deck_min: run.deck_min(),
             round: run.round,

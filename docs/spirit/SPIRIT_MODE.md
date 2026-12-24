@@ -26,7 +26,7 @@ are left out: what they would do to groups isn't ruled yet.
 
 | Path | What |
 |---|---|
-| `assets/data/spirit/` | `sigils.json`, `groups.json`, `buffs.json`, `passives.json`, `spirits/*.json` (one file a Spirit), `soon.json` (those shown as Coming soon). The rest of the data is Rogue's (`RogueData::load_spirit`) |
+| `assets/data/spirit/` | `sigils.json`, `groups.json`, `buffs.json`, `passives.json`, `spirits/*.json` (one file a Spirit), `soon.json` (those shown as Coming soon), `weights.json` (sigils sold less often). The rest of the data is Rogue's (`RogueData::load_spirit`) |
 | `core/scripts/spirit/*.ygo` | What each of them does in a Duel (YGOSCRIPT.md, section 9b) |
 | `core/src/rogue/spirit.rs` | Slots, spares, Ranks, the buff offer. A Spirit run is a `RogueRun` with `spirit: Some(SpiritRun)`; `RogueRun::sigils` are those in slots |
 | `core/src/engine/spirit.rs` | The Spirit in a Duel: its Spell Counters, the live Ranks, coins, and the cards won from the card roulette |

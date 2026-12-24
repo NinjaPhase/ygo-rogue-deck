@@ -453,7 +453,9 @@ impl RogueData {
         for c in &mut curses {
             c.clashes.retain(|x| x != "relic_seal" && x != "relic_mirror");
         }
-        let weights = WeightsDef { dampen: from.weights.dampen, card_sets: from.weights.card_sets, ..WeightsDef::default() };
+        // Its own: how rarely a sigil is offered.
+        let own: WeightsDef = read(&dir.join("weights.json"))?;
+        let weights = WeightsDef { dampen: from.weights.dampen, card_sets: from.weights.card_sets, ..own };
         let mut data = Self::new(sigils, from.rounds, from.opponents)?
             .with_categories(CategoriesFile { retired: from.retired_categories, categories })?
             .with_characters(spirits)?

@@ -38,6 +38,10 @@ pub struct SpiritRun {
     /// The buffs gained, oldest first (ids).
     #[serde(default)]
     pub buffs: Vec<String>,
+    /// The sigils that were in slots in the last Duel: what the shop after
+    /// it goes by (Loyalty Card, Shop Sign), not those put in since.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fought: Vec<String>,
     /// The cards won from the card roulette, each once, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub won: Vec<CardId>,
@@ -107,6 +111,19 @@ impl RogueRun {
     /// Every sigil owned: in slots, then the spares.
     pub fn all_sigils(&self) -> Vec<String> {
         self.sigils.iter().chain(self.spares()).cloned().collect()
+    }
+
+    /// The sigils whose effects on the shop hold: in a Spirit run those that
+    /// were in slots in the last Duel, else every one owned.
+    pub fn shop_sigils(&self) -> &[String] {
+        self.spirit.as_ref().map_or(&self.sigils, |s| &s.fought)
+    }
+
+    /// A Duel was played with the sigils now in slots.
+    pub fn note_fought(&mut self) {
+        if let Some(s) = self.spirit.as_mut() {
+            s.fought = self.sigils.clone();
+        }
     }
 
     /// The buffs gained.

@@ -337,6 +337,9 @@ impl AppView {
         }
         // The shop's stock, rolled as after a win (no guidance).
         let stocked = screen == "shop" || (screen == "prep" && mode == Mode::Spirit && save.rogue.as_ref().is_some_and(|r| r.round > 0));
+        if let Some(run) = save.rogue.as_mut().filter(|_| stocked) {
+            run.note_fought();
+        }
         if stocked && save.rogue.as_ref().is_some_and(|r| r.shop.is_none()) {
             let offer = {
                 let aff = save.affinity(&db, &data).ok_or("no Rogue run")?;

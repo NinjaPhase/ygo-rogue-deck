@@ -380,8 +380,60 @@ fn shops_with_loyalty_card_and_shop_sign() {
     let plain = roulette(&[], 9);
     let more = roulette(&["shop_sign"], 9);
     assert_eq!(more.shop_offer().unwrap().sigils.len(), plain.shop_offer().unwrap().sigils.len() + 1);
-    let cheap = with(&["loyalty_card"], 1);
+    let cheap = roulette(&["loyalty_card"], 9);
     assert_eq!((run(&plain).sigil_price(&data, "souvenir"), run(&cheap).sigil_price(&data, "souvenir")), (50, 40));
+}
+
+/// Put in at the shop they do nothing till the next won Duel, and a shop
+/// keeps what they gave it.
+#[test]
+fn shop_sigils_go_by_the_last_duel() {
+    let (db, data) = (db(), spirit_data());
+    let price = |s: &SaveData| run(s).sigil_price(&data, "souvenir");
+    let sells = |s: &SaveData| s.shop_offer().unwrap().sigils.len();
+    let mut s = roulette(&[], 9);
+    s.accept_spoils(&db);
+    s.coins = 500;
+    let plain = sells(&s);
+    gain(&mut s, &["loyalty_card", "shop_sign"]);
+    assert_eq!(run(&s).sigils, ["loyalty_card", "shop_sign"]);
+    s.reroll_shop(&db, &data, 4).unwrap();
+    assert_eq!((price(&s), sells(&s)), (50, plain));
+    // Won with them, then taken out: this shop keeps them, saved and rerolled.
+    let mut s = won(s, &DuelStats::new(4000), 5);
+    s.accept_spoils(&db);
+    for _ in 0..2 {
+        s.rogue.as_mut().unwrap().take_out(0).unwrap();
+    }
+    let mut s: SaveData = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert_eq!((price(&s), sells(&s)), (40, plain + 1));
+    s.reroll_shop(&db, &data, 6).unwrap();
+    assert_eq!((price(&s), sells(&s)), (40, plain + 1));
+    // Won with them as spares: nothing. (A Shadow Duel: the shop opens once
+    // a buff is chosen.)
+    let mut s = won(s, &DuelStats::new(4000), 7);
+    let buff = run(&s).buff_offer().unwrap().options[0].clone();
+    s.choose_buff(&db, &data, &buff).unwrap();
+    assert_eq!((price(&s), sells(&s)), (50, plain));
+}
+
+/// Loyalty Card and Shop Sign are sold about a tenth as often as the others.
+#[test]
+fn shop_sigils_are_rare() {
+    let (db, data) = (db(), spirit_data());
+    let s = with(&[], 1);
+    let aff = s.affinity(&db, &data).unwrap();
+    let options = aff.offerable();
+    let mut rng = <rand_chacha::ChaCha8Rng as rand::SeedableRng>::seed_from_u64(1);
+    let (mut shop, mut all) = (0, 0);
+    for _ in 0..4000 {
+        let got = aff.shop_sample(&options, SHOP_SIGILS, &mut rng, &Default::default(), 1.0, 0);
+        all += got.len();
+        shop += got.iter().filter(|k| ["loyalty_card", "shop_sign"].contains(&k.as_str())).count();
+    }
+    let share = shop as f64 / all as f64 * options.len() as f64 / 2.0;
+    println!("{} options; one of the two in {:.1}% of shops; {share:.2} of an even share", options.len(), shop as f64 / 40.0);
+    assert!((0.05..0.2).contains(&share), "{share}");
 }
 
 #[test]

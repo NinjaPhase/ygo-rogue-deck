@@ -32,6 +32,9 @@ The card roulette after a win. Asks you to: play with the cards you win.
 - **Rank I** shows the cards to the left and right before you choose, so each win is a
   pick from 3.
 - **Rank II** adds them for that roulette only. With a Deck of 40, that is 1 stop in 9.
+- **Loyalty Card and Shop Sign** go by the sigils that were in slots in the Duel you
+  won. Putting one in at the shop does nothing until the next win; taking it out
+  after a win keeps what it gave that shop. They are sold a tenth as often as others.
 - **A card you won** from the card roulette is any card with that name, from this run.
 
 ## Sigils
@@ -45,9 +48,9 @@ The card roulette after a win. Asks you to: play with the cards you win.
 | **Trophy Shelf** | Each time you win a Duel in which monsters you control destroyed 3 or more monsters by battle, the card roulette has 1 additional wheel. | Pot Luck, Tag Team | Rare |
 | **Souvenir** | Monsters you control that you won from the card roulette gain 300 ATK. | Pot Luck, Front Line | Common |
 | **Doggy Bag** | At the start of the Duel: Add 1 random card that you won from the card roulette from your Deck to your hand. | Pot Luck, Giant Slayers | Rare |
-| **Loyalty Card** | Cards, packs, and sigils in shops cost 20% less. | Treasury, Front Line | Rare |
+| **Loyalty Card** | Each time you win a Duel, cards, packs, and sigils in the next shop cost 20% less. | Treasury, Front Line | Ultra |
 | **Prize Belt** | Each time a Level 4 monster you control destroys a monster by battle, earn 5 additional coins if you win the Duel (max. 25). | Treasury, Tag Team | Common |
 | **Pocket Money** | Each time you win a Duel, earn 3 additional coins for each Level 3 or lower monster in your Deck. | Treasury, Little Army | Common |
-| **Shop Sign** | Shops sell 1 additional sigil. | Treasury, Jack-in-the-Box | Rare |
+| **Shop Sign** | Each time you win a Duel, the next shop sells 1 additional sigil. | Treasury, Jack-in-the-Box | Ultra |
 | **Pawn Ticket** | Each time you banish a card from your GY, earn 5 additional coins if you win the Duel (max. 25). | Treasury, Twilight | Common |
 | **Wanted Poster** | Each time a monster you control destroys a monster weak to its Attribute by battle, earn 5 additional coins if you win the Duel (max. 25). | Treasury, Yugimon Rules | Common |

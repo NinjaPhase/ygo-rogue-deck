@@ -3440,6 +3440,11 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `ranks-outside-a-duel` - What a Rank does outside Duels goes by the sigils in
   slots: a Rank raised in the Duel (True Form) doesn't change the coins or the
   card roulette after it. (for review)
+- `shop-sigils-after-a-duel` - A Spirit Mode sigil that changes the shop
+  (Loyalty Card, Shop Sign) works for the shop after a Duel it was in a slot
+  for, rerolls included. Put in at the shop, it does nothing until the next
+  win; taken out after the win, that shop keeps it. A spare never counts.
+  (user)
 - `normal-monsters-and-sigils` - Old Guard, Storybook and their sigils. On the
   field a Normal Monster is a face-up one, a Token included; a Fusion Monster
   with no effect isn't one. A Token never goes to the GY. A Tribute Summon is a

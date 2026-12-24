@@ -1211,6 +1211,7 @@ impl SaveData {
         let mut cards = Vec::new();
         if let Some(run) = &mut self.rogue {
             let boss = boss_round;
+            run.note_fought();
             run.record_duel(won, stats, data);
             // Before the next round's opponents are rolled: the beaten deck.
             // Copycat's spoils are the Decks it borrows: no cards.
