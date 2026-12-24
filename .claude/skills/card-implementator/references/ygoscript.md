@@ -1132,7 +1132,7 @@ with those on each side (`core/tests/it/sigils.rs`).
 ### Spirit Mode
 
 Spirit Mode's sigils, groups, passives and buffs
-([SPIRIT_MODE.md](../../../../docs/spirit/SPIRIT_MODE.md)) are all `sigil`s, in
+(`docs/spirit/SPIRIT_MODE.md`) are all `sigil`s, in
 `core/scripts/spirit/` (`sigils`, `groups`, `spirits`, `buffs`). Their ids are
 in `assets/data/spirit/*.json`; one that Rogue Mode uses too is an error. An
 effect whose text has no colon, no semicolon and no "Once per turn/Duel, you
