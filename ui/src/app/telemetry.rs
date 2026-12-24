@@ -32,13 +32,16 @@ pub(crate) fn telemetry_file() -> PathBuf {
     crate::settings::Settings::file()
 }
 
-/// Duels are logged unless `DUEL_LOG=0` (in a browser, never: there is
-/// nowhere to keep them).
-fn logging_on() -> bool {
-    !cfg!(target_family = "wasm") && std::env::var("DUEL_LOG").map_or(true, |v| v != "0")
-}
-
 impl AppView {
+    /// Duels are logged unless `DUEL_LOG=0`. In a browser, only to be sent:
+    /// there is nowhere to keep them.
+    fn logging_on(&self) -> bool {
+        if cfg!(target_family = "wasm") {
+            return cfg!(feature = "telemetry") && self.telemetry.enabled;
+        }
+        std::env::var("DUEL_LOG").map_or(true, |v| v != "0")
+    }
+
     /// Send finished duel logs to the telemetry server, in the background
     /// (when on and there is a token). Unsent ones are tried again later.
     pub(crate) fn send_logs(&self) {
@@ -62,7 +65,7 @@ impl AppView {
     /// Start `battle`'s duel log (or carry on `duel_id`'s). `ai_path` is
     /// the AI's rule file.
     pub(crate) fn start_log(&mut self, battle: &mut Battle, duel_id: Option<String>, ai_path: &std::path::Path) {
-        if !logging_on() {
+        if !self.logging_on() {
             return;
         }
         // A run under way is named with its first logged Duel. Not one made
@@ -117,7 +120,7 @@ impl AppView {
 
     /// Write `save`'s run record; `gone`: the save is being deleted.
     pub(crate) fn write_run_log_of(&self, save: &SaveData, gone: bool) {
-        if !logging_on() || self.seeded {
+        if !self.logging_on() || self.seeded {
             return;
         }
         let Ok(data) = self.data_for(save.mode) else { return };

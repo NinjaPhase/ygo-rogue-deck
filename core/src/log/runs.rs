@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::{AppInfo, utc_now};
+use crate::plat::fs;
 use crate::rogue::{Build, RogueData, RogueRun, RunEvent, RunStats, Stage};
 use crate::save::SaveData;
 
@@ -91,18 +92,18 @@ impl RunRecord {
 
     /// Write it for `upload` to send.
     pub fn write(&self, dir: &Path) -> std::io::Result<PathBuf> {
-        std::fs::create_dir_all(dir)?;
+        fs::create_dir_all(dir)?;
         let path = dir.join(format!("{}.json", self.run_id));
         let part = path.with_extension("part");
-        std::fs::write(&part, serde_json::to_string(self)?)?;
-        std::fs::rename(&part, &path)?;
+        fs::write(&part, serde_json::to_string(self)?)?;
+        fs::rename(&part, &path)?;
         Ok(path)
     }
 }
 
 /// The run records in `dir` not sent as they are now.
 pub fn pending(dir: &Path) -> Vec<PathBuf> {
-    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
     let mut v: Vec<PathBuf> = rd
         .flatten()
         .map(|e| e.path())

@@ -9,7 +9,7 @@ pub mod effects;
 pub mod engine;
 pub mod event;
 pub mod log;
-#[cfg(any(feature = "upload", feature = "update"))]
+#[cfg(all(any(feature = "upload", feature = "update"), not(target_family = "wasm")))]
 pub mod net;
 pub mod phase;
 pub mod pile;

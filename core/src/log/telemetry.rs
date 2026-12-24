@@ -13,8 +13,12 @@ use std::path::Path;
 use crate::settings_file;
 
 /// The telemetry server built in: `DUEL_TELEMETRY_URL` when the game was
-/// built (see `core/build.rs`). None: logs are kept, never sent.
-pub const BUILT_IN_URL: Option<&str> = option_env!("DUEL_TELEMETRY_URL");
+/// built (see `core/build.rs`), else the game's own. Set but empty in the
+/// environment: none, so logs are kept and never sent.
+pub const BUILT_IN_URL: &str = match option_env!("DUEL_TELEMETRY_URL") {
+    Some(url) => url,
+    None => "https://ygospirit.duckdns.org/telemetry",
+};
 
 /// Made on first run with a new random player id.
 #[derive(Debug, Clone, PartialEq)]
@@ -95,7 +99,7 @@ impl Telemetry {
     /// The server: `telemetry_url` in the settings, else
     /// `DUEL_TELEMETRY_URL` at run time, else the one built in.
     pub fn url(&self) -> Option<String> {
-        [self.url.clone(), std::env::var("DUEL_TELEMETRY_URL").ok(), BUILT_IN_URL.map(str::to_string)]
+        [self.url.clone(), std::env::var("DUEL_TELEMETRY_URL").ok(), Some(BUILT_IN_URL.to_string())]
             .into_iter()
             .flatten()
             .map(|u| u.trim().trim_end_matches('/').to_string())

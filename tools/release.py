@@ -2,7 +2,7 @@
 with the game for Windows and for Linux, and the two files the game updates
 itself from (see `duel_core::update`).
 
-    python tools/release.py [--out dist] [--features telemetry] [--previous vX.Y.Z]
+    python tools/release.py [--out dist] [--features spirit] [--previous vX.Y.Z]
 
 Run it on Windows: it builds the Windows game, then runs itself in WSL to
 build the Linux one (WSL's Ubuntu needs Rust and the game's build
@@ -35,8 +35,9 @@ script stops if that release exists already. Besides the zip it writes:
 The release before is the highest version below this one on GitHub (or
 `--previous`); its manifest comes from there with `gh`. Without one (the
 first release with an updater) there is no patch: players update from the
-full zip. The game is always built with the `updater` feature. Publish all
-three files with the `gh release create` line it prints.
+full zip. The game is always built with the `updater` and `telemetry`
+features, and without the others it has by default: Spirit Mode isn't ready
+for a release (`--features spirit` puts it in). Publish all three files with the `gh release create` line it prints.
 """
 
 from __future__ import annotations
@@ -59,8 +60,11 @@ WINDOWS_GAME = "YGO Rogue.exe"
 LINUX_GAME = "ygo-rogue"
 ZIP = "ygo-rogue.zip"
 MANIFEST = "manifest.json"
-# Always on in a release: the game updates itself.
-FEATURES = ["updater"]
+# A release's features, in place of the game's default ones: it updates
+# itself and sends duel logs, and Spirit Mode isn't on its title menu.
+FEATURES = ["updater", "telemetry"]
+# The telemetry server's key, built into the game (core/build.rs).
+TELEMETRY_KEY = ROOT / "telemetry" / "keys" / "telemetry.key"
 
 # What the game is made of: everything it reads from `assets/` is in one of
 # these (a test, `ui/src/paths.rs`'s `the_release_ships_every_asset_the_game_reads`,
@@ -146,7 +150,7 @@ def build(features: str | None) -> Path:
     env = dict(os.environ, CARGO_ENCODED_RUSTFLAGS="\x1f".join(flags))
     env.pop("RUSTFLAGS", None)
     target = target_dir()
-    cmd = ["cargo", "build", "--release", "-p", "duel_ui", "--target-dir", str(target)]
+    cmd = ["cargo", "build", "--release", "-p", "duel_ui", "--target-dir", str(target), "--no-default-features"]
     if features:
         cmd += ["--features", features]
     print("==>", " ".join(cmd))
@@ -282,7 +286,7 @@ def previous_manifest(tag: str) -> dict | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=ROOT / "dist")
-    ap.add_argument("--features", help="more features, besides updater")
+    ap.add_argument("--features", help="more features, besides updater and telemetry")
     ap.add_argument("--previous", help="the release to patch from (default: the highest version below this one)")
     ap.add_argument("--linux-only", action="store_true", help=argparse.SUPPRESS)  # the WSL half
     ap.add_argument("--list", choices=["data", "art", "all"], help="print the paths shipped (data, art or both), one a line, and stop")
@@ -309,6 +313,9 @@ def main() -> int:
     missing = [rel for rel in DATA + ART if not (ROOT / rel).exists()]
     if missing:
         print("The release needs these, which aren't here:", *missing, sep="\n  ", file=sys.stderr)
+        return 1
+    if not TELEMETRY_KEY.exists() and not os.environ.get("DUEL_TELEMETRY_KEY"):
+        print(f"Without {TELEMETRY_KEY.relative_to(ROOT)}, the release couldn't send duel logs (see telemetry/keys/README.md).", file=sys.stderr)
         return 1
     version = workspace_version()
     tag = f"v{version}"

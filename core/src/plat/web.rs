@@ -5,7 +5,9 @@
 //!   its size, so the game can tell what is there without asking.
 //!
 //! What the game writes (saves, settings) goes to the browser's
-//! `localStorage`, a few kilobytes a save.
+//! `localStorage`, a few kilobytes a save. Its logs (`logs/`) are only held
+//! in memory until they are sent: a Duel's would fill the storage, which the
+//! saves need.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -106,6 +108,26 @@ pub fn release(path: &std::path::Path) {
     });
 }
 
+/// `POST` `body` to `url`: the reply's status and text.
+pub async fn post(url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, String), String> {
+    let init = web_sys::RequestInit::new();
+    init.set_method("POST");
+    init.set_body(&js_sys::Uint8Array::from(body));
+    // It still arrives if the page is closed meanwhile. The browser takes
+    // 64 KB of these at once, and refuses more.
+    if body.len() < 48 * 1024 {
+        js_sys::Reflect::set(&init, &"keepalive".into(), &true.into()).map_err(js_err)?;
+    }
+    let req = web_sys::Request::new_with_str_and_init(url, &init).map_err(js_err)?;
+    for (k, v) in headers {
+        req.headers().set(k, v).map_err(js_err)?;
+    }
+    let r = JsFuture::from(window().fetch_with_request(&req)).await.map_err(js_err)?;
+    let r: web_sys::Response = r.unchecked_into();
+    let text = JsFuture::from(r.text().map_err(js_err)?).await.map_err(js_err)?;
+    Ok((r.status(), text.as_string().unwrap_or_default()))
+}
+
 /// Wait `ms` milliseconds (0: let the page draw and take input).
 pub async fn sleep(ms: i32) {
     let wait = js_sys::Promise::new(&mut |done, _| {
@@ -170,9 +192,30 @@ pub mod fs {
     }
 
     /// Only what is written for good: not the temporary file a save is
-    /// first written to.
+    /// first written to, nor logs (see [`super`]).
     fn lasting(key: &str) -> bool {
-        !key.ends_with(".tmp")
+        !key.ends_with(".tmp") && !key.starts_with("logs/")
+    }
+
+    /// A file being written on at its end (`plat::append`).
+    pub struct File(PathBuf);
+
+    impl File {
+        pub(in crate::plat) fn at_end(path: &Path) -> Self {
+            Self(path.to_path_buf())
+        }
+    }
+
+    impl std::io::Write for File {
+        fn write(&mut self, bytes: &[u8]) -> Result<usize> {
+            let mut all = read(&self.0).unwrap_or_default();
+            all.extend_from_slice(bytes);
+            write(&self.0, all)?;
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> Result<()> {
+            Ok(())
+        }
     }
 
     /// The file's bytes. One not in memory is fetched there and then,

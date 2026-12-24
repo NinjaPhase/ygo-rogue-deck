@@ -36,7 +36,8 @@ Keep it on this computer or behind a login.
 | Other 3D pictures | read back at once | read back a frame or two later | `ui/src/scene/readback.rs` |
 | Sound | rodio | the page's audio elements | `ui/src/sound/page.rs` |
 | Threads | yes | one only | |
-| Updates, duel logs, Quit | yes | no | |
+| Duel logs, run records | kept in `logs/`, and sent | sent, then forgotten; one not sent when the page is closed is lost | `core/src/log/upload/` |
+| Updates, Quit | yes | no | |
 
 Files the game reads as it starts are packed in `boot.bin`; the rest are
 fetched as they are needed.

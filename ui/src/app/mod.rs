@@ -264,10 +264,7 @@ pub struct AppView {
 
 impl AppView {
     pub fn new() -> Self {
-        let view = Self::with_audio(Audio::new(&paths::sound_dir()));
-        // Logs a past session could not send.
-        view.send_logs();
-        view
+        Self::with_audio(Audio::new(&paths::sound_dir()))
     }
 
     /// For `duel_ui scenario --headed`: no sound and no controller.

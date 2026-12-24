@@ -18,11 +18,7 @@ sha2 = "0.11"
 # Lua scenario scripts (`duel_core::scenario`): for tests and the scenario
 # runner only, never in the game's normal build.
 mlua = { version = "0.10", features = ["lua54", "vendored"], optional = true }
-# Sending duel logs to the telemetry server (`log::upload`).
-# rustls with ring: ureq's default provider, aws-lc, is a C library that took
-# three minutes of a clean build.
-ureq = { version = "3", default-features = false, features = ["json", "rustls-no-provider", "rustls-webpki-roots"], optional = true }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
+# Sending duel logs to the telemetry server (`log::upload`), gzipped.
 flate2 = { version = "1", optional = true }
 # The updater (`update`): release versions, and its patches (zips with
 # deflate only, read by flate2's pure-Rust backend).
@@ -33,6 +29,11 @@ zip = { version = "8", default-features = false, features = ["deflate-flate2"], 
 # `web-assets` (card_face).
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 rusqlite = { version = "0.44.0", features = ["bundled"] }
+# HTTPS for the uploads and the updater (a page has its own).
+# rustls with ring: ureq's default provider, aws-lc, is a C library that took
+# three minutes of a clean build.
+ureq = { version = "3", default-features = false, features = ["json", "rustls-no-provider", "rustls-webpki-roots"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
 
 # The game in a browser (`plat::web`; docs/WEB.md).
 [target.'cfg(target_family = "wasm")'.dependencies]
@@ -40,7 +41,7 @@ web-time = "1"
 js-sys = "0.3"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Document", "Node", "Response", "Storage", "Url", "Window", "XmlHttpRequest"] }
+web-sys = { version = "0.3", features = ["Document", "Headers", "Node", "Request", "RequestInit", "Response", "Storage", "Url", "Window", "XmlHttpRequest", "console"] }
 # rand's source of randomness there.
 getrandom = { version = "0.2", features = ["js"] }
 
