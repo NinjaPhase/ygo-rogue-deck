@@ -13,6 +13,8 @@ the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up). S
   boosters; nine rounds with a shop between duels; Shadow Duels; Challenge
   Levels that unlock as you win; hundreds of sigils, sigil fusions and
   cursed sigils.
+- **Spirit Mode:** the same run as a Duel Spirit (Dark Magician so far): a few
+  sigil slots, groups that grow in Rank, and buffs won in Shadow Duels.
 - **The duel:** a rules engine of its own (`core/`) with the cards'
   effects, an AI opponent, and a 3D field laid out like EDOPro's.
 - **Your collection:** a trunk to build your deck from, with filters,

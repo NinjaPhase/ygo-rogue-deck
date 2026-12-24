@@ -23,6 +23,12 @@
 - [story/STORY_CARDS_MISSING.md](story/STORY_CARDS_MISSING.md): the Story
   decks' cards not in the game yet, or without a script.
 
+## Spirit Mode
+
+- [spirit/SPIRIT_MODE.md](spirit/SPIRIT_MODE.md): runs played as a Duel
+  Spirit: sigil slots, groups with Ranks and buffs, where it all is and how to
+  add to it.
+
 ## Rogue Mode
 
 - [rogue/CHARACTERS.md](rogue/CHARACTERS.md): the starting duelists, their

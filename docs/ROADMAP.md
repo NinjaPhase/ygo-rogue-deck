@@ -52,6 +52,10 @@ with `/run` (or `tools/dev/control.py`), and add what's wrong here.
   copies for the boss, Copycat's and Dueling Engine's offer rules).
 - **Balance:** card, pack and sigil prices, reward amounts, and the opponents'
   decks per round.
+- **Spirit Mode** ([spirit/SPIRIT_MODE.md](spirit/SPIRIT_MODE.md)): the other
+  Duel Spirits (28 shown as Coming soon), more sigils and groups (Little Army),
+  what Relic Seal and Relic Mirror do to groups, art of its own for the
+  sigils, and trying a sigil on in the shop before buying it.
 - **Endless loops:** after duel 9, more loops with Tier 4 decks and 3 more
   curses per boss each loop ([CURSES.md](rogue/CURSES.md#future-work)).
 - **Tag Duels:** upstream's two-duelist runs, with their shared shop and

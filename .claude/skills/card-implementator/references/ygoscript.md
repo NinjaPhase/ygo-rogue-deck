@@ -59,6 +59,7 @@ card like yours.
 | `core/examples/ygoc.rs` | The compiler command |
 | `assets/data/cards/cards.dat`, `cards.idx` | The compiled output, committed |
 | `core/scripts/rogue/` | Rogue Mode's sigils and curses (section 9b) |
+| `core/scripts/spirit/` | Spirit Mode's sigils, groups, passives and buffs (section 9b, "Spirit Mode") |
 | `assets/data/cards/sigils.dat`, `sigils.idx` | The compiled sigils and curses, committed |
 
 ```sh
@@ -1031,7 +1032,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
   keeps them all Duel, each copy its own: its other effects read `declared()`
   and `declared_second()` (`boost(race == declared() & controlled, 300, 0)`).
 - **`maintenance: true`**: no chain. Only for those listed in the rule
-  `sigils-without-a-chain`. With `card_activated` it is done before anyone can
+  `sigils-without-a-chain`, and in Spirit Mode as its texts say. With `card_activated` it is done before anyone can
   respond to that activation, and what it Summoned is answered once that chain
   has resolved (Agents of Heaven).
 - `target(...)` only when the text says "target"; else `select(...)` as it
@@ -1127,6 +1128,53 @@ In a test, `common::sigil_duel(&["dark_orb"], &["frailty+"])` starts a Duel
 with those on each side (`core/tests/it/sigils.rs`).
 
 ---
+
+### Spirit Mode
+
+Spirit Mode's sigils, groups, passives and buffs
+([SPIRIT_MODE.md](../../../../docs/spirit/SPIRIT_MODE.md)) are all `sigil`s, in
+`core/scripts/spirit/` (`sigils`, `groups`, `spirits`, `buffs`). Their ids are
+in `assets/data/spirit/*.json`; one that Rogue Mode uses too is an error. An
+effect whose text has no colon, no semicolon and no "Once per turn/Duel, you
+can" starts no chain: `maintenance: true;` (rule `spirit-mode-chain-links`).
+All the words below read the player's Duel Spirit, and are 0 or nothing in a
+Duel without one.
+
+| Word | |
+|---|---|
+| `focus` | filter: a monster of the Spirit's focus (Armory) |
+| `spirit_monster` | filter: a monster with the Spirit's name (Manifest) |
+| `spirit_counters($user)` | the Spell Counters on it |
+| `add_spirit_counters($user, n)` | places up to `n`, as many as it can hold |
+| `remove_spirit_counters($user, n)` | in a `cost:`; check `spirit_counters($user) >= n` in `condition:` |
+| `rank()` | in a group's script: its Rank now, 1 to 3. One script holds all three: `condition: [ rank() >= 2 ];` |
+| `total_ranks($user)` | the Ranks of the player's active groups added up (Shared Strength) |
+| `passive_removes_fewer_by()` | how many fewer counters the passive's cost removes (Quick Recall) |
+| `equips_one_of(cards)` | filter: an Equip Spell that could be equipped to one of those cards |
+| `can_be_equipped_with(cards)` | filter: a monster those Equip Spells could be equipped to |
+| `equip_from_deck(card, monster)` | equips it from the Deck; it isn't activated (Armory III) |
+| `needs(cards)` | in a `cost:`: pays nothing, but the effect isn't offered with none of those cards (Reflection Mirror) |
+
+Events, for `when(...)`:
+
+| Event | When |
+|---|---|
+| `first_spell_activated($user)` | the player activates their first Spell Card of the turn |
+| `first_spell_resolved($user)` | that card has resolved (not one that was negated) |
+| `spell_counters_removed($user)` | the player removes 1 or more, from the Spirit or from cards, once each time |
+| `field_monster_sent_to_graveyard($user)` | a monster they controlled goes from the field to the GY |
+| `equip_card_sent_to_graveyard($user)` | an Equip Card they controlled goes to the GY |
+| `destroyed_by_group_effect($user)` | a group's effect of theirs destroys a card, once for each card |
+
+In `continuous:`:
+
+| Rule | |
+|---|---|
+| `spirit_holds_six_counters(cond)` | while `cond`, the Spirit can hold 6 (Arcana II) |
+| `raises_ranks(filter)` | while a face-up card fits, each active group is 1 Rank higher, III at most (True Form) |
+| `passive_removes_fewer(n)` | what `passive_removes_fewer_by()` reads (Quick Recall) |
+
+Tests: `core/tests/it/spirit_effects.rs`.
 
 ### Recipes: common sigil shapes
 

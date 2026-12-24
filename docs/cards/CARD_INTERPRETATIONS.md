@@ -2912,6 +2912,7 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   Normal Summon nothing can answer. As upstream. (for review)
   A declaration as the Duel starts uses none either (rule
   `sigils-declare-as-the-duel-starts`).
+  Spirit Mode has its own rule: `spirit-mode-chain-links`.
 - `sigil-trigger-order` - Effects that trigger at the same time, sigils' and
   cards' alike, go on the chain in the official order: the turn player's
   mandatory effects, the other player's mandatory effects, the turn player's
@@ -3386,5 +3387,33 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   the field (Equip, Continuous, Field), it isn't. (as upstream, for review)
 - `narrow-gate` - The leftmost and rightmost zones of both players, whoever has
   it; copies close no more. Field Zones are open. (as upstream)
+- `spirit-mode-chain-links` - In Spirit Mode a sigil's, group's, passive's or
+  buff's effect starts a Chain Link only if its text has a colon, a semicolon
+  or "Once per turn, you can" / "Once per Duel, you can". Any other just
+  happens, with no response to it: "Each time you activate a Spell Card, place
+  1 Spell Counter". Rogue Mode's keep the rules above. (user)
+- `spirit-counters` - The Spell Counters on a Duel Spirit. It isn't on the
+  field: cards that remove Spell Counters from your field, or count them, don't
+  see its own. It holds 3 at most, 6 while Arcana is Rank II or higher. If that
+  falls back to 3, those it has over it stay, and none is placed until it has
+  fewer than 3. (for review)
+- `first-spell-of-the-turn` - The first Spell Card its player activates in a
+  turn, either player's turn. One whose activation is negated still was the
+  first; it never resolves, so Spellbook's Rank II and III miss it. With Arcana
+  it places 2 counters, Arcana's and the passive's. Rank II's draw comes before
+  Rank III's Set. (for review)
+- `ranks-are-read-live` - A group's Rank is the one it has at that moment: True
+  Form raises it while "Dark Magician" is face-up on your field and no longer.
+  Arcana's draw or destruction and how much Reflection Mirror destroys go by
+  the Rank as they resolve, and the choice is made then. A group that isn't
+  active isn't raised. (for review)
+- `sent-from-your-field` - Cracked Orb, Reflection Mirror: the monster is
+  judged as the card it is in the GY, so one sent face-down counts. Reflection
+  Mirror needs a card it could destroy. (for review)
+- `knife-storm` - 400 damage for each card a group's effect itself destroys,
+  whoever controls it. Cards destroyed because of that (its Equip Cards) don't
+  count. (for review)
+- `stand-together` - With two monsters with your Duel Spirit's name, each is
+  the other's "other" monster: both gain the 500 ATK. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)
