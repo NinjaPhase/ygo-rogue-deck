@@ -127,7 +127,7 @@ fn sigils_fill_the_slots_then_become_spares() {
     assert_eq!(ranks(&s), [("arcana".into(), 2), ("reflection_mirror".into(), 1), ("spellbook".into(), 0)]);
     // Neither is offered again.
     let left = data.obtainable(&run(&s).all_sigils());
-    assert_eq!(left.len(), 31);
+    assert_eq!(left.len(), 46);
     assert!(!left.contains(&"whetstone".to_string()) && !left.contains(&"arcana".to_string()));
 
     let r = s.rogue.as_mut().unwrap();
@@ -262,6 +262,67 @@ fn a_duel_has_the_spirit_its_groups_and_its_buffs() {
     assert!(d.spirit(1).is_none());
     assert_eq!(d.spirit_counter_max(0), 6);
     assert_eq!(run(&s).slots(&data), 4);
+}
+
+/// Command Knight's own booster: Warriors and what names them, but no
+/// Command Knight.
+#[test]
+fn command_knights_pack_is_all_warriors() {
+    let db = db();
+    let set = db.set("COMMAND-KNIGHT").unwrap();
+    assert!(set.cards.len() >= 80);
+    for id in db.ids_in_set("COMMAND-KNIGHT") {
+        let c = db.get(id).unwrap();
+        assert_ne!(id, 10375182);
+        assert!(db.is_ready(id), "{}", c.name);
+        let names = ["Warrior", "Ninja", "Amazoness"].iter().any(|w| c.text.contains(w));
+        assert!(c.race.as_deref() == Some("warrior") || !c.is_monster() && names, "{}", c.name);
+    }
+    assert!(std::path::Path::new(&format!("{ROOT}/assets/img/packs")).join(&set.pack_image).is_file() || !std::path::Path::new(&format!("{ROOT}/assets/img/packs")).is_dir());
+    // The shop sells it as the run's own.
+    let mut s = started_as("command_knight", 5);
+    win(&mut s, 5);
+    assert!(s.shop_offer().unwrap().pack_sets.iter().any(|c| c == "COMMAND-KNIGHT"));
+}
+
+/// A run from before Runesmith's Hammer went and Manifest became a group.
+#[test]
+fn an_older_run_is_made_good() {
+    let (db, data) = (db(), spirit_data());
+    let boss = (0..data.rounds()).find(|&r| data.round(r).shadow).unwrap();
+    let mut s = started_as("command_knight", 6);
+    for round in 0..=boss {
+        win(&mut s, u64::from(round));
+    }
+    let pick = run(&s).buff_offer().unwrap().options[0].clone();
+    s.choose_buff(&db, &data, &pick).unwrap();
+    let fresh = s.clone();
+    s.update_run(&data, 1);
+    assert_eq!(s, fresh, "nothing to make good");
+
+    let r = s.rogue.as_mut().unwrap();
+    r.sigils = vec!["roll_call".into(), "runesmiths_hammer".into(), "plain_steel".into()];
+    let own = r.spirit.as_mut().unwrap();
+    own.spares = vec!["bookmark".into()];
+    own.buffs = vec!["loyal_return".into(), "manifest".into()];
+    let coins = s.coins;
+    assert_eq!(run(&s).buffs(&data).map(|b| b.id.as_str()).collect::<Vec<_>>(), ["loyal_return"], "a group is no buff");
+    s.update_run(&data, 1);
+    assert_eq!((run(&s).sigils.join(" "), run(&s).spares().join(" "), s.coins), ("roll_call plain_steel".into(), "bookmark".into(), coins + 70));
+    let offer = run(&s).buff_offer().unwrap().options.clone();
+    assert!(offer.len() == 3 && !offer.contains(&"loyal_return".into()));
+    let once = s.clone();
+    s.update_run(&data, 2);
+    assert_eq!(s, once, "only once");
+    s.choose_buff(&db, &data, &offer[0]).unwrap();
+    assert!(run(&s).shop_open() && run(&s).buffs(&data).count() == 2);
+
+    // On offer when the game changed.
+    let own = s.rogue.as_mut().unwrap().spirit.as_mut().unwrap();
+    own.offer = Some(BuffOffer { options: vec!["manifest".into(), "unbroken".into()], rerolls_left: 0 });
+    s.update_run(&data, 3);
+    let offer = run(&s).buff_offer().unwrap();
+    assert!(offer.options.len() == 3 && offer.rerolls_left == 0 && !offer.options.contains(&"manifest".into()));
 }
 
 #[test]

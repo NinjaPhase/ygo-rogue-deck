@@ -23,7 +23,7 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 
 | | Spirit | Focus | Plays around | Designed |
 |---|---|---|---|---|
-| 00 | **[Command Knight](spirits/00_command_knight.md)** | Warrior monsters | Swarm: two Warriors a turn, each stronger | In the game, no own buffs |
+| 00 | **[Command Knight](spirits/00_command_knight.md)** | Warrior monsters | Swarm: two Warriors a turn, each stronger | In the game, 4 buffs |
 | 01 | **[Baby Dragon](spirits/01_baby_dragon.md)** | Level 3 or lower monsters | Growth: small monsters now, a giant later | In the game, no own buffs |
 | 02 | **[Dark Magician](spirits/02_dark_magician.md)** | Spellcaster monsters | Control: bank Spell Counters and spend them well | In the game, locked |
 | 03 | **[Dark Magician Girl](spirits/03_dark_magician_girl.md)** | Spellcaster monsters | Swarm: small Spellcasters avenge each other | Passive and 4 buffs |
@@ -59,12 +59,11 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 
 | Buff | Effect |
 |---|---|
-| **Manifest** | Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand, Deck, or GY, ignoring its Summoning conditions. |
 | **Wider Circuit** | You have 1 more sigil slot. (Offered only after the second Shadow Duel) |
 | **Stand Together** | While you control a monster with your Duel Spirit's name, other focus monsters you control gain 500 ATK. |
 | **Shared Strength** | Monsters you control with your Duel Spirit's name gain 200 ATK x the total Ranks of your active groups. |
 | **Unbroken** | The first time per turn a monster you control with your Duel Spirit's name would be destroyed, that monster is not destroyed. |
-| **Loyal Return** | Once per turn, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand. |
+| **Loyal Return** | Once per Duel, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand. |
 | **Always Ready** | At the start of the Duel: Draw 1 card. |
 | **Lifeline** | Once per Duel, if your LP would become 0, your LP become 100 instead. |
 | **Keen Focus** | Once per turn, if you Summon a focus monster: Gain 500 LP. |
@@ -72,6 +71,6 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 ## Still to decide
 
 - **What unlocks Dark Magician**, and each Spirit after him. Nothing does yet.
-- **Ritual Monsters and Manifest:** it ignores Summoning conditions so that Relinquished
+- **Ritual Monsters and [Manifest](sigils/11_duel_spirit.md):** it ignores Summoning conditions so that Relinquished
   and Black Luster Soldier can use it. "Harpie Lady Sisters" and "Great Moth" gain the
   most from that.

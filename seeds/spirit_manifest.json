@@ -1,0 +1,85 @@
+{
+  "name": "Spirit Mode, Manifest",
+  "desc": "Command Knight with 5 sigils: Manifest III (use it from the Sigils button, RB: Command Knight from your hand, Deck or GY, once per Duel), Reflection Mirror I, Round Table I, and Loyal Return, once per Duel.",
+  "mode": "spirit",
+  "character": "command_knight",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "name_tag",
+    "lantern",
+    "locket",
+    "welcome_mat",
+    "roll_call"
+  ],
+  "buffs": [
+    "loyal_return"
+  ],
+  "deck": [
+    "Command Knight",
+    "Command Knight",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Axe Raider",
+    "Axe Raider",
+    "Axe Raider",
+    "Mystic Swordsman LV2",
+    "Mystic Swordsman LV2",
+    "Goblin Attack Force",
+    "Goblin Attack Force",
+    "D.D. Warrior Lady",
+    "Reinforcement of the Army",
+    "Reinforcement of the Army",
+    "The Warrior Returning Alive",
+    "The Warrior Returning Alive",
+    "The A. Forces",
+    "The A. Forces",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Celtic Guardian",
+        "Axe Raider"
+      ],
+      "monsters": [
+        "Celtic Guardian"
+      ],
+      "grave": [
+        "Command Knight"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Gemini Elf"
+      ],
+      "spell_traps": [
+        "Mirror Force"
+      ]
+    }
+  }
+}

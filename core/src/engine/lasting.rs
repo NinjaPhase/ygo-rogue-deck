@@ -340,6 +340,9 @@ pub(super) struct Lasting {
     pub(super) end_seen: Vec<(Tracked, usize)>,
     /// The attack is a direct one only by a `can_attack_directly(...)`.
     pub(super) direct_by_rule: bool,
+    /// The attacker whose attack used a `can_attack_directly(...)` with a
+    /// `limit:`.
+    pub(super) direct_by_limit: Option<Tracked>,
     /// The card of the link last resolved, wherever it is now.
     pub(super) resolving: Option<Uid>,
     /// The monsters a player's monsters must attack if they attack in that

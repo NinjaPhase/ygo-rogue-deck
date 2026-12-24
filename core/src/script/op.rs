@@ -922,6 +922,9 @@ pub mod calls {
         // How many Spell Counters fewer their Duel Spirit's passive removes
         // (Quick Recall).
         ("passive_removes_fewer_by", "", 'i'),
+        // Their Duel Spirit's passive can Special Summon from their GY too
+        // (Second Order).
+        ("passive_can_use_graveyard", "", 'b'),
         // In a filter: an Equip Spell that fits one of those monsters; a
         // monster one of those Equip Spells fits (Armory).
         ("equips_one_of", "cc", 'b'),
@@ -2100,7 +2103,7 @@ pub mod rule {
     pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row"];
+    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2747,7 +2750,8 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 28] = [
+pub const SIGIL_EVENTS: [u16; 29] = [
+    event::FINISHED_ATTACK,
     event::BANISHED_FROM_GRAVEYARD,
     event::SPELL_COUNTERS_REMOVED,
     event::FIRST_SPELL_ACTIVATED,
@@ -2873,6 +2877,9 @@ pub mod players_rule {
     /// Their Duel Spirit's passive effect removes `n` Spell Counters fewer
     /// (Quick Recall).
     pub const PASSIVE_REMOVES_FEWER: i32 = 34;
+    /// Their Duel Spirit's passive effect can Special Summon from their GY
+    /// too (Second Order).
+    pub const PASSIVE_REACHES_GRAVEYARD: i32 = 35;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 9] = [
         ("passive_removes_fewer", PASSIVE_REMOVES_FEWER),
@@ -2886,7 +2893,8 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 21] = [
+    pub const PLAIN: [(&str, i32); 22] = [
+        ("passive_reaches_graveyard", PASSIVE_REACHES_GRAVEYARD),
         ("set_spells_act_in_opponents_turn", SETS_ACT_IN_THEIR_TURN),
         ("set_spells_act_as_quick_play", SETS_ARE_QUICK),
         ("must_set_spells_first", SPELLS_SET_FIRST),
@@ -3026,6 +3034,10 @@ pub mod event {
     /// in that player's GY was banished, once for each, `$event.card` now;
     /// 1: by that player (Pawn Ticket).
     pub const BANISHED_FROM_GRAVEYARD: u16 = 200;
+    /// A sigil's `finished_attack(<whose>)`: the end of the Damage Step of an
+    /// attack by that player's monster, `$event.card`, still on the field
+    /// (Smoke Pellet).
+    pub const FINISHED_ATTACK: u16 = 201;
     /// A sigil's `duel_start()`: the first turn's Draw Phase starts, the
     /// opening hands dealt. Each sigil hears it for its own player.
     pub const DUEL_START: u16 = 84;

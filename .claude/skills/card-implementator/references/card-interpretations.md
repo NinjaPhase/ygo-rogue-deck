@@ -1275,6 +1275,35 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   Tribute. Any number of them can be Tributed, each worth 2. (for review)
 - `roll-call` - You choose the monster, and must add one if there is one. Both
   players' opening hands are drawn first. (user; the rest for review)
+- `manifest-is-one-use` - Manifest's Ranks widen one effect. It is used once per
+  Duel, whatever its Rank was then. "Your Duel Spirit's name" is its card's
+  name. (user; one use at any Rank for review)
+- `on-top-at-the-start` - Of the sigils that work at the start of the Duel, one
+  that places a card on top of the Deck (Name Tag) resolves last, so another's
+  shuffle (Roll Call) doesn't lose it. (for review)
+- `the-only-monster` - Lone Wolf, Thrown Gauntlet and Tea Set count face-down
+  monsters and Tokens as monsters you control. A face-down Warrior isn't known
+  as one. Outnumbered counts them on both sides. (for review)
+- `the-other-knights` - Round Table I counts face-up Warrior and focus monsters
+  besides the one that gains ATK, 2 at most. (for review)
+- `notched-blade-lasts` - Notched Blade's ATK stays while that monster is
+  face-up on the field. It gains none if it was destroyed in that battle.
+  (for review)
+- `destroyed-as-the-attack-is-declared` - Dojo II destroys the face-down monster
+  before it is flipped, so its FLIP effect doesn't activate. The attack then
+  has a replay. (for review)
+- `one-direct-attack` - Dojo III is used by the first direct attack that needs
+  it: not one at an open field, nor one by a monster that can attack directly
+  anyway. A replay is the same attack. (for review)
+- `defenders-in-battle` - Wooden Sword holds from the attack's declaration to
+  the end of the battle, also against a face-down monster, and while a
+  Defense Position monster attacks your Warrior. (for review)
+- `after-it-attacks` - Smoke Pellet works at the end of the Damage Step, a
+  direct attack included, if the Warrior is still on the field. Turned
+  face-down that way, it can be Flip Summoned in Main Phase 2, as after "Book
+  of Moon". (for review)
+- `top-card-is-banished-face-up` - Straw Hat banishes the top card face-up, once
+  each time damage is inflicted. An empty Deck loses nothing. (for review)
 - `normal-monsters-and-sigils` - Old Guard, Storybook and their sigils. On the
   field a Normal Monster is a face-up one, a Token included; a Fusion Monster
   with no effect isn't one. A Token never goes to the GY. A Tribute Summon is a

@@ -1,11 +1,13 @@
 # Sigils and groups
 
-Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 33 so far
-(`assets/data/spirit/sigils.json`): Dark Magician's first 10, and all of
-[Coins and shops](sigils/00_coins_and_shops.md) and
-[Normal Monsters](sigils/01_normal_monsters.md). Names and numbers may change.
+Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 50 so far
+(`assets/data/spirit/sigils.json`): Dark Magician's first 9, the 2 starting sigils, all of
+[Coins and shops](sigils/00_coins_and_shops.md),
+[Normal Monsters](sigils/01_normal_monsters.md) and
+[Your Duel Spirit's own card](sigils/11_duel_spirit.md), and most of
+[Warriors](sigils/09_warriors_and_equips.md). Names and numbers may change.
 
-- **Common** (files 00 to 07) helps any run, whatever its Duel Spirit. It is what a run
+- **Common** (files 00 to 07, and 11) helps any run, whatever its Duel Spirit. It is what a run
   finds first.
 - **Theme** (files 08 and 09) is for one kind of Deck, comes later and is stronger.
   Replacing a common pair with a theme pair is a choice to make in the middle of a run.
@@ -27,7 +29,7 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 
 ## The sigils and groups
 
-114 sigils in 29 groups, and Ambush with none yet: 52 Common, 39 Rare,
+117 sigils in 30 groups, and Ambush with none yet: 54 Common, 40 Rare,
 15 Super, 8 Ultra. Each theme has a file in `sigils/`, with its groups and sigils. A sigil
 is in the file of its first group, but the [wildcards](sigils/10_wildcards.md) have
 their own. [MIXING.md](MIXING.md) says which groups go together.
@@ -57,15 +59,16 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Monochrome** | One Attribute | Any Deck | Control only one | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
 | **Ambush** | Trap Cards | Any Deck | Set Trap Cards | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
 | **Barrier** | Focus monsters | Any Deck | Protect your focus monsters | 5 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
-| **Arcana** | Spellcaster monsters and Spell Counters | 10% | Activate Spell Cards | 9 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 10 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 9 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Arcana** | Spellcaster monsters and Spell Counters | 10% | Activate Spell Cards | 8 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 11 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 11 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
 | **Conduit** | Spell Counters on your Duel Spirit and your cards | Any Deck | Keep a card that can hold them | 9 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 11 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 10 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **Lone Wolf** | One Warrior monster, alone | 12% | Control only one | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
-| **Round Table** | Many Warrior monsters | 12% | Keep the knights coming | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Round Table** | Many Warrior monsters | 12% | Keep the knights coming | 6 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **Rift** | Banishing what Warrior monsters defeat | 12% | Leave nothing to bring back | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **Dojo** | Warrior monsters against defenders | 12% | Attack what hides | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Manifest** | Monsters with your Duel Spirit's name | Any Deck | Play your Duel Spirit's card | 4 | [11_duel_spirit](sigils/11_duel_spirit.md) |
 
 ## Rarity
 
@@ -93,15 +96,14 @@ Rarity sets how often a sigil is sold and what it costs:
 
 ## In the shop
 
-7 of today's 10 sigils are in Arcana, so 82% of first shops hold 2 or more of
-them. With the 66 common ones added, and nothing else changed, that is 2%. To bring themes
-in later on purpose:
+The shop draws from every sigil in the game alike, common or theme. To bring themes in
+later on purpose:
 
 | | Today | Change to |
 |---|---|---|
 | **First shop** | 3 of any | 3 common |
 | **Later shops** | 3 of any | 2 common, 1 theme. A reroll keeps the split |
-| **Price** | 70 to 90 coins | 50 to 100 by rarity, about 110 for a theme sigil |
+| **Price** | 50 to 100 by rarity (Dark Magician's first 9: 70 to 90) | About 110 for a theme sigil |
 | **Twice as likely to match your groups** | From your first sigil | After the first Shadow Duel |
 
 ## Still to decide

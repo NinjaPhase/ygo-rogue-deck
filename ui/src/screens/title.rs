@@ -142,8 +142,13 @@ fn glitch_logo(t: f32) -> Div {
 }
 
 /// The modes the title menu offers, first the default: Story Mode only with
-/// the `story` feature.
-pub(crate) const MODES: &[Mode] = if cfg!(feature = "story") { &[Mode::Story, Mode::Rogue, Mode::Spirit] } else { &[Mode::Rogue, Mode::Spirit] };
+/// the `story` feature, Spirit Mode only with `spirit`.
+pub(crate) const MODES: &[Mode] = match (cfg!(feature = "story"), cfg!(feature = "spirit")) {
+    (true, true) => &[Mode::Story, Mode::Rogue, Mode::Spirit],
+    (true, false) => &[Mode::Story, Mode::Rogue],
+    (false, true) => &[Mode::Rogue, Mode::Spirit],
+    (false, false) => &[Mode::Rogue],
+};
 
 /// A mode's icon, on the title menu and over its saves.
 pub(crate) fn mode_icon(mode: Mode) -> &'static str {

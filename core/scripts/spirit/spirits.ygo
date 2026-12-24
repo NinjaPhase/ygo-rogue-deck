@@ -1,6 +1,6 @@
 // The Duel Spirits' passives (assets/data/spirit/passives.json).
 
-// Command Knight's.
+// Command Knight's. Second Order adds the GY.
 sigil knights_command {
     effect {
         label: "Warrior monsters you control gain 200 ATK.";
@@ -8,11 +8,23 @@ sigil knights_command {
     }
     effect {
         label: "Once per turn, if you Normal Summon a Warrior monster: You can Special Summon 1 Level 4 or lower Warrior monster from your hand.";
-        condition: [ when(summoned($user, NORMAL)), count(race == WARRIOR, $event.card) > 0 ];
+        condition: [
+            when(summoned($user, NORMAL)),
+            count(race == WARRIOR, $event.card) > 0,
+            free_zones($user) > 0,
+            count(monster & race == WARRIOR & level <= 4 & summonable, $user.hand) > 0
+                | passive_can_use_graveyard() & count(monster & race == WARRIOR & level <= 4 & summonable, $user.graveyard) > 0
+        ];
         optional: true;
-        prompt: "Special Summon 1 Level 4 or lower Warrior monster from your hand?";
+        prompt: "Special Summon 1 Level 4 or lower Warrior monster?";
         limit: once_per_turn;
-        resolve: [ special_summon(select(monster & race == WARRIOR & level <= 4 & summonable, 1, $user.hand)) ];
+        resolve: [
+            if(passive_can_use_graveyard(), [
+                special_summon(select(monster & race == WARRIOR & level <= 4 & summonable, 1, $user.hand | $user.graveyard))
+            ], [
+                special_summon(select(monster & race == WARRIOR & level <= 4 & summonable, 1, $user.hand))
+            ])
+        ];
     }
 }
 

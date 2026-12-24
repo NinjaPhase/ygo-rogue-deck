@@ -29,6 +29,10 @@ pub const OWN_BUFFS: usize = 2;
 /// Rerolls of a buff offer.
 pub const BUFF_REROLLS: u32 = 1;
 
+/// Sigils that were taken out of the game, and what they cost: a run from
+/// before gets its coins back.
+const RETIRED: [(&str, u32); 1] = [("runesmiths_hammer", 70)];
+
 /// What a Spirit run keeps besides a Rogue run's.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpiritRun {
@@ -128,7 +132,40 @@ impl RogueRun {
 
     /// The buffs gained.
     pub fn buffs<'a>(&'a self, data: &'a RogueData) -> impl Iterator<Item = &'a SigilDef> + 'a {
-        self.spirit.iter().flat_map(|s| &s.buffs).filter_map(|id| data.sigil(id))
+        // Manifest was a buff before it was a group.
+        self.spirit.iter().flat_map(|s| &s.buffs).filter_map(|id| data.sigil(id)).filter(|b| b.kind == SigilKind::Buff)
+    }
+
+    /// Bring an older Spirit run up to date: sigils no longer in the game
+    /// are gone, their coins returned (the answer), and a buff that is none
+    /// any more is chosen again.
+    pub(crate) fn retire(&mut self, data: &RogueData, seed: u64) -> u32 {
+        let is_buff = |id: &String| data.sigil(id).is_none_or(|b| b.kind == SigilKind::Buff);
+        let Some(s) = self.spirit.as_mut() else { return 0 };
+        let mut coins = 0;
+        for ids in [&mut self.sigils, &mut s.spares] {
+            ids.retain(|id| {
+                let gone = RETIRED.iter().find(|(r, _)| r == id && data.sigil(id).is_none());
+                coins += gone.map_or(0, |g| g.1);
+                gone.is_none()
+            });
+        }
+        if let Some(shop) = &mut self.shop {
+            shop.sigils.retain(|(id, _)| data.sigil(id).is_some());
+        }
+        let had = s.buffs.len();
+        s.buffs.retain(is_buff);
+        let lost = s.buffs.len() < had;
+        let stale = s.offer.as_ref().filter(|o| !o.options.iter().all(is_buff)).map(|o| o.rerolls_left);
+        if let Some(left) = stale {
+            let options = self.roll_buffs(data, &[], seed);
+            if let Some(s) = self.spirit.as_mut() {
+                s.offer = (!options.is_empty()).then_some(BuffOffer { options, rerolls_left: left });
+            }
+        } else if lost && self.buff_offer().is_none() {
+            self.offer_buffs(data, seed);
+        }
+        coins
     }
 
     /// The run's Duel Spirit (`None`: not chosen, or not a Spirit run).

@@ -1288,8 +1288,8 @@ curse frailty {
   and is used only when nothing unlimited does the same (rule
   `limited-rules-are-used-when-needed`). Only
   `cannot_be_destroyed_by_battle`, `cannot_be_destroyed_by_effects`, `can_change_position_at_once`,
-  `additional_normal_summon` and `normal_summon_without_tributing` count their
-  uses, and `stops_battle_damage` and `stops_effect_damage` (below); another
+  `additional_normal_summon`, `normal_summon_without_tributing`,
+  `can_attack_directly` and `can_attack_again_in_a_row` count their uses, and `stops_battle_damage` and `stops_effect_damage` (below); another
   needs `use_sigil_rule` in the engine where it is used, and its name in
   `op::rule::LIMITED`.
 - **Lasting rules** (section 8) take a filter with `controlled`:
@@ -1746,6 +1746,7 @@ Duel without one.
 | `rank()` | in a group's script: its Rank now, 1 to 3. One script holds all three: `condition: [ rank() >= 2 ];` |
 | `total_ranks($user)` | the Ranks of the player's active groups added up (Shared Strength) |
 | `passive_removes_fewer_by()` | how many fewer counters the passive's cost removes (Quick Recall) |
+| `passive_can_use_graveyard()` | the passive can Special Summon from the GY too (Second Order) |
 | `equips_one_of(cards)` | filter: an Equip Spell that could be equipped to one of those cards |
 | `can_be_equipped_with(cards)` | filter: a monster those Equip Spells could be equipped to |
 | `equip_from_deck(card, monster)` | equips it from the Deck; it isn't activated (Armory III) |
@@ -1766,6 +1767,7 @@ Events, for `when(...)`:
 | `field_monster_sent_to_graveyard($user)` | a monster they controlled goes from the field to the GY |
 | `equip_card_sent_to_graveyard($user)` | an Equip Card they controlled goes to the GY |
 | `banished_from_graveyard($user)` | a card is banished from their GY, once for each card; with `by = $user`, only by the player themselves (Pawn Ticket) |
+| `finished_attack($user)` | the end of the Damage Step of an attack by a monster of theirs, `$event.card`, that is still on the field (Smoke Pellet) |
 | `destroyed_by_group_effect($user)` | a group's effect of theirs destroys a card, once for each card |
 
 In `continuous:`:
@@ -1777,6 +1779,7 @@ In `continuous:`:
 | `can_attack_again_in_a_row(filter)` | a monster it holds for that attacked can attack once more than it could, before another attacks; with `limit: once_per_turn;`, one of them each turn (Baby Dragon) |
 | `raises_ranks(filter)` | while a face-up card fits, each active group is 1 Rank higher, III at most (True Form) |
 | `passive_removes_fewer(n)` | what `passive_removes_fewer_by()` reads (Quick Recall) |
+| `passive_reaches_graveyard()` | what `passive_can_use_graveyard()` reads (Second Order) |
 
 What a sigil or a group's Rank does outside Duels (coins, the shop, the card
 roulette) isn't script: it is `run` in `sigils.json`, `rank_run` in

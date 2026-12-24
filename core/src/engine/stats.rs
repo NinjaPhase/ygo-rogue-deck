@@ -1133,10 +1133,22 @@ impl Duel {
     }
 
     pub fn attacks_directly(&self, r: CardRef) -> bool {
+        self.attacks_directly_unlimited(r) || self.limited_direct_attack(r)
+    }
+
+    pub(super) fn attacks_directly_unlimited(&self, r: CardRef) -> bool {
         self.turn_grant(r, true)
             || self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
             || self.own_rule(r, rule::DIRECT_ATTACK_IF)
             || self.rule_on(rule::CAN_ATTACK_DIRECTLY, r)
+    }
+
+    /// The monster at `r` can attack directly by a sigil's rule with a
+    /// `limit:` (Dojo): one with a use left, or the one this attack used, for
+    /// its replay.
+    fn limited_direct_attack(&self, r: CardRef) -> bool {
+        self.sigil_rule(rule::CAN_ATTACK_DIRECTLY, r)
+            || self.attack.is_some_and(|(at, _, card)| at == r && self.is(r, card) && self.lasting.direct_by_limit == Some(card))
     }
 
     /// The monster at `r` can't attack: an equip card says so (Paralyzing

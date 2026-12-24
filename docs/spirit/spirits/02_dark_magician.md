@@ -32,5 +32,5 @@ work for him as well as [Arcana](../sigils/08_spellcasters_and_spells.md).
 
 ## To settle
 
-- True Form with Manifest is Arcana Rank III from 3 sigils. If that is too strong, True
+- True Form is Arcana Rank III from 3 sigils. If that is too strong, True
   Form could raise only 1 group.
