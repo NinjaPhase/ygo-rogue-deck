@@ -35,7 +35,7 @@ TARGET = "wasm32-unknown-unknown"
 BOOT = ["assets/data", "assets/img/card_face", "assets/img/icons", "assets/textures/linkevo/Textures", "icons"]
 # Shipped for a computer, of no use here: the faces are drawn already
 # (`faces/`), and the cards come from `cards.cbor`.
-LEFT_OUT = {"assets/data/cards/cards.db"}
+LEFT_OUT = {"assets/data/cards/cards.db", "assets/textures/linkevo/Textures/msc.rar"}
 
 
 def run(*cmd: str, **kw) -> None:
