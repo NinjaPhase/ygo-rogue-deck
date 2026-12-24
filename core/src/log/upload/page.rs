@@ -15,7 +15,7 @@ thread_local! {
 }
 
 fn log(text: String) {
-    web_sys::console::log_1(&format!("[duel log upload] {text}").into());
+    crate::log::trouble(&format!("duel logs: {text}"));
 }
 
 async fn post(url: &str, auth: &str, kind: &str, encoding: Option<&str>, body: &[u8]) -> Result<String, SendError> {
@@ -29,7 +29,7 @@ async fn post(url: &str, auth: &str, kind: &str, encoding: Option<&str>, body: &
 }
 
 /// The player's app token, kept in the settings file `file`.
-async fn token(t: &mut Telemetry, url: &str, file: &Path, renew: bool) -> Result<String, SendError> {
+pub(in crate::log) async fn token(t: &mut Telemetry, url: &str, file: &Path, renew: bool) -> Result<String, SendError> {
     if !renew && let Some(token) = &t.token {
         return Ok(token.clone());
     }
@@ -39,7 +39,7 @@ async fn token(t: &mut Telemetry, url: &str, file: &Path, renew: bool) -> Result
     let reply = post(&format!("{url}/v1/token"), &key, "application/json", None, body.as_bytes()).await.map_err(|e| failed(e.to_string()))?;
     let reply: TokenReply = serde_json::from_str(&reply).map_err(|e| failed(e.to_string()))?;
     t.token = Some(reply.token.clone());
-    t.save(file);
+    t.save_token(file);
     Ok(reply.token)
 }
 

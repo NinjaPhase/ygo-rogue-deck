@@ -14,14 +14,18 @@
 //! (`cargo run -p duel_core --example duel_log -- <file> --open`).
 
 pub mod describe;
+#[cfg(feature = "upload")]
+pub mod live;
 mod recorder;
 pub mod runs;
 mod slowdowns;
 mod snapshot;
 mod summary;
 mod telemetry;
+mod trouble;
 #[cfg(feature = "upload")]
 pub mod upload;
+pub mod wire;
 
 use serde::{Deserialize, Serialize};
 
@@ -31,7 +35,8 @@ pub use runs::{RunOutcome, RunRecord};
 pub use snapshot::{ChainSnap, FieldSnap, PlayerSnap, Snapshot};
 pub use slowdowns::{Hotspot, SlowStep, Slowdowns, Thresholds};
 pub use summary::{DuelRow, OpponentStat, RuleStat, Summary};
-pub use telemetry::{BUILT_IN_URL, Telemetry, is_uuid, new_uuid};
+pub use trouble::{trouble, trouble_to};
+pub use telemetry::{BUILT_IN_URL, CONSENT, Telemetry, is_uuid, new_uuid};
 
 use std::path::{Path, PathBuf};
 

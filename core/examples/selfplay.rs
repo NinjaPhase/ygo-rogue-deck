@@ -386,7 +386,7 @@ fn upload(dir: &Path, player_id: &str) -> Result<(), String> {
     if log::Telemetry::key().is_none() {
         return Err("--upload: no telemetry key (telemetry/keys/telemetry.key when built, or DUEL_TELEMETRY_KEY)".into());
     }
-    let mut t = log::Telemetry { player_id: player_id.to_string(), ..log::Telemetry::new() };
+    let mut t = log::Telemetry { player_id: player_id.to_string(), consent: log::CONSENT, ..log::Telemetry::new() };
     let url = t.url().ok_or("--upload: no telemetry server (DUEL_TELEMETRY_URL)")?;
     let (sent, err) = log::upload::Sender { t: &mut t, save_to: None }.send_pending(dir);
     if let Some(e) = err {

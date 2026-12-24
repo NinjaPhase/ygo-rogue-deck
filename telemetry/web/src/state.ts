@@ -1,6 +1,6 @@
 import { createContext, createEffect, createMemo, createSignal } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
-import { get, Refused, token, type Catalog, type Report, type Slowdowns } from "./api";
+import { get, live, Refused, token, type Catalog, type LiveDuel, type Report, type Slowdowns } from "./api";
 
 export const FILTERS = ["mode", "since", "character", "version", "challenge", "who"] as const;
 export type FilterName = (typeof FILTERS)[number];
@@ -10,7 +10,7 @@ const ago = (days: string) => new Date(Date.now() - Number(days) * 86_400_000).t
 
 /** The filters (in the address), and the numbers for them. What is shown
  *  stays until all of the next has come. */
-export function createDashboard(wantsSlow: () => boolean) {
+export function createDashboard(wantsSlow: () => boolean, wantsLive: () => boolean) {
   const [search, setSearch] = useSearchParams();
   const one = (name: string) => {
     const v = search[name];
@@ -74,8 +74,18 @@ export function createDashboard(wantsSlow: () => boolean) {
     },
   );
 
+  // The Live page's: they come by themselves, while it is open.
+  const [playing, setPlaying] = createSignal<LiveDuel[]>();
+  const [there, setThere] = createSignal(false);
+  createEffect(
+    () => wantsLive() && !locked(),
+    want => {
+      if (want) return live(l => { setPlaying(() => l); }, setThere, setLocked);
+    },
+  );
+
   return {
-    slow,
+    slow, playing, there,
     one, mode, query, report, catalog, loading, failed, locked,
     set: (name: string, value: string) => setSearch({ [name]: value || undefined }, { replace: true }),
     /** Another mode: its characters, versions and levels aren't this one's. */

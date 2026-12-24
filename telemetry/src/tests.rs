@@ -9,13 +9,13 @@ use tower::ServiceExt;
 use super::*;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-const BOOT: &str = "bootstrap-key-0123456789abcdef";
-const READ: &str = "read-token-0123456789abcdefgh";
+pub(super) const BOOT: &str = "bootstrap-key-0123456789abcdef";
+pub(super) const READ: &str = "read-token-0123456789abcdefgh";
 const SECRET: &[u8] = b"jwt-secret-0123456789abcdef0123456789";
-const P1: &str = "11111111-1111-4111-8111-111111111111";
-const P2: &str = "22222222-2222-4222-8222-222222222222";
+pub(super) const P1: &str = "11111111-1111-4111-8111-111111111111";
+pub(super) const P2: &str = "22222222-2222-4222-8222-222222222222";
 
-fn cfg() -> Config {
+pub(super) fn cfg() -> Config {
     Config {
         bootstrap_token: BOOT.into(),
         read_token: READ.into(),
@@ -35,7 +35,7 @@ fn server() -> Router {
 }
 
 /// Get `player`'s app token with the bootstrap key.
-async fn app_token_for(app: &Router, player: &str) -> String {
+pub(super) async fn app_token_for(app: &Router, player: &str) -> String {
     let (s, body) = call(app, token_req(Some(BOOT), player)).await;
     assert_eq!(s, StatusCode::OK, "{body}");
     let v: serde_json::Value = serde_json::from_str(&body).unwrap();
@@ -52,7 +52,7 @@ fn token_req(bearer: Option<&str>, player: &str) -> Request<Body> {
 }
 
 /// A finished duel's log (the human in seat 0 against the AI), as text.
-fn sample(seed: u64, player: &str, opponent: &str) -> (String, String) {
+pub(super) fn sample(seed: u64, player: &str, opponent: &str) -> (String, String) {
     let db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
     let text = std::fs::read_to_string(format!("{ROOT}/assets/data/ai/basic.json")).unwrap();
     let mut a = RuleAgent::from_json_str(&text).unwrap();
@@ -85,14 +85,14 @@ fn sample(seed: u64, player: &str, opponent: &str) -> (String, String) {
     (id, rec.lines().join("\n") + "\n")
 }
 
-async fn call(app: &Router, req: Request<Body>) -> (StatusCode, String) {
+pub(super) async fn call(app: &Router, req: Request<Body>) -> (StatusCode, String) {
     let res = app.clone().oneshot(req).await.unwrap();
     let status = res.status();
     let body = res.into_body().collect().await.unwrap().to_bytes();
     (status, String::from_utf8_lossy(&body).into_owned())
 }
 
-fn post(token: Option<&str>, body: Vec<u8>, gz: bool) -> Request<Body> {
+pub(super) fn post(token: Option<&str>, body: Vec<u8>, gz: bool) -> Request<Body> {
     let mut r = Request::post("/v1/duels").header("content-type", "application/x-ndjson");
     if let Some(t) = token {
         r = r.header("authorization", format!("Bearer {t}"));
@@ -103,7 +103,7 @@ fn post(token: Option<&str>, body: Vec<u8>, gz: bool) -> Request<Body> {
     r.body(Body::from(body)).unwrap()
 }
 
-fn get(path: &str, token: Option<&str>) -> Request<Body> {
+pub(super) fn get(path: &str, token: Option<&str>) -> Request<Body> {
     let mut r = Request::get(path);
     if let Some(t) = token {
         r = r.header("authorization", format!("Bearer {t}"));

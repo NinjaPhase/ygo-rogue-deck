@@ -61,7 +61,7 @@ const Login: Component<{ dash: Dashboard }> = props => {
 export const Layout: Component<{ children?: Element }> = props => {
   const location = useLocation();
   const page = createMemo(() => PAGES.find(p => p.path === location.pathname) ?? PAGES[0]);
-  const dash = createDashboard(() => !!page().slow);
+  const dash = createDashboard(() => !!page().slow, () => !!page().live);
   return (
     <DashboardContext value={dash}>
       <div class="grid h-full grid-cols-[212px_minmax(0,1fr)] grid-rows-[64px_60px_minmax(0,1fr)] max-lg:h-auto max-lg:grid-cols-[minmax(0,1fr)] max-lg:grid-rows-[52px_56px_auto_auto]">

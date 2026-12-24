@@ -51,6 +51,12 @@ export type Catalog = Record<string, Record<Kind, Record<string, Entry>>>;
 export interface Hotspot { what: string; kind: string; count: number; duels: number; max_ms: number; median_ms: number; total_ms: number; app_versions: string[]; first_hour: string | null; last_hour: string | null }
 export interface Slowdowns { duels: number; steps: number; timed_steps: number; hotspots: Hotspot[] }
 
+/** A Duel being played (telemetry/src/live.rs). */
+export interface LiveDuel {
+  duel_id: string; player: string; mode: string; character: string | null; opponent: string; round: number | null; shadow: boolean; version: string;
+  started_at: string; seat: number; turn: number; lp: [number, number]; action: string; played_at: number; state: "playing" | "away" | "over";
+}
+
 /** The duel viewer uses the same key. */
 const KEY = "ygoReadToken";
 export const token = {
@@ -60,6 +66,25 @@ export const token = {
 };
 
 export class Refused extends Error {}
+
+/** The Duels being played, told as they change, for as long as it is asked
+ *  for. `on`: whether the server is there. */
+export function live(tell: (duels: LiveDuel[]) => void, on: (yes: boolean) => void, refused: (why: string) => void): () => void {
+  let ws: WebSocket | undefined, again: ReturnType<typeof setTimeout> | undefined, stopped = false;
+  const open = () => {
+    ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/v1/live`);
+    ws.onopen = () => ws!.send(JSON.stringify({ token: token.get() }));
+    ws.onmessage = e => { on(true); tell(JSON.parse(e.data).duels); };
+    ws.onclose = e => {
+      if (stopped) return;
+      on(false);
+      if (e.code === 4401) refused("That token was refused.");
+      else again = setTimeout(open, 3000);
+    };
+  };
+  open();
+  return () => { stopped = true; clearTimeout(again); ws?.close(); };
+}
 
 export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const r = await fetch(path, { headers: { Authorization: `Bearer ${token.get()}` }, signal });

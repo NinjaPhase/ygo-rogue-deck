@@ -22,3 +22,16 @@ pub fn agent(global: Option<Duration>, per_read: Option<Duration>) -> ureq::Agen
         .build()
         .into()
 }
+
+/// The same TLS for a plain socket (`log::live`'s).
+#[cfg(feature = "upload")]
+#[allow(deprecated)]
+pub fn tls() -> std::sync::Arc<rustls::ClientConfig> {
+    let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+    let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+        .with_safe_default_protocol_versions()
+        .expect("ring has every version's ciphers")
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    std::sync::Arc::new(config)
+}

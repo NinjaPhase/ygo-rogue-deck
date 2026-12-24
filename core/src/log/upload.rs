@@ -19,11 +19,11 @@ use super::{Line, Telemetry};
 use crate::plat::fs;
 
 #[cfg(not(target_family = "wasm"))]
-mod computer;
+pub(super) mod computer;
 #[cfg(not(target_family = "wasm"))]
 pub use computer::{Sender, fetch_token, send, send_pending_in_background};
 #[cfg(target_family = "wasm")]
-mod page;
+pub(super) mod page;
 #[cfg(target_family = "wasm")]
 pub use page::send_pending_in_background;
 

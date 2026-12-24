@@ -56,6 +56,7 @@ th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); 
 .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; }
 .card .v { font-size:22px; font-weight:600; } .card .k { color:var(--dim); font-size:12px; }
 .barh { height:6px; background:#2a2f39; border-radius:3px; overflow:hidden; } .barh > span { display:block; height:100%; background:var(--ai); }
+.live { display:inline-block; min-width:62px; text-align:center; background:#47201f; color:#ff8d8a; } .live.away, .live.over, .live.lost { background:#2a2d33; color:#aab; }
 details.deck summary { cursor:pointer; color:var(--dim); font-size:13px; }
 #login { max-width:420px; margin:80px auto; background:var(--panel); padding:20px; border-radius:8px; border:1px solid var(--line); }
 #login input { width:100%; margin:8px 0; }
@@ -102,7 +103,14 @@ async function route() {
   if (data && data.kind === "summary") return renderSummary(data.summary, null);
   const m = location.pathname.match(/\/duel\/([0-9a-f]+)/);
   try {
-    if (m) return renderDuel(parseLines(await api("/v1/duels/" + m[1], true)));
+    if (m) {
+      // Finished: from the log. Else as it is played, if it is; else as far
+      // as it got.
+      const text = await api("/v1/duels/" + m[1], true).catch(e => { if (/HTTP 404/.test(e.message)) return null; throw e; });
+      const lines = text === null ? [] : parseLines(text);
+      if (lines.some(l => l.type === "result")) return renderDuel(lines);
+      return follow(m[1], lines);
+    }
     const q = new URLSearchParams(location.search);
     return renderSummary(await api("/v1/stats?" + q.toString()), q);
   } catch (e) {
@@ -166,21 +174,82 @@ function renderSummary(s, q) {
 
 // ------------------------------------------------------------ one duel
 let D = null; // { headers, steps, result, filter, sel }
-function renderDuel(lines) {
+// A duel as it is played (telemetry/src/live.rs): its lines, and what is said
+// between them. `stored`: what there is of it if it isn't being played.
+function follow(id, stored) {
+  let lines = [], state = "playing", drawn = false, soon = 0, gone = 0;
+  const draw = () => {
+    soon = 0;
+    if (!lines.length) return;
+    if (drawn) return addLines(lines, state);
+    drawn = true;
+    renderDuel(lines, state);
+  };
+  // Many come at once as it opens: drawn together.
+  const later = () => { if (!soon) soon = setTimeout(draw, 60); };
+  const over = () => lines.some(l => l.type === "result");
+  const open = () => {
+    const ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/v1/live");
+    ws.onopen = () => ws.send(JSON.stringify({ token: localStorage.getItem(TOKEN_KEY), duel: id }));
+    ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      // (Kept as it is until the first line: it may only be coming back.)
+      if (m.live === "back") { if (m.to) lines.length = m.to; else ws.fresh = true; return later(); }
+      if (m.live === "gone") return;
+      if (m.live) { state = m.live; gone = 0; return later(); }
+      if (ws.fresh) { lines = []; ws.fresh = false; }
+      lines.push(m);
+      later();
+    };
+    ws.onclose = e => {
+      if (e.code === 4401) return login("That token was refused.");
+      if (over()) return;
+      if (!lines.length) return stored.length ? renderDuel(stored) : (main.innerHTML = `<p class="err">No such duel.</p>`);
+      // The server may have restarted, and the game not be back yet.
+      state = ++gone > 10 ? "over" : "lost";
+      later();
+      if (gone <= 10) setTimeout(open, 3000);
+    };
+  };
+  open();
+}
+
+/** More of the duel shown: the list grows, and the newest step is shown while
+ *  the newest was what was looked at. */
+function addLines(lines, state) {
+  const { filter, hideAuto, q, sel } = D, before = visible(), newest = !before.length || sel === null || sel === before[before.length - 1].n;
+  const box = $("#steps"), at = box.scrollTop;
+  setDuel(lines, state);
+  Object.assign(D, { filter, hideAuto, q, sel });
+  drawSteps();
+  $("#steps").scrollTop = at;
+  const now = visible();
+  if (newest && now.length && now[now.length - 1].n !== sel) select(now[now.length - 1].n);
+}
+
+/** What is shown is this duel now. `state`: it is being played, or was. */
+function setDuel(lines, state) {
   const headers = lines.filter(l => l.type === "header");
   const steps = lines.filter(l => l.type === "step");
   const result = lines.filter(l => l.type === "result").pop() || null;
   const h = headers[0];
-  if (!h) { main.innerHTML = `<p class="err">This log has no header.</p>`; return; }
+  if (!h) { main.innerHTML = `<p class="err">This log has no header.</p>`; return null; }
   D = { h, headers, steps, result, filter: "all", hideAuto: true, sel: null, q: "" };
   document.title = `${h.seats[0].name} vs ${h.seats[1].name}`;
   $("#title").textContent = `${h.seats[0].name} vs ${h.seats[1].name}`;
-  let res = "unfinished";
+  let res = state === "playing" ? "being played" : "unfinished";
   if (result) res = (result.winner == null ? "Draw" : `${h.seats[result.winner].name} won`) + ` (${result.reason}) on turn ${result.turns}, LP ${result.lp.join(" / ")}`;
   const seat = (s, i) => `seat ${i}: <b>${esc(s.name)}</b> <span class="badge b-${s.kind}">${s.kind}</span>${s.ai_rules ? ` <span class="dim">${esc(s.ai_rules)} ${esc((s.ai_rules_hash || "").slice(0, 8))}</span>` : ""}`;
-  $("#meta").innerHTML = `${esc(h.mode)}${h.rogue ? ` · round ${h.rogue.round} vs ${esc(h.rogue.opponent)}` : ""} · ${esc(h.started_at)} · ${steps.length} steps
+  const tag = state ? `<span class="badge live ${state}">${{ playing: "Live", away: "Away", over: "Over", lost: "Lost" }[state]}</span> ` : "";
+  $("#meta").innerHTML = `${tag}${esc(h.mode)}${h.rogue ? ` · round ${h.rogue.round} vs ${esc(h.rogue.opponent)}` : ""} · ${esc(h.started_at)} · ${steps.length} steps
     · ${esc(res)}<br>${h.seats.map(seat).join(" &nbsp; ")} · seed ${h.seed} · first: p${h.first_player}${headers.length > 1 ? ` · resumed ${headers.length - 1}×` : ""}
     · app ${esc(h.app.version)}${h.app.commit ? " @" + esc(h.app.commit) : ""}`;
+  return h;
+}
+
+function renderDuel(lines, state) {
+  const h = setDuel(lines, state);
+  if (!h) return;
   const deck = (d, i) => {
     const count = list => { const m = new Map(); list.forEach(c => m.set(c.name, (m.get(c.name) || 0) + 1)); return [...m].map(([n, k]) => `${k}× ${esc(n)}`).join(", "); };
     return `<details class="deck"><summary>${esc(h.seats[i].name)}'s deck: ${d.main.length} main, ${d.extra.length} extra</summary><p>${count(d.main)}</p>${d.extra.length ? `<p class="dim">Extra: ${count(d.extra)}</p>` : ""}</details>`;
@@ -198,8 +267,9 @@ function renderDuel(lines) {
   $("#hideAuto").onchange = e => { D.hideAuto = e.target.checked; drawSteps(); };
   $("#q").oninput = e => { D.q = e.target.value.toLowerCase(); drawSteps(); };
   drawSteps();
-  const firstAi = steps.find(s => s.actor === "ai" && s.decision && s.decision.path === "rules");
-  if (firstAi) select(firstAi.n);
+  const firstAi = D.steps.find(s => s.actor === "ai" && s.decision && s.decision.path === "rules"), shown = visible();
+  if (state) { if (shown.length) select(shown[shown.length - 1].n); }
+  else if (firstAi) select(firstAi.n);
 }
 
 function visible() {

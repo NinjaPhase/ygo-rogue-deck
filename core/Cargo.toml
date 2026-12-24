@@ -34,6 +34,9 @@ rusqlite = { version = "0.44.0", features = ["bundled"] }
 # three minutes of a clean build.
 ureq = { version = "3", default-features = false, features = ["json", "rustls-no-provider", "rustls-webpki-roots"], optional = true }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
+# Duels sent as they are played (`log::live`; a page has its own WebSocket).
+tungstenite = { version = "0.29", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"], optional = true }
+webpki-roots = { version = "1", optional = true }
 
 # The game in a browser (`plat::web`; docs/WEB.md).
 [target.'cfg(target_family = "wasm")'.dependencies]
@@ -41,13 +44,13 @@ web-time = "1"
 js-sys = "0.3"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Document", "Headers", "Node", "Request", "RequestInit", "Response", "Storage", "Url", "Window", "XmlHttpRequest", "console"] }
+web-sys = { version = "0.3", features = ["CloseEvent", "Document", "Headers", "MessageEvent", "Node", "Request", "RequestInit", "Response", "Storage", "Url", "WebSocket", "Window", "XmlHttpRequest", "console"] }
 # rand's source of randomness there.
 getrandom = { version = "0.2", features = ["js"] }
 
 [features]
 scenario = ["dep:mlua"]
-upload = ["dep:ureq", "dep:rustls", "dep:flate2"]
+upload = ["dep:ureq", "dep:rustls", "dep:flate2", "dep:tungstenite", "dep:webpki-roots"]
 # Updating the game from its GitHub releases (`update`).
 update = ["dep:ureq", "dep:rustls", "dep:semver", "dep:zip"]
 
