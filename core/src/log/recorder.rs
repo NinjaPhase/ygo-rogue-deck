@@ -1,8 +1,8 @@
 //! Writes a duel log as the duel is played.
 
-use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
+use crate::plat::fs::{self, File};
 use crate::plat::time::{Duration, Instant};
 
 use super::describe::{describe_action, describe_actions, describe_event, describe_prompt};
@@ -62,9 +62,9 @@ impl Recorder {
     /// `header`. A resumed duel continues its file: `n` carries on from
     /// the steps already there.
     pub fn to_dir(mut header: Header, dir: &Path) -> std::io::Result<Self> {
-        std::fs::create_dir_all(dir)?;
+        fs::create_dir_all(dir)?;
         let path = dir.join(format!("{}.jsonl", header.duel_id));
-        let (segment, n) = match std::fs::read_to_string(&path) {
+        let (segment, n) = match fs::read_to_string(&path) {
             Ok(text) => {
                 let lines = super::parse(&text);
                 let headers = lines.iter().filter(|l| matches!(l, Line::Header(_))).count() as u32;
@@ -74,7 +74,7 @@ impl Recorder {
             Err(_) => (0, 0),
         };
         header.segment = segment;
-        let file = OpenOptions::new().create(true).append(true).open(&path)?;
+        let file = crate::plat::append(&path)?;
         let mut r = Self::new(Sink::File { file: BufWriter::new(file), path }, &header);
         r.n = n;
         r.write(&Line::Header(header));

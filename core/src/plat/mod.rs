@@ -21,6 +21,16 @@ pub mod time {
     pub use web_time::{Instant, SystemTime, UNIX_EPOCH};
 }
 
+/// The file at `path`, made if it isn't there, to write on at its end.
+#[cfg(not(target_family = "wasm"))]
+pub fn append(path: &Path) -> std::io::Result<fs::File> {
+    fs::OpenOptions::new().create(true).append(true).open(path)
+}
+#[cfg(target_family = "wasm")]
+pub fn append(path: &Path) -> std::io::Result<fs::File> {
+    Ok(fs::File::at_end(path))
+}
+
 /// `Path::exists`, `is_file` and `is_dir`, which ask std and so find
 /// nothing in a browser.
 pub trait Files {

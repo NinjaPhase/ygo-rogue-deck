@@ -36,10 +36,6 @@ fn main() {
     }
     let set = |name: &str| std::env::var(name).ok().or_else(|| dotenv.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())).is_some_and(|v| !v.trim().is_empty());
     telemetry_key(set("DUEL_TELEMETRY_KEY"));
-    let upload = std::env::var_os("CARGO_FEATURE_UPLOAD").is_some();
-    if upload && !set("DUEL_TELEMETRY_URL") {
-        println!("cargo:warning=no DUEL_TELEMETRY_URL: this build won't send duel logs");
-    }
     // A release without it signs saves with the development key: they work,
     // but anyone's other build reads and writes them.
     if std::env::var("PROFILE").as_deref() == Ok("release") && !set("DUEL_SAVE_KEY") {

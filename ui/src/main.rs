@@ -94,6 +94,9 @@ fn run(app: Application) {
             };
             let window = gpui_kit::open_window(options, cx, |_, cx| cx.new(|cx| {
                 let mut view = app::AppView::new();
+                // Logs a past session could not send. (Only the game itself
+                // sends any: not `seed` or `control`.)
+                view.send_logs();
                 view.begin_update(cx);
                 view
             }));

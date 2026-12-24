@@ -1,6 +1,6 @@
 # duel_telemetry
 
-The duel log server. A game built with the `telemetry` feature sends each finished duel's log to the server at `DUEL_TELEMETRY_URL` (built in; see `.env.example`). Without the feature, or without a server, duels are only logged locally. It sends a record of each run too (`duel_core::log::RunRecord`): after each of its Duels, and as its save is deleted. The dashboard at `/` says what ends runs and what wins them, by mode; the viewer (`/logs`, `/duel/<id>`) shows single Duels. For the log format see `duel_core::log` (`core/src/log/mod.rs`).
+The duel log server. A game built with the `telemetry` feature (on by default) sends each finished duel's log to the game's own server (`BUILT_IN_URL` in `core/src/log/telemetry.rs`), or the one in `DUEL_TELEMETRY_URL` when it was built (see `.env.example`). Without the feature, without the server's key, or with Settings → Duel Logs turned off, duels are only logged locally. It sends a record of each run too (`duel_core::log::RunRecord`): after each of its Duels, and as its save is deleted. The dashboard at `/` says what ends runs and what wins them, by mode; the viewer (`/logs`, `/duel/<id>`) shows single Duels. For the log format see `duel_core::log` (`core/src/log/mod.rs`).
 
 ## Tokens
 
