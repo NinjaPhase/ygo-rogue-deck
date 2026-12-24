@@ -156,3 +156,119 @@ sigil storybook {
         resolve: [ special_summon(select(monster & normal & summonable, 1, $user.graveyard)) ];
     }
 }
+
+// The Rank as it is used says where from: one use a Duel, whatever the Rank.
+sigil manifest {
+    effect {
+        label: "Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand, ignoring its Summoning conditions.";
+        limit: once_per_duel;
+        condition: [
+            free_zones($user) > 0,
+            count(spirit_monster & free_summonable, $user.hand) > 0
+                | rank() >= 2 & count(spirit_monster & free_summonable, $user.graveyard) > 0
+                | rank() >= 3 & count(spirit_monster & free_summonable, $user.deck) > 0
+        ];
+        resolve: [
+            if(rank() >= 3, [
+                special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.deck | $user.graveyard, select = true), ignore_conditions = true),
+                shuffle_deck($user)
+            ], [
+                if(rank() >= 2, [
+                    special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.graveyard), ignore_conditions = true)
+                ], [
+                    special_summon(select(spirit_monster & free_summonable, 1, $user.hand), ignore_conditions = true)
+                ])
+            ])
+        ];
+    }
+}
+
+// "The only monster you control" counts face-down ones: with one of those
+// beside it, a monster isn't alone.
+sigil lone_wolf {
+    effect {
+        label: "While the only monster you control is a Warrior or focus monster, that monster gains 400 ATK.";
+        continuous: [ boost((race == WARRIOR | focus) & controlled, 400, 0, while = count(monster, $user.monster_zone) == 1) ];
+    }
+    effect {
+        label: "While the only monster you control is a Warrior or focus monster, that monster cannot be destroyed by your opponent's card effects.";
+        continuous: [ cannot_be_destroyed_by_opponents_effects(face_up & (race == WARRIOR | focus) & controlled & rank() >= 2 & count(monster, $user.monster_zone) == 1) ];
+    }
+    effect {
+        label: "While the only monster you control is a Warrior or focus monster, that monster can attack all monsters your opponent controls, once each.";
+        continuous: [ attack_all(face_up & (race == WARRIOR | focus) & controlled & rank() >= 3 & count(monster, $user.monster_zone) == 1) ];
+    }
+}
+
+sigil round_table {
+    effect {
+        label: "Each Warrior or focus monster you control gains 200 ATK for each other Warrior or focus monster you control (max. 400).";
+        continuous: [ boost((race == WARRIOR | focus) & controlled, 200, 0, per = count(face_up & (race == WARRIOR | focus), $user.monster_zone) - 1, max = 400) ];
+    }
+    effect {
+        label: "Once per turn, if a Warrior or focus monster you control is destroyed by battle: You can add 1 Level 4 or lower Warrior monster from your Deck to your hand.";
+        condition: [
+            when(monster_destroyed($user, by = battle)),
+            rank() >= 2,
+            count(race == WARRIOR | focus, $event.card) > 0,
+            count(monster & race == WARRIOR & level <= 4 & addable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Add 1 Level 4 or lower Warrior monster from your Deck to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(monster & race == WARRIOR & level <= 4 & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Once per turn, if you Normal Summon a Warrior monster: You can Special Summon 1 Level 4 or lower Warrior monster from your hand or GY.";
+        condition: [ when(summoned($user, NORMAL)), rank() >= 3, count(race == WARRIOR, $event.card) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Level 4 or lower Warrior monster from your hand or GY?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == WARRIOR & level <= 4 & summonable, 1, $user.hand | $user.graveyard)) ];
+    }
+}
+
+sigil rift {
+    effect {
+        label: "Once per turn, if a Warrior or focus monster you control destroys a monster by battle: You can banish up to 2 cards from your opponent's GY.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == WARRIOR | focus, $event.by) > 0 ];
+        optional: true;
+        prompt: "Banish up to 2 cards from your opponent's GY?";
+        limit: once_per_turn;
+        cost: [ needs(all(card, $opp.graveyard)) ];
+        resolve: [ banish(select(card, 2, $opp.graveyard, up_to = true)) ];
+    }
+    effect {
+        label: "Warrior and focus monsters you control gain 100 ATK for each of your opponent's banished cards (max. 500).";
+        continuous: [ boost((race == WARRIOR | focus) & rank() >= 2 & controlled, 100, 0, per = count(card, $opp.banished), max = 500) ];
+    }
+    effect {
+        label: "Once per turn, if a Warrior or focus monster you control is destroyed by battle: You can banish 1 card your opponent controls.";
+        condition: [ when(monster_destroyed($user, by = battle)), rank() >= 3, count(race == WARRIOR | focus, $event.card) > 0 ];
+        optional: true;
+        prompt: "Banish 1 card your opponent controls?";
+        limit: once_per_turn;
+        cost: [ needs(all(card, $opp.field)) ];
+        resolve: [ banish(select(card, 1, $opp.field)) ];
+    }
+}
+
+// Rank II answers the attack as it is declared, before the monster is
+// flipped: it is destroyed face-down.
+sigil dojo {
+    effect {
+        label: "If a Warrior or focus monster you control attacks a Defense Position monster, inflict piercing battle damage to your opponent.";
+        continuous: [ piercing(face_up & (race == WARRIOR | focus) & controlled) ];
+    }
+    effect {
+        label: "Once per turn, if a Warrior or focus monster you control attacks a face-down monster: Destroy that face-down monster.";
+        condition: [ when(attack_declared($user)), rank() >= 2, count(race == WARRIOR | focus, $event.card) > 0, count(face_down, $event.by) > 0 ];
+        limit: once_per_turn;
+        resolve: [ destroy(all(face_down, $event.by)) ];
+    }
+    effect {
+        label: "Once per turn, 1 Warrior or focus monster you control can attack directly.";
+        limit: once_per_turn;
+        continuous: [ can_attack_directly(face_up & (race == WARRIOR | focus) & controlled & rank() >= 3) ];
+    }
+}

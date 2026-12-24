@@ -705,8 +705,10 @@ impl Duel {
             (optional, c.player != d.turn_player)
         };
         let key = |d: &Self, c: &Pending| match d.sigil_card(c.source) {
-            Some(s) => (false, s.place, c.source.idx, c.effect),
-            None => (true, if c.order == 0 { u8::MAX.into() } else { c.order.into() }, 0, 0),
+            // What goes on top of the Deck resolves last: a search's shuffle
+            // would lose it (Name Tag beside Roll Call).
+            Some(s) => (u8::from(!d.stacks_the_deck(c)), s.place, c.source.idx, c.effect),
+            None => (2, if c.order == 0 { u8::MAX.into() } else { c.order.into() }, 0, 0),
         };
         let mut keyed: Vec<_> = run.iter().map(|c| ((class(self, c), key(self, c)), *c)).collect();
         keyed.sort_by_key(|(k, _)| *k);
@@ -752,6 +754,21 @@ impl Duel {
             c.order = u8::MAX;
         }
         (run, false)
+    }
+
+    /// Whether the effect puts a card on top of a Deck.
+    fn stacks_the_deck(&self, c: &Pending) -> bool {
+        use crate::script::{load::decode, op::Op};
+        let Some(s) = self.db.script(c.card) else { return false };
+        let mut pos = s.effects.get(c.effect).map_or(s.bytes.len(), |e| e.resolution as usize);
+        while pos < s.bytes.len() {
+            match decode(&s.bytes, &mut pos) {
+                Ok(i) if i.op == Op::ToDeckTop => return true,
+                Ok(i) if i.op != Op::Ret => {}
+                _ => return false,
+            }
+        }
+        false
     }
 
     /// The player picked which of their effects is next.

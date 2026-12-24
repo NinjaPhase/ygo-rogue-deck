@@ -36,10 +36,11 @@ are left out: what they would do to groups isn't ruled yet.
 | `core/src/rogue/spoils.rs` | The card roulette; its screen is `ui/src/screens/rogue/spoils.rs` |
 | `ui/src/screens/spirit/` | Its screens. The shop, packs, roulette and Duel are Rogue's |
 | `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color` |
+| `tools/spirit/make_pack_image.py` | Bakes the picture of a Spirit's own booster from its cutout, beside those icons |
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |
 | `assets/data/spirit/spirits/` | Each Spirit, in the list's order: `focus` in words, `races` and `max_level` for the engine, `relic` (its starting sigil), `locked` |
 | `assets/img/spirits/` | The Spirits' cutouts (`portrait`). A locked one is blacked out by the game (`ui/src/screens/spirit/cutout.rs`) |
-| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, and a Duel as Command Knight and as Baby Dragon |
+| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, Round Table, Lone Wolf, Manifest, and a Duel as Command Knight and as Baby Dragon |
 
 Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 
@@ -64,5 +65,8 @@ one file each in `spirits/`.
   buffs, the same text in the data below; move it from `soon.json` to a file in `spirits/`, with its
   loadout; its passive in `passives.json` and `spirits.ygo`; its own buffs in
   `buffs.json` (`"spirit": "<its id>"`) and `buffs.ygo`.
+- **Taking a sigil out of the game:** its id and price go in `RETIRED`
+  (`core/src/rogue/spirit.rs`), so a run that has it gets a free slot and its coins back.
+  A buff that is none any more is chosen again.
 - **Its text** says when a Chain Link starts: only a colon, a semicolon or
   "Once per turn/Duel, you can" does (rule `spirit-mode-chain-links`).

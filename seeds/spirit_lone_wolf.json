@@ -1,0 +1,88 @@
+{
+  "name": "Spirit Mode, Lone Wolf and Rift",
+  "desc": "Command Knight with 5 sigils: Lone Wolf II, Armory II, Rift I, and the buffs Outnumbered and Reserves. Summon only 1 Warrior: it gains 400, 600 and 500 ATK. What it destroys is banished, and gives it 200 more; Challenge Letter (RB) brings a defender into Attack Position.",
+  "mode": "spirit",
+  "character": "command_knight",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "thrown_gauntlet",
+    "notched_blade",
+    "challenge_letter",
+    "rift_blade",
+    "broom"
+  ],
+  "buffs": [
+    "outnumbered",
+    "reserves"
+  ],
+  "deck": [
+    "Command Knight",
+    "Command Knight",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Axe Raider",
+    "Axe Raider",
+    "Axe Raider",
+    "Mystic Swordsman LV2",
+    "Mystic Swordsman LV2",
+    "Goblin Attack Force",
+    "Goblin Attack Force",
+    "D.D. Warrior Lady",
+    "Reinforcement of the Army",
+    "Reinforcement of the Army",
+    "The Warrior Returning Alive",
+    "The Warrior Returning Alive",
+    "The A. Forces",
+    "The A. Forces",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Axe Raider",
+        "Celtic Guardian",
+        "The A. Forces"
+      ],
+      "monsters": [],
+      "grave": [
+        "Marauding Captain"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Gemini Elf",
+        "Summoned Skull"
+      ],
+      "grave": [
+        "Mystical Space Typhoon",
+        "Fissure",
+        "Dark Hole"
+      ]
+    }
+  }
+}

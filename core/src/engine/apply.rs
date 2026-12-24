@@ -922,6 +922,7 @@ impl Duel {
                         && let Some(card) = self.card_at(r)
                     {
                         self.spawn_trigger(r, card, Trigger::DamageStepEnd, None);
+                        self.sigils_hear(crate::script::op::event::FINISHED_ATTACK, r.player, 0, Some(r), News::default());
                     }
                     // The monster it attacked, still there (Des Kangaroo).
                     if let Some((a, t)) = attacker

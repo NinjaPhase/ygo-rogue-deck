@@ -1,0 +1,93 @@
+{
+  "name": "Spirit Mode, Round Table and Dojo",
+  "desc": "Command Knight with 5 sigils: Round Table III, Dojo I, and the buffs Second Order and Victory March. Normal Summon a Warrior: the passive and Round Table each bring another from your hand or GY. 3 Warriors in your End Phase draw a card.",
+  "mode": "spirit",
+  "character": "command_knight",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "roll_call",
+    "battle_standard",
+    "signpost",
+    "wooden_sword",
+    "tea_set"
+  ],
+  "buffs": [
+    "second_order",
+    "victory_march"
+  ],
+  "deck": [
+    "Command Knight",
+    "Command Knight",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Axe Raider",
+    "Axe Raider",
+    "Axe Raider",
+    "Mystic Swordsman LV2",
+    "Mystic Swordsman LV2",
+    "Goblin Attack Force",
+    "Goblin Attack Force",
+    "D.D. Warrior Lady",
+    "Reinforcement of the Army",
+    "Reinforcement of the Army",
+    "The Warrior Returning Alive",
+    "The Warrior Returning Alive",
+    "The A. Forces",
+    "The A. Forces",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Celtic Guardian",
+        "Axe Raider",
+        "Marauding Captain",
+        "Reinforcement of the Army"
+      ],
+      "monsters": [
+        "Command Knight"
+      ],
+      "grave": [
+        "Warrior Lady of the Wasteland",
+        "Celtic Guardian"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Gemini Elf",
+        {
+          "card": "Summoned Skull",
+          "pos": "set"
+        }
+      ],
+      "spell_traps": [
+        "Mirror Force"
+      ]
+    }
+  }
+}

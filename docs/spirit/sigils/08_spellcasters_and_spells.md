@@ -65,7 +65,6 @@ card that can hold them.
 | **Cracked Orb** | Each time a Spellcaster monster you control is sent to the GY, inflict 300 damage to your opponent. | Arcana, Reflection Mirror | Common |
 | **Chalk Circle** | At the start of the Duel: Add 1 random Ritual Spell Card from your Deck to your hand. | Arcana, Spellbook | Rare |
 | **Ritual Bell** | Once per turn, if you Ritual Summon a monster: Draw 1 card. | Arcana, Reflection Mirror | Super |
-| **Runesmith's Hammer** | Each time you activate an Equip Spell Card, gain 300 LP. | Arcana, Armory | Common |
 | **Spare Battery** | At the start of the Duel: Place 2 Spell Counters on your Duel Spirit. | Conduit, Arcana | Common |
 | **Glass Funnel** | After your first Spell Card activated per turn resolves, you can place 1 Spell Counter on 1 card you control that can hold a Spell Counter. | Conduit, Spellbook | Common |
 | **Candelabra** | Monsters you control with a Spell Counter gain 300 ATK. | Conduit, Reflection Mirror | Common |

@@ -1481,6 +1481,15 @@ impl SaveData {
         }
     }
 
+    /// Bring the run up to date with `data` ([`RogueRun::normalize`]); what
+    /// a Spirit run lost to a change of the game is made good.
+    pub fn update_run(&mut self, data: &RogueData, seed: u64) {
+        if let Some(run) = &mut self.rogue {
+            run.normalize(Some(data));
+            self.coins += run.retire(data, seed);
+        }
+    }
+
     /// Take buff `id` from a Spirit run's offer, then roll the shop held
     /// back for it.
     pub fn choose_buff(&mut self, db: &CardDb, data: &RogueData, id: &str) -> Result<(), ShopError> {

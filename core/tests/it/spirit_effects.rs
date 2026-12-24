@@ -706,14 +706,13 @@ fn ritual_bell_draws_once_per_turn() {
 }
 
 #[test]
-fn runesmiths_hammer_and_whetstone() {
-    let mut d = spirit(&["runesmiths_hammer", "whetstone"], &[AXE, POT]);
+fn whetstone_answers_an_equip_card_that_goes() {
+    let mut d = spirit(&["whetstone"], &[AXE]);
     place(&mut d, 0, 0, SKILLED, ATT);
-    let lp = [d.players[0].lp, d.players[1].lp];
+    let lp = d.players[1].lp;
     activate(&mut d, AXE, vec![CardRef::monster(0, 0)]);
     run(&mut d);
-    cast(&mut d, POT);
-    assert_eq!([d.players[0].lp, d.players[1].lp], [lp[0] + 300, lp[1]]);
+    assert_eq!(d.players[1].lp, lp);
     // The equipped monster goes: so does the Axe.
     next_turn(&mut d, Phase::Main1);
     d.players[1].hand = vec![DARK_HOLE].into();
@@ -721,7 +720,7 @@ fn runesmiths_hammer_and_whetstone() {
     d.apply(Action::Activate { source, targets: vec![] }).unwrap();
     run(&mut d);
     assert!(in_grave(&d, 0, AXE));
-    assert_eq!(d.players[1].lp, lp[1] - 300);
+    assert_eq!(d.players[1].lp, lp - 300);
 }
 
 // ------------------------------------------------------------------- buffs
@@ -777,21 +776,6 @@ fn masters_lesson_teaches_low_level_spellcasters() {
 }
 
 #[test]
-fn manifest_summons_the_spirit_once_per_duel() {
-    let mut d = spirit(&["manifest"], &[]);
-    assert!(!usable(&d, 0), "none anywhere");
-    deck_has(&mut d, &[DM]);
-    d.players[0].graveyard = vec![DM].into();
-    use_sigil(&mut d, 0);
-    pass_windows(&mut d);
-    run(&mut d);
-    assert_eq!(monsters(&d, 0), vec![DM]);
-    next_turn(&mut d, Phase::Main1);
-    next_turn(&mut d, Phase::Main1);
-    assert!(!usable(&d, 0));
-}
-
-#[test]
 fn stand_together_strengthens_the_others() {
     let mut d = spirit(&["stand_together"], &[]);
     place(&mut d, 0, 0, SKILLED, ATT);
@@ -832,6 +816,12 @@ fn loyal_return_and_keen_focus() {
     assert_eq!(d.players[0].lp, lp + 500);
     to_phase(&mut d, Phase::End);
     assert!(d.players[0].hand.contains(&DM) && !d.players[0].hand.contains(&SKILLED));
+    // Loyal Return is used up for the whole Duel.
+    d.players[0].hand.clear();
+    d.players[0].graveyard = vec![DM].into();
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::End);
+    assert!(in_grave(&d, 0, DM) && !d.players[0].hand.contains(&DM));
     // Not a Warrior.
     let mut d = spirit(&["keen_focus"], &[CELTIC]);
     d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
@@ -853,6 +843,519 @@ fn always_ready_and_lifeline() {
     d.apply(Action::Attack { attacker: 0, target: action::AttackTarget::Direct }).unwrap();
     run(&mut d);
     assert_eq!(d.players[0].lp, 100);
+}
+
+// ---------------------------------------------------------------- Manifest
+
+#[test]
+fn manifest_reaches_further_with_each_rank_once_per_duel() {
+    // Where from, at Ranks I, II and III.
+    for (zone, ranks) in [("hand", [true, true, true]), ("GY", [false, true, true]), ("Deck", [false, false, true])] {
+        for (rank, can) in ["manifest:1", "manifest:2", "manifest:3"].into_iter().zip(ranks) {
+            let mut d = spirit(&[rank], &[]);
+            assert!(!usable(&d, 0), "none anywhere");
+            match zone {
+                "hand" => d.players[0].hand = vec![SKILLED, DM].into(),
+                "GY" => d.players[0].graveyard = vec![SKILLED, DM].into(),
+                _ => deck_has(&mut d, &[DM]),
+            }
+            assert_eq!(usable(&d, 0), can, "{rank}, {zone}");
+            if !can {
+                continue;
+            }
+            use_sigil(&mut d, 0);
+            run(&mut d);
+            assert_eq!(monsters(&d, 0), [DM], "{rank}, {zone}");
+            d.players[0].hand = vec![DM].into();
+            next_turn(&mut d, Phase::Main1);
+            next_turn(&mut d, Phase::Main1);
+            assert!(!usable(&d, 0), "once per Duel");
+        }
+    }
+    // With no free zone it can't.
+    let mut d = spirit(&["manifest:1"], &[DM]);
+    (0..5).for_each(|z| place(&mut d, 0, z, FANG, ATT));
+    assert!(!usable(&d, 0));
+}
+
+#[test]
+fn name_tag_puts_the_spirits_monster_on_top() {
+    // Whatever else starts the Duel, and in either order: Roll Call
+    // shuffles the Deck.
+    for ids in [&["name_tag"][..], &["name_tag", "roll_call"], &["roll_call", "name_tag"]] {
+        for seed in 0..6 {
+            let (mine, groups) = cards(ids);
+            let mut main = vec![FANG; 34];
+            main.extend([DM, CELTIC, CELTIC, WASTELAND, WASTELAND, BUSTER]);
+            let cfg = DuelConfig { seed, sigils: [mine, Vec::new()], spirits: [Some(dark_magician(groups)), None], ..Default::default() };
+            let mut d = Duel::new(db(), [main.clone(), main], cfg).unwrap().0;
+            if d.players[0].hand.contains(&DM) {
+                continue;
+            }
+            run(&mut d);
+            next_turn(&mut d, Phase::Main1);
+            assert!(!d.players[0].hand.contains(&DM));
+            next_turn(&mut d, Phase::Main1);
+            assert!(d.players[0].hand.contains(&DM), "{ids:?}: the first card drawn");
+        }
+    }
+}
+
+#[test]
+fn lantern_and_locket() {
+    let mut d = spirit(&["lantern", "locket"], &[DARK_HOLE]);
+    place(&mut d, 0, 0, DM, ATT);
+    place(&mut d, 0, 1, SKILLED, ATT);
+    place(&mut d, 1, 0, DM, ATT);
+    assert_eq!((stats(&d, 0, 0), stats(&d, 0, 1), stats(&d, 1, 0)), ((2800, 2400), (1900, 1700), (2500, 2100)));
+    let lp = [d.players[0].lp, d.players[1].lp];
+    cast(&mut d, DARK_HOLE);
+    assert_eq!([d.players[0].lp, d.players[1].lp], [lp[0], lp[1] - 300], "yours only");
+}
+
+#[test]
+fn welcome_mat_greets_each_special_summon_this_turn() {
+    let mut d = spirit(&["welcome_mat", "manifest:1"], &[DM, FANG]);
+    summon(&mut d, FANG);
+    run(&mut d);
+    use_sigil(&mut d, 1);
+    run(&mut d);
+    let (dm, fang) = (zone_of(&d, 0, DM), zone_of(&d, 0, FANG));
+    assert_eq!((atk(&d, 0, dm), atk(&d, 0, fang)), (2800, 1200));
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(atk(&d, 0, dm), 2500);
+}
+
+// --------------------------------------------------------------- Lone Wolf
+
+#[test]
+fn lone_wolf_helps_a_warrior_alone() {
+    let mut d = spirit(&["lone_wolf:1"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    assert_eq!(atk(&d, 0, 0), 1800);
+    place(&mut d, 0, 1, FANG, SET);
+    assert_eq!(atk(&d, 0, 0), 1400, "a face-down one is another monster");
+    // A focus monster too, no other.
+    for (id, now) in [(SKILLED, 2300), (FANG, 1200)] {
+        let mut d = spirit(&["lone_wolf:1"], &[]);
+        place(&mut d, 0, 0, id, ATT);
+        assert_eq!(atk(&d, 0, 0), now);
+    }
+}
+
+#[test]
+fn lone_wolf_two_survives_the_opponents_effects() {
+    for (rank, other, left) in [("lone_wolf:1", false, 0), ("lone_wolf:2", false, 1), ("lone_wolf:2", true, 0)] {
+        let mut d = spirit(&[rank], &[]);
+        if other {
+            place(&mut d, 0, 1, FANG, ATT);
+        }
+        dark_hole(&mut d, CELTIC);
+        run(&mut d);
+        assert_eq!(monsters(&d, 0).len(), left, "{rank}, {other}");
+    }
+    // Your own destroy it.
+    let mut d = spirit(&["lone_wolf:2"], &[DARK_HOLE]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    cast(&mut d, DARK_HOLE);
+    assert!(monsters(&d, 0).is_empty());
+}
+
+#[test]
+fn lone_wolf_three_attacks_each_monster_once() {
+    let mut d = spirit(&["lone_wolf:3"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    (0..3).for_each(|z| place(&mut d, 1, z, FANG, ATT));
+    to_battle(&mut d);
+    for z in 0..3 {
+        attack(&mut d, 0, AttackTarget::Monster(z));
+        run(&mut d);
+    }
+    assert!(monsters(&d, 1).is_empty());
+    assert!(!can_attack(&d, 0), "not directly after them");
+}
+
+// ------------------------------------------------------------- Round Table
+
+#[test]
+fn round_table_counts_the_other_knights() {
+    let mut d = spirit(&["round_table:1"], &[]);
+    let expect = [1400, 1600, 1800, 1800];
+    for (z, id) in [CELTIC, SKILLED, CELTIC, CELTIC].into_iter().enumerate() {
+        place(&mut d, 0, z, id, ATT);
+        assert_eq!(atk(&d, 0, 0), expect[z]);
+    }
+    assert_eq!(atk(&d, 0, 1), 1900 + 400);
+    place(&mut d, 0, 4, FANG, ATT);
+    assert_eq!(atk(&d, 0, 4), 1200);
+}
+
+/// Player 0's `mine` attacks player 1's `theirs` and all is answered.
+fn battled(ids: &[&str], mine: CardId, theirs: CardId, pos: Position, before: impl Fn(&mut Duel)) -> Duel {
+    let mut d = spirit(ids, &[]);
+    place(&mut d, 0, 0, mine, ATT);
+    place(&mut d, 1, 0, theirs, pos);
+    before(&mut d);
+    to_battle(&mut d);
+    attack(&mut d, 0, AttackTarget::Monster(0));
+    d
+}
+
+#[test]
+fn round_table_two_finds_the_next_knight() {
+    let fallen = |rank: &str, mine: CardId| {
+        let mut d = battled(&[rank], mine, BLUE_EYES, ATT, |d| d.players[0].deck = vec![BUSTER, FANG, WASTELAND].into());
+        run(&mut d);
+        assert!(in_grave(&d, 0, mine));
+        d.players[0].hand.to_vec()
+    };
+    assert_eq!(fallen("round_table:2", CELTIC), [WASTELAND]);
+    assert_eq!(fallen("round_table:2", SKILLED), [WASTELAND], "a focus monster");
+    assert!(fallen("round_table:2", FANG).is_empty());
+    assert!(fallen("round_table:1", CELTIC).is_empty());
+}
+
+#[test]
+fn round_table_three_brings_one_from_hand_or_gy() {
+    let mut d = spirit(&["round_table:3"], &[CELTIC, WASTELAND]);
+    d.players[0].graveyard = vec![HAYABUSA, BUSTER, FANG].into();
+    summon(&mut d, CELTIC);
+    run_to_pick(&mut d);
+    let mut found = picks(&d);
+    found.sort_unstable();
+    assert_eq!(found, [WASTELAND, HAYABUSA]);
+    run(&mut d);
+    assert_eq!(monsters(&d, 0).len(), 2);
+    let mut d = spirit(&["round_table:2"], &[CELTIC, WASTELAND]);
+    summon(&mut d, CELTIC);
+    assert!(!use_trigger(&mut d));
+}
+
+// -------------------------------------------------------------------- Rift
+
+#[test]
+fn rift_banishes_up_to_two_after_a_win() {
+    let mut d = battled(&["rift:1"], CELTIC, FANG, ATT, |d| d.players[1].graveyard = vec![POT, AXE].into());
+    run_to_pick(&mut d);
+    assert_eq!(picks(&d).len(), 3, "the beaten monster is there too");
+    let first = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
+    d.apply(first).unwrap();
+    let done = d.legal_actions().into_iter().find(|a| !matches!(a, Action::Pick { .. })).expect("one is enough");
+    d.apply(done).unwrap();
+    run(&mut d);
+    assert_eq!((d.players[1].banished.len(), d.players[1].graveyard.len()), (1, 2));
+    let mut d = battled(&["rift:1"], FANG, SOUL, ATT, |d| d.players[1].graveyard = vec![POT, AXE].into());
+    assert!(!use_trigger(&mut d), "neither a Warrior nor a focus monster");
+}
+
+#[test]
+fn rift_two_grows_with_the_banished_and_three_takes_one_along() {
+    let mut d = spirit(&["rift:2"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    d.players[1].banished = vec![POT; 3].into();
+    d.players[0].banished = vec![POT; 3].into();
+    assert_eq!(atk(&d, 0, 0), 1700);
+    d.players[1].banished = vec![POT; 8].into();
+    assert_eq!(atk(&d, 0, 0), 1900);
+
+    for (rank, gone) in [("rift:2", 0), ("rift:3", 1)] {
+        let mut d = battled(&[rank], CELTIC, BLUE_EYES, ATT, |_| ());
+        run(&mut d);
+        assert!(in_grave(&d, 0, CELTIC));
+        assert_eq!((d.players[1].banished.len(), monsters(&d, 1).len()), (gone, 1 - gone), "{rank}");
+    }
+}
+
+// -------------------------------------------------------------------- Dojo
+
+#[test]
+fn dojo_pierces_defenders() {
+    let mut d = battled(&["dojo:1"], CELTIC, FANG, Position::FaceUpDefense, |_| ());
+    run(&mut d);
+    assert_eq!(d.players[1].lp, 50_000 - 600);
+    let mut d = battled(&["dojo:1"], FANG, SOUL, Position::FaceUpDefense, |_| ());
+    run(&mut d);
+    assert_eq!(d.players[1].lp, 50_000);
+}
+
+#[test]
+fn dojo_two_destroys_what_hides_before_the_battle() {
+    // Blue-Eyes' DEF would win.
+    let mut d = battled(&["dojo:2"], CELTIC, BLUE_EYES, SET, |_| ());
+    run(&mut d);
+    assert!(in_grave(&d, 1, BLUE_EYES));
+    assert_eq!((monsters(&d, 0), d.players[0].lp), (vec![CELTIC], d.players[0].lp));
+    for (rank, pos) in [("dojo:1", SET), ("dojo:2", Position::FaceUpDefense)] {
+        let mut d = battled(&[rank], CELTIC, BLUE_EYES, pos, |_| ());
+        run(&mut d);
+        assert_eq!(monsters(&d, 1), [BLUE_EYES], "{rank}");
+    }
+}
+
+#[test]
+fn dojo_three_lets_one_attack_directly() {
+    let mut d = spirit(&["dojo:3"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    place(&mut d, 0, 1, SKILLED, ATT);
+    place(&mut d, 0, 2, FANG, ATT);
+    place(&mut d, 1, 0, BLUE_EYES, ATT);
+    to_battle(&mut d);
+    let direct = |d: &Duel, z: usize| attack_options(d, z).contains(&AttackTarget::Direct);
+    assert_eq!([0, 1, 2].map(|z| direct(&d, z)), [true, true, false]);
+    attack(&mut d, 0, AttackTarget::Direct);
+    run(&mut d);
+    assert_eq!(d.players[1].lp, 50_000 - 1400);
+    assert!(!direct(&d, 1), "one a turn");
+    // An open field needs none of it.
+    let mut d = spirit(&["dojo:3"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    place(&mut d, 0, 1, SKILLED, ATT);
+    to_battle(&mut d);
+    attack(&mut d, 0, AttackTarget::Direct);
+    run(&mut d);
+    place(&mut d, 1, 0, BLUE_EYES, ATT);
+    assert!(direct(&d, 1), "not used up");
+    // Rank II can't.
+    let mut d = spirit(&["dojo:2"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    place(&mut d, 1, 0, BLUE_EYES, ATT);
+    to_battle(&mut d);
+    assert!(!direct(&d, 0));
+}
+
+/// The hidden monster is destroyed before it is flipped: no FLIP effect. The
+/// attack can go on at what is left.
+#[test]
+fn dojo_two_leaves_no_flip_effect_and_a_replay() {
+    const BUG: CardId = 54652250; // Man-Eater Bug
+    let mut d = battled(&["dojo:2"], CELTIC, BUG, SET, |d| place(d, 1, 1, FANG, ATT));
+    answering(&mut d, true);
+    assert!(in_grave(&d, 1, BUG));
+    assert_eq!(monsters(&d, 0), [CELTIC]);
+    let again: Vec<Action> = d.legal_actions();
+    let at = again.iter().find(|a| matches!(a, Action::Attack { attacker: 0, target: AttackTarget::Monster(1) })).cloned();
+    d.apply(at.unwrap_or_else(|| panic!("a replay: {:?}, {again:?}", d.prompt()))).unwrap();
+    run(&mut d);
+    assert!(in_grave(&d, 1, FANG));
+    assert!(!can_attack(&d, 0), "the same attack");
+}
+
+#[test]
+fn a_hidden_warrior_can_be_flipped_again() {
+    let mut d = battled(&["smoke_pellet"], CELTIC, FANG, ATT, |_| ());
+    run(&mut d);
+    to_phase(&mut d, Phase::Main2);
+    assert_eq!(d.players[0].monsters[0].as_ref().unwrap().position, SET);
+    assert!(d.legal_actions().iter().any(|a| matches!(a, Action::FlipSummon { .. })));
+}
+
+// ----------------------------------------------------------- Warrior sigils
+
+#[test]
+fn battle_standard_anvil_and_thrown_gauntlet() {
+    let mut d = spirit(&["battle_standard"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    place(&mut d, 0, 1, SKILLED, ATT);
+    assert_eq!((stats(&d, 0, 0), stats(&d, 0, 1)), ((1600, 1400), (1900, 1700)));
+
+    let mut d = spirit(&["anvil"], &[AXE, AXE, AXE, AXE]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    for n in 1..=4 {
+        activate(&mut d, AXE, vec![CardRef::monster(0, 1)]);
+        run(&mut d);
+        assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1)), (1400 + 200 * n.min(3), 1200 + 1000 * n));
+    }
+
+    let mut d = spirit(&["thrown_gauntlet"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    assert_eq!(atk(&d, 0, 0), 2000);
+    place(&mut d, 0, 1, CELTIC, ATT);
+    assert_eq!(atk(&d, 0, 0), 1400);
+}
+
+#[test]
+fn rift_blade_and_notched_blade() {
+    let mut d = battled(&["rift_blade", "notched_blade"], CELTIC, FANG, ATT, |_| ());
+    run(&mut d);
+    assert_eq!((d.players[1].banished.to_vec(), d.players[1].graveyard.len()), (vec![FANG], 0));
+    assert_eq!(atk(&d, 0, 0), 1600);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(atk(&d, 0, 0), 1600, "for good");
+    let mut d = battled(&["rift_blade", "notched_blade"], SKILLED, FANG, ATT, |_| ());
+    run(&mut d);
+    assert_eq!((d.players[1].graveyard.to_vec(), atk(&d, 0, 0)), (vec![FANG], 1900));
+}
+
+#[test]
+fn challenge_letter_calls_a_defender_out() {
+    let mut d = spirit(&["challenge_letter"], &[]);
+    place(&mut d, 1, 0, FANG, ATT);
+    assert!(!usable(&d, 0), "in Attack Position already");
+    place(&mut d, 1, 1, SKILLED, SET);
+    place(&mut d, 1, 2, FANG, Position::FaceUpDefense);
+    place(&mut d, 0, 0, FANG, SET);
+    assert_eq!(options_at(&d, sigil(0)), [vec![CardRef::monster(1, 1)], vec![CardRef::monster(1, 2)]]);
+    use_sigil(&mut d, 0);
+    run(&mut d);
+    assert_eq!(d.players[1].monsters[1].as_ref().unwrap().position, ATT);
+    assert!(!usable(&d, 0));
+}
+
+#[test]
+fn tea_set_and_victory_march_draw_in_your_end_phase() {
+    let drew = |sigil: &str, field: &[(CardId, Position)]| {
+        let mut d = spirit(&[sigil], &[]);
+        for (z, &(id, pos)) in field.iter().enumerate() {
+            place(&mut d, 0, z, id, pos);
+        }
+        to_phase(&mut d, Phase::End);
+        run(&mut d);
+        d.players[0].hand.len()
+    };
+    assert_eq!(drew("tea_set", &[(CELTIC, ATT)]), 1);
+    assert_eq!(drew("tea_set", &[(CELTIC, SET)]), 0, "face-down: not known as one");
+    assert_eq!(drew("tea_set", &[(CELTIC, ATT), (FANG, SET)]), 0);
+    assert_eq!(drew("tea_set", &[(SKILLED, ATT)]), 0);
+    assert_eq!(drew("victory_march", &[(CELTIC, ATT); 2]), 1);
+    assert_eq!(drew("victory_march", &[(CELTIC, ATT); 1]), 0);
+    assert_eq!(drew("victory_march", &[(CELTIC, ATT), (CELTIC, SET), (SKILLED, ATT)]), 0);
+}
+
+#[test]
+fn straw_hat_broom_and_signpost() {
+    for (id, gone) in [(CELTIC, 1), (SKILLED, 0)] {
+        let mut d = spirit(&["straw_hat"], &[]);
+        place(&mut d, 0, 0, id, ATT);
+        to_battle(&mut d);
+        let deck = d.players[1].deck.len();
+        attack(&mut d, 0, AttackTarget::Direct);
+        run(&mut d);
+        assert_eq!((d.players[1].banished.len(), deck - d.players[1].deck.len()), (gone, gone));
+    }
+
+    let mut d = spirit(&["broom"], &[]);
+    d.players[1].graveyard = vec![POT, AXE].into();
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[1].banished.len(), 0, "your Standby Phase only");
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!((d.players[1].banished.len(), d.players[1].graveyard.len()), (1, 1));
+
+    let mut d = spirit(&["signpost"], &[]);
+    d.players[0].banished = vec![POT, SKILLED, CELTIC].into();
+    to_phase(&mut d, Phase::End);
+    run(&mut d);
+    assert_eq!((d.players[0].hand.to_vec(), d.players[0].banished.len()), (vec![CELTIC], 2));
+}
+
+#[test]
+fn wooden_sword_strikes_at_defenders() {
+    // 1400 + 500 beats a DEF of 1700, face-up or face-down.
+    for pos in [Position::FaceUpDefense, SET] {
+        let mut d = battled(&["wooden_sword"], CELTIC, SKILLED, pos, |_| ());
+        run(&mut d);
+        assert!(in_grave(&d, 1, SKILLED), "{pos:?}");
+        assert_eq!(atk(&d, 0, 0), 1400, "over");
+    }
+    let mut d = battled(&["wooden_sword"], CELTIC, SKILLED, ATT, |_| ());
+    run(&mut d);
+    assert!(in_grave(&d, 0, CELTIC));
+}
+
+#[test]
+fn smoke_pellet_hides_a_warrior_after_its_attack() {
+    let position = |d: &Duel| d.players[0].monsters[0].as_ref().map(|m| m.position);
+    let mut d = battled(&["smoke_pellet"], CELTIC, FANG, ATT, |_| ());
+    run(&mut d);
+    assert_eq!(position(&d), Some(SET));
+    // A direct attack as well; it can be left; no other Type.
+    for (id, yes, then) in [(CELTIC, true, SET), (CELTIC, false, ATT), (SKILLED, true, ATT)] {
+        let mut d = spirit(&["smoke_pellet"], &[]);
+        place(&mut d, 0, 0, id, ATT);
+        to_battle(&mut d);
+        attack(&mut d, 0, AttackTarget::Direct);
+        if yes {
+            run(&mut d);
+        }
+        pass_windows(&mut d);
+        assert_eq!(position(&d), Some(then), "{id}, {yes}");
+    }
+    // One destroyed by its attack has nothing to hide.
+    let mut d = battled(&["smoke_pellet"], CELTIC, BLUE_EYES, ATT, |_| ());
+    run(&mut d);
+    assert!(in_grave(&d, 0, CELTIC));
+    // Once per turn.
+    let mut d = spirit(&["smoke_pellet"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    place(&mut d, 0, 1, CELTIC, ATT);
+    to_battle(&mut d);
+    for z in 0..2 {
+        attack(&mut d, z, AttackTarget::Direct);
+        run(&mut d);
+    }
+    assert_eq!([0, 1].map(|z| d.players[0].monsters[z].as_ref().unwrap().position), [SET, ATT]);
+}
+
+// ------------------------------------------------- Command Knight's own buffs
+
+#[test]
+fn second_order_reaches_the_gy() {
+    for (ids, from) in [(&[KNIGHT][..], vec![WASTELAND]), (&[KNIGHT, "second_order"][..], vec![WASTELAND, HAYABUSA])] {
+        let mut d = spirit(ids, &[CELTIC, WASTELAND]);
+        d.players[0].graveyard = vec![HAYABUSA, BUSTER].into();
+        summon(&mut d, CELTIC);
+        run_to_pick(&mut d);
+        let mut found = picks(&d);
+        found.sort_unstable();
+        assert_eq!(found, from);
+    }
+    // With nothing in hand to bring.
+    for (ids, can) in [(&[KNIGHT][..], false), (&[KNIGHT, "second_order"][..], true)] {
+        let mut d = spirit(ids, &[CELTIC]);
+        d.players[0].graveyard = vec![HAYABUSA].into();
+        summon(&mut d, CELTIC);
+        assert_eq!(use_trigger(&mut d), can);
+    }
+}
+
+#[test]
+fn outnumbered_while_they_have_more() {
+    let mut d = spirit(&["outnumbered"], &[]);
+    place(&mut d, 0, 0, CELTIC, ATT);
+    place(&mut d, 1, 0, FANG, ATT);
+    assert_eq!(atk(&d, 0, 0), 1400);
+    place(&mut d, 1, 1, FANG, SET);
+    assert_eq!(atk(&d, 0, 0), 1900);
+    place(&mut d, 0, 1, SKILLED, ATT);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1)), (1400, 1900));
+}
+
+#[test]
+fn reserves_bring_a_small_warrior_from_the_deck() {
+    let deck = [BUSTER, FANG, WASTELAND, HAYABUSA];
+    let fallen = |victim: CardId| {
+        let mut d = spirit(&["reserves"], &[]);
+        d.players[0].deck = deck.to_vec().into();
+        dark_hole(&mut d, victim);
+        run(&mut d);
+        assert!(in_grave(&d, 0, victim));
+        monsters(&d, 0)
+    };
+    assert_eq!(fallen(CELTIC), [HAYABUSA]);
+    assert!(fallen(SKILLED).is_empty());
+    // In battle too, and into the zone the fallen one leaves.
+    let mut d = battled(&["reserves"], CELTIC, BLUE_EYES, ATT, |d| {
+        d.players[0].deck = deck.to_vec().into();
+        (1..5).for_each(|z| place(d, 0, z, FANG, ATT));
+    });
+    run(&mut d);
+    assert_eq!((monsters(&d, 0).len(), monster(&d, 0, 0)), (5, Some(HAYABUSA)));
+    // Not one that is only Tributed.
+    let mut d = spirit(&["reserves"], &[SKULL]);
+    d.players[0].deck = deck.to_vec().into();
+    place(&mut d, 0, 0, CELTIC, ATT);
+    summon(&mut d, SKULL);
+    assert!(!use_trigger(&mut d));
 }
 
 // ------------------------------------------------ coins and the card roulette

@@ -49,10 +49,9 @@ impl AppView {
                     {
                         save = SaveData::new(mode, slot, StartKind::Scratch, &db, Some(&data), now_seed());
                     }
-                    // Opponents on offer, for runs from before they were.
-                    if let Some(run) = &mut save.rogue {
-                        run.normalize(Some(&data));
-                    }
+                    // Opponents on offer, for runs from before they were; and
+                    // what an update took out of the game.
+                    save.update_run(&data, now_seed());
                     // A run quit during a duel (from before quick-saves) lost
                     // that duel.
                     if let Some(run) = &save.rogue

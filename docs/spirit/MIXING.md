@@ -16,7 +16,9 @@ sigils are in [COMMON_SIGILS.md](COMMON_SIGILS.md).
 | **Jack-in-the-Box** + **Mudslide** | A wall of defenders that weakens every attacker | Pillow Fort |
 | **Front Line** + **Round Table** | 63 of the 164 Warrior monsters are Level 4 | Roll Call |
 | **Lone Wolf** + **Armory** + **Barrier** | Everything on one monster that is hard to destroy | Thrown Gauntlet, Dented Shield, Bubble Wrap |
-| **Arcana** + **Armory** | An Equip Spell Card places a counter and arms a monster | Runesmith's Hammer |
+| **Arcana** + **Armory** | An Equip Spell Card places a counter and arms a monster | Quartermaster's Crate, Violet Staff |
+| **Manifest** + **Reflection Mirror** | Your Duel Spirit's card comes back from the GY it paid you for going to | Locket, Name Tag |
+| **Manifest** + **Round Table** | Every Special Summon is another knight, and a stronger one | Welcome Mat |
 | **Conduit** + **Armory** | Armed monsters hold counters too | Inlaid Gem |
 | **Twilight** + **Yugimon Rules** | LIGHT and DARK beat half of all opposing monsters | Eclipse Lens |
 | **Monochrome** + **Yugimon Rules** | One Attribute, and Weather Vane makes everything weak to it | Weather Vane, Mood Ring |

@@ -3,17 +3,6 @@
 
 // Any Spirit's.
 
-sigil manifest {
-    effect {
-        label: "Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand, Deck, or GY, ignoring its Summoning conditions.";
-        limit: once_per_duel;
-        resolve: [
-            select(spirit_monster & free_summonable, 1, $user.hand | $user.deck | $user.graveyard, 1),
-            special_summon($out.1, ignore_conditions = true)
-        ];
-    }
-}
-
 // "Other": with two of them, each is the other's.
 sigil stand_together {
     effect {
@@ -42,11 +31,11 @@ sigil unbroken {
 
 sigil loyal_return {
     effect {
-        label: "Once per turn, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand.";
+        label: "Once per Duel, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand.";
         condition: [ during($user.end_phase), count(spirit_monster & addable, $user.graveyard) > 0 ];
         optional: true;
         prompt: "Add your Duel Spirit's monster from your GY to your hand?";
-        limit: once_per_turn;
+        limit: once_per_duel;
         resolve: [ add_to_hand(select(spirit_monster & addable, 1, $user.graveyard)) ];
     }
 }
@@ -73,6 +62,47 @@ sigil keen_focus {
         condition: [ when(summoned($user, NORMAL | FLIP | SPECIAL | TRIBUTE | RITUAL | FUSION)), count(focus, $event.card) > 0 ];
         limit: once_per_turn;
         resolve: [ gain_lp($user, 500) ];
+    }
+}
+
+// Command Knight's own.
+
+sigil second_order {
+    effect {
+        label: "Your Duel Spirit's passive effect can Special Summon from your hand or GY instead of only your hand.";
+        continuous: [ passive_reaches_graveyard() ];
+    }
+}
+
+// Both counts have the face-down ones.
+sigil outnumbered {
+    effect {
+        label: "While your opponent controls more monsters than you do, Warrior monsters you control gain 500 ATK.";
+        continuous: [ boost(race == WARRIOR & controlled, 500, 0, while = count(monster, $opp.monster_zone) > count(monster, $user.monster_zone)) ];
+    }
+}
+
+sigil reserves {
+    effect {
+        label: "Once per turn, if a Warrior monster you control is destroyed by battle or card effect: You can Special Summon 1 Level 3 or lower Warrior monster from your Deck.";
+        condition: [
+            when(monster_destroyed($user)),
+            count(race == WARRIOR, $event.card) > 0,
+            count(monster & race == WARRIOR & level <= 3 & summonable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 Level 3 or lower Warrior monster from your Deck?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == WARRIOR & level <= 3 & summonable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil victory_march {
+    effect {
+        label: "Once per turn, during your End Phase, if you control 2 or more Warrior monsters: Draw 1 card.";
+        condition: [ during($user.end_phase), count(face_up & race == WARRIOR, $user.monster_zone) >= 2 ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
     }
 }
 

@@ -52,15 +52,6 @@ sigil ritual_bell {
     }
 }
 
-sigil runesmiths_hammer {
-    effect {
-        label: "Each time you activate an Equip Spell Card, gain 300 LP.";
-        maintenance: true;
-        condition: [ when(card_activated($user)), count(spell & equip_card, $event.card) > 0 ];
-        resolve: [ gain_lp($user, 300) ];
-    }
-}
-
 sigil runed_blade {
     effect {
         label: "Monsters you control that are equipped with an Equip Card gain 300 ATK.";
@@ -219,6 +210,150 @@ sigil stamp_book {
     effect {
         label: "While there are Normal Monsters with 3 or more different Attributes in your GY, monsters you control gain 400 ATK.";
         continuous: [ boost(controlled, 400, 0, while = different(attribute, monster & normal, $user.graveyard) >= 3) ];
+    }
+}
+
+// Warriors: alone, as a band, banishing, or against defenders.
+
+sigil battle_standard {
+    effect {
+        label: "Warrior monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(race == WARRIOR & controlled, 200, 200) ];
+    }
+}
+
+sigil anvil {
+    effect {
+        label: "Warrior monsters you control gain 200 ATK for each Equip Card you control (max. 600).";
+        continuous: [ boost(race == WARRIOR & controlled, 200, 0, per = count(face_up & equip_card, $user.spell_trap_zone), max = 600) ];
+    }
+}
+
+sigil thrown_gauntlet {
+    effect {
+        label: "While the only monster you control is a Warrior monster, that monster gains 600 ATK.";
+        continuous: [ boost(race == WARRIOR & controlled, 600, 0, while = count(monster, $user.monster_zone) == 1) ];
+    }
+}
+
+sigil rift_blade {
+    effect {
+        label: "Monsters destroyed by battle with Warrior monsters you control are banished.";
+        continuous: [ banish_battle_destroyed(face_up & race == WARRIOR & controlled) ];
+    }
+}
+
+// For as long as it stays face-up on the field.
+sigil notched_blade {
+    effect {
+        label: "Each time a Warrior monster you control destroys a monster by battle, that Warrior monster gains 200 ATK.";
+        maintenance: true;
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == WARRIOR, $event.by) > 0 ];
+        resolve: [ boost(all(face_up, $event.by), 200, 0, until = face_up) ];
+    }
+}
+
+sigil challenge_letter {
+    effect {
+        label: "Once per turn, you can target 1 monster your opponent controls; change that monster to face-up Attack Position.";
+        limit: once_per_turn;
+        resolve: [ target(monster & defense_position, 1, $opp.monster_zone, 1), change_position(all(defense_position, $target.1), position = attack) ];
+    }
+}
+
+sigil tea_set {
+    effect {
+        label: "Once per turn, during your End Phase, if the only monster you control is a Warrior monster: Draw 1 card.";
+        condition: [ during($user.end_phase), count(monster, $user.monster_zone) == 1, count(face_up & race == WARRIOR, $user.monster_zone) == 1 ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil straw_hat {
+    effect {
+        label: "Each time a Warrior monster you control inflicts battle damage to your opponent, banish the top card of your opponent's Deck.";
+        maintenance: true;
+        condition: [ when(battle_damage($user.monster_zone, $opp)), count(race == WARRIOR, $event.card) > 0, count(card, $opp.deck) > 0 ];
+        resolve: [ banish(top_of_deck($opp, 1)) ];
+    }
+}
+
+sigil broom {
+    effect {
+        label: "Once per turn, during your Standby Phase: Banish 1 random card from your opponent's GY.";
+        condition: [ during($user.standby_phase), count(card, $opp.graveyard) > 0 ];
+        limit: once_per_turn;
+        resolve: [ banish(random(card, 1, $opp.graveyard)) ];
+    }
+}
+
+sigil signpost {
+    effect {
+        label: "Once per turn, during your End Phase, you can add 1 of your banished Warrior monsters to your hand.";
+        condition: [ during($user.end_phase), count(face_up & monster & race == WARRIOR & addable, $user.banished) > 0 ];
+        optional: true;
+        prompt: "Add 1 of your banished Warrior monsters to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(face_up & monster & race == WARRIOR & addable, 1, $user.banished)) ];
+    }
+}
+
+// From the attack's declaration to the end of the battle, whichever of the
+// two attacks.
+sigil wooden_sword {
+    effect {
+        label: "Warrior monsters you control gain 500 ATK while battling a Defense Position monster.";
+        continuous: [
+            boost(race == WARRIOR & attacking & controlled, 500, 0, while = count(being_attacked & defense_position, $opp.monster_zone) > 0),
+            boost(race == WARRIOR & being_attacked & controlled, 500, 0, while = count(attacking & defense_position, $opp.monster_zone) > 0)
+        ];
+    }
+}
+
+sigil smoke_pellet {
+    effect {
+        label: "Once per turn, after a Warrior monster you control attacks, you can change that monster to face-down Defense Position.";
+        condition: [ when(finished_attack($user)), count(face_up & race == WARRIOR, $event.card) > 0 ];
+        optional: true;
+        prompt: "Change that Warrior monster to face-down Defense Position?";
+        limit: once_per_turn;
+        resolve: [ change_position(all(face_up, $event.card), position = set) ];
+    }
+}
+
+// The monsters with your Duel Spirit's name, for Manifest.
+
+sigil name_tag {
+    effect {
+        label: "At the start of the Duel: Place 1 monster with your Duel Spirit's name from your Deck on top of your Deck.";
+        condition: [ when(duel_start()), count(spirit_monster, $user.deck) > 0 ];
+        resolve: [ to_deck_top(random(spirit_monster, 1, $user.deck)) ];
+    }
+}
+
+sigil lantern {
+    effect {
+        label: "Monsters you control with your Duel Spirit's name gain 300 ATK/DEF.";
+        continuous: [ boost(spirit_monster & controlled, 300, 300) ];
+    }
+}
+
+sigil locket {
+    effect {
+        label: "Each time a monster with your Duel Spirit's name is sent to your GY, inflict 300 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(sent_to_graveyard($user)), count(spirit_monster, $event.card) > 0 ];
+        resolve: [ damage($opp, 300) ];
+    }
+}
+
+sigil welcome_mat {
+    effect {
+        label: "Each time you Special Summon a monster, that monster gains 300 ATK until the end of this turn.";
+        maintenance: true;
+        condition: [ when(summoned($user, SPECIAL | RITUAL | FUSION)) ];
+        resolve: [ boost(all(face_up, $event.cards), 300, 0, until = end_of_turn) ];
     }
 }
 

@@ -281,6 +281,15 @@ impl Duel {
         if !replay && !its_own && self.attacks_again(r) {
             self.use_sigil_rule(rule::ATTACKS_AGAIN, r);
         }
+        // A direct attack past their monsters that only a sigil's counted rule
+        // allows (Dojo).
+        if !replay {
+            self.lasting.direct_by_limit = None;
+        }
+        let past = target == AttackTarget::Direct && self.players[opponent(tp)].monsters.iter().any(Option::is_some);
+        if past && self.lasting.direct_by_limit.is_none() && !self.attacks_directly_unlimited(r) && self.use_sigil_rule(rule::CAN_ATTACK_DIRECTLY, r) {
+            self.lasting.direct_by_limit = self.tracked(r);
+        }
         let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
         m.attacked_this_turn = true;
         if !replay {
