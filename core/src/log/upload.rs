@@ -72,12 +72,16 @@ pub fn fetch_token(url: &str, key: &str, player_id: &str) -> Result<String, Stri
 
 /// Send one log file's text with an app token.
 pub fn send(url: &str, token: &str, text: &str) -> Result<(), SendError> {
+    send_to(url, "/v1/duels", "application/x-ndjson", token, text)
+}
+
+fn send_to(url: &str, route: &str, kind: &str, token: &str, text: &str) -> Result<(), SendError> {
     let body = gzip(text.as_bytes());
     sent(
         agent()
-            .post(format!("{}/v1/duels", url.trim_end_matches('/')))
+            .post(format!("{}{route}", url.trim_end_matches('/')))
             .header("Authorization", format!("Bearer {token}"))
-            .header("Content-Type", "application/x-ndjson")
+            .header("Content-Type", kind)
             .header("Content-Encoding", "gzip")
             .send(&body[..]),
     )
@@ -134,19 +138,44 @@ impl Sender<'_> {
         Ok(token)
     }
 
+    fn post(&mut self, route: &str, kind: &str, text: &str) -> Result<(), String> {
+        let url = self.url()?;
+        let token = self.token(false)?;
+        match send_to(&url, route, kind, &token, text) {
+            Err(SendError::Unauthorized) => {
+                let token = self.token(true)?;
+                send_to(&url, route, kind, &token, text).map_err(|e| e.to_string())
+            }
+            r => r.map_err(|e| e.to_string()),
+        }
+    }
+
+    /// Send every run record in `dir` not sent as it is now (see
+    /// [`super::runs`]). One written again meanwhile stays, to be sent again.
+    pub fn send_runs(&mut self, dir: &Path) -> (usize, Option<String>) {
+        if !self.t.enabled {
+            return (0, None);
+        }
+        let mut n = 0;
+        for p in super::runs::pending(dir) {
+            let Ok(text) = std::fs::read_to_string(&p) else { continue };
+            if let Err(e) = self.post("/v1/runs", "application/json", &text) {
+                return (n, Some(e));
+            }
+            n += 1;
+            if std::fs::read_to_string(&p).is_ok_and(|now| now == text)
+                && let Err(e) = std::fs::rename(&p, p.with_extension("sent.json"))
+            {
+                return (n, Some(format!("{}: {e}", p.display())));
+            }
+        }
+        (n, None)
+    }
+
     /// Send `path` and mark it sent.
     pub fn send_file(&mut self, path: &Path) -> Result<PathBuf, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let url = self.url()?;
-        let token = self.token(false)?;
-        match send(&url, &token, &text) {
-            Ok(()) => {}
-            Err(SendError::Unauthorized) => {
-                let token = self.token(true)?;
-                send(&url, &token, &text).map_err(|e| e.to_string())?;
-            }
-            Err(e) => return Err(e.to_string()),
-        }
+        self.post("/v1/duels", "application/x-ndjson", &text)?;
         let done = path.with_extension("sent.jsonl");
         std::fs::rename(path, &done).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(done)
@@ -169,17 +198,18 @@ impl Sender<'_> {
     }
 }
 
-/// Send `dir`'s pending logs on a background thread, as the settings file
+/// Send `dir`'s pending logs, then `runs`' records, on a background thread, as the settings file
 /// `telemetry_file` says (read there, so a token another run saved is
 /// used). Errors go to stderr.
-pub fn send_pending_in_background(telemetry_file: PathBuf, dir: PathBuf) {
+pub fn send_pending_in_background(telemetry_file: PathBuf, dir: PathBuf, runs: PathBuf) {
     let _ = std::thread::Builder::new().name("duel-log-upload".into()).spawn(move || {
         let mut t = Telemetry::load_or_create(&telemetry_file);
         if !t.sends() {
             return;
         }
-        let (_, err) = Sender { t: &mut t, save_to: Some(&telemetry_file) }.send_pending(&dir);
-        if let Some(e) = err {
+        let mut sender = Sender { t: &mut t, save_to: Some(&telemetry_file) };
+        let duels = sender.send_pending(&dir).1;
+        for e in duels.into_iter().chain(sender.send_runs(&runs).1) {
             eprintln!("[duel log upload] {e}");
         }
     });

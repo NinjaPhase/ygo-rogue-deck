@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use duel_core::log;
-use duel_core::{Mode, RuleAgent};
+use duel_core::{Mode, RuleAgent, SaveData};
 
 use crate::battle::{AI_SEAT, Battle};
 use crate::paths;
@@ -19,6 +19,12 @@ fn logs_dir() -> PathBuf {
     }
     let saves = paths::saves_dir();
     saves.parent().unwrap_or(&saves).join("logs/duels")
+}
+
+/// Where run records go: `runs/` beside the duel logs' folder.
+fn runs_dir() -> PathBuf {
+    let duels = logs_dir();
+    duels.parent().unwrap_or(&duels).join("runs")
 }
 
 /// Telemetry's keys live in `settings.txt` with the game's settings.
@@ -37,7 +43,7 @@ impl AppView {
     pub(crate) fn send_logs(&self) {
         #[cfg(feature = "telemetry")]
         if self.telemetry.enabled {
-            log::upload::send_pending_in_background(telemetry_file(), logs_dir());
+            log::upload::send_pending_in_background(telemetry_file(), logs_dir(), runs_dir());
         }
     }
 
@@ -54,9 +60,14 @@ impl AppView {
 
     /// Start `battle`'s duel log (or carry on `duel_id`'s). `ai_path` is
     /// the AI's rule file.
-    pub(crate) fn start_log(&self, battle: &mut Battle, duel_id: Option<String>, ai_path: &std::path::Path) {
+    pub(crate) fn start_log(&mut self, battle: &mut Battle, duel_id: Option<String>, ai_path: &std::path::Path) {
         if !logging_on() {
             return;
+        }
+        // A run under way is named with its first logged Duel. Not one made
+        // from a seed, to look at: it isn't anyone's run.
+        if let Some(run) = self.save.as_mut().and_then(|s| s.rogue.as_mut()).filter(|_| !self.seeded) {
+            run.log.begin(log::new_id(), log::utc_now(), run.round);
         }
         let save = self.save.as_ref();
         let mode = match save.map(|s| s.mode) {
@@ -83,11 +94,35 @@ impl AppView {
                 round: run.round,
                 opponent: run.opponent(data).name.clone(),
                 boosts: run.boosts(data).iter().map(|b| b.sentence("")).collect(),
+                run_id: run.log.id.clone(),
+                character: run.character.clone(),
+                challenge: run.challenge as u32,
+                shadow: run.is_shadow(data),
+                build: run.build(data),
             });
         }
         match log::Recorder::to_dir(header, &logs_dir()) {
             Ok(r) => battle.start_log(r),
             Err(e) => eprintln!("[duel log] {}: {e}", logs_dir().display()),
+        }
+    }
+
+    /// Write the open save's run record (after a Duel).
+    pub(crate) fn write_run_log(&self) {
+        if let Some(save) = &self.save {
+            self.write_run_log_of(save, false);
+        }
+    }
+
+    /// Write `save`'s run record; `gone`: the save is being deleted.
+    pub(crate) fn write_run_log_of(&self, save: &SaveData, gone: bool) {
+        if !logging_on() || self.seeded {
+            return;
+        }
+        let Ok(data) = self.data_for(save.mode) else { return };
+        let Some(run) = log::RunRecord::of(save, &data, &self.telemetry.player_id, gone) else { return };
+        if let Err(e) = run.write(&runs_dir()) {
+            eprintln!("[run log] {}: {e}", runs_dir().display());
         }
     }
 }

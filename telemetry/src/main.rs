@@ -59,6 +59,12 @@ async fn main() {
             std::process::exit(1);
         }
     };
+    // Logs from before the dashboard's facts were kept, or changed.
+    match db::fill_facts(&conn) {
+        Ok(0) => {}
+        Ok(n) => println!("duel_telemetry: read {n} logs for the dashboard"),
+        Err(e) => eprintln!("duel_telemetry: reading the logs for the dashboard: {e}"),
+    }
     let listener = match tokio::net::TcpListener::bind(&bind).await {
         Ok(l) => l,
         Err(e) => {

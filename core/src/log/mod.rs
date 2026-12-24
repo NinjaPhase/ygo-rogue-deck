@@ -15,6 +15,7 @@
 
 pub mod describe;
 mod recorder;
+pub mod runs;
 mod slowdowns;
 mod snapshot;
 mod summary;
@@ -26,6 +27,7 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::ai::Decision;
 pub use recorder::{Pending, Recorder};
+pub use runs::{RunOutcome, RunRecord};
 pub use snapshot::{ChainSnap, FieldSnap, PlayerSnap, Snapshot};
 pub use slowdowns::{Hotspot, SlowStep, Slowdowns, Thresholds};
 pub use summary::{DuelRow, OpponentStat, RuleStat, Summary};
@@ -144,13 +146,26 @@ impl Seat {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RogueInfo {
     pub round: u32,
     pub opponent: String,
     /// The human's sigils, described.
     #[serde(default)]
     pub boosts: Vec<String>,
+    /// The run's id ([`RunRecord`]); empty in logs from before it was kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub run_id: String,
+    /// The duelist or Duel Spirit it is played as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub character: Option<String>,
+    #[serde(default)]
+    pub challenge: u32,
+    #[serde(default)]
+    pub shadow: bool,
+    /// The sigils, spares, buffs and groups it is fought with.
+    #[serde(default)]
+    pub build: crate::rogue::Build,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

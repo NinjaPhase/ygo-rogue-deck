@@ -364,6 +364,9 @@ pub struct RogueRun {
     /// A Spirit run's own state (see `spirit.rs`; `None`: a Rogue run).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spirit: Option<super::SpiritRun>,
+    /// What happened in it, for the telemetry server.
+    #[serde(default)]
+    pub log: super::RunLog,
 }
 
 impl RogueRun {
@@ -427,6 +430,7 @@ impl RogueRun {
             persistent_curses: Vec::new(),
             path_curses: Vec::new(),
             spirit: data.is_spirit().then(super::SpiritRun::default),
+            log: Default::default(),
         };
         run.roll_offers(None, data, &mut rng);
         run
@@ -1073,6 +1077,7 @@ impl RogueRun {
         }
         let mut rng = ChaCha8Rng::seed_from_u64(seed ^ 0x7265_726f_6c6c);
         let options = aff.sample(&choices, CURSED_CHOICES, &mut rng, &Default::default(), 1.0);
+        self.log_cursed(last, None);
         let offer = self.cursed_offer.as_mut().ok_or(())?;
         offer.options = options;
         offer.rerolls_left -= 1;
@@ -1095,6 +1100,8 @@ impl RogueRun {
         } else {
             offer.extra_picks.saturating_sub(1)
         };
+        let options = offer.options.clone();
+        self.log_cursed(options, Some(&id.to_string()));
         let fusion = self.add_sigil(data, id);
         // What is left, less any the pick made ineligible (never together).
         let owned: Vec<String> = self.owned(data).map(|s| s.id.clone()).collect();

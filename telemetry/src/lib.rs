@@ -5,15 +5,19 @@
 //! - the **bootstrap** key (built into the game): only `POST /v1/token`,
 //!   which trades a player id (a UUID) for an app token;
 //! - an **app token**: a JWT the server signed (see [`jwt`]), bound to that
-//!   player id, that may only `POST /v1/duels` with logs of that player.
+//!   player id, that may only `POST /v1/duels` and `/v1/runs` with logs and
+//!   runs of that player.
 //!   Nothing is stored for it: changing `JWT_SECRET` ends them all (the
 //!   game then asks for a new one);
 //! - the **read** token: everything.
 //!
-//! The viewer pages (`/`, `/duel/{id}`) hold no data: they ask for the read
-//! token once (kept in the browser) and fetch from `/v1`.
+//! The dashboard (every other address, from `web/`) and the viewer's pages (`/logs`,
+//! `/duel/{id}`) hold no data: they ask for the read token once (kept in the
+//! browser) and fetch from `/v1`.
 
+pub mod analytics;
 pub mod db;
+pub mod facts;
 pub mod jwt;
 
 use std::sync::{Arc, Mutex};
@@ -168,17 +172,52 @@ fn app_token(c: &Caller) -> bool {
 pub fn app(state: Shared) -> Router {
     Router::new()
         .route("/healthz", get(|| async { "ok" }))
-        .route("/", get(viewer))
+        .route("/logs", get(viewer))
         .route("/duel/{id}", get(viewer))
         .route("/v1/token", post(token))
         .route("/v1/duels", post(ingest).get(list))
         .route("/v1/duels/{id}", get(one))
+        .route("/v1/runs", post(run))
+        .route("/v1/analytics", get(numbers))
+        .route("/v1/catalog", get(catalog))
         .route("/v1/players/{id}", get(player))
         .route("/v1/stats", get(stats))
         .route("/v1/slowdowns", get(slowdowns))
+        .fallback(get(dashboard))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .with_state(state)
 }
+
+include!(concat!(env!("OUT_DIR"), "/web.rs"));
+
+/// The dashboard: its built files (`web/dist`), and its page for every other
+/// address, as it has pages of its own (`/groups`, `/cards`).
+async fn dashboard(uri: axum::http::Uri) -> Response {
+    let path = uri.path().trim_start_matches('/');
+    let (kind, body, cache) = match WEB.iter().find(|f| f.0 == path && path != "index.html") {
+        // Their names change with what is in them.
+        Some((_, kind, body)) => (*kind, *body, "public, max-age=31536000, immutable"),
+        None if path.starts_with("v1/") || path.starts_with("assets/") => return error(StatusCode::NOT_FOUND, "no such address"),
+        None => {
+            let page = WEB.iter().find(|f| f.0 == "index.html").map_or(NO_WEB.as_bytes(), |f| f.2);
+            ("text/html; charset=utf-8", page, "no-cache")
+        }
+    };
+    let headers = [
+        (header::CONTENT_TYPE, kind),
+        (header::CACHE_CONTROL, cache),
+        (
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        ),
+        (header::REFERRER_POLICY, "no-referrer"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    ];
+    (headers, body).into_response()
+}
+
+/// Shown when the server was built without the dashboard.
+const NO_WEB: &str = "<!DOCTYPE html><title>YGO dashboard</title><p>This server was built without its dashboard: run <code>npm ci && npm run build</code> in telemetry/web, then build it again. The logs are at <a href=/logs>/logs</a>.";
 
 async fn viewer() -> Response {
     let mut r = axum::response::Html(log::VIEWER_HTML).into_response();
@@ -239,6 +278,79 @@ struct Stored {
     new: bool,
 }
 
+/// A request's body as text, unzipped.
+#[allow(clippy::result_large_err)]
+fn text_of(headers: &HeaderMap, body: &Bytes) -> Result<String, Response> {
+    let gz = headers
+        .get(header::CONTENT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.eq_ignore_ascii_case("gzip"))
+        || body.starts_with(&[0x1f, 0x8b]);
+    let raw = if gz { db::gunzip(body, MAX_LOG).map_err(|e| error(StatusCode::BAD_REQUEST, e))? } else { body.to_vec() };
+    String::from_utf8(raw).map_err(|_| error(StatusCode::BAD_REQUEST, "the log is not UTF-8"))
+}
+
+/// Store a run's record (see `duel_core::log::RunRecord`).
+async fn run(State(st): State<Shared>, headers: HeaderMap, body: Bytes) -> Response {
+    let who = match allow(&st, &headers, &[app_token, reader]) {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    if !st.ingests.take() {
+        return error(StatusCode::TOO_MANY_REQUESTS, "too many logs this minute");
+    }
+    let text = match text_of(&headers, &body) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let r: log::RunRecord = match serde_json::from_str(&text) {
+        Ok(r) => r,
+        Err(e) => return error(StatusCode::BAD_REQUEST, format!("not a run: {e}")),
+    };
+    if !valid_id(&r.run_id) || r.player_id.len() > 64 || r.rounds > 100 {
+        return error(StatusCode::BAD_REQUEST, "not a run: its ids or rounds are wrong");
+    }
+    if let Caller::App(player) = &who
+        && !r.player_id.eq_ignore_ascii_case(player)
+    {
+        return error(StatusCode::FORBIDDEN, "this run is another player's");
+    }
+    let res = db::put_run(&st.db.lock().expect("db"), &r, &log::utc_now());
+    match res {
+        Ok(stored) => Json(serde_json::json!({ "run_id": r.run_id, "stored": stored })).into_response(),
+        Err(e) => error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+/// The dashboard's numbers.
+async fn numbers(State(st): State<Shared>, headers: HeaderMap, Query(q): Query<analytics::Query>) -> Response {
+    if let Err(r) = allow(&st, &headers, &[reader]) {
+        return r;
+    }
+    let st2 = st.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        let (duels, runs) = {
+            let c = st2.db.lock().expect("db");
+            (db::all_facts(&c)?, db::all_runs(&c)?)
+        };
+        Ok::<_, rusqlite::Error>(analytics::report(duels, runs, &q))
+    })
+    .await;
+    match res {
+        Ok(Ok(r)) => Json(r).into_response(),
+        Ok(Err(e)) => error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+        Err(e) => error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+/// The game's names, texts and colours (see `build.rs`).
+async fn catalog(State(st): State<Shared>, headers: HeaderMap) -> Response {
+    if let Err(r) = allow(&st, &headers, &[reader]) {
+        return r;
+    }
+    ([(header::CONTENT_TYPE, "application/json")], include_str!(concat!(env!("OUT_DIR"), "/catalog.json"))).into_response()
+}
+
 async fn ingest(State(st): State<Shared>, headers: HeaderMap, body: Bytes) -> Response {
     let who = match allow(&st, &headers, &[app_token, reader]) {
         Ok(c) => c,
@@ -247,20 +359,10 @@ async fn ingest(State(st): State<Shared>, headers: HeaderMap, body: Bytes) -> Re
     if !st.ingests.take() {
         return error(StatusCode::TOO_MANY_REQUESTS, "too many logs this minute");
     }
-    let gz = headers
-        .get(header::CONTENT_ENCODING)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.eq_ignore_ascii_case("gzip"))
-        || body.starts_with(&[0x1f, 0x8b]);
-    let raw = if gz {
-        match db::gunzip(&body, MAX_LOG) {
-            Ok(b) => b,
-            Err(e) => return error(StatusCode::BAD_REQUEST, e),
-        }
-    } else {
-        body.to_vec()
+    let text = match text_of(&headers, &body) {
+        Ok(t) => t,
+        Err(r) => return r,
     };
-    let Ok(text) = String::from_utf8(raw) else { return error(StatusCode::BAD_REQUEST, "the log is not UTF-8") };
     let checked = match db::check(&text) {
         Ok(c) => c,
         Err(e) => return error(StatusCode::BAD_REQUEST, e),
@@ -416,10 +518,16 @@ async fn slowdowns(State(st): State<Shared>, headers: HeaderMap, Query(q): Query
     let st2 = st.clone();
     let res = tokio::task::spawn_blocking(move || -> Result<log::Slowdowns, String> {
         let bodies = db::bodies(&st2.db.lock().expect("db"), &f).map_err(|e| e.to_string())?;
-        let logs: Vec<Vec<log::Line>> = bodies
-            .into_iter()
-            .filter_map(|(_, gz)| Some(log::parse(&String::from_utf8(db::gunzip(&gz, MAX_LOG).ok()?).ok()?)))
-            .collect();
+        // Reading a log takes far longer than adding it up: a few at a time.
+        let read = |(_, gz): &(String, Vec<u8>)| Some(log::parse(&String::from_utf8(db::gunzip(gz, MAX_LOG).ok()?).ok()?));
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
+        let logs: Vec<Vec<log::Line>> = std::thread::scope(|s| {
+            let parts: Vec<_> = bodies
+                .chunks(bodies.len().div_ceil(threads).max(1))
+                .map(|part| s.spawn(move || part.iter().filter_map(read).collect::<Vec<_>>()))
+                .collect();
+            parts.into_iter().flat_map(|p| p.join().unwrap_or_default()).collect()
+        });
         Ok(log::Slowdowns::of(logs.iter().map(Vec::as_slice), t, limit))
     })
     .await;

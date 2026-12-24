@@ -1148,6 +1148,7 @@ impl SaveData {
         let Some(run) = self.rogue.as_mut() else { return Ok(price) };
         // A reroll is a restock: unbought sigils weigh less, and the guided
         // card type no longer lifts its sigils.
+        run.log_shop(true);
         let last = run.shop.take();
         run.note_skipped(last.as_ref());
         let aff = aff.at_shop(run.round, &run.sigil_skips);
@@ -1212,6 +1213,7 @@ impl SaveData {
         if let Some(run) = &mut self.rogue {
             let boss = boss_round;
             run.note_fought();
+            run.log_duel(won, stats, data, coins_held, played.len() as u32);
             run.record_duel(won, stats, data);
             // Before the next round's opponents are rolled: the beaten deck.
             // Copycat's spoils are the Decks it borrows: no cards.

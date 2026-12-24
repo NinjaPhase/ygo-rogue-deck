@@ -115,6 +115,14 @@ impl AppView {
     }
 
     pub(crate) fn delete_slot(&mut self, mode: Mode, slot: usize, cx: &mut Context<Self>) {
+        // How far a run given up got.
+        if mode.is_run()
+            && self.card_db().is_ok()
+            && let Ok(Some(save)) = self.store.load(mode, slot)
+        {
+            self.write_run_log_of(&save, true);
+            self.send_logs();
+        }
         let error = self.store.delete(mode, slot).err().map(|e| e.to_string());
         self.screen = Screen::Slots { mode, confirm_delete: None, error };
         cx.notify();

@@ -69,6 +69,7 @@ impl AppView {
         let won = result.won_by(HUMAN);
         let stats = b.stats.clone();
         let opponent = b.opponent_name.clone();
+        let duel_id = b.recorder.as_ref().map(|r| r.duel_id().to_string());
         let db = self.db.clone();
         let names = db.clone();
         let data = self.rogue_data().ok();
@@ -94,6 +95,9 @@ impl AppView {
                     let mut score = rogue::scorecard(won, boss, &stats);
                     run.sigil_coins_with(&data, won, &stats, &save.holdings(&db), &mut score);
                     save.record_rogue_result(won, &score, &stats, &db, &data, now_seed());
+                    if let (Some(run), Some(id)) = (save.rogue.as_mut(), &duel_id) {
+                        run.log.name_duel(id);
+                    }
                     score
                 }
                 _ => match (save.story.as_ref().and_then(|s| s.opponent.clone()), self.story_data.as_ref().ok(), self.db.clone()) {
@@ -157,6 +161,7 @@ impl AppView {
             self.reward = Some(score);
             self.write_save();
         }
+        self.write_run_log();
         self.send_logs();
     }
 

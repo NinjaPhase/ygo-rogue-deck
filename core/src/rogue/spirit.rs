@@ -271,6 +271,7 @@ impl RogueRun {
         if options.is_empty() {
             return Err(());
         }
+        self.log_buffs(last.options, None);
         self.spirit.as_mut().ok_or(())?.offer = Some(BuffOffer { options, rerolls_left: last.rerolls_left - 1 });
         Ok(())
     }
@@ -281,6 +282,8 @@ impl RogueRun {
         if !self.buff_offer().is_some_and(|o| o.options.iter().any(|x| x == id)) {
             return Err(());
         }
+        let options = self.buff_offer().map(|o| o.options.clone()).unwrap_or_default();
+        self.log_buffs(options, Some(&id.to_string()));
         let s = self.spirit.as_mut().ok_or(())?;
         s.buffs.push(id.to_string());
         s.offer = None;

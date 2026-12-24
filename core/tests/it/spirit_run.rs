@@ -664,3 +664,59 @@ fn a_roulette_never_closed_is_won_as_the_next_duel_ends() {
     let s = won(back, &DuelStats::new(4000), 4);
     assert!(cards.iter().all(|c| run(&s).won_cards().contains(c)));
 }
+
+/// The run's journal and the record of it sent to the telemetry server.
+#[test]
+fn a_run_keeps_a_journal_for_its_record() {
+    use duel_core::log::{RunOutcome, RunRecord};
+    let (db, data) = (db(), spirit_data());
+    let mut s = started_as("command_knight", 11);
+    assert!(RunRecord::of(&s, &data, "p", false).is_none(), "not named yet");
+    let mut round = 0;
+    while run(&s).round < 3 {
+        s.rogue.as_mut().unwrap().log.begin("run-1".into(), "2026-12-24T10:00:00Z".into(), round);
+        let before = run(&s).build(&data);
+        win(&mut s, 20 + u64::from(round));
+        s.rogue.as_mut().unwrap().log.name_duel(&format!("duel-{round}"));
+        let Some(RunEvent::Duel(d)) = run(&s).log.events.iter().rev().find(|e| matches!(e, RunEvent::Duel(_))) else { panic!("no Duel noted") };
+        assert_eq!((d.round, d.won, d.duel_id.as_str(), &d.build), (round, true, format!("duel-{round}").as_str(), &before));
+        round += 1;
+        if let Some(offer) = run(&s).buff_offer().cloned() {
+            let pick = offer.options[1].clone();
+            s.choose_buff(&db, &data, &pick).unwrap();
+            let Some(RunEvent::Buffs { options, .. }) = run(&s).log.events.last() else { panic!("no buffs noted") };
+            assert_eq!(options.iter().filter(|o| o.taken).map(|o| &o.id).collect::<Vec<_>>(), [&pick]);
+            assert_eq!(options.len(), offer.options.len());
+        }
+    }
+    assert!(run(&s).log.events.iter().any(|e| matches!(e, RunEvent::Shop { .. })), "the shops too");
+    let r = RunRecord::of(&s, &data, "p", false).unwrap();
+    assert_eq!((r.mode.as_str(), r.outcome, r.partial, r.cleared), ("spirit", RunOutcome::Open, false, 3));
+    assert_eq!((r.character.as_deref(), r.build.slots), (Some("command_knight"), Some(run(&s).slots(&data) as u32)));
+    assert_eq!(serde_json::from_str::<RunRecord>(&serde_json::to_string(&r).unwrap()).unwrap(), r);
+    assert_eq!(RunRecord::of(&s, &data, "p", true).unwrap().outcome, RunOutcome::Abandoned, "its save deleted");
+    // Lost is lost, even if the save is deleted after.
+    let mut lost = s.clone();
+    lost.record_rogue_result(false, &Scorecard::flat("", 0), &DuelStats::new(4000), &db, &data, 5);
+    assert_eq!(RunRecord::of(&lost, &data, "p", true).unwrap().outcome, RunOutcome::Lost);
+
+    // A save from before the journal: loads, and says its start is missing.
+    let mut old = serde_json::to_value(&s).unwrap();
+    old["rogue"].as_object_mut().unwrap().remove("log").unwrap();
+    let mut old: SaveData = serde_json::from_value(old).unwrap();
+    old.rogue.as_mut().unwrap().log.begin("run-2".into(), String::new(), 3);
+    assert!(RunRecord::of(&old, &data, "p", false).unwrap().partial);
+}
+
+#[test]
+fn a_run_record_waits_in_its_folder_until_sent() {
+    use duel_core::log::{RunRecord, runs};
+    let mut s = started_as("baby_dragon", 4);
+    s.rogue.as_mut().unwrap().log.begin("run-3".into(), String::new(), 0);
+    let dir = std::env::temp_dir().join(format!("duel-runs-{}", std::process::id()));
+    let path = RunRecord::of(&s, &spirit_data(), "p", false).unwrap().write(&dir).unwrap();
+    assert_eq!(runs::pending(&dir), [path.clone()]);
+    std::fs::rename(&path, path.with_extension("sent.json")).unwrap();
+    assert!(runs::pending(&dir).is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

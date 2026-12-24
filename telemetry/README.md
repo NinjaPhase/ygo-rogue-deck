@@ -1,6 +1,6 @@
 # duel_telemetry
 
-The duel log server. A game built with the `telemetry` feature sends each finished duel's log to the server at `DUEL_TELEMETRY_URL` (built in; see `.env.example`). Without the feature, or without a server, duels are only logged locally. The viewer at `/` lists the duels and shows each one. For the log format see `duel_core::log` (`core/src/log/mod.rs`).
+The duel log server. A game built with the `telemetry` feature sends each finished duel's log to the server at `DUEL_TELEMETRY_URL` (built in; see `.env.example`). Without the feature, or without a server, duels are only logged locally. It sends a record of each run too (`duel_core::log::RunRecord`): after each of its Duels, and as its save is deleted. The dashboard at `/` says what ends runs and what wins them, by mode; the viewer (`/logs`, `/duel/<id>`) shows single Duels. For the log format see `duel_core::log` (`core/src/log/mod.rs`).
 
 ## Tokens
 
@@ -9,7 +9,7 @@ Every `/v1` route needs `Authorization: Bearer <token>`.
 | token | what it is | can |
 |---|---|---|
 | bootstrap key (`BOOTSTRAP_TOKEN`) | built into the game from `telemetry/keys/telemetry.key` | only `POST /v1/token` |
-| app token | a JWT (HS256, signed with `JWT_SECRET`, lasts `TOKEN_TTL_DAYS`, default 30) for one player id | only `POST /v1/duels`, with that player's logs |
+| app token | a JWT (HS256, signed with `JWT_SECRET`, lasts `TOKEN_TTL_DAYS`, default 30) for one player id | only `POST /v1/duels` and `/v1/runs`, with that player's logs |
 | read token (`READ_TOKEN`) | yours | everything |
 
 How the game gets its app token:
@@ -34,18 +34,40 @@ Make each with `openssl rand -hex 32`.
 |---|---|---|
 | `POST /v1/token` | bootstrap | Body: `{"player_id": "<uuid>"}`. Returns an app token for that player. |
 | `POST /v1/duels` | app (or read) | Body: the `.jsonl` log, optionally gzipped (`Content-Encoding: gzip`). Stored by `duel_id`; sending it again replaces it. Returns 201 if new, 200 if replaced. |
+| `POST /v1/runs` | app (or read) | Body: a run's record (`duel_core::log::RunRecord`) as JSON, optionally gzipped. Stored by `run_id`; sending it again replaces it. |
+| `GET /v1/analytics?mode=spirit&character=&version=&challenge=&since=&who=human\|ai` | read | All the dashboard's numbers (`telemetry/src/analytics.rs`). |
+| `GET /v1/catalog` | read | The names, texts, groups and colours of sigils, buffs, duelists and Duel Spirits. |
 | `GET /v1/duels?player=&opponent=&mode=&outcome=win\|loss\|draw\|open&since=2026-12-01&limit=200` | read | The duels, newest first. |
 | `GET /v1/duels/{id}` | read | One log as JSONL. |
 | `GET /v1/players/{player_id}` | read | That player's totals and recent duels. |
 | `GET /v1/stats?<same filters>` | read | Totals across the matching logs (up to 500): results, AI rule use, fallbacks, opponents. |
 | `GET /v1/slowdowns?opponent=&mode=&since=&duels=500&limit=50&think_ms=&apply_ms=&log_ms=&stall_ms=&wall_ms=` | read | Where the game held things up, across the matching duels: hotspots (alike slow steps grouped, worst first) and the slowest steps. It names no player or duel, has no decks or hands, and gives times to the hour. Thresholds default to 1000 / 250 / 250 / 1000 / 5000 ms. See `duel_core::log::Slowdowns`. |
-| `GET /`, `GET /duel/{id}` | none | The viewer page. It holds no data. |
+| `GET /logs`, `GET /duel/{id}` | none | The viewer page. It holds no data. |
+| `GET /` and any other address | none | The dashboard. It holds no data. |
 | `GET /healthz` | none | Returns `ok`. |
 
 ```sh
 curl -H "Authorization: Bearer $READ_TOKEN" "$DUEL_TELEMETRY_URL/v1/duels?outcome=loss&limit=20"
 curl -H "Authorization: Bearer $READ_TOKEN" "$DUEL_TELEMETRY_URL/v1/duels/<id>" > duel.jsonl
 ```
+
+## Dashboard
+
+`telemetry/web`: SolidJS 2, Solid Router, Solid Meta, Tailwind CSS and Chart.js. Its built files go into the server's binary, so build it first; without it the server says so at `/`.
+
+```sh
+cd telemetry/web && npm ci && npm run build
+```
+
+`npm run dev` serves it with a server run locally on port 8088 (`TELEMETRY` for another). To have something to look at, `cargo run --release -p duel_telemetry --example demo -- target/demo.db 300` fills a new database with made-up runs. Never send those to a real server.
+
+How it counts:
+- **Facts:** each log is read once as it comes in (`telemetry/src/facts.rs`) and what it says is kept beside it. Raise `facts::VERSION` after changing that, and every log is read again as the server starts.
+- **Against average:** points of win rate above or below the average Duel of the same rounds, so nothing is blamed for being met late. The line is its 95% range. Under 30 Duels is greyed and sorted last.
+- **Unfair losses:** lost within the player's first 3 turns, from 4000 LP or more to 0 in one turn, or outclassed with 2 plays or fewer. Beginning at 4000 LP or less is shown but doesn't count.
+- **What wins runs:** what was in force as Duel 4 began, among runs that got there. A long run owns more of everything, so its last build proves nothing.
+
+Boxes keep their size and place whatever is in them: pages must not shift as they load, or as a tab, filter or row is chosen. Keep it so. Card and sigil pictures aren't ours to share, so they aren't used.
 
 ## Run locally
 

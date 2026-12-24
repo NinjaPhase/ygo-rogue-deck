@@ -1,10 +1,13 @@
-//! The duels table: one row per duel log, its body kept gzipped.
+//! The database: one row per duel log, its body kept gzipped; what the
+//! dashboard needs of each ([`crate::facts`]); and one row per run.
 
 use std::io::{Read, Write};
 
-use duel_core::log::{self, DuelRow, Line};
+use duel_core::log::{self, DuelRow, Line, RunRecord};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
+
+use crate::facts::{self, Facts};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS duels (
@@ -28,6 +31,20 @@ CREATE TABLE IF NOT EXISTS duels (
 CREATE INDEX IF NOT EXISTS duels_player ON duels(player_id);
 CREATE INDEX IF NOT EXISTS duels_opponent ON duels(opponent);
 CREATE INDEX IF NOT EXISTS duels_started ON duels(started_at);
+CREATE TABLE IF NOT EXISTS facts (
+    duel_id TEXT PRIMARY KEY,
+    version INTEGER NOT NULL,
+    body    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS runs (
+    run_id      TEXT PRIMARY KEY,
+    player_id   TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,
+    mode        TEXT NOT NULL,
+    outcome     TEXT NOT NULL,
+    body        TEXT NOT NULL
+);
 ";
 
 /// Gunzip, refusing more than `max` bytes out.
@@ -54,6 +71,55 @@ pub fn open(path: &str) -> rusqlite::Result<Connection> {
     c.execute_batch("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
     c.execute_batch(SCHEMA)?;
     Ok(c)
+}
+
+fn put_facts(c: &Connection, duel_id: &str, lines: &[Line], app_version: &str) -> rusqlite::Result<()> {
+    let body = facts::of(lines, app_version).and_then(|f| serde_json::to_string(&f).ok()).unwrap_or_default();
+    c.execute("INSERT OR REPLACE INTO facts (duel_id, version, body) VALUES (?1, ?2, ?3)", params![duel_id, facts::VERSION, body])?;
+    Ok(())
+}
+
+/// Work out the facts of the duels that have none, or older ones. Returns
+/// how many.
+pub fn fill_facts(c: &Connection) -> rusqlite::Result<usize> {
+    let mut st = c.prepare("SELECT duel_id FROM duels WHERE duel_id NOT IN (SELECT duel_id FROM facts WHERE version = ?1)")?;
+    let ids: Vec<String> = st.query_map([facts::VERSION], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for id in &ids {
+        let (body, version): (Vec<u8>, String) =
+            c.query_row("SELECT body, app_version FROM duels WHERE duel_id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let text = gunzip(&body, crate::MAX_LOG).ok().and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
+        put_facts(c, id, &log::parse(&text), &version)?;
+    }
+    Ok(ids.len())
+}
+
+/// Every duel's facts.
+pub fn all_facts(c: &Connection) -> rusqlite::Result<Vec<Facts>> {
+    let mut st = c.prepare("SELECT body FROM facts WHERE body != ''")?;
+    let rows = st.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+    Ok(rows.iter().filter_map(|b| serde_json::from_str(b).ok()).collect())
+}
+
+/// Store a run, over what was known of it (not over anything newer, nor
+/// another player's). Returns whether it was stored.
+pub fn put_run(c: &Connection, r: &RunRecord, received_at: &str) -> rusqlite::Result<bool> {
+    let json = |e| rusqlite::Error::ToSqlConversionFailure(Box::new(e));
+    let outcome = serde_json::to_value(r.outcome).map_err(json)?;
+    let n = c.execute(
+        "INSERT INTO runs (run_id, player_id, received_at, updated_at, mode, outcome, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(run_id) DO UPDATE SET received_at = excluded.received_at, updated_at = excluded.updated_at,
+            mode = excluded.mode, outcome = excluded.outcome, body = excluded.body
+         WHERE runs.player_id = excluded.player_id AND runs.updated_at <= excluded.updated_at",
+        params![r.run_id, r.player_id, received_at, r.updated_at, r.mode, outcome.as_str(), serde_json::to_string(r).map_err(json)?],
+    )?;
+    Ok(n > 0)
+}
+
+/// Every run.
+pub fn all_runs(c: &Connection) -> rusqlite::Result<Vec<RunRecord>> {
+    let mut st = c.prepare("SELECT body FROM runs")?;
+    let rows = st.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+    Ok(rows.iter().filter_map(|b| serde_json::from_str(b).ok()).collect())
 }
 
 /// A received log, checked and with the fields the table indexes.
@@ -131,6 +197,7 @@ pub fn upsert(c: &Connection, i: &Ingest, text: &str, received_at: &str) -> rusq
             gzip(text.as_bytes()),
         ],
     )?;
+    put_facts(c, &r.duel_id, &i.lines, &i.app_version)?;
     Ok(!existed)
 }
 

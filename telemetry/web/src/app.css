@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* The game's own fonts. `block`: never drawn in another font first. */
+@font-face { font-family: "Orbitron"; src: url("../../../assets/fonts/Orbitron-Bold.ttf"); font-display: block; }
+@font-face { font-family: "Exo 2"; src: url("../../../assets/fonts/Exo2-SemiBold.ttf"); font-display: block; }
+@font-face { font-family: "Share Tech Mono"; src: url("../../../assets/fonts/ShareTechMono-Regular.ttf"); font-display: block; }
+@font-face { font-family: "Symbols"; src: url("../../../assets/fonts/MaterialSymbolsRounded.ttf"); font-display: block; }
+
+/* The game's Cyberse look, toned down for reading tables. */
+@theme {
+  --font-head: "Orbitron", sans-serif;
+  --font-sans: "Exo 2", sans-serif;
+  --font-mono: "Share Tech Mono", monospace;
+  --color-ink: #02070d;
+  --color-panel: #06141d;
+  --color-raised: #0a2230;
+  --color-line: #16394a;
+  --color-hair: #0b2430;
+  --color-fg: #e6fbff;
+  --color-dim: #93b8c4;
+  --color-faint: #6b909d;
+  --color-cy: #19f0ff;
+  --color-better: #1597b8;
+  --color-worse: #d9682b;
+  --color-gone: #8b7bd8;
+  --color-few: #4a6470;
+  --color-bad: #ff6b81;
+}
+
+@layer base {
+  :root { color-scheme: dark; }
+  html, body, #app { height: 100%; }
+  body { @apply overflow-hidden bg-ink font-sans text-sm text-fg max-lg:overflow-auto; }
+  button, select { @apply cursor-pointer; }
+  :focus-visible { outline: 2px solid var(--color-cy); outline-offset: -2px; }
+}
+
+/* Its box is there before the font is, and never wider than the icon. */
+@utility ico {
+  font-family: "Symbols"; font-feature-settings: "liga"; font-size: 20px; line-height: 1; width: 1em; height: 1em;
+  overflow: hidden; white-space: nowrap; flex: none; display: inline-block;
+}
+/* The room for a scrollbar is always kept: rows don't get narrower with it. */
+@utility box { @apply min-h-0 min-w-0 border border-line bg-panel; }
+@utility scrolls { overflow: auto; scrollbar-gutter: stable; scrollbar-color: var(--color-line) transparent; }
+@utility cut { @apply overflow-hidden text-ellipsis whitespace-nowrap; }

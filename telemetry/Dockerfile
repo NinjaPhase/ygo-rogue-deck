@@ -2,11 +2,24 @@
 # The duel log server. Build from the repository root:
 #   docker build -f telemetry/Dockerfile -t duel-telemetry .
 
+# The dashboard.
+FROM node:24-bookworm-slim AS web
+WORKDIR /src/telemetry/web
+COPY telemetry/web/package.json telemetry/web/package-lock.json ./
+RUN npm ci
+COPY assets/fonts /src/assets/fonts
+COPY telemetry/web ./
+RUN npm run build
+
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
 COPY core ./core
 COPY telemetry ./telemetry
+COPY --from=web /src/telemetry/web/dist ./telemetry/web/dist
+# The dashboard's names.
+COPY assets/data/spirit ./assets/data/spirit
+COPY assets/data/rogue ./assets/data/rogue
 # The workspace lists the game too; only its manifest is needed to build
 # the server.
 COPY ui/Cargo.toml ./ui/Cargo.toml

@@ -1,2 +1,4 @@
 # The telemetry key stays out of Docker builds (telemetry/Dockerfile copies telemetry/).
 telemetry/keys/
+telemetry/web/node_modules/
+telemetry/web/dist/

@@ -310,7 +310,7 @@ fn play_one(sh: &Shared, agents: &mut [RuleAgent; 2], g: usize) -> Result<Outcom
         extra[1] = rogue::opponent_extra(db, &opp.decks[d]);
         starting_lp = Some([duel_core::state::STARTING_LP, data.round(round - 1).lp]);
         seat1 = opp.name.clone();
-        rogue_info = Some(log::RogueInfo { round, opponent: opp.name.clone(), boosts: Vec::new() });
+        rogue_info = Some(log::RogueInfo { round, opponent: opp.name.clone(), ..Default::default() });
     }
     for d in &mut decks {
         let n = d.len().saturating_sub(3 * o.cards.len());

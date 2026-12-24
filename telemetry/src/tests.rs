@@ -1,6 +1,7 @@
 use axum::body::Body;
 use axum::http::Request;
 use duel_core::log::{Header, Recorder, Seat};
+use duel_core::rogue::RunStats;
 use duel_core::{Agent, CardDb, Duel, DuelConfig, RuleAgent};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
@@ -130,7 +131,7 @@ async fn the_bootstrap_key_only_gets_app_tokens() {
     assert_eq!(call(&app, get("/v1/duels", Some(READ))).await.0, StatusCode::OK);
     // Health and the (empty) viewer need nothing.
     assert_eq!(call(&app, get("/healthz", None)).await.0, StatusCode::OK);
-    let (s, page) = call(&app, get("/", None)).await;
+    let (s, page) = call(&app, get("/logs", None)).await;
     assert_eq!(s, StatusCode::OK);
     assert!(page.contains("/*DATA*/"), "the viewer page has no data in it");
 }
@@ -261,4 +262,114 @@ async fn slowdowns_are_reported_without_whose_duels() {
     let (_, body) = call(&app, get("/v1/slowdowns", Some(READ))).await;
     let v: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert!(v["slowest"].as_array().unwrap().iter().all(|s| s["kind"] != "wall"), "{body}");
+}
+
+fn run_record(id: &str, player: &str, outcome: &str) -> serde_json::Value {
+    let duel = |round: u32, won: bool| {
+        serde_json::json!({
+            "event": "duel", "round": round, "duel_id": format!("{id}-{round}"), "opponent": "Rex Raptor", "shadow": round == 2, "won": won,
+            "turns": 9, "lp": [8000, if won { 5000 } else { 0 }], "opponent_lp": [4000, 0], "coins": 10, "deck": 40,
+            "build": { "slots": 3, "sigils": ["roll_call"], "groups": [["round_table", 1]] },
+        })
+    };
+    let won = outcome == "won";
+    serde_json::json!({
+        "format": 1, "run_id": id, "player_id": player, "app": { "version": "9.9.9" }, "mode": "spirit",
+        "started_at": "2026-12-20T10:00:00Z", "updated_at": "2026-12-20T12:00:00Z", "outcome": outcome,
+        "character": "command_knight", "loadout": 0, "challenge": 0, "cleared": if won { 4 } else { 3 }, "rounds": 9, "lp": 5000, "coins": 10,
+        "build": { "slots": 3, "sigils": ["roll_call"] }, "stats": RunStats::default(),
+        "events": [
+            duel(0, true),
+            { "event": "shop", "round": 1, "cards": [], "packs": [], "sigils": [{ "id": "bookmark", "taken": won }, { "id": "straw_hat" }] },
+            duel(1, true), duel(2, true), duel(3, won),
+        ],
+    })
+}
+
+fn post_run(token: Option<&str>, run: &serde_json::Value) -> Request<Body> {
+    let mut r = Request::post("/v1/runs").header("content-type", "application/json");
+    if let Some(t) = token {
+        r = r.header("authorization", format!("Bearer {t}"));
+    }
+    r.body(Body::from(run.to_string())).unwrap()
+}
+
+#[tokio::test]
+async fn runs_are_kept_and_counted() {
+    let app = server();
+    let token = app_token_for(&app, P1).await;
+    let open = run_record(&"a".repeat(32), P1, "open");
+    assert_eq!(call(&app, post_run(None, &open)).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(call(&app, post_run(Some(BOOT), &open)).await.0, StatusCode::FORBIDDEN);
+    let (s, why) = call(&app, post_run(Some(&token), &run_record(&"b".repeat(32), P2, "won"))).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{why}");
+    assert_eq!(call(&app, post_run(Some(&token), &serde_json::json!({ "run_id": "x" }))).await.0, StatusCode::BAD_REQUEST);
+    // Sent again as it goes on: the same run. Never an older one over a newer.
+    let mut old = open.clone();
+    old["updated_at"] = "2026-12-20T11:00:00Z".into();
+    for (run, stored) in [(&open, true), (&run_record(&"a".repeat(32), P1, "won"), true), (&old, false), (&run_record(&"c".repeat(32), P1, "lost"), true)] {
+        let (s, body) = call(&app, post_run(Some(&token), run)).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&body).unwrap()["stored"], stored, "{body}");
+    }
+
+    assert_eq!(call(&app, get("/v1/analytics", Some(&token))).await.0, StatusCode::FORBIDDEN);
+    let (s, body) = call(&app, get("/v1/analytics", Some(READ))).await;
+    assert_eq!(s, StatusCode::OK, "{body}");
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let t = &v["totals"];
+    assert_eq!((&t["runs"], &t["won"], &t["lost"], &t["open"]), (&2.into(), &1.into(), &1.into(), &0.into()), "{t}");
+    let sigil = |id: &str| v["sigils"].as_array().unwrap().iter().find(|s| s["id"] == id).unwrap().clone();
+    let b = sigil("bookmark");
+    assert_eq!((&b["offered"], &b["taken"]), (&2.into(), &1.into()));
+    assert_eq!((&b["took"]["n"], &b["took"]["won"], &b["passed"]["n"], &b["passed"]["won"]), (&1.into(), &1.into(), &1.into(), &0.into()));
+    // Another mode's page has none of it.
+    let (_, body) = call(&app, get("/v1/analytics?mode=rogue", Some(READ))).await;
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["totals"]["runs"], 0);
+}
+
+#[tokio::test]
+async fn duels_are_worked_out_as_they_come_in() {
+    let app = server();
+    let mut n = 0;
+    for seed in 1..=6 {
+        let (_, text) = sample(seed, P1, "Rex Raptor");
+        n += i32::from(call(&app, post(Some(READ), text.into_bytes(), false)).await.0 == StatusCode::CREATED);
+    }
+    let (_, body) = call(&app, get("/v1/analytics?mode=story", Some(READ))).await;
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["totals"]["duels"]["n"], n);
+    // Won and expected are the same in all, whatever the rounds.
+    let d = &v["totals"]["duels"];
+    assert!((d["won"].as_f64().unwrap() - d["exp"].as_f64().unwrap()).abs() < 1e-6, "{d}");
+    let foe = &v["opponents"][0];
+    assert_eq!((&foe["name"], &foe["duels"]["n"]), (&"Rex Raptor".into(), &n.into()));
+    for c in v["cards"].as_array().unwrap() {
+        assert!(c["played"].as_i64() <= c["seen"].as_i64().max(c["played"].as_i64()) && c["opening"]["n"].as_i64() <= c["seen"].as_i64(), "{c}");
+    }
+    for l in v["endings"].as_array().unwrap() {
+        assert!(l["reason"] != "LifePoints" || l["blow"]["damage"].as_i64().unwrap() > 0, "{l}");
+    }
+}
+
+#[tokio::test]
+async fn the_dashboard_answers_for_its_own_pages_only() {
+    let app = server();
+    for page in ["/", "/groups", "/cards?mode=rogue"] {
+        let res = app.clone().oneshot(get(page, None)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "{page}");
+        let h = res.headers();
+        assert!(h["content-type"].to_str().unwrap().starts_with("text/html"));
+        assert_eq!(h["cache-control"], "no-cache");
+        assert!(h["content-security-policy"].to_str().unwrap().contains("script-src 'self';"));
+    }
+    for none in ["/v1/nothing", "/assets/nothing.js"] {
+        assert_eq!(call(&app, get(none, None)).await.0, StatusCode::NOT_FOUND, "{none}");
+    }
+    assert_eq!(call(&app, get("/v1/catalog", None)).await.0, StatusCode::UNAUTHORIZED);
+    let (_, body) = call(&app, get("/v1/catalog", Some(READ))).await;
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["spirit"]["groups"]["arcana"]["name"], "Arcana");
+    assert_eq!(v["spirit"]["groups"]["arcana"]["ranks"].as_array().unwrap().len(), 3);
 }
