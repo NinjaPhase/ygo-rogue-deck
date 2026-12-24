@@ -35,7 +35,7 @@ are left out: what they would do to groups isn't ruled yet.
 | `ui/src/screens/spirit/` | Its screens. The shop, packs, roulette and Duel are Rogue's |
 | `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color` |
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |
-| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette |
+| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook |
 
 Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 
@@ -51,7 +51,10 @@ one file for each theme in `sigils/`.
   `spirit_run.rs`.
 - **A group:** its entry in `groups.json` (`ranks`: three texts), a script
   whose effects check `rank()`, then the icon tool. What a Rank does outside
-  Duels is `rank_run`, a list for each Rank.
+  Duels is `rank_run`, a list for each Rank. When two of its Ranks are used from
+  the Sigils button, each needs a short `prompt:` (about 30 characters): the
+  player picks between them by it (Storybook). Then add the group to the
+  `groups` of the sigils in the game that belong to it.
 - **A Spirit:** move it from `soon.json` to a file in `spirits/`, with its
   loadout; its passive in `passives.json` and `spirits.ygo`; its own buffs in
   `buffs.json` (`"spirit": "<its id>"`) and `buffs.ygo`.

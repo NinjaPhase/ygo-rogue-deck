@@ -113,3 +113,46 @@ sigil treasury {
 // All of it is the run's: it is here to count as an active group.
 sigil pot_luck {
 }
+
+// `monster & normal`: a Normal Spell is `normal` too. Storybook's prompts are
+// what its player chooses between when both its effects can be used.
+sigil old_guard {
+    effect {
+        label: "Normal Monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(monster & normal & controlled, 200, 200) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase, you can add 1 Normal Monster from your GY to your hand.";
+        condition: [ during($user.standby_phase), rank() >= 2, count(monster & normal & addable, $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Add 1 Normal Monster from your GY to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(monster & normal & addable, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Normal Monsters you control cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & monster & normal & controlled & rank() >= 3) ];
+    }
+}
+
+sigil storybook {
+    effect {
+        label: "Monsters you control gain 100 ATK for each Normal Monster with a different name in your GY (max. 500).";
+        continuous: [ boost(controlled, 100, 0, per = different(name, monster & normal, $user.graveyard), max = 500) ];
+    }
+    effect {
+        label: "Once per turn, you can shuffle 3 Normal Monsters from your GY into your Deck; draw 1 card.";
+        prompt: "Shuffle 3 monsters; draw 1 card";
+        limit: once_per_turn;
+        condition: [ rank() >= 2, count(monster & normal, $user.graveyard) >= 3 ];
+        cost: [ to_deck(select(monster & normal, 3, $user.graveyard)) ];
+        resolve: [ draw($user, 1) ];
+    }
+    effect {
+        label: "Once per Duel, you can Special Summon 1 Normal Monster from your GY.";
+        prompt: "Special Summon 1 from your GY";
+        limit: once_per_duel;
+        condition: [ rank() >= 3, count(monster & normal & summonable, $user.graveyard) > 0 ];
+        resolve: [ special_summon(select(monster & normal & summonable, 1, $user.graveyard)) ];
+    }
+}

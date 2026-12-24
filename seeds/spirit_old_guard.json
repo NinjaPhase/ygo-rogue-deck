@@ -1,0 +1,84 @@
+{
+  "name": "Spirit Mode, Old Guard",
+  "desc": "Old Guard III: your Normal Monsters gain 200 ATK/DEF (500 ATK with Plain Steel, more with Matching Scarves: 3 EARTH ones) and card effects can't destroy them: try Dark Hole. Attack Summoned Skull with Kagemusha for Tin Soldier. One comes back from the GY in your next Standby Phase.",
+  "mode": "spirit",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "plain_steel",
+    "matching_scarves",
+    "tin_soldier",
+    "lunch_box",
+    "drill_manual"
+  ],
+  "deck": [
+    46986414,
+    46986414,
+    "Blue-Eyes White Dragon",
+    "Vorse Raider",
+    "Vorse Raider",
+    "Vorse Raider",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Neo the Magic Swordsman",
+    "Neo the Magic Swordsman",
+    "Neo the Magic Swordsman",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Giant Red Seasnake",
+    "Giant Red Seasnake",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Mystical Elf",
+    "Mystical Elf",
+    "Aqua Madoor",
+    "Aqua Madoor",
+    "Petit Angel",
+    "Petit Angel",
+    "Petit Angel",
+    "Hinotama Soul",
+    "Hinotama Soul",
+    "Hinotama Soul",
+    "Meda Bat",
+    "Meda Bat",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Mystical Space Typhoon",
+    "Swords of Revealing Light",
+    "Fissure",
+    "Fissure",
+    "Black Pendant",
+    "Black Pendant",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Dark Hole",
+        "Petit Angel"
+      ],
+      "monsters": [
+        "Gemini Elf",
+        "Celtic Guardian",
+        "Kagemusha of the Blue Flame"
+      ],
+      "grave": [
+        "Vorse Raider"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Skilled Dark Magician"
+      ],
+      "spell_traps": [
+        "Mirror Force"
+      ]
+    }
+  }
+}

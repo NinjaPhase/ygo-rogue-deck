@@ -1260,5 +1260,18 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `ranks-outside-a-duel` - What a Rank does outside Duels goes by the sigils in
   slots: a Rank raised in the Duel (True Form) doesn't change the coins or the
   card roulette after it. (for review)
+- `normal-monsters-and-sigils` - Old Guard, Storybook and their sigils. On the
+  field a Normal Monster is a face-up one, a Token included; a Fusion Monster
+  with no effect isn't one. A Token never goes to the GY. A Tribute Summon is a
+  Normal Summon (Lunch Box); a Set isn't. Old Guard III holds against your own
+  card effects too. (for review)
+- `different-names-in-the-gy` - Storybook I counts a name once, however many
+  copies or artworks of it are there. (for review)
+- `storybook-shuffles-as-a-cost` - Storybook II's 3 monsters go back before
+  anyone can respond, and the card drawn can be one of them. If the draw is
+  negated they stay in the Deck. (for review)
+- `judged-as-it-fell` - Tin Soldier looks at the Level the monster had on the
+  field as it was destroyed. A Token counts. Without a monster to add, it isn't
+  offered and its use is kept. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

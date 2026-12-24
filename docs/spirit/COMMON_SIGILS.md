@@ -1,8 +1,9 @@
 # Sigils and groups
 
-Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 23 so far
-(`assets/data/spirit/sigils.json`): Dark Magician's first 10, and all 13 of
-[Coins and shops](sigils/00_coins_and_shops.md). Names and numbers may change.
+Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 33 so far
+(`assets/data/spirit/sigils.json`): Dark Magician's first 10, and all of
+[Coins and shops](sigils/00_coins_and_shops.md) and
+[Normal Monsters](sigils/01_normal_monsters.md). Names and numbers may change.
 
 - **Common** (files 00 to 07) helps any run, whatever its Duel Spirit. It is what a run
   finds first.

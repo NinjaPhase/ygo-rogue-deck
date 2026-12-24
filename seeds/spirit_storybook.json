@@ -1,0 +1,91 @@
+{
+  "name": "Spirit Mode, Storybook",
+  "desc": "Storybook III: monsters gain 100 ATK for each Normal Monster name in your GY (4 there now; Bookmark sends another). The Sigils button (RB) has Bookmark, shuffling 3 back to draw 1, and the once per Duel Special Summon. A 4th Attribute is in the GY for Stamp Book already. Old Guard I is on too (Wider Circuit).",
+  "mode": "spirit",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "bookmark",
+    "old_photograph",
+    "stamp_book",
+    "bedtime_story",
+    "plain_steel",
+    "lunch_box"
+  ],
+  "buffs": [
+    "wider_circuit"
+  ],
+  "deck": [
+    46986414,
+    46986414,
+    "Blue-Eyes White Dragon",
+    "Vorse Raider",
+    "Vorse Raider",
+    "Vorse Raider",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Neo the Magic Swordsman",
+    "Neo the Magic Swordsman",
+    "Neo the Magic Swordsman",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Giant Red Seasnake",
+    "Giant Red Seasnake",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Mystical Elf",
+    "Mystical Elf",
+    "Aqua Madoor",
+    "Aqua Madoor",
+    "Petit Angel",
+    "Petit Angel",
+    "Petit Angel",
+    "Hinotama Soul",
+    "Hinotama Soul",
+    "Hinotama Soul",
+    "Meda Bat",
+    "Meda Bat",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Mystical Space Typhoon",
+    "Swords of Revealing Light",
+    "Fissure",
+    "Fissure",
+    "Black Pendant",
+    "Black Pendant",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Vorse Raider",
+        "Pot of Greed",
+        "Black Pendant"
+      ],
+      "monsters": [
+        "Mystical Elf"
+      ],
+      "grave": [
+        "Blue-Eyes White Dragon",
+        "Hinotama Soul",
+        "Gemini Elf",
+        "Aqua Madoor",
+        "Fissure"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Gemini Elf"
+      ],
+      "spell_traps": [
+        "Mirror Force"
+      ]
+    }
+  }
+}

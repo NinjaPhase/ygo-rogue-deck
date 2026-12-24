@@ -857,8 +857,9 @@ ops! {
     /// `at_most(n, max)`: pops both, pushes the lower. Only a sigil's or
     /// curse's (a boost's `max =`).
     AtMost = 0x4002, "at_most", [];
-    /// `different(<race | attribute>, <cards>)`: how many different Types or
-    /// Attributes those cards have. Only a sigil's or curse's.
+    /// `different(<race | attribute | name>, <cards>)`: how many different
+    /// Types, Attributes or names those cards have. Only a sigil's or
+    /// curse's.
     Different = 0x4003, "different", [Smart];
 
     // Rogue Mode's later cards (0x180 on).

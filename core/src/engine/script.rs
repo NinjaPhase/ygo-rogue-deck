@@ -669,7 +669,12 @@ impl Duel {
             Op::Different => {
                 let mut seen: Vec<String> = Vec::new();
                 for r in cards(pop(st)?)? {
-                    for x in if arg(0) == 0 { self.races_of(r) } else { self.attributes_of(r) } {
+                    let has = match arg(0) {
+                        0 => self.races_of(r),
+                        1 => self.attributes_of(r),
+                        _ => self.card_at(r).map(|id| self.name_key(id)).into_iter().collect(),
+                    };
+                    for x in has {
                         if !seen.iter().any(|s| s.eq_ignore_ascii_case(&x)) {
                             seen.push(x);
                         }

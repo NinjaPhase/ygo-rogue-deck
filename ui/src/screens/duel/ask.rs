@@ -379,6 +379,9 @@ pub(super) fn tile_body(id: impl Into<ElementId>, w: f32, path: Option<ImageSour
 
 /// A sigil's tile in a card list, a card's size: its icon and its name.
 pub(super) fn sigil_tile(id: impl Into<ElementId>, w: f32, s: &SigilBadge, badge: Option<Div>) -> Stateful<Div> {
+    // Smaller for a long word, which would break in two (Storybook).
+    let longest = s.name.split_whitespace().map(|x| x.chars().count()).max().unwrap_or(1);
+    let size = ((w - 14.0) / (0.62 * longest as f32)).clamp(8.0, 12.0);
     div()
         .id(id)
         .relative()
@@ -396,7 +399,7 @@ pub(super) fn sigil_tile(id: impl Into<ElementId>, w: f32, s: &SigilBadge, badge
         .justify_center()
         .gap(px(6.0))
         .child(sigil_art(s, w * 0.6))
-        .child(div().w_full().text_center().text_size(px(12.0)).line_height(px(14.0)).text_color(theme::fg()).child(s.name.clone()))
+        .child(div().w_full().text_center().text_size(px(size)).line_height(px(14.0)).text_color(theme::fg()).child(s.name.clone()))
         .children(badge)
 }
 

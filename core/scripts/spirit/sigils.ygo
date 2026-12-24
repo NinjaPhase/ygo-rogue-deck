@@ -129,3 +129,95 @@ sigil wanted_poster {
         resolve: [ coins_if_you_win(5, 25) ];
     }
 }
+
+// Normal Monsters, on the field and in the GY.
+
+sigil plain_steel {
+    effect {
+        label: "Normal Monsters you control gain 300 ATK.";
+        continuous: [ boost(monster & normal & controlled, 300, 0) ];
+    }
+}
+
+sigil drill_manual {
+    effect {
+        label: "At the start of the Duel: Add 1 random Level 4 Normal Monster from your Deck to your hand.";
+        condition: [ when(duel_start()), count(monster & normal & level == 4 & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(random(monster & normal & level == 4 & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+// A Tribute Summon is a Normal Summon too.
+sigil lunch_box {
+    effect {
+        label: "Each time you Normal Summon a Normal Monster, gain 300 LP.";
+        maintenance: true;
+        condition: [ when(summoned($user, NORMAL)), count(monster & normal, $event.card) > 0 ];
+        resolve: [ gain_lp($user, 300) ];
+    }
+}
+
+sigil tin_soldier {
+    effect {
+        label: "Once per turn, if a Level 3 or lower monster you control is destroyed by battle: You can add 1 Level 3 or lower Normal Monster from your Deck to your hand.";
+        condition: [
+            when(monster_destroyed($user, by = battle)),
+            count(level <= 3, $event.card) > 0,
+            count(monster & normal & level <= 3 & addable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Add 1 Level 3 or lower Normal Monster from your Deck to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(monster & normal & level <= 3 & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil matching_scarves {
+    effect {
+        label: "Each Normal Monster you control gains 200 ATK for each other monster you control with the same Attribute.";
+        continuous: [ boost(monster & normal & controlled, 200, 0, per = count(face_up & attribute == outer.attribute, $user.monster_zone) - 1) ];
+    }
+}
+
+sigil old_photograph {
+    effect {
+        label: "LIGHT Normal Monsters and DARK Normal Monsters you control gain 400 ATK.";
+        continuous: [ boost(monster & normal & (attribute == LIGHT | attribute == DARK) & controlled, 400, 0) ];
+    }
+}
+
+sigil bookmark {
+    effect {
+        label: "Once per turn, you can send 1 Normal Monster from your Deck to the GY.";
+        limit: once_per_turn;
+        condition: [ count(monster & normal, $user.deck) > 0 ];
+        resolve: [ send_to_graveyard(select(monster & normal, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil bedtime_story {
+    effect {
+        label: "Each time a Normal Monster is sent to your GY, gain 300 LP.";
+        maintenance: true;
+        condition: [ when(sent_to_graveyard($user)), count(monster & normal, $event.card) > 0 ];
+        resolve: [ gain_lp($user, 300) ];
+    }
+}
+
+sigil pressed_flower {
+    effect {
+        label: "Once per turn, during your End Phase, you can add 1 Level 3 or lower Normal Monster from your GY to your hand.";
+        condition: [ during($user.end_phase), count(monster & normal & level <= 3 & addable, $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Add 1 Level 3 or lower Normal Monster from your GY to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(monster & normal & level <= 3 & addable, 1, $user.graveyard)) ];
+    }
+}
+
+sigil stamp_book {
+    effect {
+        label: "While there are Normal Monsters with 3 or more different Attributes in your GY, monsters you control gain 400 ATK.";
+        continuous: [ boost(controlled, 400, 0, while = different(attribute, monster & normal, $user.graveyard) >= 3) ];
+    }
+}

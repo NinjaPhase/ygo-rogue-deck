@@ -1261,8 +1261,9 @@ curse frailty {
   $user.monster_zone) - 1`, its Unions `count(all(union, equips_of(outer)))`.
   - `max = 500`: it gains no more than that (a multiple of the ATK or DEF
     given; both, if it gives both, must be the same). Each copy has its own.
-  - `different(race, face_up, $user.monster_zone)` (or `attribute`): how many
-    different Types those cards have.
+  - `different(race, face_up, $user.monster_zone)` (or `attribute`, or `name`):
+    how many different Types (Attributes, names) those cards have. Storybook:
+    `different(name, monster & normal, $user.graveyard)`.
   - "Spell Counters on your field": `sum(spell_counters, face_up,
     $user.field)`. "Face-up Spells/Traps on the field" has the Field Zones:
     `count(face_up & (spell | trap), ($user | $opp).field)`.

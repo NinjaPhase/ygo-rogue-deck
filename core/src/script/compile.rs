@@ -3077,13 +3077,14 @@ impl Cx<'_> {
                 put_smart(&mut self.out, rest.len() as u16);
                 Ok(Ty::Int)
             }
-            // Prismatic Menagerie, Four Elements.
+            // Prismatic Menagerie, Four Elements; names: Storybook.
             "different" if self.rogue => {
-                self.arity(e, name, args, &[3], "`race` or `attribute`, a filter and zones: different(race, face_up, $user.monster_zone)")?;
+                self.arity(e, name, args, &[3], "`race`, `attribute` or `name`, a filter and zones: different(race, face_up, $user.monster_zone)")?;
                 let kind = match &args[0].kind {
                     ExprKind::Ident(p) if p == "race" => 0,
                     ExprKind::Ident(p) if p == "attribute" => 1,
-                    _ => return self.err(&args[0].pos, "`different` counts `race` or `attribute`: different(race, face_up, $user.monster_zone)"),
+                    ExprKind::Ident(p) if p == "name" => 2,
+                    _ => return self.err(&args[0].pos, "`different` counts `race`, `attribute` or `name`: different(race, face_up, $user.monster_zone)"),
                 };
                 self.cards_in(&args[2])?;
                 self.filter(&args[1])?;

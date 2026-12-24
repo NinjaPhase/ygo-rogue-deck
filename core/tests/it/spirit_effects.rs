@@ -404,7 +404,7 @@ fn violet_staff_and_runed_blade() {
 
 #[test]
 fn the_sigils_that_add_a_card_as_the_duel_starts() {
-    for (id, card) in [("endless_inkwell", POT), ("chalk_circle", RITE), ("quartermasters_crate", AXE)] {
+    for (id, card) in [("endless_inkwell", POT), ("chalk_circle", RITE), ("quartermasters_crate", AXE), ("drill_manual", CELTIC)] {
         let held = |ids: &[&str]| {
             let mut d = new_duel(ids, &[card; 12]);
             run(&mut d);
@@ -757,6 +757,254 @@ fn pawn_ticket_pays_for_each_card_you_banish_from_your_gy() {
     assert_eq!(d.coins_if_won(0), []);
 }
 
+// ------------------------------------------------- Old Guard and Storybook
+
+const ELF: CardId = 15025844; // Mystical Elf, LIGHT L4 800/2000
+const SOUL: CardId = 96851799; // Hinotama Soul, FIRE L2 600/500
+const MADOOR: CardId = 85639257; // Aqua Madoor, WATER L4
+const RAIDER: CardId = 14898066; // Vorse Raider, DARK L4 1900/1200
+const ALT_DM: CardId = 36996508; // Dark Magician, other art
+// Every one a Normal Monster, SKILLED isn't; POT is a Normal Spell.
+
+#[test]
+fn old_guard_strengthens_normal_monsters() {
+    let mut d = spirit(&["old_guard:1"], &[]);
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 0, 1, SKILLED, ATT);
+    place(&mut d, 1, 0, FANG, ATT);
+    assert_eq!((stats(&d, 0, 0), stats(&d, 0, 1), stats(&d, 1, 0)), ((1400, 1000), (1900, 1700), (1200, 800)));
+    // A Token is one; a Fusion Monster with no effect isn't.
+    const LAMB: CardId = 60764582; // 0/0
+    const CHARUBIN: CardId = 37421579; // 1100/800
+    place(&mut d, 0, 2, LAMB, ATT);
+    place(&mut d, 0, 3, CHARUBIN, ATT);
+    assert_eq!((stats(&d, 0, 2), stats(&d, 0, 3)), ((200, 200), (1100, 800)));
+}
+
+#[test]
+fn old_guard_two_takes_a_normal_monster_back_in_your_standby_phase() {
+    for (rank, back) in [("old_guard:1", false), ("old_guard:2", true)] {
+        let mut d = spirit(&[rank], &[]);
+        d.players[0].graveyard = vec![POT, SKILLED, CELTIC].into();
+        next_turn(&mut d, Phase::End);
+        assert!(!d.players[0].hand.contains(&CELTIC), "{rank}: the opponent's Standby Phase");
+        next_turn(&mut d, Phase::Main1);
+        assert_eq!(d.players[0].hand.contains(&CELTIC), back, "{rank}");
+        assert_eq!((in_grave(&d, 0, POT), in_grave(&d, 0, SKILLED)), (true, true));
+    }
+}
+
+#[test]
+fn old_guard_three_protects_normal_monsters_from_card_effects() {
+    for (rank, left) in [("old_guard:2", vec![]), ("old_guard:3", vec![CELTIC])] {
+        let mut d = spirit(&[rank], &[]);
+        place(&mut d, 0, 1, SKILLED, ATT);
+        place(&mut d, 1, 0, FANG, ATT);
+        dark_hole(&mut d, CELTIC);
+        run(&mut d);
+        assert_eq!((monsters(&d, 0), monsters(&d, 1)), (left, vec![]), "{rank}");
+    }
+    // Not from battle.
+    let mut d = spirit(&["old_guard:3"], &[]);
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 1, 0, SKILLED, ATT);
+    to_phase(&mut d, Phase::Battle);
+    attack_monster(&mut d, 0, 0);
+    run(&mut d);
+    assert!(monsters(&d, 0).is_empty());
+}
+
+#[test]
+fn storybook_counts_different_names_up_to_five() {
+    let mut d = spirit(&["storybook:1"], &[]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    place(&mut d, 1, 0, SKILLED, ATT);
+    for (grave, more) in [
+        (vec![], 0),
+        (vec![POT, SKILLED], 0),
+        (vec![FANG, FANG, CELTIC], 200),
+        (vec![DM, ALT_DM], 100),
+        (vec![FANG, CELTIC, ELF, SOUL, MADOOR], 500),
+        (vec![FANG, CELTIC, ELF, SOUL, MADOOR, RAIDER, DM], 500),
+    ] {
+        d.players[1].graveyard = vec![BLUE_EYES].into();
+        d.players[0].graveyard = grave.clone().into();
+        assert_eq!((atk(&d, 0, 0), atk(&d, 1, 0)), (1900 + more, 1900), "{grave:?}");
+    }
+}
+
+#[test]
+fn storybook_two_trades_three_for_a_card_once_per_turn() {
+    let mut d = spirit(&["storybook:2"], &[]);
+    d.players[0].graveyard = vec![POT, SKILLED, FANG, CELTIC].into();
+    assert!(!usable(&d, 0), "two of them");
+    d.players[0].graveyard = vec![POT, SKILLED, FANG, CELTIC, FANG, ELF, ELF, ELF].into();
+    let deck = d.players[0].deck.len();
+    use_sigil(&mut d, 0);
+    answering(&mut d, true);
+    assert_eq!((d.players[0].graveyard.len(), d.players[0].hand.len(), d.players[0].deck.len()), (5, 1, deck + 3 - 1));
+    assert!(in_grave(&d, 0, POT) && in_grave(&d, 0, SKILLED));
+    assert!(!usable(&d, 0), "once per turn");
+    let mut d = spirit(&["storybook:1"], &[]);
+    d.players[0].graveyard = vec![FANG, CELTIC, ELF].into();
+    assert!(!usable(&d, 0), "Rank I");
+}
+
+#[test]
+fn storybook_three_summons_from_the_gy_once_per_duel() {
+    let mut d = spirit(&["storybook:3"], &[]);
+    d.players[0].graveyard = vec![SKILLED].into();
+    assert!(!usable(&d, 0));
+    d.players[0].graveyard = vec![SKILLED, BLUE_EYES].into();
+    for z in 0..5 {
+        place(&mut d, 0, z, SKILLED, ATT);
+    }
+    assert!(!usable(&d, 0), "no free zone");
+    d.players[0].monsters = Default::default();
+    use_sigil(&mut d, 0);
+    answering(&mut d, true);
+    // Its position is the player's too.
+    let position = d.legal_actions().remove(0);
+    assert!(matches!(position, Action::ChoosePosition { .. }), "{position:?}");
+    d.apply(position).unwrap();
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), [BLUE_EYES]);
+    d.players[0].graveyard = vec![FANG].into();
+    d.turn += 2;
+    assert!(!usable(&d, 0), "once per Duel");
+}
+
+/// With both effects to use, its player says which.
+#[test]
+fn storybook_three_asks_which_effect() {
+    for (index, summoned, grave) in [(0, 0, 0), (1, 1, 2)] {
+        let mut d = spirit(&["storybook:3"], &[]);
+        d.players[0].graveyard = vec![FANG, CELTIC, ELF].into();
+        use_sigil(&mut d, 0);
+        let options = d.declare_options().expect("a choice").1.to_vec();
+        assert_eq!(options.len(), 2);
+        assert!(options[0].starts_with("Shuffle 3") && options[1].starts_with("Special Summon 1"), "{options:?}");
+        d.apply(Action::Declare { index }).unwrap();
+        answering(&mut d, true);
+        run(&mut d);
+        assert_eq!((monsters(&d, 0).len(), d.players[0].graveyard.len()), (summoned, grave));
+    }
+}
+
+#[test]
+fn plain_steel_and_old_photograph() {
+    let mut d = spirit(&["plain_steel", "old_photograph"], &[]);
+    for (z, id) in [FANG, SKILLED, RAIDER, ELF].into_iter().enumerate() {
+        place(&mut d, 0, z, id, ATT);
+    }
+    place(&mut d, 1, 0, ELF, ATT);
+    let all: Vec<_> = (0..4).map(|z| stats(&d, 0, z)).collect();
+    assert_eq!(all, [(1500, 800), (1900, 1700), (2600, 1200), (1500, 2000)]);
+    assert_eq!(atk(&d, 1, 0), 800);
+}
+
+#[test]
+fn matching_scarves_counts_the_others_of_that_attribute() {
+    let mut d = spirit(&["matching_scarves"], &[]);
+    place(&mut d, 0, 0, RAIDER, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1)), (1900, 1200), "alone");
+    // Any monster counts, only a Normal Monster gains; not one face-down.
+    place(&mut d, 0, 2, SKILLED, ATT);
+    place(&mut d, 0, 3, DM, SET);
+    place(&mut d, 1, 0, RAIDER, ATT);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1), atk(&d, 0, 2), atk(&d, 1, 0)), (2100, 1200, 1900, 1900));
+    place(&mut d, 0, 3, DM, ATT);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 3)), (2300, 2900));
+}
+
+#[test]
+fn lunch_box_feeds_each_normal_summon_of_a_normal_monster() {
+    let summoned = |id: CardId, tributes: Vec<usize>, set: bool| {
+        let mut d = spirit(&["lunch_box"], &[id]);
+        for &z in &tributes {
+            place(&mut d, 0, z, SKILLED, ATT);
+        }
+        let lp = d.players[0].lp;
+        d.apply(if set { Action::SetMonster { hand_idx: 0, tributes } } else { Action::NormalSummon { hand_idx: 0, tributes } }).unwrap();
+        run(&mut d);
+        d.players[0].lp - lp
+    };
+    assert_eq!(summoned(FANG, vec![], false), 300);
+    assert_eq!(summoned(BLUE_EYES, vec![0, 1], false), 300, "a Tribute Summon is one");
+    assert_eq!(summoned(FANG, vec![], true), 0, "Set");
+    assert_eq!(summoned(SKILLED, vec![], false), 0);
+}
+
+#[test]
+fn tin_soldier_replaces_a_fallen_low_level_monster() {
+    let fallen = |mine: CardId, deck: CardId| {
+        let mut d = spirit(&["tin_soldier"], &[]);
+        d.players[0].deck = vec![CELTIC, SKILLED, deck].into();
+        place(&mut d, 0, 0, mine, ATT);
+        place(&mut d, 1, 0, DM, ATT);
+        to_phase(&mut d, Phase::Battle);
+        attack_monster(&mut d, 0, 0);
+        answering(&mut d, true);
+        run(&mut d);
+        assert!(in_grave(&d, 0, mine));
+        d.players[0].hand.to_vec()
+    };
+    const KURIBOH: CardId = 40640057;
+    assert_eq!(fallen(FANG, SOUL), [SOUL]);
+    assert_eq!(fallen(KURIBOH, SOUL), [SOUL], "any Level 3 or lower monster");
+    assert!(fallen(CELTIC, SOUL).is_empty(), "Level 4");
+    assert!(fallen(FANG, KURIBOH).is_empty(), "none in the Deck");
+    // Not one destroyed by a card effect.
+    let mut d = spirit(&["tin_soldier"], &[]);
+    d.players[0].deck = vec![SOUL; 5].into();
+    dark_hole(&mut d, FANG);
+    run(&mut d);
+    assert!(d.players[0].hand.is_empty());
+}
+
+#[test]
+fn bookmark_and_bedtime_story() {
+    let mut d = spirit(&["bookmark", "bedtime_story"], &[]);
+    d.players[0].deck = vec![SKILLED, POT].into();
+    assert!(!usable(&d, 0), "no Normal Monster");
+    d.players[0].deck = vec![SKILLED, POT, ELF, SOUL].into();
+    let lp = d.players[0].lp;
+    use_sigil(&mut d, 0);
+    answering(&mut d, true);
+    assert_eq!((d.players[0].graveyard.len(), d.players[0].deck.len(), d.players[0].lp), (1, 3, lp + 300));
+    assert!(in_grave(&d, 0, ELF) || in_grave(&d, 0, SOUL));
+    assert!(!usable(&d, 0), "once per turn");
+    // From the field; each of them; only yours.
+    let mut d = spirit(&["bedtime_story"], &[]);
+    place(&mut d, 0, 1, CELTIC, ATT);
+    place(&mut d, 0, 2, SKILLED, ATT);
+    place(&mut d, 1, 0, FANG, ATT);
+    let lp = d.players[0].lp;
+    dark_hole(&mut d, FANG);
+    run(&mut d);
+    assert_eq!(d.players[0].lp, lp + 600);
+}
+
+#[test]
+fn pressed_flower_takes_back_a_low_level_normal_monster() {
+    let mut d = spirit(&["pressed_flower"], &[]);
+    d.players[0].graveyard = vec![CELTIC, POT, SOUL].into();
+    to_phase(&mut d, Phase::End);
+    assert_eq!((d.players[0].hand.to_vec(), d.players[0].graveyard.len()), (vec![SOUL], 2));
+}
+
+#[test]
+fn stamp_book_needs_three_attributes() {
+    let mut d = spirit(&["stamp_book"], &[]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    place(&mut d, 1, 0, SKILLED, ATT);
+    d.players[0].graveyard = vec![FANG, CELTIC, ELF, SKILLED, POT].into();
+    assert_eq!(atk(&d, 0, 0), 1900, "EARTH and LIGHT; the DARK one isn't Normal");
+    d.players[0].graveyard.push(duel_core::pile::Card::from(SOUL));
+    assert_eq!((atk(&d, 0, 0), atk(&d, 1, 0)), (2300, 1900));
+}
+
 // ------------------------------------------------------------------ chains
 
 /// Every effect's label and source, by its sigil.
@@ -779,7 +1027,7 @@ fn effects() -> Vec<(String, String, String)> {
 #[test]
 fn what_starts_a_chain_follows_the_wording() {
     let all = effects();
-    assert!(all.len() >= 34, "{}", all.len());
+    assert!(all.len() >= 50, "{}", all.len());
     for (id, label, src) in all {
         let once = label.starts_with("Once per turn, ") || label.starts_with("Once per Duel, ");
         let chains = label.contains([':', ';']) || once && label.contains("you can ");
