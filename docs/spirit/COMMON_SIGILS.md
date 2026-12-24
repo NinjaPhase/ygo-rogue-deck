@@ -35,19 +35,19 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Pot Luck** | The card roulette after a win | Any Deck | Play with the cards you win | 6 | [00_coins_and_shops](sigils/00_coins_and_shops.md) |
 | **Old Guard** | Normal Monsters on the field | 45% | Play plain cards | 6 | [01_normal_monsters](sigils/01_normal_monsters.md) |
 | **Storybook** | Normal Monsters in your GY | 45% | Fill the GY with different ones | 6 | [01_normal_monsters](sigils/01_normal_monsters.md) |
-| **Little Army** | Level 3 or lower monsters, many at once | 38% | Fill the field | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Little Army** | Level 3 or lower monsters, many at once | 38% | Fill the field | 8 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Giant Slayers** | Level 3 or lower monsters against big ones | 38% | Attack upwards | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Hornet Nest** | Level 3 or lower monsters that are destroyed | 38% | Let them die | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Beanstalk** | Level 3 or lower monsters that grow, then are Tributed | 38% | Keep them alive | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Jack-in-the-Box** | Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower | 6% (FLIP) | Set them, then flip them | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Front Line** | Level 4 monsters side by side | 36% | Keep 2 on the field | 7 | [03_level_4](sigils/03_level_4.md) |
-| **Tag Team** | Level 4 monsters attacking in turn | 36% | Attack in the right order | 7 | [03_level_4](sigils/03_level_4.md) |
+| **Front Line** | Level 4 monsters side by side | 36% | Keep 2 on the field | 8 | [03_level_4](sigils/03_level_4.md) |
+| **Tag Team** | Level 4 monsters attacking in turn | 36% | Attack in the right order | 8 | [03_level_4](sigils/03_level_4.md) |
 | **Twilight** | LIGHT and DARK monsters together | 42% | Mix the two, and fill the GY | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
 | **Daylight** | LIGHT monsters and gaining LP | 13% | Gain LP often | 7 | [04_light_and_dark](sigils/04_light_and_dark.md) |
 | **Nightfall** | DARK monsters and your GY | 29% | Fill the GY with DARK monsters | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
 | **Yugimon Rules** | Attribute weaknesses | Any Deck | Pick your battles | 8 | [05_elements](sigils/05_elements.md) |
 | **Brushfire** | FIRE and WIND monsters, and effect damage | 15% | Attack with everything | 6 | [05_elements](sigils/05_elements.md) |
-| **Mudslide** | EARTH and WATER monsters, and battle positions | 43% | Hold, and bog your opponent down | 6 | [05_elements](sigils/05_elements.md) |
+| **Mudslide** | EARTH and WATER monsters, and battle positions | 43% | Hold, and bog your opponent down | 7 | [05_elements](sigils/05_elements.md) |
 | **Spectrum** | Many Attributes | Any Deck | Control one of each | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
 | **Monochrome** | One Attribute | Any Deck | Control only one | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
 | **Ambush** | Trap Cards | Any Deck | Set Trap Cards | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
@@ -67,6 +67,8 @@ Dark Magician's first 10 sigils, in 4 groups. Arcana and Armory are theme groups
 One more theme group is planned, with 9 sigils:
 [Conduit](sigils/08_spellcasters_and_spells.md#planned-conduit) moves Spell Counters
 between your Duel Spirit and your cards.
+
+Armory has 7 more [planned sigils](sigils/09_warriors_and_equips.md#planned-sigils).
 
 ## Rarity
 
