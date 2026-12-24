@@ -196,7 +196,7 @@ pub(super) fn sidebar(state: &RogueState, build: &Build, dirs: &Paths, cx: &mut 
         .min_h_0()
         .gap(px(8.0))
         .child(part("auto_awesome", "Sigils", sigils, ""))
-        .child(part("layers", "Groups", groups, "Two sigils of a group wake it"))
+        .child(part("layers", "Groups", groups, "2 sigils of the same group make it active"))
         .child(part("flare", "Buffs", buffs, "None yet"))
 }
 
