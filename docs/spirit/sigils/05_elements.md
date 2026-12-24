@@ -28,7 +28,7 @@ WATER, with 11%, gets a common one. DIVINE is outside the wheel.
 | Rank | Effect |
 |---|---|
 | **Rank I** | Each monster you control gains 300 ATK while battling a monster weak to its Attribute. |
-| **Rank II** | The Rank I effect gives 600 ATK instead of 300. |
+| **Rank II** | The Rank I effect gives 400 ATK instead of 300. |
 | **Rank III** | Once per turn, if a monster you control destroys a monster weak to its Attribute by battle: Draw 1 card. |
 
 ### Brushfire
