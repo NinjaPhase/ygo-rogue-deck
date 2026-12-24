@@ -1,7 +1,8 @@
 # Common sigils and groups
 
 Sigils and groups for [Spirit Mode](SPIRIT_MODE.md) that help any run, whatever
-its Duel Spirit. **Designed, not built yet.** Names and numbers may change.
+its Duel Spirit. **Designed, not built yet**, but for the 10 sigils
+[in the game already](#in-the-game-already). Names and numbers may change.
 
 They are what a run finds first. **Theme** groups (Arcana, Armory) come later and
 are stronger, so replacing a common pair with a theme pair is a choice to make in
@@ -24,7 +25,7 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 
 ## The sigils and groups
 
-59 sigils in 18 groups: 30 Common, 21 Rare, 6 Super, 2 Ultra. Each theme has a file
+59 planned sigils in 18 groups: 30 Common, 21 Rare, 6 Super, 2 Ultra. Each theme has a file
 in `sigils/`, with its groups and sigils. A sigil is in the file of its first group.
 Pool is the share of the game's scripted Main Deck monsters.
 
@@ -50,6 +51,17 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Monochrome** | One Attribute | Any Deck | Control only one | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
 | **Ambush** | Trap Cards | Any Deck | Set Trap Cards | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
 | **Barrier** | Focus monsters | Any Deck | Protect your focus monsters | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
+
+### In the game already
+
+Dark Magician's first 10 sigils, in 4 groups. Arcana and Armory are theme groups.
+
+| Group | Built on | Pool | Asks you to | Sigils | File |
+|---|---|---|---|---|---|
+| **Arcana** | Spellcaster monsters and Spell Counters | 10% | Activate Spell Cards | 7 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 5 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 4 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 4 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 
 ## Rarity
 
