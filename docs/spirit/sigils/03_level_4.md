@@ -2,7 +2,7 @@
 
 No Tributes needed: strong at once, stronger in pairs.
 
-Designed, not built yet. How the text reads, and every other group, is in
+How the text reads, and every other group, is in
 [COMMON_SIGILS.md](../COMMON_SIGILS.md).
 
 ## Groups

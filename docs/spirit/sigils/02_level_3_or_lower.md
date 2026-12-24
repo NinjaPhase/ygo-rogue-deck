@@ -2,7 +2,7 @@
 
 Five ways to win with small monsters: many, brave, spiteful, growing or hidden.
 
-Designed, not built yet. How the text reads, and every other group, is in
+How the text reads, and every other group, is in
 [COMMON_SIGILS.md](../COMMON_SIGILS.md).
 
 ## Groups

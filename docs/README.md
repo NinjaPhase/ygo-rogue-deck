@@ -28,8 +28,8 @@
 - [spirit/SPIRIT_MODE.md](spirit/SPIRIT_MODE.md): runs played as a Duel
   Spirit: sigil slots, groups with Ranks and buffs, where it all is and how to
   add to it.
-- [spirit/COMMON_SIGILS.md](spirit/COMMON_SIGILS.md): sigils and groups for any
-  run, designed and not built yet. Its `sigils/` has a file for each
+- [spirit/COMMON_SIGILS.md](spirit/COMMON_SIGILS.md): every sigil and group of
+  Spirit Mode, built or not. Its `sigils/` has a file for each
   theme.
 
 ## Rogue Mode

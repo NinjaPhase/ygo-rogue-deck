@@ -1,12 +1,12 @@
-# Common sigils and groups
+# Sigils and groups
 
-Sigils and groups for [Spirit Mode](SPIRIT_MODE.md) that help any run, whatever
-its Duel Spirit. **Designed, not built yet**, but for the 10 sigils
-[in the game already](#in-the-game-already). Names and numbers may change.
+Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has Dark Magician's
+first 10 so far (`assets/data/spirit/sigils.json`). Names and numbers may change.
 
-They are what a run finds first. **Theme** groups (Arcana, Armory) come later and
-are stronger, so replacing a common pair with a theme pair is a choice to make in
-the middle of a run.
+- **Common** (files 00 to 07) helps any run, whatever its Duel Spirit. It is what a run
+  finds first.
+- **Theme** (files 08 and 09) is for one kind of Deck, comes later and is stronger.
+  Replacing a common pair with a theme pair is a choice to make in the middle of a run.
 
 ## How the text reads
 
@@ -25,7 +25,7 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 
 ## The sigils and groups
 
-64 planned sigils in 19 groups: 32 Common, 24 Rare, 6 Super, 2 Ultra. Each theme has a file
+90 sigils in 24 groups, and 2 groups with none yet: 43 Common, 34 Rare, 10 Super, 3 Ultra. Each theme has a file
 in `sigils/`, with its groups and sigils. A sigil is in the file of its first group.
 Pool is the share of the game's scripted Main Deck monsters.
 
@@ -52,28 +52,15 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Monochrome** | One Attribute | Any Deck | Control only one | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
 | **Ambush** | Trap Cards | Any Deck | Set Trap Cards | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
 | **Barrier** | Focus monsters | Any Deck | Protect your focus monsters | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
-
-### In the game already
-
-Dark Magician's first 10 sigils, in 4 groups. Arcana and Armory are theme groups.
-
-| Group | Built on | Pool | Asks you to | Sigils | File |
-|---|---|---|---|---|---|
-| **Arcana** | Spellcaster monsters and Spell Counters | 10% | Activate Spell Cards | 7 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 5 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 4 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 4 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
-
-One more theme group is planned, with 9 sigils:
-[Conduit](sigils/08_spellcasters_and_spells.md#planned-conduit) moves Spell Counters
-between your Duel Spirit and your cards.
-
-Armory has 7 more [planned sigils](sigils/09_warriors_and_equips.md#planned-sigils).
+| **Arcana** | Spellcaster monsters and Spell Counters | 10% | Activate Spell Cards | 8 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 9 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 10 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Conduit** | Spell Counters on your Duel Spirit and your cards | Any Deck | Keep a card that can hold them | 9 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 12 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 
 ## Rarity
 
-Any run can use all of these, whatever their rarity. Rarity sets how often one is
-sold and what it costs:
+Rarity sets how often a sigil is sold and what it costs:
 
 | Rarity | For | Price |
 |---|---|---|
@@ -98,13 +85,13 @@ sold and what it costs:
 ## In the shop
 
 7 of today's 10 sigils are in Arcana, so 82% of first shops hold 2 or more of
-them. With these 64 added, and nothing else changed, that is 2%. To bring themes
+them. With the 64 common ones added, and nothing else changed, that is 2%. To bring themes
 in later on purpose:
 
-| | Today | Planned |
+| | Today | Change to |
 |---|---|---|
-| **First shop** | 3 of any | 3 from these files |
-| **Later shops** | 3 of any | 2 from these files, 1 theme. A reroll keeps the split |
+| **First shop** | 3 of any | 3 common |
+| **Later shops** | 3 of any | 2 common, 1 theme. A reroll keeps the split |
 | **Price** | 70 to 90 coins | 50 to 100 by rarity, about 110 for a theme sigil |
 | **Twice as likely to match your groups** | From your first sigil | After the first Shadow Duel |
 
@@ -112,7 +99,7 @@ in later on purpose:
 
 - **Pot Luck only works between Duels.** Souvenir and Doggy Bag are what it gives you
   in one. If it still loses its slots to other groups, a Rank needs a Duel effect.
-- **Too many groups for 3 slots?** 3 random sigils give a Rank I 47% of the time.
+- **Too many groups for 3 slots?** 3 random common sigils give a Rank I 47% of the time.
   It was 86% with 8 groups, which made groups too easy to get. If it is now too
   rare, the shop should lean towards your groups sooner.
 - **The Rarity odds:** how often each is sold, and whether later shops sell more

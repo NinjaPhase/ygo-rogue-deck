@@ -3,9 +3,7 @@
 Build up Spell Counters, use a Spell Card every turn, and make losing a monster cost
 your opponent.
 
-In the game, but for [Conduit](#planned-conduit): the texts are those of
-`assets/data/spirit/`. Rarity is planned. How the
-text reads, and every other group, is in [COMMON_SIGILS.md](../COMMON_SIGILS.md).
+How the text reads, and every other group, is in [COMMON_SIGILS.md](../COMMON_SIGILS.md).
 
 ## Groups
 
@@ -39,22 +37,10 @@ Focus monsters sent to the GY. Asks you to: trade your focus monsters.
 | **Rank II** | The Rank I effect can destroy up to 2 Spell/Trap Cards instead of 1. |
 | **Rank III** | The Rank I effect can destroy any cards on the field instead of only Spell/Trap Cards. |
 
-## Sigils
-
-| Sigil | Effect | Groups | Rarity |
-|---|---|---|---|
-| **Violet Staff** | Spellcaster monsters you control gain 200 ATK/DEF. | Arcana, Reflection Mirror | Common |
-| **Endless Inkwell** | At the start of the Duel: Add 1 random Spell Card from your Deck to your hand. | Arcana, Spellbook | Rare |
-| **Mana Prism** | Each time you remove 1 or more Spell Counters, inflict 300 damage to your opponent. | Arcana, Spellbook | Common |
-| **Cracked Orb** | Each time a Spellcaster monster you control is sent to the GY, inflict 300 damage to your opponent. | Arcana, Reflection Mirror | Common |
-| **Chalk Circle** | At the start of the Duel: Add 1 random Ritual Spell Card from your Deck to your hand. | Arcana, Spellbook | Rare |
-| **Ritual Bell** | Once per turn, if you Ritual Summon a monster: Draw 1 card. | Arcana, Reflection Mirror | Super |
-| **Runesmith's Hammer** | Each time you activate an Equip Spell Card, gain 300 LP. | Arcana, Armory | Common |
-
-## Planned: Conduit
+### Conduit
 
 Spell Counters that move between your Duel Spirit and your cards. Asks you to: keep a
-card that can hold them. Designed, not built yet.
+card that can hold them.
 
 | Rank | Effect |
 |---|---|
@@ -69,10 +55,17 @@ card that can hold them. Designed, not built yet.
   Magical Marionette, Breaker the Magical Warrior, Blast Magician, Hannibal Necromancer,
   Silent Magician LV4, Legendary Flame Lord, Pitch-Black Power Stone and Tower of Babel.
 
-### Sigils
+## Sigils
 
 | Sigil | Effect | Groups | Rarity |
 |---|---|---|---|
+| **Violet Staff** | Spellcaster monsters you control gain 200 ATK/DEF. | Arcana, Reflection Mirror | Common |
+| **Endless Inkwell** | At the start of the Duel: Add 1 random Spell Card from your Deck to your hand. | Arcana, Spellbook | Rare |
+| **Mana Prism** | Each time you remove 1 or more Spell Counters, inflict 300 damage to your opponent. | Arcana, Spellbook | Common |
+| **Cracked Orb** | Each time a Spellcaster monster you control is sent to the GY, inflict 300 damage to your opponent. | Arcana, Reflection Mirror | Common |
+| **Chalk Circle** | At the start of the Duel: Add 1 random Ritual Spell Card from your Deck to your hand. | Arcana, Spellbook | Rare |
+| **Ritual Bell** | Once per turn, if you Ritual Summon a monster: Draw 1 card. | Arcana, Reflection Mirror | Super |
+| **Runesmith's Hammer** | Each time you activate an Equip Spell Card, gain 300 LP. | Arcana, Armory | Common |
 | **Spare Battery** | At the start of the Duel: Place 2 Spell Counters on your Duel Spirit. | Conduit, Arcana | Common |
 | **Glass Funnel** | After your first Spell Card activated per turn resolves, you can place 1 Spell Counter on 1 card you control that can hold a Spell Counter. | Conduit, Spellbook | Common |
 | **Candelabra** | Monsters you control with a Spell Counter gain 300 ATK. | Conduit, Reflection Mirror | Common |
@@ -83,7 +76,7 @@ card that can hold them. Designed, not built yet.
 | **Moonlit Basin** | Each time a card you control with a Spell Counter leaves the field, place the Spell Counters that were on that card on your Duel Spirit. | Conduit, Reflection Mirror | Super |
 | **Ley Line** | Each time a cost or effect of a card you control removes Spell Counters from your field, you can remove any of those Spell Counters from your Duel Spirit instead. | Conduit, Spellbook | Ultra |
 
-### What it does with your cards
+## What Conduit does with your cards
 
 | Card | With Conduit |
 |---|---|
@@ -93,7 +86,7 @@ card that can hold them. Designed, not built yet.
 | **Miracle Restoring** | With Ley Line, 2 counters from your Duel Spirit bring back "Dark Magician" |
 | **Mega Ton Magical Cannon** | With Ley Line and Arcana II, 6 of its 10 counters can come from your Duel Spirit |
 
-### To settle
+## To settle
 
 - **Tower of Babel:** its 4th counter deals 3000 damage to the player who activated the
   Spell Card. If that counter was moved there, no Spell Card was activated: is it only
