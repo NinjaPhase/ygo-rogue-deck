@@ -73,7 +73,7 @@ impl PackSort {
 /// of sorts is open.
 pub struct PackView {
     pub card: Option<(CardId, Rarity)>,
-    pub since: Option<std::time::Instant>,
+    pub since: Option<duel_core::plat::time::Instant>,
     pub scroll: ScrollHandle,
     pub text: ScrollHandle,
     pub name: ScrollHandle,
@@ -115,7 +115,7 @@ impl PackView {
     pub fn show(&mut self, card: (CardId, Rarity)) {
         if self.card.map(|c| c.0) != Some(card.0) {
             self.card = Some(card);
-            self.since = Some(std::time::Instant::now());
+            self.since = Some(duel_core::plat::time::Instant::now());
             self.text.set_offset(point(px(0.0), px(0.0)));
             self.name.set_offset(point(px(0.0), px(0.0)));
         }

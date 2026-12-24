@@ -8,7 +8,7 @@
 //! them). [`push`] from anywhere with the app; the root view draws
 //! [`layer`].
 
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use gpui_kit::*;
 use crate::scale::px;

@@ -17,7 +17,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use crate::plat::time::{Duration, Instant};
 
 /// Frames kept for the averages.
 pub const FRAMES: usize = 240;

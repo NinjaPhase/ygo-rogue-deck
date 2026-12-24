@@ -160,7 +160,7 @@ impl Settings {
     /// The saved settings, or the defaults when there are none.
     pub fn load() -> Self {
         let mut s = Self::default();
-        if let Ok(text) = std::fs::read_to_string(Self::file()) {
+        if let Ok(text) = duel_core::plat::fs::read_to_string(Self::file()) {
             s = Self::parse(&text);
         }
         s

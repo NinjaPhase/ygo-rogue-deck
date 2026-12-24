@@ -11,6 +11,7 @@ use crate::screens::settings::Section;
 use crate::theme::{self, MENU_LEFT};
 use crate::widgets::cy;
 use crate::widgets::nav::{self, PadNav, Target};
+use crate::files::img;
 
 /// A baked hero card image's size (make_hero.py's CANVAS), the card's
 /// centre at its centre.
@@ -141,8 +142,13 @@ fn glitch_logo(t: f32) -> Div {
 }
 
 /// The modes the title menu offers, first the default: Story Mode only with
-/// the `story` feature.
-pub(crate) const MODES: &[Mode] = if cfg!(feature = "story") { &[Mode::Story, Mode::Rogue, Mode::Spirit] } else { &[Mode::Rogue, Mode::Spirit] };
+/// the `story` feature, Spirit Mode only with `spirit`.
+pub(crate) const MODES: &[Mode] = match (cfg!(feature = "story"), cfg!(feature = "spirit")) {
+    (true, true) => &[Mode::Story, Mode::Rogue, Mode::Spirit],
+    (true, false) => &[Mode::Story, Mode::Rogue],
+    (false, true) => &[Mode::Rogue, Mode::Spirit],
+    (false, false) => &[Mode::Rogue],
+};
 
 /// A mode's icon, on the title menu and over its saves.
 pub(crate) fn mode_icon(mode: Mode) -> &'static str {
@@ -245,7 +251,8 @@ impl AppView {
                         this.screen = Screen::Settings(Section::default());
                         cx.notify();
                     }))
-                    .child(nav::menu_item(Target::new("quit"), "Quit", false, cx, |this, _, cx| this.quit_to_desktop(cx)))
+                    // (A page can't close itself.)
+                    .children((!cfg!(target_family = "wasm")).then(|| nav::menu_item(Target::new("quit"), "Quit", false, cx, |this, _, cx| this.quit_to_desktop(cx))))
                     .children(error.map(|e| div().text_color(theme::c(theme::RED)).child(e.clone()))),
             )
     }

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::DuelError;
 use crate::card::{CardData, CardId};
+use crate::plat::Files;
 
 use super::affinity::{SigilTiers, WeightIndex, WeightsDef};
 use super::character::CharacterDef;
@@ -293,10 +294,10 @@ fn bad(msg: impl Into<String>) -> DuelError {
 
 /// The `.json` files in `dir`, sorted (none: it is missing).
 fn json_files(dir: &Path) -> Result<Vec<std::path::PathBuf>, DuelError> {
-    if !dir.is_dir() {
+    if !dir.dir_on_disk() {
         return Ok(Vec::new());
     }
-    let mut files: Vec<_> = std::fs::read_dir(dir)?
+    let mut files: Vec<_> = crate::plat::fs::read_dir(dir)?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|x| x == "json"))
         .collect();
@@ -322,10 +323,10 @@ pub(crate) struct TokenEntry {
 
 pub(crate) fn tokens_file(dir: impl AsRef<Path>) -> Result<Vec<TokenEntry>, DuelError> {
     let path = dir.as_ref().join("tokens.json");
-    if !path.is_file() {
+    if !path.file_on_disk() {
         return Ok(Vec::new());
     }
-    let text = std::fs::read_to_string(&path).map_err(|e| bad(format!("tokens.json: {e}")))?;
+    let text = crate::plat::fs::read_to_string(&path).map_err(|e| bad(format!("tokens.json: {e}")))?;
     serde_json::from_str(&text).map_err(|e| bad(format!("tokens.json: {e}")))
 }
 
@@ -334,12 +335,12 @@ impl RogueData {
     pub fn load(dir: impl AsRef<Path>) -> Result<Self, DuelError> {
         let dir = dir.as_ref();
         let read = |name: &str| -> Result<String, DuelError> {
-            std::fs::read_to_string(dir.join(name)).map_err(|e| bad(format!("{name}: {e}")))
+            crate::plat::fs::read_to_string(dir.join(name)).map_err(|e| bad(format!("{name}: {e}")))
         };
         // `sigils/*.json` in file order, each a list (ids unique across them).
         let mut sigils: Vec<SigilDef> = Vec::new();
         for f in json_files(&dir.join("sigils"))? {
-            let text = std::fs::read_to_string(&f)?;
+            let text = crate::plat::fs::read_to_string(&f)?;
             let list: Vec<SigilDef> =
                 serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", f.display())))?;
             sigils.extend(list);
@@ -347,51 +348,51 @@ impl RogueData {
         let rounds: Vec<RoundDef> = serde_json::from_str(&read("rounds.json")?)
             .map_err(|e| bad(format!("rounds.json: {e}")))?;
         let mut opponents = Vec::new();
-        let mut files: Vec<_> = std::fs::read_dir(dir.join("opponents"))?
+        let mut files: Vec<_> = crate::plat::fs::read_dir(dir.join("opponents"))?
             .filter_map(|e| e.ok().map(|e| e.path()))
             .filter(|p| p.extension().is_some_and(|x| x == "json"))
             .collect();
         files.sort();
         for f in files {
-            let text = std::fs::read_to_string(&f)?;
+            let text = crate::plat::fs::read_to_string(&f)?;
             let opp: OpponentDef =
                 serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", f.display())))?;
             opponents.push(opp);
         }
-        let categories: CategoriesFile = match dir.join("categories.json").is_file() {
+        let categories: CategoriesFile = match dir.join("categories.json").file_on_disk() {
             true => serde_json::from_str(&read("categories.json")?).map_err(|e| bad(format!("categories.json: {e}")))?,
             false => CategoriesFile::default(),
         };
         let mut characters = Vec::new();
         let char_dir = dir.join("characters");
-        if char_dir.is_dir() {
-            let mut files: Vec<_> = std::fs::read_dir(&char_dir)?
+        if char_dir.dir_on_disk() {
+            let mut files: Vec<_> = crate::plat::fs::read_dir(&char_dir)?
                 .filter_map(|e| e.ok().map(|e| e.path()))
                 .filter(|p| p.extension().is_some_and(|x| x == "json"))
                 .collect();
             files.sort();
             for f in files {
-                let text = std::fs::read_to_string(&f)?;
+                let text = crate::plat::fs::read_to_string(&f)?;
                 characters.push(serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", f.display())))?);
             }
         }
-        let curses: Vec<CurseDef> = match dir.join("curses.json").is_file() {
+        let curses: Vec<CurseDef> = match dir.join("curses.json").file_on_disk() {
             true => serde_json::from_str(&read("curses.json")?).map_err(|e| bad(format!("curses.json: {e}")))?,
             false => Vec::new(),
         };
-        let junk: Vec<CardId> = match dir.join("junk.json").is_file() {
+        let junk: Vec<CardId> = match dir.join("junk.json").file_on_disk() {
             true => serde_json::from_str(&read("junk.json")?).map_err(|e| bad(format!("junk.json: {e}")))?,
             false => Vec::new(),
         };
-        let weights: WeightsDef = match dir.join("weights.json").is_file() {
+        let weights: WeightsDef = match dir.join("weights.json").file_on_disk() {
             true => serde_json::from_str(&read("weights.json")?).map_err(|e| bad(format!("weights.json: {e}")))?,
             false => WeightsDef::default(),
         };
-        let shop: ShopDef = match dir.join("shop.json").is_file() {
+        let shop: ShopDef = match dir.join("shop.json").file_on_disk() {
             true => serde_json::from_str(&read("shop.json")?).map_err(|e| bad(format!("shop.json: {e}")))?,
             false => ShopDef::default(),
         };
-        let packs: super::PackRules = match dir.join("packs.json").is_file() {
+        let packs: super::PackRules = match dir.join("packs.json").file_on_disk() {
             true => serde_json::from_str(&read("packs.json")?).map_err(|e| bad(format!("packs.json: {e}")))?,
             false => super::PackRules::default(),
         };
@@ -416,7 +417,7 @@ impl RogueData {
         let from = Self::load(rogue)?;
         let dir = spirit.as_ref();
         fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, DuelError> {
-            let text = std::fs::read_to_string(path).map_err(|e| bad(format!("{}: {e}", path.display())))?;
+            let text = crate::plat::fs::read_to_string(path).map_err(|e| bad(format!("{}: {e}", path.display())))?;
             serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", path.display())))
         }
         let mut sigils: Vec<SigilDef> = Vec::new();

@@ -6,6 +6,10 @@ of its own that go in a few **slots**, form **groups**, and **buffs** for the
 Spirit in place of cursed sigils. Command Knight and Baby Dragon can be played;
 Dark Magician is locked.
 
+It is on the title menu only in a build with the `spirit` feature, on by
+default. To leave it out: `cargo run -p duel_ui --no-default-features`. Its
+saves are kept either way.
+
 ## How it plays
 
 | | |

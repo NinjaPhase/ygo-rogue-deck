@@ -12,7 +12,7 @@
 
 use std::f32::consts::TAU;
 use std::path::PathBuf;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -23,6 +23,7 @@ use crate::battle::Battle;
 use crate::widgets::nav::{self, Target};
 use crate::theme;
 use crate::util::{ease_out_back, ease_out_cubic, progress};
+use crate::files::img;
 
 // Timeline, in seconds from the start.
 /// The two sides slide in.

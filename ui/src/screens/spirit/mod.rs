@@ -19,6 +19,7 @@ use crate::sound::Sfx;
 use crate::theme;
 use crate::widgets::cy;
 use crate::widgets::nav::{self, PadNav, Target};
+use crate::files::{Files, img};
 
 mod buff;
 mod circuit;
@@ -445,7 +446,7 @@ pub(crate) fn shop_groups(run: &RogueRun, data: &RogueData, sigil: &SigilDef) ->
 pub(crate) fn art(dirs: &Paths, card: duel_core::CardId, w: f32, h: f32) -> Div {
     let path = dirs.img.join(format!("{card}.jpg"));
     let el = div().relative().flex_none().w(px(w)).h(px(h)).overflow_hidden();
-    if path.is_file() {
+    if path.file_on_disk() {
         el.child(img(path).absolute().inset_0().size_full().object_fit(ObjectFit::Cover))
     } else {
         el.flex().items_center().justify_center().text_color(theme::muted()).child(cy::ico("person", h * 0.5))

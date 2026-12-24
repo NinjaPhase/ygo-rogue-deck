@@ -20,6 +20,7 @@ use crate::widgets::nav::{self, Target};
 use super::actions::{enter_shop, press_duel};
 use super::sigils::sigil_column;
 use super::RogueState;
+use crate::files::{Files, img};
 
 /// The round screen's columns: the opponent and menu, the sigil panel.
 const LEFT_W: f32 = 420.0;
@@ -156,7 +157,7 @@ pub(crate) fn image_size(path: &Path) -> Option<(f32, f32)> {
     let mut sizes = SIZES.get_or_init(Default::default).lock().ok()?;
     *sizes
         .entry(path.to_path_buf())
-        .or_insert_with(|| image::image_dimensions(path).ok().map(|(w, h)| (w as f32, h as f32)))
+        .or_insert_with(|| crate::files::image_size(path).ok().map(|(w, h)| (w as f32, h as f32)))
 }
 
 /// In a framed portrait, the face is this share of the box's height...
@@ -176,7 +177,7 @@ pub(crate) fn portrait(dirs: &Paths, opp: &OpponentDef, w: f32, h: f32) -> Div {
 /// A portrait from its file in the duelists' folder and its face crop (see
 /// `OpponentDef::face`); a figure when the file isn't there.
 pub(crate) fn portrait_file(dirs: &Paths, file: Option<&str>, face: Option<[u16; 3]>, w: f32, h: f32) -> Div {
-    let path = file.map(|f| dirs.duelists.join(f)).filter(|p| p.is_file());
+    let path = file.map(|f| dirs.duelists.join(f)).filter(|p| p.file_on_disk());
     let bg = dirs.ui_img.join(if theme::shadow() { "portrait_bg_shadow.png" } else { "portrait_bg.png" });
     let pic = match (path, face) {
         (Some(p), Some(face)) if face[2] > 0 && image_size(&p).is_some() => {

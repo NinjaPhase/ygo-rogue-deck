@@ -132,9 +132,9 @@ fn bad(msg: String) -> DuelError {
 impl StoryData {
     pub fn load(dir: impl AsRef<Path>) -> Result<Self, DuelError> {
         let dir = dir.as_ref();
-        let text = std::fs::read_to_string(dir.join("starters.json")).map_err(|e| bad(format!("starters.json: {e}")))?;
+        let text = crate::plat::fs::read_to_string(dir.join("starters.json")).map_err(|e| bad(format!("starters.json: {e}")))?;
         let starters: Starters = serde_json::from_str(&text).map_err(|e| bad(format!("starters.json: {e}")))?;
-        let mut files: Vec<_> = std::fs::read_dir(dir.join("opponents"))
+        let mut files: Vec<_> = crate::plat::fs::read_dir(dir.join("opponents"))
             .map_err(|e| bad(format!("opponents: {e}")))?
             .filter_map(|e| e.ok().map(|e| e.path()))
             .filter(|p| p.extension().is_some_and(|x| x == "json"))
@@ -142,7 +142,7 @@ impl StoryData {
         files.sort();
         let mut opponents = Vec::new();
         for f in files {
-            let text = std::fs::read_to_string(&f)?;
+            let text = crate::plat::fs::read_to_string(&f)?;
             let opp: StoryOpponent = serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", f.display())))?;
             opponents.push(opp);
         }

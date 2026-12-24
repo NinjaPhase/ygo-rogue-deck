@@ -344,7 +344,7 @@ pub fn play(duel: &mut Duel, agents: &mut [&mut dyn Agent; 2], mut rec: Option<&
             break;
         }
         let seat = duel.prompt().player;
-        let thinking = std::time::Instant::now();
+        let thinking = crate::plat::time::Instant::now();
         let (action, decision) = if rec.is_some() {
             agents[seat].choose_traced(duel, &legal)
         } else {
@@ -387,15 +387,15 @@ pub fn short_hash(bytes: &[u8]) -> String {
 
 /// Now, UTC, to the millisecond: `2026-12-15T10:42:07.318Z`.
 pub fn utc_now_ms() -> String {
-    let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let d = crate::plat::time::SystemTime::now().duration_since(crate::plat::time::UNIX_EPOCH).unwrap_or_default();
     let s = utc_from_unix(d.as_secs());
     format!("{}.{:03}Z", s.trim_end_matches('Z'), d.subsec_millis())
 }
 
 /// Now, UTC, as `2026-12-15T10:42:07Z`.
 pub fn utc_now() -> String {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    let secs = crate::plat::time::SystemTime::now()
+        .duration_since(crate::plat::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
     utc_from_unix(secs)

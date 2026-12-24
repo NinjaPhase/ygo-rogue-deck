@@ -11,6 +11,7 @@ use image::imageops::FilterType;
 
 use super::clash::sigil::Icon;
 use super::gpu::{Filter, Gpu, TexId};
+use crate::files::Files;
 
 /// Card faces are drawn this wide for 3D sampling (full size for showing a
 /// card big).
@@ -61,6 +62,7 @@ type Drawn = (CardId, bool, Option<(RgbaImage, Vec<RgbaImage>)>);
 
 /// Workers drawing the faces sent to the returned queue, each to `out`: a
 /// few, leaving a core for the frame.
+#[cfg(not(target_family = "wasm"))]
 fn start_workers(dir: PathBuf, out: Sender<Drawn>) -> Sender<(CardId, bool)> {
     let (tx, rx) = std::sync::mpsc::channel::<(CardId, bool)>();
     let rx = std::sync::Arc::new(std::sync::Mutex::new(rx));
@@ -87,11 +89,40 @@ fn start_workers(dir: PathBuf, out: Sender<Drawn>) -> Sender<(CardId, bool)> {
     tx
 }
 
+/// In a browser: one after another, between frames.
+#[cfg(target_family = "wasm")]
+fn start_workers(dir: PathBuf, out: Sender<Drawn>) -> Sender<(CardId, bool)> {
+    use duel_core::plat::web;
+    let (tx, rx) = std::sync::mpsc::channel::<(CardId, bool)>();
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            let (id, full) = match rx.try_recv() {
+                Ok(job) => job,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    web::sleep(30).await;
+                    continue;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => return,
+            };
+            let width = if full { crate::faces::SCREEN_W } else { CARD_TEX_WIDTH };
+            let face = crate::faces::fetched(&dir, id, None, width).await.map(|img| {
+                let mips = if full { super::gpu::mip_chain(&img) } else { Vec::new() };
+                (img, mips)
+            });
+            if out.send((id, full, face)).is_err() {
+                return;
+            }
+            web::sleep(0).await;
+        }
+    });
+    tx
+}
+
 /// Load `<dir>/<stem>.png` or `.jpg`, downscaled to at most `max_w` wide.
 fn load_stem(dir: &Path, stem: &str, max_w: Option<u32>) -> Result<RgbaImage, String> {
     for ext in ["png", "jpg", "jpeg"] {
         let p = dir.join(format!("{stem}.{ext}"));
-        if p.exists() {
+        if p.on_disk() {
             return load_file(&p, max_w);
         }
     }
@@ -100,8 +131,8 @@ fn load_stem(dir: &Path, stem: &str, max_w: Option<u32>) -> Result<RgbaImage, St
 
 fn load_file(path: &Path, max_w: Option<u32>) -> Result<RgbaImage, String> {
     // By what it is, not its name: some sigils' icons are WebP named .png.
-    let img = image::ImageReader::open(path)
-        .and_then(|r| r.with_guessed_format())
+    let img = duel_core::plat::fs::read(path)
+        .and_then(|b| image::ImageReader::new(std::io::Cursor::new(b)).with_guessed_format())
         .map_err(|e| e.to_string())
         .and_then(|r| r.decode().map_err(|e| e.to_string()))
         .map_err(|e| format!("{}: {e}", path.display()))?;
@@ -328,11 +359,25 @@ impl Textures {
         if todo.is_empty() {
             return;
         }
+        // In a browser they come as they are ready (`waiting`), but for
+        // Tokens, whose other artworks go by what is loaded.
+        #[cfg(target_family = "wasm")]
+        {
+            for &id in &todo {
+                self.want_card(id);
+            }
+            todo.retain(|&id| crate::faces::is_token(id));
+        }
         let dir = &self.img_dir;
         // Each face: the card's own, and a Token's other artworks.
         let faces: Vec<(CardId, Option<String>)> =
             todo.iter().flat_map(|&id| std::iter::once((id, None)).chain(crate::faces::token_arts(dir, id).into_iter().map(move |a| (id, Some(a))))).collect();
+        #[cfg(target_family = "wasm")]
+        let drawn: Vec<(CardId, Option<String>, Option<RgbaImage>)> =
+            faces.into_iter().map(|(id, art)| (id, art.clone(), crate::faces::render(dir, id, art.as_deref(), CARD_TEX_WIDTH))).collect();
+        #[cfg(not(target_family = "wasm"))]
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(faces.len());
+        #[cfg(not(target_family = "wasm"))]
         let drawn: Vec<(CardId, Option<String>, Option<RgbaImage>)> = std::thread::scope(|s| {
             let jobs: Vec<_> = faces
                 .chunks(faces.len().div_ceil(threads))
@@ -511,6 +556,7 @@ impl Textures {
         todo.sort_unstable();
         todo.dedup();
         if !todo.is_empty() {
+            #[cfg(not(target_family = "wasm"))]
             let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(todo.len());
             let load = |p: &PathBuf| {
                 let color = load_file(p, Some(MEDAL_TEX)).ok()?;
@@ -522,6 +568,9 @@ impl Textures {
                 }
                 Some([color, grey].map(|i| (super::gpu::mip_chain(&i), i)))
             };
+            #[cfg(target_family = "wasm")]
+            let drawn: Vec<_> = todo.iter().map(|p| load(p)).collect();
+            #[cfg(not(target_family = "wasm"))]
             let drawn: Vec<_> = std::thread::scope(|s| {
                 let jobs: Vec<_> = todo.chunks(todo.len().div_ceil(threads)).map(|c| s.spawn(move || c.iter().map(|p| load(p)).collect::<Vec<_>>())).collect();
                 jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
@@ -538,7 +587,18 @@ impl Textures {
         paths.iter().map(|p| self.icons.get(p.as_ref()?).copied().flatten()).collect()
     }
 
+    /// Faces asked for are still to come and the scene should be drawn
+    /// again for them. Not on a computer: what the field shows was drawn
+    /// before it is shown (`preload`).
+    pub fn waiting(&self) -> bool {
+        cfg!(target_family = "wasm") && self.asked.iter().any(|(id, full)| if *full { !self.full.contains_key(id) } else { !self.cards.contains_key(id) && !self.missing.contains(id) })
+    }
+
     pub fn card(&self, id: CardId) -> TexId {
+        #[cfg(target_family = "wasm")]
+        if self.asked.contains(&(id, false)) {
+            return self.shown_card(id);
+        }
         self.cards.get(&id).copied().unwrap_or(self.unknown)
     }
 

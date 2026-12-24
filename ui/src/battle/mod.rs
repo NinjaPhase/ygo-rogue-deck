@@ -201,7 +201,7 @@ pub struct Battle {
     /// When the duel loop last came round (`None` while paused), and the
     /// latest it has been since the last step (logged as the step's
     /// `stall_ms`).
-    last_tick: Option<std::time::Instant>,
+    last_tick: Option<duel_core::plat::time::Instant>,
     stall: std::time::Duration,
     /// The human's sigils with duel effects (a Rogue run's), in sigil-zone
     /// order.
@@ -414,7 +414,7 @@ impl Battle {
     /// nor a gap so long the game must have been asleep (a Deck suspended).
     pub fn clock(&mut self, every: std::time::Duration, paused: bool) {
         const ASLEEP: std::time::Duration = std::time::Duration::from_secs(60);
-        let now = std::time::Instant::now();
+        let now = duel_core::plat::time::Instant::now();
         if let Some(last) = self.last_tick.filter(|_| !paused) {
             let late = now.duration_since(last).saturating_sub(every);
             if late < ASLEEP {
@@ -432,7 +432,7 @@ impl Battle {
         if self.duel.is_over() {
             return false;
         }
-        self.fx.update(std::time::Instant::now());
+        self.fx.update(duel_core::plat::time::Instant::now());
         if self.fx.busy() {
             return true;
         }
@@ -487,7 +487,7 @@ impl Battle {
             return true;
         }
         let action = if prompt.player == AI_SEAT {
-            let thinking = std::time::Instant::now();
+            let thinking = duel_core::plat::time::Instant::now();
             let chosen = if self.recorder.is_some() {
                 let (a, why) = self.ai.choose_traced(&self.duel, &legal);
                 Some((a, Actor::Ai, why))

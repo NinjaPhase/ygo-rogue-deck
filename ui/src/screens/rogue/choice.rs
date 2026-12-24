@@ -125,7 +125,7 @@ fn show_pick(this: &mut AppView, id: CardId) {
         && state.pick_card != Some(id)
     {
         state.pick_card = Some(id);
-        state.pick_since = Some(std::time::Instant::now());
+        state.pick_since = Some(duel_core::plat::time::Instant::now());
         state.pick_name.set_offset(point(px(0.0), px(0.0)));
         state.pick_text.set_offset(point(px(0.0), px(0.0)));
     }

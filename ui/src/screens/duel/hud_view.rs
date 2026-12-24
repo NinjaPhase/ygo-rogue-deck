@@ -1,6 +1,6 @@
 //! What the duel's in-frame HUD and effects show now.
 
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use crate::battle::Battle;
 use crate::fx::{Badge, CueKind, LinkView};

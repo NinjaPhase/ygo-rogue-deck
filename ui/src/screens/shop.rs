@@ -16,6 +16,7 @@ use crate::app::{AppView, now_seed};
 use crate::widgets::nav::{self, Target};
 use crate::screens::pack_open::{self, Opening, PackCard};
 use crate::widgets::card_detail::PACK_RATIO;
+use crate::files::img;
 
 const PACK_W: f32 = 120.0;
 const BASKET_W: f32 = 300.0;

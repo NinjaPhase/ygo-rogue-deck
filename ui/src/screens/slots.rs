@@ -16,6 +16,7 @@ use crate::util::grouped;
 use crate::widgets::cy::{self, Btn};
 use crate::widgets::nav::{self, Target};
 use crate::widgets::text::{menu_screen, screen_title, stat_fixed};
+use crate::files::img;
 
 /// A save slot entry, and a start option, as list items.
 const SLOT_W: f32 = 532.0;

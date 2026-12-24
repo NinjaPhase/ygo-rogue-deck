@@ -14,7 +14,7 @@
 //! Display setting.
 
 use std::collections::HashSet;
-use std::time::{Duration, Instant};
+use duel_core::plat::time::{Duration, Instant};
 
 use duel_core::card::{CardKind, Link, Relation};
 use duel_core::{CardData, CardDb, CardId, SaveData};
@@ -36,6 +36,7 @@ use crate::widgets::cy;
 use crate::widgets::nav::{self, PadNav, Target};
 use super::state::{add, select};
 use super::{MINI_COLS, MINI_W, SIDE_W, TrunkView, glyph, in_deck, panel_plate};
+use crate::files::img;
 
 /// The slide in, and out.
 const OPEN: Duration = Duration::from_millis(260);

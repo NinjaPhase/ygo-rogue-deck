@@ -272,8 +272,8 @@ impl SaveData {
             }
             StartKind::Scratch => Vec::new(),
         };
-        let created_unix = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let created_unix = crate::plat::time::SystemTime::now()
+            .duration_since(crate::plat::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
         let mut save = Self {
@@ -1650,7 +1650,7 @@ impl SaveStore {
     }
 
     pub fn delete(&self, mode: Mode, slot: usize) -> Result<(), DuelError> {
-        match std::fs::remove_file(self.path(mode, slot)) {
+        match crate::plat::fs::remove_file(self.path(mode, slot)) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
             _ => Ok(()),
         }

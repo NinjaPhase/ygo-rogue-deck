@@ -11,6 +11,7 @@ use crate::scale::px;
 use crate::theme;
 use crate::widgets::card_detail::CARD_RATIO;
 use crate::widgets::cy;
+use crate::files::img;
 
 /// A card picture of width `w`, with an optional corner badge.
 pub fn card_tile(

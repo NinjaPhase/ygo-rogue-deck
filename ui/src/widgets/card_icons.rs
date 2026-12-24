@@ -15,6 +15,7 @@ use crate::theme;
 
 #[cfg(test)]
 use crate::paths::ROOT;
+use crate::files::{Files, img};
 
 /// Attribute, type and stat icons.
 const ICON: f32 = 18.0;
@@ -80,7 +81,7 @@ pub(crate) fn title(s: &str) -> String {
 /// it still says what it is).
 pub(crate) fn icon(rel: &str, size: f32) -> Option<Img> {
     let path = ygo(rel);
-    path.exists().then(|| img(path).size(px(size)).flex_none())
+    path.on_disk().then(|| img(path).size(px(size)).flex_none())
 }
 
 /// `[icon] label`.

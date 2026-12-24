@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>YGO Rogue - Deck Edition</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  /* Not on the body: it would hide the duel's field, whose canvas is under it. */
+  html { background: #000; }
+  #status { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2rem; text-align: center; white-space: pre-line; font: 18px/1.5 system-ui, sans-serif; color: #9fe8ff; pointer-events: none; }
+  #status:empty { display: none; }
+  #status.failed { color: #ff8f8f; pointer-events: auto; user-select: text; }
+</style>
+</head>
+<body>
+<div id="status" role="status">Loading…</div>
+<script>
+  // Called by the game (ui/src/web.rs) once it is ready, or can't be.
+  function gameStatus(text, failed) {
+    const s = document.getElementById("status");
+    s.textContent = text;
+    s.classList.toggle("failed", !!failed);
+  }
+  // A crash stops the game where it was: say so instead of freezing.
+  addEventListener("error", e => {
+    if (e.error instanceof WebAssembly.RuntimeError) gameStatus("The game has crashed. Reload the page to go on from your last save.", true);
+  });
+  addEventListener("contextmenu", e => e.preventDefault());
+</script>
+<script type="module">
+  import init from "./duel_ui.js";
+  init().catch(e => gameStatus("The game can't start: " + e, true));
+</script>
+</body>
+</html>

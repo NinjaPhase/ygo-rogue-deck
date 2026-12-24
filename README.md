@@ -13,8 +13,9 @@ the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up). S
   boosters; nine rounds with a shop between duels; Shadow Duels; Challenge
   Levels that unlock as you win; hundreds of sigils, sigil fusions and
   cursed sigils.
-- **Spirit Mode:** the same run as a Duel Spirit (Dark Magician so far): a few
-  sigil slots, groups that grow in Rank, and buffs won in Shadow Duels.
+- **Spirit Mode** (unfinished): the same run as
+  a Duel Spirit, with a few sigil slots, groups that grow in Rank, and buffs won
+  in Shadow Duels.
 - **The duel:** a rules engine of its own (`core/`) with the cards'
   effects, an AI opponent, and a 3D field laid out like EDOPro's.
 - **Your collection:** a trunk to build your deck from, with filters,
@@ -95,6 +96,7 @@ Optional features of the game (`-p duel_ui --features ...`):
 | Feature | |
 |---|---|
 | `story` | Story Mode on the title menu (unfinished). |
+| `spirit` | Spirit Mode on the title menu (unfinished). On by default; `--no-default-features` turns it off. |
 | `updater` | Update on boot from the GitHub releases (see above). Always on in `tools/release.py`; a debug build updates only with `DUEL_UPDATE=1`. |
 | `telemetry` | Send finished duel logs to a telemetry server (see `telemetry/README.md`). Off by default. |
 

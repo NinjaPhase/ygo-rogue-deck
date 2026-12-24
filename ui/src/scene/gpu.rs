@@ -14,6 +14,7 @@ use image::imageops::FilterType;
 use super::camera::Camera;
 use super::math::Vec3;
 
+#[cfg(not(target_family = "wasm"))]
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
 const DASH: f32 = 7.0;
 
@@ -97,6 +98,12 @@ pub struct Canvas {
 }
 
 impl Canvas {
+    /// One clear pixel: the frame itself was drawn on the page.
+    #[cfg(target_family = "wasm")]
+    fn nothing() -> Canvas {
+        Canvas { w: 1, h: 1, px: vec![0; 4] }
+    }
+
     /// Lay `over` (the same size, from [`Gpu::draw_clear`]) on this opaque
     /// frame, as gpui does on screen.
     pub fn lay(&mut self, over: &Canvas) {
@@ -160,6 +167,13 @@ pub struct Gpu {
     white: TexId,
     targets: Option<Targets>,
     vertices: Option<wgpu::Buffer>,
+    /// What frames are drawn in.
+    format: wgpu::TextureFormat,
+    /// Textures replaced so far: a frame using one has changed.
+    #[cfg(target_family = "wasm")]
+    replaced: u64,
+    #[cfg(target_family = "wasm")]
+    web: super::readback::Readbacks,
 }
 
 fn rgba_f(c: [u8; 4]) -> [f32; 4] {
@@ -310,24 +324,7 @@ impl Gpu {
     /// Open a GPU device: the best adapter, or the software fallback (WARP on
     /// Windows) when there is none.
     pub fn new() -> Result<Self, String> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let request = |fallback| {
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                force_fallback_adapter: fallback,
-                compatible_surface: None,
-                ..Default::default()
-            }))
-        };
-        let adapter = request(false)
-            .or_else(|_| request(true))
-            .map_err(|e| format!("no GPU adapter: {e}"))?;
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("duel scene"),
-            required_limits: adapter.limits(),
-            ..Default::default()
-        }))
-        .map_err(|e| format!("GPU device: {e}"))?;
+        let (device, queue, format) = Self::open()?;
 
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("texture"),
@@ -379,7 +376,7 @@ impl Gpu {
                 entry_point: Some("fs_main"),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: FORMAT,
+                    format,
                     blend: Some(blend),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
@@ -454,9 +451,44 @@ impl Gpu {
             white: TexId(0),
             targets: None,
             vertices: None,
+            format,
+            #[cfg(target_family = "wasm")]
+            replaced: 0,
+            #[cfg(target_family = "wasm")]
+            web: Default::default(),
         };
         gpu.white = gpu.upload(&RgbaImage::from_pixel(1, 1, image::Rgba([255; 4])), Filter::Crisp);
         Ok(gpu)
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn open() -> Result<(wgpu::Device, wgpu::Queue, wgpu::TextureFormat), String> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let request = |fallback| {
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                force_fallback_adapter: fallback,
+                compatible_surface: None,
+                ..Default::default()
+            }))
+        };
+        let adapter = request(false)
+            .or_else(|_| request(true))
+            .map_err(|e| format!("no GPU adapter: {e}"))?;
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("duel scene"),
+            required_limits: adapter.limits(),
+            ..Default::default()
+        }))
+        .map_err(|e| format!("GPU device: {e}"))?;
+        Ok((device, queue, FORMAT))
+    }
+
+    /// In a browser the GPU was opened before the game started.
+    #[cfg(target_family = "wasm")]
+    fn open() -> Result<(wgpu::Device, wgpu::Queue, wgpu::TextureFormat), String> {
+        let r = super::readback::ready().ok_or("the GPU isn't open")?;
+        Ok((r.device, r.queue, r.format))
     }
 
     /// Upload an image (straight RGBA); `Smooth` gets a full mip chain.
@@ -479,6 +511,10 @@ impl Gpu {
     pub fn replace(&mut self, id: TexId, img: &RgbaImage, filter: Filter) {
         let t = self.make_texture(img, filter);
         self.textures[id.0 as usize] = t;
+        #[cfg(target_family = "wasm")]
+        {
+            self.replaced += 1;
+        }
     }
 
     fn make_texture(&self, img: &RgbaImage, filter: Filter) -> GpuTexture {
@@ -569,7 +605,7 @@ impl Gpu {
                     mip_level_count: 1,
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
-                    format: FORMAT,
+                    format: self.format,
                     usage,
                     view_formats: &[],
                     texture_binding_view_dimension: None,
@@ -634,6 +670,34 @@ impl Gpu {
         let (w, h) = (cam.width as u32, cam.height as u32);
         let (verts, batches) = tessellate(items, cam, |t| self.size(t), self.white);
         let bytes: &[u8] = bytemuck::cast_slice(&verts);
+        // The field goes straight on the page.
+        #[cfg(target_family = "wasm")]
+        let on_page = !clear && super::readback::on_page();
+        #[cfg(target_family = "wasm")]
+        {
+            use std::hash::{Hash, Hasher};
+            // (Frames that came back since the last draw, on WebGL.)
+            let _ = self.device.poll(wgpu::PollType::Poll);
+            let mut what = std::hash::DefaultHasher::new();
+            (w, h, self.replaced, bytes).hash(&mut what);
+            for b in &batches {
+                (b.tex, b.blend as u8, b.verts.start, b.verts.end).hash(&mut what);
+            }
+            if !self.web.wants(clear, what.finish()) {
+                return Ok(if on_page { Canvas::nothing() } else { self.web.latest(clear, w, h) });
+            }
+        }
+        #[cfg(target_family = "wasm")]
+        let page = if on_page {
+            let Some(frame) = super::readback::page_frame(&self.device, w, h) else {
+                self.web.missed(clear);
+                return Ok(Canvas::nothing());
+            };
+            let view = frame.texture.create_view(&Default::default());
+            Some((frame, view))
+        } else {
+            None
+        };
         let vbuf = self.vertex_buffer(bytes.len() as u64).clone();
         if !bytes.is_empty() {
             self.queue.write_buffer(&vbuf, 0, bytes);
@@ -641,12 +705,15 @@ impl Gpu {
         self.targets(w, h);
         let t = self.targets.as_ref().unwrap();
 
+        let view = &t.resolve_view;
+        #[cfg(target_family = "wasm")]
+        let view = page.as_ref().map_or(view, |(_, v)| v);
         let mut enc = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &t.resolve_view,
+                    view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
@@ -667,6 +734,16 @@ impl Gpu {
                 pass.draw(b.verts.clone(), 0..1);
             }
         }
+        #[cfg(target_family = "wasm")]
+        if let Some((frame, _)) = page {
+            self.queue.submit([enc.finish()]);
+            self.queue.present(frame);
+            return Ok(Canvas::nothing());
+        }
+        #[cfg(not(target_family = "wasm"))]
+        let readback = &t.readback;
+        #[cfg(target_family = "wasm")]
+        let readback = &self.web.buffer(clear, &self.device, t.padded_row as u64 * h as u64);
         enc.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &t.resolve,
@@ -675,7 +752,7 @@ impl Gpu {
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::TexelCopyBufferInfo {
-                buffer: &t.readback,
+                buffer: readback,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(t.padded_row),
@@ -690,29 +767,53 @@ impl Gpu {
         );
         self.queue.submit([enc.finish()]);
 
-        let (tx, rx) = std::sync::mpsc::channel();
-        t.readback.slice(..).map_async(wgpu::MapMode::Read, move |r| {
-            let _ = tx.send(r);
-        });
-        self.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .map_err(|e| format!("GPU poll: {e}"))?;
-        rx.recv()
-            .map_err(|e| e.to_string())?
-            .map_err(|e| format!("GPU readback: {e}"))?;
-        let mut px = Vec::with_capacity((w * h * 4) as usize);
+        #[cfg(target_family = "wasm")]
         {
-            let data = t.readback.get_mapped_range(..).map_err(|e| format!("GPU readback: {e}"))?;
-            for row in data.chunks_exact(t.padded_row as usize) {
-                px.extend_from_slice(&row[..(w * 4) as usize]);
-            }
+            self.web.send(clear, readback.clone(), w, h, t.padded_row, self.format == wgpu::TextureFormat::Rgba8Unorm);
+            Ok(self.web.latest(clear, w, h))
         }
-        t.readback.unmap();
-        Ok(Canvas {
-            w: w as usize,
-            h: h as usize,
-            px,
-        })
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let (tx, rx) = std::sync::mpsc::channel();
+            t.readback.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+                let _ = tx.send(r);
+            });
+            self.device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .map_err(|e| format!("GPU poll: {e}"))?;
+            rx.recv()
+                .map_err(|e| e.to_string())?
+                .map_err(|e| format!("GPU readback: {e}"))?;
+            let mut px = Vec::with_capacity((w * h * 4) as usize);
+            {
+                let data = t.readback.get_mapped_range(..).map_err(|e| format!("GPU readback: {e}"))?;
+                for row in data.chunks_exact(t.padded_row as usize) {
+                    px.extend_from_slice(&row[..(w * 4) as usize]);
+                }
+            }
+            t.readback.unmap();
+            Ok(Canvas {
+                w: w as usize,
+                h: h as usize,
+                px,
+            })
+        }
+    }
+
+    /// What was last drawn is still on its way (only in a browser: see
+    /// `readback`): draw again soon.
+    pub fn behind(&self) -> bool {
+        #[cfg(target_family = "wasm")]
+        return self.web.behind();
+        #[cfg(not(target_family = "wasm"))]
+        false
+    }
+
+    /// The clear layer starts afresh: no frame of what it showed before
+    /// comes back (only in a browser could one).
+    pub fn forget_clear(&mut self) {
+        #[cfg(target_family = "wasm")]
+        self.web.forget();
     }
 
     pub fn size(&self, t: TexId) -> (u32, u32) {

@@ -1,5 +1,6 @@
 //! The duel screen: the scene with the panels, prompts and menus over it.
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use crate::scale::px;
 
@@ -38,8 +39,11 @@ impl AppView {
         let bottom = nav::RIBBON_H + 12.0;
         // Built in the order the controller's targets should register.
         // An attack shakes the field as it hits.
-        let (sx, sy) = b.fx.shake(std::time::Instant::now());
+        let (sx, sy) = b.fx.shake(duel_core::plat::time::Instant::now());
         let scene_layer = scene::scene_layer(scene, cx).left(px(sx)).top(px(sy));
+        // In a browser the field is under the game, not in it.
+        let on_page = crate::scene::on_page();
+        crate::scene::place(Some((f32::from(px(sx)), f32::from(px(sy)))));
         let detail = self.detail_panel(b, cx);
         let drawer = self.sigil_drawer(b, cx);
         let card_list = b.card_list();
@@ -82,7 +86,7 @@ impl AppView {
         div()
             .size_full()
             .relative()
-            .bg(black())
+            .when(!on_page, |d| d.bg(black()))
             .child(scene_layer)
             .children(detail)
             .children(drawer)

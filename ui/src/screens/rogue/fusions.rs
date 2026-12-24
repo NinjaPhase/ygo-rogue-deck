@@ -24,6 +24,7 @@ use crate::app::AppView;
 use crate::theme;
 use crate::widgets::cy;
 use super::sigils::sigil_icon;
+use crate::files::img;
 
 /// Tile sizes: the info panes' header, the shop's corner; the offer cards.
 pub const TILE: f32 = 40.0;
@@ -89,7 +90,7 @@ fn dark_art(path: &Path) -> Option<DarkArt> {
         c.borrow_mut()
             .entry(path.to_path_buf())
             .or_insert_with(|| {
-                let src = image::open(path).ok()?.thumbnail(ART_SIDE, ART_SIDE).to_rgba8();
+                let src = crate::files::open_image(path).ok()?.thumbnail(ART_SIDE, ART_SIDE).to_rgba8();
                 let clear = src.pixels().filter(|p| p[3] < 16).count();
                 let square = clear * 50 < (src.width() * src.height()) as usize;
                 let mut out = src.clone();

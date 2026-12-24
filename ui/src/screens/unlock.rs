@@ -11,7 +11,7 @@
 //! Rays turn and sparks rise for as long as it's up. A (Continue) before
 //! the reveal is done skips to its end.
 
-use std::time::{Duration, Instant};
+use duel_core::plat::time::{Duration, Instant};
 
 use duel_core::rogue::{CharacterDef, Profile, RogueData, UnlockRule};
 use duel_core::{CardDb, Mode};
@@ -29,6 +29,7 @@ use crate::widgets::card_detail::{card_image, text_box};
 use crate::widgets::cy::{self, Btn};
 use crate::widgets::nav::{self, Target};
 use crate::widgets::tilted::tilted;
+use crate::files::{Files, img};
 
 /// Seconds until the reveal is over (A skips to here).
 pub(crate) const REVEAL_SECS: f32 = 2.4;
@@ -203,7 +204,7 @@ fn size2(s: Pixels) -> Size<Pixels> {
 /// The portrait frame with its lock, and the name plate under it.
 fn stage(who: &CharacterDef, number: usize, t: f32, dirs: &Paths) -> Div {
     let path = dirs.duelists.join(&who.portrait);
-    let have = path.is_file();
+    let have = path.file_on_disk();
     let portrait = |p: &std::path::Path| img(p.to_path_buf()).absolute().top_0().left_0().w(px(FRAME_W)).h(px(FRAME_H)).object_fit(ObjectFit::Cover);
     // In: from the left, a jolt; then the shake before the burst.
     let in_k = span(t, 0.0, 0.5);

@@ -214,7 +214,7 @@ pub fn pause_modal(pane: PausePane, s: &Settings, restart: bool, seeds: Option<D
                 this.set_pause(Some(PausePane::Settings), cx)
             }))
             .child(item("pause-title", "Title Screen", false, cx, |this, _, cx| this.quit_to_title(cx)))
-            .child(item("pause-desktop", "Desktop", false, cx, |this, _, cx| this.quit_to_desktop(cx)))
+            .children((!cfg!(target_family = "wasm")).then(|| item("pause-desktop", "Desktop", false, cx, |this, _, cx| this.quit_to_desktop(cx))))
             .child(div().mt_2().text_sm().text_color(theme::muted()).child("The duel is saved: it carries on next time.")),
         #[cfg(feature = "seed")]
         PausePane::Seeds => seeds.unwrap_or_else(v_flex),

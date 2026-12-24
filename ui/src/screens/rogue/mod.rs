@@ -63,7 +63,7 @@ pub struct RogueState {
     /// The info panel's name, sliding when too long to fit (a marquee),
     /// and since when the item it names has shown (`name_for`).
     pub name_scroll: ScrollHandle,
-    pub name_since: Option<std::time::Instant>,
+    pub name_since: Option<duel_core::plat::time::Instant>,
     pub name_for: Option<ShopItem>,
     /// The shop's pack `i` opened to see its cards (Check), and the
     /// window's state.
@@ -108,7 +108,7 @@ pub struct RogueState {
     /// Card Picker: the card clicked, asking "Are you sure?" before it is
     /// added; the info pane's name marquee (since when) and text scroll.
     pub pick_confirm: Option<duel_core::CardId>,
-    pub pick_since: Option<std::time::Instant>,
+    pub pick_since: Option<duel_core::plat::time::Instant>,
     pub pick_name: ScrollHandle,
     pub pick_text: ScrollHandle,
     pub pick_search: String,

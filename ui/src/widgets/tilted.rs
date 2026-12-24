@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use gpui_kit::*;
 use crate::scale::px;
+use crate::files::img;
 
 /// Pixels per logical pixel the turned pictures are made at (sharp on a
 /// 2x screen).
@@ -44,7 +45,7 @@ fn turned(path: &Path, w: f32, h: f32, deg: f32, side: f32) -> Option<Arc<Render
         c.borrow_mut()
             .entry(key)
             .or_insert_with(|| {
-                let src = image::open(path).ok()?.to_rgba8();
+                let src = crate::files::open_image(path).ok()?.to_rgba8();
                 Some(Arc::new(RenderImage::new(vec![image::Frame::new(turn(&src, w, h, deg, side))])))
             })
             .clone()

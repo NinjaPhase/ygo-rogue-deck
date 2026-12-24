@@ -334,7 +334,11 @@ pub struct Parts {
 }
 
 fn open(path: &Path) -> Result<RgbaImage, String> {
-    Ok(image::open(path).map_err(|e| format!("{}: {e}", path.display()))?.to_rgba8())
+    #[cfg(target_family = "wasm")]
+    let img = duel_core::plat::fs::read(path).map_err(image::ImageError::IoError).and_then(|b| image::load_from_memory(&b));
+    #[cfg(not(target_family = "wasm"))]
+    let img = image::open(path);
+    Ok(img.map_err(|e| format!("{}: {e}", path.display()))?.to_rgba8())
 }
 
 impl Parts {
@@ -344,7 +348,7 @@ impl Parts {
         let mut fonts = Vec::new();
         for (_, file) in Face::ALL {
             let path = dir.join("fonts").join(file);
-            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let bytes = duel_core::plat::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             fonts.push(fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default()).map_err(|e| format!("{}: {e}", path.display()))?);
         }
         Ok(Self { dir, fonts: Fonts(fonts), images: HashMap::new() })

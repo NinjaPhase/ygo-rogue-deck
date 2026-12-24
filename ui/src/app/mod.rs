@@ -5,12 +5,13 @@
 //! (`telemetry`). The screens draw in `crate::screens`.
 
 use std::sync::Arc;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use duel_core::log;
 use duel_core::rogue::{self, RogueData};
 use duel_core::save::SaveStore;
 use duel_core::{CardDb, CardRef, Mode, SaveData, StartKind};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use crate::scale::px;
 use gpui_kit::component::ActiveTheme;
@@ -73,8 +74,8 @@ fn load_spirit_data() -> Result<Arc<RogueData>, String> {
 
 /// A seed from the clock.
 pub fn now_seed() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    duel_core::plat::time::SystemTime::now()
+        .duration_since(duel_core::plat::time::UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
         .unwrap_or(0)
 }
@@ -699,6 +700,9 @@ impl Render for AppView {
         // they're up (the duel's scene draws its own frames); not while the
         // window is in the background.
         let battle = matches!(self.screen, Screen::Battle(_));
+        if !battle {
+            crate::scene::place(None);
+        }
         // In the duel: the info panel's name sliding (too long to fit).
         let name_slides = battle && crate::widgets::marquee::overflows(&self.detail_name_scroll);
         let idle_fx = (!battle || name_slides) && window.is_window_active();
@@ -751,7 +755,7 @@ impl Render for AppView {
             .track_focus(&root_focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.on_key(ev, window, cx)))
             .on_key_up(cx.listener(|this, ev: &KeyUpEvent, window, cx| this.on_key_up(ev, window, cx)))
-            .bg(cx.theme().background)
+            .when(!(battle && crate::scene::on_page()), |d| d.bg(cx.theme().background))
             .text_color(cx.theme().foreground)
             .font_family(theme::MONO)
             .children((!battle).then(|| {

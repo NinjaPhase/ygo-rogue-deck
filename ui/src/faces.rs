@@ -13,7 +13,9 @@
 //! kept on disk (`DUEL_FACE_CACHE`, or `cache/faces/` beside the saves'
 //! folder): see [`cached`].
 
-use std::hash::{Hash, Hasher};
+use std::hash::Hash;
+#[cfg(not(target_family = "wasm"))]
+use std::hash::Hasher;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -22,6 +24,7 @@ use duel_core::{CardData, CardDb, CardId};
 use gpui_kit::*;
 use image::imageops::{self, FilterType};
 use image::{Rgba, RgbaImage};
+use crate::files::Files;
 
 /// A face's width on the screens.
 pub const SCREEN_W: u32 = 610;
@@ -39,9 +42,11 @@ struct Faces {
 
 /// Bump when `card_face` draws faces differently: faces drawn before are
 /// then drawn again.
+#[cfg(not(target_family = "wasm"))]
 const CACHE_VERSION: u32 = 1;
 
 /// A hash that holds for the build (std's SipHash, fixed keys).
+#[cfg(not(target_family = "wasm"))]
 fn stamp(h: impl Hash) -> u64 {
     let mut s = std::hash::DefaultHasher::new();
     h.hash(&mut s);
@@ -51,6 +56,7 @@ fn stamp(h: impl Hash) -> u64 {
 /// The folder drawn faces are kept in: one per version of the drawing and
 /// of the face's parts (their files' names, sizes and times), so a change
 /// to either draws them all again. Folders of other versions are deleted.
+#[cfg(not(target_family = "wasm"))]
 fn cache_dir(parts: &Path) -> Option<PathBuf> {
     let root = crate::paths::path_from("DUEL_FACE_CACHE", "cache/faces");
     let mut files = Vec::new();
@@ -83,7 +89,7 @@ fn faces() -> Option<&'static Faces> {
     FACES
         .get_or_init(|| {
             let parts = crate::paths::path_from("DUEL_CARD_FACE", "assets/img/card_face");
-            if !parts.join("fonts").is_dir() {
+            if !parts.join("fonts").dir_on_disk() {
                 eprintln!("card faces: no parts in {}: cards are shown blank", parts.display());
                 return None;
             }
@@ -93,7 +99,10 @@ fn faces() -> Option<&'static Faces> {
                 eprintln!("card faces: {e}");
                 Vec::new()
             });
+            #[cfg(not(target_family = "wasm"))]
             let cache = cache_dir(&parts);
+            #[cfg(target_family = "wasm")]
+            let cache = None;
             Some(Faces { parts, db, tokens, pool: Mutex::new(vec![loaded]), cache })
         })
         .as_ref()
@@ -102,8 +111,8 @@ fn faces() -> Option<&'static Faces> {
 /// The artwork of `id` with art `art` in `dir` (its own if there is one,
 /// else the standard one).
 fn artwork(dir: &Path, id: CardId, art: Option<&str>) -> Option<PathBuf> {
-    let own = art.map(|a| dir.join(format!("{id}_{a}.jpg"))).filter(|p| p.exists());
-    own.or_else(|| Some(dir.join(format!("{id}.jpg")))).filter(|p| p.exists())
+    let own = art.map(|a| dir.join(format!("{id}_{a}.jpg"))).filter(|p| p.on_disk());
+    own.or_else(|| Some(dir.join(format!("{id}.jpg")))).filter(|p| p.on_disk())
 }
 
 /// Artwork for a card without any: a dark slate.
@@ -137,7 +146,7 @@ pub fn token_arts(art_dir: &Path, id: CardId) -> Vec<String> {
         return Vec::new();
     }
     let prefix = format!("{id}_");
-    let mut arts: Vec<String> = std::fs::read_dir(art_dir)
+    let mut arts: Vec<String> = duel_core::plat::fs::read_dir(art_dir)
         .map(|d| {
             d.filter_map(|e| e.ok()?.file_name().into_string().ok())
                 .filter_map(|n| n.strip_prefix(&prefix)?.strip_suffix(".jpg").map(str::to_string))
@@ -183,7 +192,42 @@ pub fn token_art(from: Option<(CardId, u8)>, arts: &[String]) -> Option<&str> {
 pub fn render(art_dir: &Path, id: CardId, art: Option<&str>, width: u32) -> Option<RgbaImage> {
     let f = faces()?;
     let card = f.card(id)?;
+    #[cfg(target_family = "wasm")]
+    if let Some(face) = made(id, art).and_then(|p| crate::files::open_image(&p).ok()).map(|p| p.to_rgba8()) {
+        return Some(sized(face, width));
+    }
     let art_path = artwork(art_dir, id, art);
+    #[cfg(target_family = "wasm")]
+    return draw(f, card, art_path.as_deref(), width);
+    #[cfg(not(target_family = "wasm"))]
+    kept(f, card, art, art_path, width)
+}
+
+/// The face made ahead for a browser, which is slow to draw one
+/// (`web-assets` in `card_face`), if there is one.
+#[cfg(target_family = "wasm")]
+fn made(id: CardId, art: Option<&str>) -> Option<PathBuf> {
+    let own = art.map(|a| PathBuf::from(format!("faces/{id}_{a}.jpg"))).filter(|p| p.file_on_disk());
+    own.or_else(|| Some(PathBuf::from(format!("faces/{id}.jpg")))).filter(|p| p.file_on_disk())
+}
+
+/// [`render`], its file fetched first, so the page isn't held up.
+#[cfg(target_family = "wasm")]
+pub async fn fetched(art_dir: &Path, id: CardId, art: Option<&str>, width: u32) -> Option<RgbaImage> {
+    let file = made(id, art).or_else(|| artwork(art_dir, id, art));
+    if let Some(p) = &file {
+        duel_core::plat::web::fetch(p).await;
+    }
+    let face = render(art_dir, id, art, width);
+    if let Some(p) = &file {
+        duel_core::plat::web::release(p);
+    }
+    face
+}
+
+/// [`render`] through the cache on disk.
+#[cfg(not(target_family = "wasm"))]
+fn kept(f: &Faces, card: &CardData, art: Option<&str>, art_path: Option<PathBuf>, width: u32) -> Option<RgbaImage> {
     let Some(dir) = &f.cache else { return draw(f, card, art_path.as_deref(), width) };
     let path = cached(dir, card, art, art_path.as_deref(), width);
     if let Some(face) = image::open(&path).ok().map(|p| p.to_rgba8()).filter(|p| p.width() == width.min(card_face::WIDTH)) {
@@ -198,6 +242,7 @@ pub fn render(art_dir: &Path, id: CardId, art: Option<&str>, width: u32) -> Opti
 /// is kept: named for the card, its art and the width, and a hash of the
 /// card's data and the artwork file (its size and time), so an edited card
 /// or new artwork is drawn again.
+#[cfg(not(target_family = "wasm"))]
 fn cached(dir: &Path, card: &CardData, art: Option<&str>, art_path: Option<&Path>, width: u32) -> PathBuf {
     let art_file = art_path.and_then(|p| std::fs::metadata(p).ok()).map(|m| (m.len(), m.modified().ok()));
     let hash = stamp((format!("{card:?}"), art_path, art_file));
@@ -207,6 +252,7 @@ fn cached(dir: &Path, card: &CardData, art: Option<&str>, art_path: Option<&Path
 
 /// Keep a drawn face at `path`: written beside it and moved there, so a
 /// face being written is never read half-done.
+#[cfg(not(target_family = "wasm"))]
 fn keep(path: &Path, face: &RgbaImage) {
     // JPEG has no transparency: a face with any isn't kept (drawn each time).
     if face.pixels().any(|p| p.0[3] != 255) {
@@ -232,7 +278,7 @@ fn keep(path: &Path, face: &RgbaImage) {
 fn draw(f: &Faces, card: &CardData, art_path: Option<&Path>, width: u32) -> Option<RgbaImage> {
     let id = card.id;
     let pic = match art_path {
-        Some(path) => image::open(&path).map_err(|e| eprintln!("card faces: {}: {e}", path.display())).ok().map(|p| p.to_rgba8()),
+        Some(path) => crate::files::open_image(path).map_err(|e| eprintln!("card faces: {}: {e}", path.display())).ok().map(|p| p.to_rgba8()),
         None => None,
     };
     let pic = pic.unwrap_or_else(blank_artwork);
@@ -244,11 +290,16 @@ fn draw(f: &Faces, card: &CardData, art_path: Option<&Path>, width: u32) -> Opti
     let face = parts.render(card, &pic);
     f.pool.lock().unwrap_or_else(|e| e.into_inner()).push(parts);
     let face = face.map_err(|e| eprintln!("card faces: {id}: {e}")).ok()?;
-    if width >= card_face::WIDTH {
-        return Some(face);
+    Some(sized(face, width))
+}
+
+/// `face`, at most `width` wide.
+fn sized(face: RgbaImage, width: u32) -> RgbaImage {
+    if width >= face.width() {
+        return face;
     }
     let h = (width as f32 * card_face::HEIGHT as f32 / card_face::WIDTH as f32).round() as u32;
-    Some(imageops::resize(&face, width, h, FilterType::Triangle))
+    imageops::resize(&face, width, h, FilterType::Triangle)
 }
 
 /// What a face is drawn from: where the artwork is, the card, its art.
@@ -267,9 +318,13 @@ impl Asset for FaceAsset {
     type Output = Result<Arc<RenderImage>, ImageCacheError>;
 
     fn load(key: FaceKey, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+        #[cfg(target_family = "wasm")]
+        let drawn = duel_core::plat::web::OnPage(async move { fetched(&key.dir, key.id, key.art.as_deref(), SCREEN_W).await });
+        #[cfg(not(target_family = "wasm"))]
+        let drawn = async move { render(&key.dir, key.id, key.art.as_deref(), SCREEN_W) };
         let task = cx.background_executor().spawn(async move {
-            let Some(mut face) = render(&key.dir, key.id, key.art.as_deref(), SCREEN_W) else {
-                return Err(ImageCacheError::Asset(format!("no face for card {}", key.id).into()));
+            let Some(mut face) = drawn.await else {
+                return Err(ImageCacheError::Asset("no face for the card".to_string().into()));
             };
             // GPUI's images are BGRA.
             for p in face.chunks_exact_mut(4) {

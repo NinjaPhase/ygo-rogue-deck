@@ -20,6 +20,7 @@ use std::fmt;
 use std::path::Path;
 
 use crate::card::{CardDb, CardId};
+use crate::plat::Files;
 use ast::{BlockKind, CardDef};
 
 /// A compile error, at a place in a `.ygo` file.
@@ -300,15 +301,15 @@ pub fn scripted_at(sources: &[(String, String)], idents: &Idents) -> HashMap<Car
 /// text), sorted by path.
 pub fn read_sources(dir: &Path) -> std::io::Result<Vec<(String, String)>> {
     fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, String)>) -> std::io::Result<()> {
-        for entry in std::fs::read_dir(dir)? {
+        for entry in crate::plat::fs::read_dir(dir)? {
             let path = entry?.path();
-            if path.is_dir() {
+            if path.dir_on_disk() {
                 walk(root, &path, out)?;
             } else if path.extension().is_some_and(|e| e == "ygo") {
                 let rel = path.strip_prefix(root).unwrap_or(&path);
                 let name = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
                 // Line ends as written on any system.
-                out.push((name, std::fs::read_to_string(&path)?.replace("\r\n", "\n")));
+                out.push((name, crate::plat::fs::read_to_string(&path)?.replace("\r\n", "\n")));
             }
         }
         Ok(())
