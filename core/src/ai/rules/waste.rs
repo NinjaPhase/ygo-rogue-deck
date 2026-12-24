@@ -5,7 +5,7 @@
 use crate::CardId;
 use crate::action::{Action, AttackTarget};
 use crate::engine::{Duel, PromptKind, WindowCause, opponent};
-use crate::state::{CardRef, PlayerId, Position};
+use crate::state::{CardRef, Location, PlayerId, Position};
 
 use super::super::behaviour::aim::targets;
 
@@ -14,8 +14,9 @@ pub fn pointless(duel: &Duel, me: PlayerId, a: &Action) -> bool {
     misaimed(duel, me, a) || wasted(duel, me, a) || futile_boost(duel, me, a) || futile_dice(duel, me, a)
 }
 
-/// An activation that aims an effect the wrong way: hurting a card of our
-/// own on the field (Shrink on our monster) or helping one of the
+/// An activation that aims an effect the wrong way: destroying a card of
+/// our own on the field (Mystical Space Typhoon on our own Trap, even with
+/// nothing of the opponent's to aim at: better kept) or equipping one of the
 /// opponent's. Only the choices where the player decides whose card it is
 /// count: a card that must target our own ("a monster you control") means
 /// it. With several targeting effects, only when every one is misaimed.
@@ -26,7 +27,69 @@ fn misaimed(duel: &Duel, me: PlayerId, a: &Action) -> bool {
     }
     let Some(card) = duel.card_at(*source).and_then(|id| duel.card(id)) else { return false };
     // An Equip Card helps the monster it is equipped to.
-    card.effects.iter().any(|e| e.is_equip()) && targets.iter().any(|r| r.player != me)
+    if card.effects.iter().any(|e| e.is_equip()) && targets.iter().any(|r| r.player != me) {
+        return true;
+    }
+    let on_field = |r: &&CardRef| matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone);
+    let ours = targets.iter().filter(on_field).filter(|r| r.player == me).count();
+    let theirs = targets.iter().filter(on_field).count() - ours;
+    // One of ours with one of theirs can be the price of a card that takes
+    // two; not of one that takes "up to" two.
+    ours > 0 && destroys_either_sides(duel, card.id).is_some_and(|up_to| theirs == 0 || up_to)
+}
+
+/// Whether every targeting effect of a card, read from its compiled script,
+/// destroys its targets and lets the player choose whose they are (its
+/// `target` looks at both players' cards); if so, whether it targets "up to"
+/// a number of them.
+fn destroys_either_sides(duel: &Duel, id: CardId) -> Option<bool> {
+    use crate::script::load::decode;
+    use crate::script::op::{Op, TARGET_UP_TO};
+    let script = duel.db().script(id)?;
+    let mut found = None;
+    for eff in &script.effects {
+        // Whose cards each `target` looks at (a `who` mask).
+        let (mut whose, mut targeting, mut either, mut up_to) = (0, false, false, false);
+        let mut pos = eff.activation.map_or(script.bytes.len(), usize::from);
+        while let Ok(ins) = decode(&script.bytes, &mut pos) {
+            match ins.op {
+                Op::Ret => break,
+                Op::Player => whose |= ins.args[0].int(),
+                // A cost's pick.
+                Op::Select => whose = 0,
+                Op::Target => {
+                    targeting = true;
+                    either |= whose == 3;
+                    up_to |= ins.args[1].int() as u16 & TARGET_UP_TO != 0;
+                    whose = 0;
+                }
+                _ => {}
+            }
+        }
+        if !targeting {
+            continue;
+        }
+        // `destroy($target.1)`, `destroy(all(<filter>, $target.1))`.
+        let (mut loaded, mut destroys) = (false, false);
+        let mut pos = eff.resolution as usize;
+        while let Ok(ins) = decode(&script.bytes, &mut pos) {
+            match ins.op {
+                Op::Ret => break,
+                Op::LoadTarget => loaded = true,
+                Op::Filter => {}
+                Op::Destroy if loaded => {
+                    destroys = true;
+                    break;
+                }
+                _ => loaded = false,
+            }
+        }
+        if !(either && destroys) {
+            return None;
+        }
+        found = Some(found.unwrap_or(false) | up_to);
+    }
+    found
 }
 
 /// An activation that targets one of the opponent's Spell/Traps that goes

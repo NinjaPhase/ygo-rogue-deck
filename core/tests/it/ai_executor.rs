@@ -127,3 +127,65 @@ fn windbot_attacks_what_it_beats_and_goes_direct_when_empty() {
     let a = agent("basic.json").choose(&d, &d.legal_actions());
     assert_eq!(a, Action::Attack { attacker: 0, target: AttackTarget::Monster(0) });
 }
+
+const TYPHOON: CardId = 5318639;
+const DRAINING_SHIELD: CardId = 43250041;
+const MESSENGER_OF_PEACE: CardId = 44656491;
+const MAN_EATER_BUG: CardId = 54652250;
+
+/// Typhoon on player 0's own card is legal, but neither AI file makes it.
+fn keeps_typhoon(d: &Duel) {
+    let own = |a: &Action| activates(a, TYPHOON, d) && matches!(a, Action::Activate { targets, .. } if targets.iter().all(|r| r.player == 0));
+    let legal = d.legal_actions();
+    assert!(legal.iter().any(own), "{legal:?}");
+    for file in ["basic.json", "2004.json"] {
+        let a = agent(file).choose(d, &legal);
+        assert!(!own(&a), "{file}: {a:?}");
+    }
+}
+
+#[test]
+fn typhoon_is_not_wasted_on_our_own_card() {
+    // Our Messenger of Peace is the only target (a Deck Duel, 2026-12-24).
+    let mut d = duel(&[TYPHOON]);
+    up(&mut d, 0, 2, MESSENGER_OF_PEACE);
+    // (More monsters on their side: basic.json's first rules look at that.)
+    place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+    keeps_typhoon(&d);
+    // With one of theirs there too, that is the one it goes for.
+    set_trap(&mut d, 1, 0, DRAINING_SHIELD);
+    keeps_typhoon(&d);
+    for file in ["basic.json", "2004.json"] {
+        let a = agent(file).choose(&d, &d.legal_actions());
+        let Action::Activate { targets, .. } = &a else { panic!("{file}: {a:?}") };
+        assert_eq!(targets[..], [CardRef::new(1, Location::SpellTrap, 0)], "{file}");
+    }
+}
+
+#[test]
+fn typhoon_is_not_chained_at_our_own_set_card() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 1, TYPHOON);
+    set_trap(&mut d, 0, 2, DRAINING_SHIELD);
+    to_opponent(&mut d, Phase::Main1);
+    // Pot of Greed is gone once it resolves: nothing of theirs to hit.
+    d.players[1].hand = vec![55144522].into();
+    let pot = d.legal_actions().into_iter().find(|a| activates(a, 55144522, &d)).unwrap();
+    d.apply(pot).unwrap();
+    assert_eq!(d.prompt().player, 0);
+    keeps_typhoon(&d);
+}
+
+#[test]
+fn a_flip_effect_that_must_target_aims_at_their_monster() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, MAN_EATER_BUG, Position::FaceDownDefense);
+    place(&mut d, 0, 1, BEWD, Position::FaceUpAttack);
+    place(&mut d, 1, 0, CELTIC, Position::FaceUpAttack);
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    for file in ["basic.json", "2004.json"] {
+        let a = agent(file).choose(&d, &d.legal_actions());
+        let Action::Activate { targets, .. } = &a else { panic!("{file}: {a:?}") };
+        assert_eq!(targets[..], [CardRef::monster(1, 0)], "{file}");
+    }
+}
