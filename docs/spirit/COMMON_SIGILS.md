@@ -45,7 +45,7 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Twilight** | LIGHT and DARK monsters together | 42% | Mix the two, and fill the GY | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
 | **Daylight** | LIGHT monsters and gaining LP | 13% | Gain LP often | 7 | [04_light_and_dark](sigils/04_light_and_dark.md) |
 | **Nightfall** | DARK monsters and your GY | 29% | Fill the GY with DARK monsters | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
-| **Element Wheel** | Attribute weaknesses | Any Deck | Pick your battles | 8 | [05_elements](sigils/05_elements.md) |
+| **Yugimon Rules** | Attribute weaknesses | Any Deck | Pick your battles | 8 | [05_elements](sigils/05_elements.md) |
 | **Brushfire** | FIRE and WIND monsters, and effect damage | 15% | Attack with everything | 6 | [05_elements](sigils/05_elements.md) |
 | **Mudslide** | EARTH and WATER monsters, and battle positions | 43% | Hold, and bog your opponent down | 6 | [05_elements](sigils/05_elements.md) |
 | **Spectrum** | Many Attributes | Any Deck | Control one of each | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
@@ -84,7 +84,7 @@ sold and what it costs:
 
 | Sigils | Ranks | What you get |
 |---|---|---|
-| **Weather Vane**, Eclipse Lens, Wanted Poster | Element Wheel II | Turn every opposing monster into what your main Attribute beats: 600 more ATK in those battles, and coins for winning them |
+| **Weather Vane**, Eclipse Lens, Wanted Poster | Yugimon Rules II | Turn every opposing monster into what your main Attribute beats: 600 more ATK in those battles, and coins for winning them |
 | **Slingshot**, Firecracker, Kindling | Brushfire II | Small attackers burn, FIRE and WIND ones twice, and every burn gives your FIRE and WIND monsters ATK |
 | **Bookmark**, Old Photograph, Stamp Book | Storybook II | Send Normal Monsters to the GY for ATK. With 5 different ones there, "Dark Magician" gains 900 |
 | **Popcorn Box**, Paper Mask, Spring Coil | Jack-in-the-Box II | Turn a FLIP monster face-down again every turn and use its effect again |
@@ -120,7 +120,7 @@ in later on purpose:
 - **Half Mask** gives Twilight's Rank I to a single monster. That may be too easy.
 - **Weather Vane** answers every match-up. If it is always the pick, it could
   change 1 monster instead of all.
-- **Which opponent** you face is chosen after the Loadout. Element Wheel is better
+- **Which opponent** you face is chosen after the Loadout. Yugimon Rules is better
   if you can see their main Attribute there and go back to change sigils.
 - Whether common sigils only ever have common groups, as here, or a few also have
   a theme group.

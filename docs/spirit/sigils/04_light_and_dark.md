@@ -43,7 +43,7 @@ DARK monsters and your GY. Pool: 29%. Asks you to: fill the GY with DARK monster
 |---|---|---|---|
 | **Sundial** | During your turn, LIGHT monsters you control gain 400 ATK. During your opponent's turn, DARK monsters you control gain 400 ATK. | Twilight, Spectrum | Rare |
 | **Half Mask** | LIGHT monsters and DARK monsters you control are treated as both LIGHT and DARK. | Twilight, Nightfall | Ultra |
-| **Eclipse Lens** | LIGHT monsters you control gain 500 ATK while battling a DARK monster. DARK monsters you control gain 500 ATK while battling a LIGHT monster. | Twilight, Element Wheel | Common |
+| **Eclipse Lens** | LIGHT monsters you control gain 500 ATK while battling a DARK monster. DARK monsters you control gain 500 ATK while battling a LIGHT monster. | Twilight, Yugimon Rules | Common |
 | **Moth Lantern** | Each time a LIGHT or DARK monster you control destroys a monster by battle, gain 500 LP. | Twilight, Daylight | Common |
 | **Silver Bell** | LIGHT monsters you control gain 200 ATK/DEF. | Daylight, Monochrome | Common |
 | **Raven Feather** | DARK monsters you control gain 200 ATK/DEF. | Nightfall, Monochrome | Common |

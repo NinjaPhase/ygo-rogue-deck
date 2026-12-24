@@ -67,7 +67,7 @@ Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower. Pool: 6% (F
 | **Popcorn Box** | Once per turn, if a monster you control is flipped face-up: You can Special Summon 1 Level 3 or lower monster from your hand. | Little Army, Jack-in-the-Box | Super |
 | **Short Sword** | Level 4 or lower monsters you control gain 200 ATK. | Giant Slayers, Front Line | Common |
 | **Slingshot** | Each time a Level 3 or lower monster you control attacks, inflict 200 damage to your opponent. | Giant Slayers, Brushfire | Common |
-| **Tape Measure** | While a Level 3 or lower monster you control battles, that monster gains ATK equal to the Level of your opponent's battling monster x 100. | Giant Slayers, Element Wheel | Super |
+| **Tape Measure** | While a Level 3 or lower monster you control battles, that monster gains ATK equal to the Level of your opponent's battling monster x 100. | Giant Slayers, Yugimon Rules | Super |
 | **Banana Peel** | Once per turn, if your opponent Summons a Level 5 or higher monster: You can change that monster to Defense Position. | Giant Slayers, Mudslide | Rare |
 | **Trophy Tooth** | Once per turn, if a monster you control destroys a monster with a higher Level by battle: Draw 1 card. | Giant Slayers, Tag Team | Rare |
 | **Firecracker** | Once per turn, if your opponent takes effect damage: Inflict 300 damage to your opponent. | Hornet Nest, Brushfire | Rare |
