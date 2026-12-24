@@ -12,9 +12,10 @@ Dark Magician is locked.
 |---|---|
 | **Duel Spirit** | A monster, its **focus** (Dark Magician's: Spellcaster monsters), a **passive** effect, its starting sigil, packs and staple cards. It isn't on the field |
 | **Slots** | 3 at the start, 4 and 5 after the first two Shadow Duels, 6 with the buff Wider Circuit. Only sigils in a slot do anything |
-| **Spares** | A sigil bought with every slot full, or taken out, waits as a spare. They are changed between Duels, in the Loadout |
+| **Spares** | A sigil bought with every slot full, or taken out, waits as a spare. They are changed between Duels, in the Loadout: its list has every slot, then the spares. Press a sigil in a slot to take it out, a spare to put it in the first empty slot |
 | **Groups** | Each sigil belongs to one or two of those built. 2 sigils of a group in slots: Rank I; 3: Rank II; 4 or more: Rank III. A Rank adds to the ones before it |
 | **Buffs** | After each of the first two Shadow Duels, 1 of 3 (2 of the Spirit's own, 1 any Spirit can have), with 1 reroll. Wider Circuit is offered only after the second |
+| **Checking the build** | Y, between Duels and in the Loadout, moves to the sigils, groups and buffs at the right; Y or B goes back. The circuit in the middle is only a picture |
 | **Spell Counters** | On the Spirit, by your name plate in the Duel: 3 at most, 6 from Arcana's Rank II. Shown only with a passive or group that places them |
 | **Coins** | Some sigils and Treasury count or pay the run's coins in a Duel. The Duel then shows them by your name plate, with those promised for a win |
 | **Card roulette** | Pot Luck and its sigils change it: more wheels, a move to the card at the left or right, a free reroll, rarer cards, a second spin |

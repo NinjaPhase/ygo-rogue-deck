@@ -1,6 +1,6 @@
 {
   "name": "Spirit Mode, prep",
-  "desc": "Between Duels as Dark Magician after both Shadow Duels, with Wider Circuit: 6 slots, 5 filled, 3 spares. Loadout (LB), Trunk (Y), Shop (X).",
+  "desc": "Between Duels as Dark Magician after both Shadow Duels, with Wider Circuit: 6 slots, 5 filled, 3 spares. Loadout (LB), Trunk (RB), Shop (X), look through the build (Y).",
   "mode": "spirit",
   "character": "dark_magician",
   "screen": "prep",

@@ -860,6 +860,9 @@ impl AppView {
             Screen::Shop(s) if s.opening.is_none() => self.leave_shop(cx),
             Screen::Shop(_) => {}
             Screen::Rogue(r) if r.checking => r.stop_check(),
+            Screen::Rogue(r) if r.spirit.viewing.is_some() => {
+                screens::spirit::leave_build(self);
+            }
             Screen::Rogue(r) if r.spirit.loadout && r.opening.is_none() => screens::spirit::close_loadout(self),
             // Card Picker's "Are you sure?": No.
             Screen::Rogue(r) if r.pick_confirm.is_some() => r.pick_confirm = None,

@@ -4,21 +4,23 @@
 use super::*;
 use crate::widgets::card_detail::text_box_with;
 
-/// A row's height and the gap under it; the Loadout's from 5 slots on, so
-/// that all of them fit over its buttons.
+/// A row's height and the gap under it; lower ones when that is what it
+/// takes to fit them all.
 const ROW: (f32, f32) = (36.0, 4.0);
 const LOW_ROW: (f32, f32) = (29.0, 3.0);
+/// The controller's layer while the build is looked through.
+const VIEW_LAYER: u8 = 1;
 
-fn row_size(ui: &SpiritUi, slots: usize) -> (f32, f32) {
-    if ui.loadout && slots >= 5 { LOW_ROW } else { ROW }
+fn row_size(ui: &SpiritUi, build: &Build) -> (f32, f32) {
+    let rows = build.shown.len() + build.groups.len().max(1) + build.buffs.len().max(1);
+    if ui.loadout && build.shown.len() >= 5 || rows > 13 { LOW_ROW } else { ROW }
 }
 
-/// A row's look: what changes with the spare being tried is green or red.
+/// A row's look: what the spare being tried adds is green.
 #[derive(Clone, Copy, PartialEq)]
 enum Change {
     None,
     Add,
-    Cut,
 }
 
 struct Row {
@@ -31,15 +33,15 @@ struct Row {
     end: Option<Div>,
     /// Nothing in force here (an empty slot, a group with no Rank).
     dim: bool,
-    strike: bool,
     h: f32,
 }
 
+/// The mouse reads a row by moving onto it, the controller once the build is
+/// looked through (Y). It starts on the first slot.
 fn row(r: Row, ui: &SpiritUi, hi: bool, cx: &mut Context<AppView>) -> Stateful<Div> {
     let color = match r.change {
         Change::None => r.color,
         Change::Add => theme::c(theme::LIME),
-        Change::Cut => theme::c(theme::RED),
     };
     let sel = ui.look == r.look;
     let strong = if sel { 0.3 } else if hi || r.change != Change::None { 0.24 } else { 0.09 };
@@ -66,28 +68,29 @@ fn row(r: Row, ui: &SpiritUi, hi: bool, cx: &mut Context<AppView>) -> Stateful<D
                 .text_size(px(14.5))
                 .text_color(if r.change == Change::None { theme::fg() } else { color })
                 .when(r.dim, |d| d.opacity(0.55))
-                .when(r.strike, |d| d.line_through())
                 .child(r.name),
         )
         .children(r.end);
     let look_at = r.look.clone();
-    let target = Target::new(r.key).group("spirit-side").focus_on_hover().on_focus(move |this, _, _| {
+    let first = r.look == Look::Slot(0);
+    let target = Target::new(r.key).layer(VIEW_LAYER).primary_if(first).focus_on_hover().on_focus(move |this, _, _| {
         look(this, look_at.clone());
     });
+    let target = if ui.viewing.is_some() { target } else { target.mouse_only() };
     nav::tile_lit(target, el, cx, None, color)
 }
 
 /// The whole build by name. In the Loadout, with a spare being tried, what
-/// it adds is green and what it takes away red.
+/// it adds is green.
 pub(super) fn sidebar(state: &RogueState, build: &Build, dirs: &Paths, cx: &mut Context<AppView>) -> Div {
     let ui = &state.spirit;
     let in_group = |s: Option<&SigilDef>| matches!(&ui.look, Look::Group(g) if s.is_some_and(|s| s.groups.contains(g)));
     let of_sigil = |g: &str| match &ui.look {
         Look::Slot(i) => build.shown.get(*i).copied().flatten().is_some_and(|s| s.groups.iter().any(|x| x == g)),
-        Look::Old => build.old.is_some_and(|s| s.groups.iter().any(|x| x == g)),
+        Look::Spare(id) => build.data.sigil(id).is_some_and(|s| s.groups.iter().any(|x| x == g)),
         _ => false,
     };
-    let (h, gap) = row_size(ui, build.shown.len());
+    let (h, gap) = row_size(ui, build);
     let sign = |t: &str, c: u32| cy::bold(18.0).text_color(theme::c(c)).child(t.to_string());
     let mut sigils = Vec::new();
     for (i, s) in build.shown.iter().enumerate() {
@@ -100,37 +103,17 @@ pub(super) fn sidebar(state: &RogueState, build: &Build, dirs: &Paths, cx: &mut 
                     Some(s) => sigil_icon(&dirs.sigils, s, 25.0).into_any_element(),
                     None => cy::ico("add_circle", 20.0).text_color(theme::cy()).into_any_element(),
                 },
-                name: s.map_or("Empty slot".into(), |s| s.name.clone()),
+                name: s.map_or("Empty Slot".into(), |s| s.name.clone()),
                 color: theme::cy(),
                 change: if tried { Change::Add } else { Change::None },
                 end: tried.then(|| sign("+", theme::LIME)),
                 dim: s.is_none(),
-                strike: false,
                 h,
             },
             ui,
             in_group(*s),
             cx,
         ));
-        if let Some(old) = build.old.filter(|_| tried) {
-            sigils.push(row(
-                Row {
-                    key: "side-old".into(),
-                    look: Look::Old,
-                    icon: sigil_icon(&dirs.sigils, old, 25.0).into_any_element(),
-                    name: old.name.clone(),
-                    color: theme::cy(),
-                    change: Change::Cut,
-                    end: Some(sign("\u{2212}", theme::RED)),
-                    dim: false,
-                    strike: true,
-                    h,
-                },
-                ui,
-                in_group(Some(old)),
-                cx,
-            ));
-        }
     }
     let rank = |r: u32| if r == 0 { "Off" } else { RANKS[r as usize] };
     let groups: Vec<_> = build
@@ -139,8 +122,8 @@ pub(super) fn sidebar(state: &RogueState, build: &Build, dirs: &Paths, cx: &mut 
         .enumerate()
         .map(|(i, &(g, was, now))| {
             let color = color_of(g);
-            let change = if now > was { Change::Add } else if now < was { Change::Cut } else { Change::None };
-            let shift = (now != was).then(|| cy::bold(12.0).text_color(theme::c(if now > was { theme::LIME } else { theme::RED })).child(format!("{} \u{2192} {}", rank(was), rank(now))));
+            let change = if now > was { Change::Add } else { Change::None };
+            let shift = (now > was).then(|| cy::bold(12.0).text_color(theme::c(theme::LIME)).child(format!("{} \u{2192} {}", rank(was), rank(now))));
             row(
                 Row {
                     key: ("side-group", i).into(),
@@ -150,8 +133,7 @@ pub(super) fn sidebar(state: &RogueState, build: &Build, dirs: &Paths, cx: &mut 
                     color,
                     change,
                     end: Some(h_flex().flex_none().gap(px(10.0)).items_center().children(shift).child(pips(color, now, was))),
-                    dim: now == 0 && was == 0,
-                    strike: false,
+                    dim: now == 0,
                     h,
                 },
                 ui,
@@ -176,7 +158,6 @@ pub(super) fn sidebar(state: &RogueState, build: &Build, dirs: &Paths, cx: &mut 
                     change: Change::None,
                     end: None,
                     dim: false,
-                    strike: false,
                     h,
                 },
                 ui,
@@ -201,7 +182,7 @@ pub(super) fn sidebar(state: &RogueState, build: &Build, dirs: &Paths, cx: &mut 
 }
 
 /// What is highlighted: an icon, its name and what it does. A group shows
-/// each of its Ranks, the next one dimmed, one gained green, one lost red.
+/// each of its Ranks, the next one dimmed, one gained green.
 pub(super) fn info(state: &RogueState, run: &RogueRun, build: &Build, dirs: &Paths) -> Div {
     let ui = &state.spirit;
     let line = |t: String, c: Hsla| div().w_full().text_color(c).child(t);
@@ -218,13 +199,13 @@ pub(super) fn info(state: &RogueState, run: &RogueRun, build: &Build, dirs: &Pat
                 () if now == 0 => "Needs 2 sigils".into(),
                 () => word(now),
             };
-            let shown = (now + 1).max(was).min(3);
+            let shown = (now + 1).min(3);
             let rows = (1..=shown).map(|r| {
-                let c = if r <= now && r > was { theme::c(theme::LIME) } else if r > now && r <= was { theme::c(0xff8ea2) } else { theme::fg() };
+                let c = if r <= now && r > was { theme::c(theme::LIME) } else { theme::fg() };
                 h_flex()
                     .w_full()
                     .items_start()
-                    .when(r > now && r > was, |d| d.opacity(0.5))
+                    .when(r > now, |d| d.opacity(0.5))
                     .child(cy::bold(11.0).flex_none().w(px(24.0)).line_height(px(15.0)).text_color(if c == theme::fg() { color } else { c }).child(RANKS[r as usize]))
                     .child(div().flex_1().min_w_0().text_size(px(12.5)).line_height(px(15.0)).text_color(c).child(g.ranks[r as usize - 1].clone()))
             });
@@ -236,15 +217,19 @@ pub(super) fn info(state: &RogueState, run: &RogueRun, build: &Build, dirs: &Pat
             let whose = b.spirit.as_deref().and_then(|s| build.data.character(s)).map_or("Any Spirit".to_string(), |c| c.name.clone());
             (glyph(&b.glyph, color_of(b), 48.0), 93.0, b.name.clone(), div().child(whose), div().w_full().child(line(b.text(), theme::fg())), color_of(b))
         }
-        look @ (Look::Slot(_) | Look::Old) => {
-            let i = match look {
-                Look::Slot(i) => Some(*i),
-                _ => None,
+        look @ (Look::Slot(_) | Look::Spare(_)) => {
+            let (i, sigil) = match look {
+                Look::Slot(i) => (Some(*i), build.shown.get(*i).copied().flatten()),
+                Look::Spare(id) => (None, build.data.sigil(id)),
+                _ => (None, None),
             };
-            let sigil = i.map_or(build.old, |i| build.shown.get(i).copied().flatten());
             match sigil {
                 Some(s) => {
-                    let place = i.map_or("Becomes a spare".to_string(), |i| format!("Slot {}", i + 1));
+                    let place = match (i, build.at) {
+                        (Some(i), _) => format!("Slot {}", i + 1),
+                        (None, Some(at)) => format!("Spare \u{b7} goes in slot {}", at + 1),
+                        (None, None) => "Spare \u{b7} your slots are full".to_string(),
+                    };
                     let tags = h_flex().mt(px(8.0)).gap(px(6.0)).flex_wrap().children(s.groups.iter().filter_map(|g| build.data.sigil(g)).map(|g| {
                         let c = color_of(g);
                         h_flex().gap(px(5.0)).pl(px(5.0)).pr(px(8.0)).py(px(1.0)).items_center().border_1().border_color(c.opacity(0.5)).bg(c.opacity(0.12)).text_color(c).text_size(px(12.5)).child(cy::ico(&g.glyph, 15.0)).child(g.name.clone())
@@ -253,7 +238,7 @@ pub(super) fn info(state: &RogueState, run: &RogueRun, build: &Build, dirs: &Pat
                 }
                 None => {
                     let what = if run.spares().is_empty() { "A sigil you buy goes here." } else { "Put a spare here in the Loadout." };
-                    (glyph("add_circle", theme::cy(), 48.0), 93.0, "Empty slot".into(), div().child(format!("Slot {}", i.unwrap_or(0) + 1)), div().child(line(what.into(), theme::fg())), theme::cy())
+                    (glyph("add_circle", theme::cy(), 48.0), 93.0, "Empty Slot".into(), div().child(format!("Slot {}", i.unwrap_or(0) + 1)), div().child(line(what.into(), theme::fg())), theme::cy())
                 }
             }
         }

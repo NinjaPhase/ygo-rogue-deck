@@ -46,8 +46,8 @@ pub enum Look {
     Spirit,
     /// A sigil slot (with the spare being tried in it, if it is the one).
     Slot(usize),
-    /// The sigil the one being tried takes the place of.
-    Old,
+    /// A spare, in the Loadout's list.
+    Spare(String),
     Group(String),
     Buff(String),
 }
@@ -58,10 +58,14 @@ pub struct SpiritUi {
     /// In the Loadout; `from_shop`: opened from the shop, so B goes back there.
     pub loadout: bool,
     pub from_shop: bool,
-    /// The Loadout's chosen slot (`None`: the first empty one, else the first).
-    pub slot: Option<usize>,
-    /// The spare being tried in it (an id).
+    /// The build at the right is being looked through (Y): the highlight
+    /// stays in it. What was described before.
+    pub viewing: Option<Look>,
+    /// The spare last highlighted in the Loadout (an id): shown in the first
+    /// empty slot, if there is one.
     pub trying: Option<String>,
+    /// The Loadout's list of spares, when there are too many to show.
+    pub spares: ScrollHandle,
     /// The buff highlighted, of those on offer.
     pub buff: usize,
     pub text: ScrollHandle,
@@ -78,9 +82,8 @@ pub(crate) struct Build<'a> {
     pub data: &'a RogueData,
     /// One for each slot.
     pub shown: Vec<Option<&'a SigilDef>>,
-    /// The chosen slot, while a spare is tried in it, and what is there now.
+    /// The slot a spare is being tried in.
     pub at: Option<usize>,
-    pub old: Option<&'a SigilDef>,
     /// Each group before and after, in the order they have now, new ones last.
     pub groups: Vec<(&'a SigilDef, u32, u32)>,
     pub buffs: Vec<&'a SigilDef>,
@@ -89,35 +92,20 @@ pub(crate) struct Build<'a> {
 impl<'a> Build<'a> {
     pub fn of(ui: &SpiritUi, run: &'a RogueRun, data: &'a RogueData) -> Self {
         let slots = run.slots(data).max(run.sigils.len());
-        let trying = ui.trying.as_deref().filter(|id| ui.loadout && run.spares().iter().any(|s| s == id));
-        let at = chosen_slot(ui, run, data);
-        let mut ids: Vec<Option<&String>> = run.sigils.iter().map(Some).collect();
-        ids.resize(slots, None);
-        let old = trying.and_then(|_| ids[at]).and_then(|id| data.sigil(id));
-        let mut next = run.sigils.clone();
-        if let Some(id) = trying {
-            if at < next.len() { next[at] = id.to_string() } else { next.push(id.to_string()) }
-        }
-        let shown = (0..slots).map(|i| if trying.is_some() && i == at { data.sigil(trying?) } else { data.sigil(ids[i]?) }).collect();
+        let trying = ui.trying.as_ref().filter(|id| ui.loadout && run.sigils.len() < slots && run.spares().contains(id));
+        let next: Vec<String> = run.sigils.iter().chain(trying).cloned().collect();
+        let shown = (0..slots).map(|i| data.sigil(next.get(i)?)).collect();
         let (before, after) = (run.group_ranks(data), data.group_ranks(&next));
         let rank = |l: &[GroupRank], id: &str| l.iter().find(|g| g.group.id == id).map_or(0, |g| g.rank);
         let new = after.iter().filter(|g| !before.iter().any(|b| b.group.id == g.group.id));
         let groups = before.iter().chain(new).map(|g| (g.group, rank(&before, &g.group.id), rank(&after, &g.group.id))).collect();
-        Build { data, shown, at: trying.map(|_| at), old, groups, buffs: run.buffs(data).collect() }
+        Build { data, shown, at: trying.map(|_| run.sigils.len()), groups, buffs: run.buffs(data).collect() }
     }
 
     /// Group `id`'s Rank with the spare being tried.
     pub fn rank(&self, id: &str) -> u32 {
         self.groups.iter().find(|g| g.0.id == id).map_or(0, |g| g.2)
     }
-}
-
-/// The Loadout's chosen slot.
-pub(crate) fn chosen_slot(ui: &SpiritUi, run: &RogueRun, data: &RogueData) -> usize {
-    let slots = run.slots(data);
-    let empty = (run.sigils.len() < slots).then_some(run.sigils.len());
-    // The empty ones come last, and a sigil goes in the first of them.
-    ui.slot.filter(|&s| s < slots).map(|s| empty.map_or(s, |e| s.min(e))).or(empty).unwrap_or(0)
 }
 
 pub(crate) fn node_key(i: usize) -> ElementId {
@@ -139,23 +127,45 @@ pub(crate) fn look(this: &mut AppView, look: Look) -> bool {
     true
 }
 
-/// Open the Loadout: on slot `slot`, or with spare `spare` tried.
-pub(crate) fn open_loadout(this: &mut AppView, slot: Option<usize>, spare: Option<&str>) {
-    let Ok(data) = this.rogue_data() else { return };
+/// Look through the build at the right: the highlight goes there.
+pub(crate) fn view_build(this: &mut AppView) {
+    if let Some((state, _)) = this.rogue_mut()
+        && state.spirit.viewing.is_none()
+    {
+        state.spirit.viewing = Some(state.spirit.look.clone());
+    }
+}
+
+/// Back from the build at the right, to what was highlighted before.
+/// Whether it was being looked through.
+pub(crate) fn leave_build(this: &mut AppView) -> bool {
+    let Some(before) = this.rogue_mut().and_then(|(state, _)| state.spirit.viewing.take()) else { return false };
+    look(this, before);
+    true
+}
+
+/// Describe the Duel Spirit (Between Duels, off the build at the right).
+pub(crate) fn look_at_spirit(this: &mut AppView) {
+    if let Some((state, _)) = this.rogue_mut() {
+        state.spirit.viewing = None;
+    }
+    look(this, Look::Spirit);
+}
+
+/// Open the Loadout: on its first slot, or on spare `spare`.
+pub(crate) fn open_loadout(this: &mut AppView, spare: Option<&str>) {
     let Some((state, save)) = this.rogue_mut() else { return };
     let Some(run) = &save.rogue else { return };
     if !run.can_change_slots() || run.choice_pending() {
         return;
     }
-    state.spirit.loadout = true;
-    state.spirit.from_shop = std::mem::take(&mut state.in_shop);
-    state.spirit.slot = slot;
-    state.spirit.trying = spare.map(str::to_string);
-    state.spirit.look = Look::Slot(chosen_slot(&state.spirit, run, &data));
+    let from_shop = std::mem::take(&mut state.in_shop);
+    state.spirit = SpiritUi { loadout: true, from_shop, ..SpiritUi::default() };
     state.message = None;
-    let i = spare.and_then(|id| run.spares().iter().position(|s| s == id)).unwrap_or(0);
-    let key = if run.spares().is_empty() { node_key(chosen_slot(&state.spirit, run, &data)) } else { spare_key(i) };
-    this.pending_focus = Some(key);
+    match spare.and_then(|id| run.spares().iter().position(|s| s == id)) {
+        Some(i) => highlight_spare(this, i),
+        None => highlight_slot(this, 0),
+    }
 }
 
 /// Leave the Loadout, to the shop or to Between Duels.
@@ -169,53 +179,60 @@ pub(crate) fn close_loadout(this: &mut AppView) {
     }
 }
 
-/// Choose slot `i`: the next spare goes there.
-pub(crate) fn choose_slot(this: &mut AppView, i: usize) {
+/// Describe slot `i` of the Loadout's list.
+pub(crate) fn look_at_slot(this: &mut AppView, i: usize) {
     if let Some((state, _)) = this.rogue_mut() {
-        state.spirit.slot = Some(i);
         state.spirit.trying = None;
+        state.spirit.viewing = None;
     }
     look(this, Look::Slot(i));
 }
 
-/// Show the build with spare `id` in the chosen slot.
-pub(crate) fn try_spare(this: &mut AppView, id: &str) {
-    let Ok(data) = this.rogue_data() else { return };
-    let Some((state, save)) = this.rogue_mut() else { return };
-    let Some(run) = &save.rogue else { return };
-    state.spirit.trying = Some(id.to_string());
-    let at = chosen_slot(&state.spirit, run, &data);
-    look(this, Look::Slot(at));
+/// Describe spare `id`, and show the build with it in the first empty slot.
+pub(crate) fn look_at_spare(this: &mut AppView, id: &str) {
+    if let Some((state, _)) = this.rogue_mut() {
+        state.spirit.trying = Some(id.to_string());
+        state.spirit.viewing = None;
+    }
+    look(this, Look::Spare(id.to_string()));
 }
 
-/// Put spare `id` in the chosen slot; what was there becomes a spare.
-pub(crate) fn equip(this: &mut AppView, id: &str) {
-    let Ok(data) = this.rogue_data() else { return };
-    let Some((state, save)) = this.rogue_mut() else { return };
-    let Some(run) = &mut save.rogue else { return };
-    let at = chosen_slot(&state.spirit, run, &data);
-    let Some(i) = run.spares().iter().position(|s| s == id) else { return };
-    if run.put_in(&data, i, Some(at)).is_ok() {
-        state.spirit.trying = None;
-        // The next empty slot, if there is one.
-        state.spirit.slot = (run.sigils.len() >= run.slots(&data)).then_some(at);
-        state.spirit.look = Look::Slot(at);
-        this.pending_focus = Some(node_key(at));
-        persist(this);
+fn highlight_slot(this: &mut AppView, i: usize) {
+    look_at_slot(this, i);
+    this.pending_focus = Some(node_key(i));
+}
+
+fn highlight_spare(this: &mut AppView, i: usize) {
+    let id = this.rogue_mut().and_then(|(_, save)| save.rogue.as_ref()?.spares().get(i).cloned());
+    if let Some(id) = id {
+        look_at_spare(this, &id);
+        this.pending_focus = Some(spare_key(i));
     }
 }
 
-/// Take the chosen slot's sigil out: it becomes a spare.
-pub(crate) fn take_out(this: &mut AppView) {
+/// Put spare `i` in the first empty slot. The highlight stays in the list,
+/// on the next spare.
+pub(crate) fn equip(this: &mut AppView, i: usize) {
     let Ok(data) = this.rogue_data() else { return };
-    let Some((state, save)) = this.rogue_mut() else { return };
+    let Some((_, save)) = this.rogue_mut() else { return };
     let Some(run) = &mut save.rogue else { return };
-    let at = chosen_slot(&state.spirit, run, &data);
-    if state.spirit.trying.is_none() && run.take_out(at).is_ok() {
-        state.spirit.slot = None;
-        let next = chosen_slot(&state.spirit, run, &data);
-        state.spirit.look = Look::Slot(next);
-        this.pending_focus = Some(node_key(next));
+    if run.put_in(&data, i, None).is_err() {
+        if run.sigils.len() >= run.slots(&data) {
+            this.toast(crate::widgets::toast::ToastKind::Warn, "Your slots are full: take a sigil out first");
+        }
+        return;
+    }
+    let (slot, spares) = (run.sigils.len() - 1, run.spares().len());
+    if spares == 0 { highlight_slot(this, slot) } else { highlight_spare(this, i.min(spares - 1)) }
+    persist(this);
+}
+
+/// Take slot `i`'s sigil out: it becomes the last spare. The highlight stays
+/// on the slot, which holds the sigil after it now.
+pub(crate) fn take_out(this: &mut AppView, i: usize) {
+    let Some((_, save)) = this.rogue_mut() else { return };
+    if save.rogue.as_mut().is_some_and(|run| run.take_out(i).is_ok()) {
+        highlight_slot(this, i);
         persist(this);
     }
 }
@@ -280,23 +297,28 @@ pub(crate) fn shop_spare(state: &RogueState, run: &RogueRun) -> Option<String> {
 /// there (or is to do nothing), else it goes on to what every run's does.
 pub(crate) fn press(this: &mut AppView, b: PadButton, cx: &mut Context<AppView>) -> bool {
     let Some(on) = on_screen(this) else { return false };
+    let viewing = matches!(&this.screen, Screen::Rogue(r) if r.spirit.viewing.is_some());
     match (on, b) {
+        (On::Ready | On::Loadout, PadButton::Y | PadButton::B) if viewing => {
+            leave_build(this);
+        }
+        // Nothing else leaves the build at the right.
+        (On::Ready | On::Loadout, _) if viewing => return true,
+        (On::Ready | On::Loadout, PadButton::Y) => view_build(this),
         // No loadouts or Challenge levels to step through.
         (On::Select, PadButton::X | PadButton::Lb | PadButton::Rb) => return true,
         (On::Buff, PadButton::Y) => reroll_buffs(this),
         (On::Ready, PadButton::X) => crate::screens::rogue::actions::enter_shop(this),
-        (On::Ready, PadButton::Lb) => open_loadout(this, None, None),
-        (On::Ready, PadButton::Y) => this.show_trunk(cx),
-        (On::Loadout, PadButton::X) => take_out(this),
-        (On::Loadout, PadButton::Lb | PadButton::Rb) => step_slot(this, if b == PadButton::Lb { -1 } else { 1 }),
-        (On::Loadout, PadButton::Y) => return true,
+        (On::Ready, PadButton::Lb) => open_loadout(this, None),
+        (On::Ready, PadButton::Rb) => this.show_trunk(cx),
+        (On::Loadout, PadButton::X | PadButton::Lb | PadButton::Rb) => return true,
         (On::Shop, PadButton::X) => {
             let spare = match (&this.screen, this.save.as_ref().and_then(|s| s.rogue.as_ref())) {
                 (Screen::Rogue(r), Some(run)) => shop_spare(r, run),
                 _ => None,
             };
             let Some(id) = spare else { return false };
-            open_loadout(this, None, Some(&id));
+            open_loadout(this, Some(&id));
         }
         _ => return false,
     }
@@ -305,28 +327,13 @@ pub(crate) fn press(this: &mut AppView, b: PadButton, cx: &mut Context<AppView>)
     true
 }
 
-/// LB / RB in the Loadout: the slot before or after, keeping what is tried.
-fn step_slot(this: &mut AppView, d: i32) {
-    let Ok(data) = this.rogue_data() else { return };
-    let Some((state, save)) = this.rogue_mut() else { return };
-    let Some(run) = &save.rogue else { return };
-    // The filled ones and the first empty one.
-    let n = (run.sigils.len() + 1).min(run.slots(&data)) as i32;
-    let at = (chosen_slot(&state.spirit, run, &data) as i32 + d).rem_euclid(n) as usize;
-    state.spirit.slot = Some(at);
-    let tried = state.spirit.trying.is_some();
-    look(this, Look::Slot(at));
-    if !tried {
-        this.pending_focus = Some(node_key(at));
-    }
-}
-
 /// The controls ribbon on Spirit Mode's screens (`None`: as any run's).
 pub(crate) fn controls(this: &AppView, nav: &PadNav) -> Option<Vec<(PadButton, &'static str)>> {
     let run = this.save.as_ref()?.rogue.as_ref()?;
     let focused = |key: &str| nav.focused.as_ref().is_some_and(|k| k.to_string().starts_with(key));
     let Screen::Rogue(state) = &this.screen else { return None };
     Some(match on_screen(this)? {
+        On::Ready | On::Loadout if state.spirit.viewing.is_some() => vec![(PadButton::Dpad, "Look at each"), (PadButton::Y, "Back"), (PadButton::B, "Back")],
         On::Select => vec![(PadButton::Dpad, "Move"), (PadButton::A, "Start run"), (PadButton::B, "Back")],
         On::Buff => {
             let mut v = vec![(PadButton::Dpad, "Move"), (PadButton::A, "Take buff")];
@@ -336,27 +343,23 @@ pub(crate) fn controls(this: &AppView, nav: &PadNav) -> Option<Vec<(PadButton, &
             v
         }
         On::Ready => {
-            let mut v = vec![(PadButton::Dpad, "Look at each"), (PadButton::A, if focused("spirit-slot") { "Change slot" } else { "Choose" })];
+            let mut v = vec![(PadButton::Dpad, "Move"), (PadButton::A, "Choose"), (PadButton::Y, "Check")];
             if run.shop_open() {
                 v.push((PadButton::X, "Shop"));
             }
-            v.extend([(PadButton::Lb, "Loadout"), (PadButton::Y, "Trunk")]);
+            v.extend([(PadButton::Lb, "Loadout"), (PadButton::Rb, "Trunk")]);
             v
         }
         On::Loadout => {
-            let data = this.rogue_data().ok()?;
             let mut v = vec![(PadButton::Dpad, "Move")];
-            if state.spirit.trying.is_some() {
-                v.push((PadButton::A, "Equip"));
-            } else {
-                if focused("spirit-slot") && !run.spares().is_empty() {
-                    v.push((PadButton::A, "Choose a spare"));
-                }
-                if chosen_slot(&state.spirit, run, &data) < run.sigils.len() {
-                    v.push((PadButton::X, "Take out"));
-                }
+            let slot = |i: usize| nav.focused == Some(node_key(i));
+            if focused("spirit-spare") {
+                let room = this.rogue_data().is_ok_and(|data| run.sigils.len() < run.slots(&data));
+                v.extend(room.then_some((PadButton::A, "Put in")));
+            } else if (0..run.sigils.len()).any(slot) {
+                v.push((PadButton::A, "Take out"));
             }
-            v.extend([(PadButton::Lb, "Slot"), (PadButton::Rb, "Slot"), (PadButton::B, "Back")]);
+            v.extend([(PadButton::Y, "Check"), (PadButton::B, "Back")]);
             v
         }
         On::Shop => {

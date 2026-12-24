@@ -21,7 +21,7 @@ const INFO_H: f32 = 178.0;
 pub(super) fn middle_and_side(state: &RogueState, run: &RogueRun, build: &Build, dirs: &Paths, foot: Option<Div>, cx: &mut Context<AppView>) -> [Div; 3] {
     let at = |x: f32, y: f32| div().absolute().left(px(x)).top(px(y));
     [
-        at(MID_X, 6.0).w(px(W)).h(px(H)).child(circuit(state, run, build, dirs, cx)),
+        at(MID_X, 6.0).w(px(W)).h(px(H)).child(circuit(state, run, build, dirs)),
         at(MID_X, INFO_Y).w(px(W)).h(px(INFO_H)).child(cy::panel(div()).size_full().py(px(11.0)).child(info(state, run, build, dirs))),
         at(SIDE_X, TOP).w(px(STAGE_W - SIDE_X)).h(px(INFO_Y + INFO_H - TOP)).child(cy::panel(v_flex()).size_full().gap(px(10.0)).child(sidebar(state, build, dirs, cx)).children(foot)),
     ]
@@ -57,6 +57,8 @@ fn entry(
                 .child(cy::bold(if big { 21.0 } else { 15.0 }).line_height(px(if big { 25.0 } else { 18.0 })).child(name.to_uppercase()))
                 .children(sub.map(|s| div().text_size(px(12.0)).line_height(px(15.0)).text_color(theme::mix(theme::muted(), dark.opacity(0.75), lit)).child(s))),
         );
+    // On the menu the Duel Spirit is what is described.
+    let target = target.focus_on_hover().on_focus(|this, _, _| look_at_spirit(this));
     nav::item_kind(target, kind, MENU_W, h, content, disabled, cx, on)
 }
 
@@ -102,7 +104,7 @@ pub(crate) fn spirit_ready_screen(state: &RogueState, save: &SaveData, db: &Card
             },
             &ids[1],
         ))
-        .child(entry(Target::new(ids[2].clone()), Kind::Normal, 58.0, "auto_awesome", "Loadout", Some(loadout), false, cx, |this, _, _| open_loadout(this, None, None), &ids[2]))
+        .child(entry(Target::new(ids[2].clone()), Kind::Normal, 58.0, "auto_awesome", "Loadout", Some(loadout), false, cx, |this, _, _| open_loadout(this, None), &ids[2]))
         .child(entry(
             Target::new(ids[3].clone()).priority(if problem.is_some() { 2 } else { 0 }),
             Kind::Normal,

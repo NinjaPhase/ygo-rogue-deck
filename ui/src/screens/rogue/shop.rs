@@ -469,7 +469,7 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
             Btn::new("shop-loadout").primary().w_full().icon("auto_awesome").label("Loadout").child(h_flex().ml_auto().child(shop.glyph(PadButton::X))),
             false,
             cx,
-            move |this, _, _| crate::screens::spirit::open_loadout(this, None, Some(&id)),
+            move |this, _, _| crate::screens::spirit::open_loadout(this, Some(&id)),
         ))
     });
     let mut buy = |price: u32, can: bool, sold: bool, on: Box<dyn Fn(&mut AppView, &mut Window, &mut Context<AppView>)>| {

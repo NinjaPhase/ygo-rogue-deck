@@ -35,7 +35,7 @@ fn lit(look: &Look, build: &Build) -> Vec<String> {
     match look {
         Look::Group(g) => vec![g.clone()],
         Look::Slot(i) => build.shown.get(*i).copied().flatten().map(|s| s.groups.clone()).unwrap_or_default(),
-        Look::Old => build.old.map(|s| s.groups.clone()).unwrap_or_default(),
+        Look::Spare(id) => build.data.sigil(id).map(|s| s.groups.clone()).unwrap_or_default(),
         _ => Vec::new(),
     }
 }
@@ -116,9 +116,9 @@ fn ring(cy: f32) -> impl IntoElement {
     .inset_0()
 }
 
-/// The circuit. In the Loadout a slot is chosen; between Duels it opens
-/// the Loadout on itself.
-pub(super) fn circuit(state: &RogueState, run: &RogueRun, build: &Build, dirs: &Paths, cx: &mut Context<AppView>) -> Div {
+/// The circuit: a picture of the build, with what is described lit. The
+/// lists beside it are what is highlighted and pressed.
+pub(super) fn circuit(state: &RogueState, run: &RogueRun, build: &Build, dirs: &Paths) -> Div {
     let ui = &state.spirit;
     let n = build.shown.len();
     let (at, cy) = layout(n);
@@ -146,7 +146,6 @@ pub(super) fn circuit(state: &RogueState, run: &RogueRun, build: &Build, dirs: &
     let on_spirit = ui.look == Look::Spirit;
     let core_art = spirit.and_then(|(c, _)| hex_art(&dirs.character(c)?, 126.0, 134.0));
     let core = div()
-        .id("spirit-core")
         .relative()
         .w(px(134.0))
         .h(px(142.0))
@@ -155,20 +154,6 @@ pub(super) fn circuit(state: &RogueState, run: &RogueRun, build: &Build, dirs: &
         .justify_center()
         .child(hex_fill(if on_spirit { white() } else { own }, 0.0))
         .children(core_art);
-    let core = nav::custom(
-        Target::new("spirit-core").on_focus(|this, _, _| {
-            look(this, Look::Spirit);
-        }),
-        true,
-        core,
-        cx,
-        None,
-        Some(Box::new(|this, _, cx| {
-            if look(this, Look::Spirit) {
-                cx.notify();
-            }
-        })),
-    );
     let name = spirit.map(|(c, _)| {
         div().absolute().left(px(CX - 100.0)).top(px(cy + 57.0)).w(px(200.0)).flex().justify_center().child(
             div().px(px(10.0)).py(px(3.0)).bg(theme::c(theme::DEEP)).border_1().border_color(theme::cya(0.4)).font_family(theme::BODY).font_weight(FontWeight::BOLD).text_size(px(13.0)).line_height(px(17.0)).child(c.name.clone()),
@@ -177,7 +162,7 @@ pub(super) fn circuit(state: &RogueState, run: &RogueRun, build: &Build, dirs: &
     let nodes: Vec<_> = (0..n)
         .map(|i| {
             let (x, y) = at[i];
-            div().absolute().left(px(x - NODE_W / 2.0)).top(px(y - HEX_H / 2.0)).child(node(ui, build, i, &lit, dirs, cx))
+            div().absolute().left(px(x - NODE_W / 2.0)).top(px(y - HEX_H / 2.0)).child(node(ui, build, i, &lit, dirs))
         })
         .collect();
     div()
@@ -193,22 +178,19 @@ pub(super) fn circuit(state: &RogueState, run: &RogueRun, build: &Build, dirs: &
 }
 
 /// Slot `i`: its sigil on a hexagon, its name and its groups' marks.
-fn node(ui: &SpiritUi, build: &Build, i: usize, lit: &[String], dirs: &Paths, cx: &mut Context<AppView>) -> Stateful<Div> {
+fn node(ui: &SpiritUi, build: &Build, i: usize, lit: &[String], dirs: &Paths) -> Div {
     let sigil = build.shown[i];
     let tried = build.at == Some(i);
-    // The slot described, or the Loadout's chosen one.
     let sel = !tried && ui.look == Look::Slot(i);
-    let chosen = !tried && ui.loadout && build.at.is_none() && ui.slot == Some(i);
     let member = matches!(ui.look, Look::Group(_)) && sigil.is_some_and(|s| s.groups.iter().any(|g| lit.contains(g)));
-    let t = cx.global::<PadNav>().hot_t(&node_key(i));
     let (top, bottom) = match () {
         () if tried => (theme::c(theme::LIME), theme::c(0x5d8f12)),
-        () if sel || t > 0.5 => (theme::cy(), theme::c(0x0a8ba0)),
+        () if sel => (theme::cy(), theme::c(0x0a8ba0)),
         () if member => (theme::c(0x1b7f95), theme::c(0x0b3947)),
         () => (theme::c(0x0c3a4a), theme::c(0x05161f)),
     };
-    let edge = if tried { theme::c(theme::LIME) } else if sel || chosen || t > 0.0 { theme::cy() } else { theme::cya(0.25) };
-    let name_color = if tried { theme::c(theme::LIME) } else if sel || member || t > 0.5 { theme::cy() } else { theme::fg() };
+    let edge = if tried { theme::c(theme::LIME) } else if sel { theme::cy() } else { theme::cya(0.25) };
+    let name_color = if tried { theme::c(theme::LIME) } else if sel || member { theme::cy() } else { theme::fg() };
     let dark = theme::c(theme::ON_LIT);
     let hex = div()
         .relative()
@@ -233,42 +215,12 @@ fn node(ui: &SpiritUi, build: &Build, i: usize, lit: &[String], dirs: &Paths, cx
         .line_height(px(18.0))
         .whitespace_nowrap()
         .text_color(name_color)
-        .child(sigil.map_or("Empty slot".to_string(), |s| s.name.clone()));
-    let el = v_flex()
-        .id(node_key(i))
+        .child(sigil.map_or("Empty Slot".to_string(), |s| s.name.clone()));
+    v_flex()
         .w(px(NODE_W))
         .items_center()
         .gap(px(2.0))
-        .cursor_pointer()
         .child(hex)
         .child(label)
-        .children(sigil.map(|s| marks(build.data, s, |g| build.rank(g) > 0, 20.0)));
-    let loadout = ui.loadout;
-    let target = Target::new(node_key(i)).group("spirit-slots").on_focus(move |this, _, _| {
-        // The controller's highlight chooses the slot too.
-        if loadout { choose_slot(this, i) } else { let _ = look(this, Look::Slot(i)); }
-    });
-    nav::custom(
-        target,
-        true,
-        el,
-        cx,
-        Some(Box::new(move |this, _, _| {
-            if loadout {
-                choose_slot(this, i);
-                // On to the spares: the next one picked goes here.
-                if this.rogue_mut().is_some_and(|(_, s)| s.rogue.as_ref().is_some_and(|r| !r.spares().is_empty())) {
-                    this.pending_focus = Some(spare_key(0));
-                }
-            } else {
-                open_loadout(this, Some(i), None);
-            }
-        })),
-        Some(Box::new(move |this, _, cx| {
-            // The mouse only reads it (until it clicks).
-            if this.rogue_mut().is_some_and(|(s, _)| s.spirit.trying.is_none()) && look(this, Look::Slot(i)) {
-                cx.notify();
-            }
-        })),
-    )
+        .children(sigil.map(|s| marks(build.data, s, |g| build.rank(g) > 0, 20.0)))
 }
