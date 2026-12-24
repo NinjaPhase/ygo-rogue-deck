@@ -211,6 +211,8 @@ impl AppView {
                     .child(glitch_logo(t))
                     .child(cy::kicker("Card battles · Rogue runs")),
             )
+            // The game's version, in the top right corner.
+            .child(div().absolute().top(px(24.0)).right(px(32.0)).font_family(theme::MONO).text_size(px(14.0)).text_color(theme::muted()).child(crate::updater::version()))
             .child({
                 // "Press A to start", blinking (the mockup's cyBlink: full for
                 // 0.6s, faint for 0.6s).

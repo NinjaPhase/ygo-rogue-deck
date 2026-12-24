@@ -25,7 +25,8 @@ Set `DUEL_SAVE_KEY` (environment or `.env`) for a real release: save files
 are signed with it (see the README).
 
 The version is the workspace's (Cargo.toml), released as tag `vX.Y.Z`; the
-script stops if that release exists already. Besides the zip it writes:
+script stops if that release exists already, or if the compiled scripts
+aren't for this version (compile them again after raising it). Besides the zip it writes:
 
 - `manifest.json`: every file in the game's folder, with its sha256 and
   size, and the files the release before had that this one doesn't;
@@ -255,6 +256,23 @@ def workspace_version() -> str:
     return m.group(1)
 
 
+# The new version's scripts, made with this.
+YGOC = "cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards"
+
+
+def check_scripts() -> None:
+    """Stop if the compiled cards and sigils aren't this version's: each file
+    says which it was compiled for (after 4 bytes), and the game won't read
+    another's."""
+    version = workspace_version()
+    want = bytes(int(n) for n in re.match(r"(\d+)\.(\d+)\.(\d+)", version).groups())
+    for name in ("cards.dat", "cards.idx", "sigils.dat", "sigils.idx"):
+        with open(ROOT / "assets" / "data" / "cards" / name, "rb") as f:
+            have = f.read(7)[4:]
+        if have != want:
+            raise SystemExit(f"{name} is for {'.'.join(map(str, have))}, the game is {version}. Compile the scripts again:\n    {YGOC}")
+
+
 def semver_key(tag: str):
     """A version tag's sort key (a pre-release before its release), or None."""
     m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?", tag)
@@ -317,6 +335,7 @@ def main() -> int:
     if not TELEMETRY_KEY.exists() and not os.environ.get("DUEL_TELEMETRY_KEY"):
         print(f"Without {TELEMETRY_KEY.relative_to(ROOT)}, the release couldn't send duel logs (see telemetry/keys/README.md).", file=sys.stderr)
         return 1
+    check_scripts()
     version = workspace_version()
     tag = f"v{version}"
     tags = release_tags()

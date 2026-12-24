@@ -81,7 +81,9 @@ with their assets into `dist/ygo-rogue.zip`. Players unzip it and start
 `YGO Rogue.exe` on Windows, `run.sh` on Linux.
 
 Releases update themselves. The version is the workspace's in `Cargo.toml`
-(semver, tagged `vX.Y.Z`): raise it before each release. Next to the zip
+(semver, tagged `vX.Y.Z`): raise it before each release, and compile the
+card scripts again (`cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards`):
+the game only reads its own version's. Next to the zip
 the script writes `manifest.json` (every file's sha256) and `vX.Y.Z.patch`
 (the files changed since the last release on GitHub, both games included),
 and prints the `gh release create` line that publishes all three. On boot,

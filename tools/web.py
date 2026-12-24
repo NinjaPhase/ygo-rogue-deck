@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from release import ART, DATA  # noqa: E402  (what the game ships)
+from release import ART, DATA, check_scripts  # noqa: E402  (what the game ships)
 
 TARGET = "wasm32-unknown-unknown"
 # Fetched in one download before the game starts; the rest as it is shown.
@@ -67,6 +67,7 @@ def link(src: Path, dst: Path) -> None:
 
 
 def build(out: Path, dev: bool) -> None:
+    check_scripts()
     out.mkdir(parents=True, exist_ok=True)
     meta = metadata()
     want = next(p["version"] for p in meta["packages"] if p["name"] == "wasm-bindgen")
