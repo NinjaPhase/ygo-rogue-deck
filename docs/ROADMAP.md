@@ -53,7 +53,8 @@ with `/run` (or `tools/dev/control.py`), and add what's wrong here.
 - **Balance:** card, pack and sigil prices, reward amounts, and the opponents'
   decks per round.
 - **Spirit Mode** ([spirit/SPIRIT_MODE.md](spirit/SPIRIT_MODE.md)): the other
-  Duel Spirits (28 shown as Coming soon), more sigils and groups (Little Army),
+  Duel Spirits (28 shown as Coming soon), the common sigils and groups
+  ([spirit/COMMON_SIGILS.md](spirit/COMMON_SIGILS.md)),
   what Relic Seal and Relic Mirror do to groups, art of its own for the
   sigils, and trying a sigil on in the shop before buying it.
 - **Endless loops:** after duel 9, more loops with Tier 4 decks and 3 more
