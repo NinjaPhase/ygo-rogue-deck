@@ -25,26 +25,27 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 
 ## The sigils and groups
 
-59 planned sigils in 18 groups: 30 Common, 21 Rare, 6 Super, 2 Ultra. Each theme has a file
+64 planned sigils in 19 groups: 32 Common, 24 Rare, 6 Super, 2 Ultra. Each theme has a file
 in `sigils/`, with its groups and sigils. A sigil is in the file of its first group.
 Pool is the share of the game's scripted Main Deck monsters.
 
 | Group | Built on | Pool | Asks you to | Sigils | File |
 |---|---|---|---|---|---|
 | **Treasury** | Coins and shops | Any Deck | Save or spend | 8 | [00_coins_and_shops](sigils/00_coins_and_shops.md) |
+| **Pot Luck** | The card roulette after a win | Any Deck | Play with the cards you win | 6 | [00_coins_and_shops](sigils/00_coins_and_shops.md) |
 | **Old Guard** | Normal Monsters on the field | 45% | Play plain cards | 6 | [01_normal_monsters](sigils/01_normal_monsters.md) |
 | **Storybook** | Normal Monsters in your GY | 45% | Fill the GY with different ones | 6 | [01_normal_monsters](sigils/01_normal_monsters.md) |
 | **Little Army** | Level 3 or lower monsters, many at once | 38% | Fill the field | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Giant Slayers** | Level 3 or lower monsters against big ones | 38% | Attack upwards | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Giant Slayers** | Level 3 or lower monsters against big ones | 38% | Attack upwards | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Hornet Nest** | Level 3 or lower monsters that are destroyed | 38% | Let them die | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Beanstalk** | Level 3 or lower monsters that grow, then are Tributed | 38% | Keep them alive | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Jack-in-the-Box** | Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower | 6% (FLIP) | Set them, then flip them | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Front Line** | Level 4 monsters side by side | 36% | Keep 2 on the field | 6 | [03_level_4](sigils/03_level_4.md) |
-| **Tag Team** | Level 4 monsters attacking in turn | 36% | Attack in the right order | 6 | [03_level_4](sigils/03_level_4.md) |
+| **Front Line** | Level 4 monsters side by side | 36% | Keep 2 on the field | 7 | [03_level_4](sigils/03_level_4.md) |
+| **Tag Team** | Level 4 monsters attacking in turn | 36% | Attack in the right order | 7 | [03_level_4](sigils/03_level_4.md) |
 | **Twilight** | LIGHT and DARK monsters together | 42% | Mix the two, and fill the GY | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
 | **Daylight** | LIGHT monsters and gaining LP | 13% | Gain LP often | 7 | [04_light_and_dark](sigils/04_light_and_dark.md) |
 | **Nightfall** | DARK monsters and your GY | 29% | Fill the GY with DARK monsters | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
-| **Element Wheel** | Attribute weaknesses | Any Deck | Pick your battles | 7 | [05_elements](sigils/05_elements.md) |
+| **Element Wheel** | Attribute weaknesses | Any Deck | Pick your battles | 8 | [05_elements](sigils/05_elements.md) |
 | **Brushfire** | FIRE and WIND monsters, and effect damage | 15% | Attack with everything | 6 | [05_elements](sigils/05_elements.md) |
 | **Mudslide** | EARTH and WATER monsters, and battle positions | 43% | Hold, and bog your opponent down | 6 | [05_elements](sigils/05_elements.md) |
 | **Spectrum** | Many Attributes | Any Deck | Control one of each | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
@@ -95,7 +96,7 @@ sold and what it costs:
 ## In the shop
 
 7 of today's 10 sigils are in Arcana, so 82% of first shops hold 2 or more of
-them. With these 59 added, and nothing else changed, that is 3%. To bring themes
+them. With these 64 added, and nothing else changed, that is 2%. To bring themes
 in later on purpose:
 
 | | Today | Planned |
@@ -107,7 +108,9 @@ in later on purpose:
 
 ## Still to decide
 
-- **Too many groups for 3 slots?** 3 random sigils give a Rank I 49% of the time.
+- **Pot Luck only works between Duels.** Souvenir and Doggy Bag are what it gives you
+  in one. If it still loses its slots to other groups, a Rank needs a Duel effect.
+- **Too many groups for 3 slots?** 3 random sigils give a Rank I 47% of the time.
   It was 86% with 8 groups, which made groups too easy to get. If it is now too
   rare, the shop should lean towards your groups sooner.
 - **The Rarity odds:** how often each is sold, and whether later shops sell more
