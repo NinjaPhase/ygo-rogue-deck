@@ -272,7 +272,7 @@ impl RogueRun {
         if p.kind != ChoiceKind::Sigil || !p.options.iter().any(|o| o == sigil) {
             return Err(());
         }
-        if !data.obtainable(&self.sigils).iter().any(|o| o == sigil) {
+        if !data.obtainable(&self.all_sigils()).iter().any(|o| o == sigil) {
             return Err(());
         }
         self.pending.remove(0);

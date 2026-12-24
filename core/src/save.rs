@@ -33,15 +33,23 @@ pub const LOSS_REWARD: u32 = 100;
 pub enum Mode {
     Story,
     Rogue,
+    /// Rogue Mode's run, played as a Duel Spirit (`docs/spirit/SPIRIT_MODE.md`).
+    Spirit,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 2] = [Mode::Story, Mode::Rogue];
+    pub const ALL: [Mode; 3] = [Mode::Story, Mode::Rogue, Mode::Spirit];
+
+    /// Whether its saves hold a run (`SaveData::rogue`).
+    pub fn is_run(self) -> bool {
+        matches!(self, Mode::Rogue | Mode::Spirit)
+    }
 
     pub fn name(self) -> &'static str {
         match self {
             Mode::Story => "Story Mode",
             Mode::Rogue => "Rogue Mode",
+            Mode::Spirit => "Spirit Mode",
         }
     }
 
@@ -50,6 +58,7 @@ impl Mode {
         match self {
             Mode::Story => "story",
             Mode::Rogue => "rogue",
+            Mode::Spirit => "spirit",
         }
     }
 }
@@ -248,7 +257,7 @@ impl SaveData {
     /// A new save. A Rogue save starts a run from `rogue` (a Rogue save
     /// without it has no run).
     pub fn new(mode: Mode, slot: usize, start: StartKind, db: &CardDb, rogue: Option<&RogueData>, seed: u64) -> Self {
-        let rogue = rogue.filter(|_| mode == Mode::Rogue).map(|data| RogueRun::new(data, seed));
+        let rogue = rogue.filter(|_| mode.is_run()).map(|data| RogueRun::new(data, seed));
         // A run always starts from nothing (its packs come free).
         let start = if rogue.is_some() { StartKind::Scratch } else { start };
         let deck = match start {
@@ -538,7 +547,7 @@ impl SaveData {
     /// The smallest legal deck in this save's mode.
     pub fn deck_min(&self) -> usize {
         match self.mode {
-            Mode::Rogue => self.rogue.as_ref().map_or(rogue::ROGUE_DECK_MIN, RogueRun::deck_min),
+            Mode::Rogue | Mode::Spirit => self.rogue.as_ref().map_or(rogue::ROGUE_DECK_MIN, RogueRun::deck_min),
             Mode::Story => DECK_MIN,
         }
     }
@@ -547,7 +556,7 @@ impl SaveData {
     /// with Broken Limiter; 1 with Singleton Pact).
     pub fn copy_limit(&self) -> Option<usize> {
         match &self.rogue {
-            Some(run) if self.mode == Mode::Rogue => run.copy_limit(),
+            Some(run) if self.mode.is_run() => run.copy_limit(),
             _ => Some(MAX_COPIES),
         }
     }
@@ -1036,7 +1045,7 @@ impl SaveData {
         let Some(offer) = self.shop_offer() else { return Err(ShopError::NotInShop) };
         let Some(run) = self.rogue.as_ref() else { return Err(ShopError::NotInShop) };
         let (sigil, sold) = offer.sigils.get(i).cloned().ok_or(ShopError::SoldOut)?;
-        let obtainable = data.sigil(&sigil).is_some_and(|s| data.obtainable(&run.sigils).contains(&s.id));
+        let obtainable = data.sigil(&sigil).is_some_and(|s| data.obtainable(&run.all_sigils()).contains(&s.id));
         if sold || !obtainable {
             return Err(ShopError::SoldOut);
         }
@@ -1256,7 +1265,9 @@ impl SaveData {
             }
         }
         // A won Shadow Duel the run goes on from: cursed sigils to choose.
-        if won && boss_round {
+        if won && boss_round && self.mode == Mode::Spirit {
+            self.rogue.as_mut().expect("checked").offer_buffs(data, seed);
+        } else if won && boss_round {
             let pool = self.card_pool();
             if let Some(aff) = self.affinity(db, data) {
                 self.rogue.as_mut().expect("checked").offer_cursed(data, &aff, pool, seed);
@@ -1420,6 +1431,16 @@ impl SaveData {
         for id in extra {
             let _ = self.remove_from_deck(id);
         }
+    }
+
+    /// Take buff `id` from a Spirit run's offer, then roll the shop held
+    /// back for it.
+    pub fn choose_buff(&mut self, db: &CardDb, data: &RogueData, id: &str) -> Result<(), ShopError> {
+        self.rogue.as_mut().ok_or(ShopError::NotInShop)?.choose_buff(id).map_err(|()| ShopError::SoldOut)?;
+        if let Some(aff) = self.affinity(db, data) {
+            self.rogue.as_mut().expect("checked").restock_shop(db, data, &aff);
+        }
+        Ok(())
     }
 
     /// Reroll the run's cursed sigil offer (free, once).

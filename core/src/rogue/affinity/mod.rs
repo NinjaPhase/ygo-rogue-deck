@@ -292,6 +292,13 @@ pub struct Affinity<'a> {
     tags: Rc<OnceCell<TagIndex>>,
 }
 
+/// Spirit Mode: the sigils of a group that has one in a slot, which weigh
+/// as a loadout's favored ones do.
+fn of_your_groups(data: &RogueData, run: &RogueRun) -> Vec<String> {
+    let groups: Vec<&str> = run.group_ranks(data).iter().map(|g| g.group.id.as_str()).collect();
+    data.sigils.iter().filter(|s| s.groups.iter().any(|g| groups.contains(&g.as_str()))).map(|s| s.id.clone()).collect()
+}
+
 impl<'a> Affinity<'a> {
     /// No weighting: every offer as likely (owning `owned`).
     pub fn none(data: &'a RogueData) -> Self {
@@ -372,8 +379,8 @@ impl<'a> Affinity<'a> {
             most_copies,
             coins_left_shop: run.coins_left_shop,
             buys_cards: !run.copies_deck(),
-            owned: run.sigils.clone(),
-            favored: loadout.map(|(_, l)| l.favored.clone()).unwrap_or_default(),
+            owned: run.all_sigils(),
+            favored: if run.spirit.is_some() { of_your_groups(data, run) } else { loadout.map(|(_, l)| l.favored.clone()).unwrap_or_default() },
             deck_min: run.deck_min(),
             round: run.round,
             coins,

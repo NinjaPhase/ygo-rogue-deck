@@ -361,6 +361,9 @@ pub struct RogueRun {
     /// Level 6, first round: the curse each of `offers` brings (by place).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub path_curses: Vec<Vec<String>>,
+    /// A Spirit run's own state (see `spirit.rs`; `None`: a Rogue run).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spirit: Option<super::SpiritRun>,
 }
 
 impl RogueRun {
@@ -423,6 +426,7 @@ impl RogueRun {
             challenge: 0,
             persistent_curses: Vec::new(),
             path_curses: Vec::new(),
+            spirit: data.is_spirit().then(super::SpiritRun::default),
         };
         run.roll_offers(None, data, &mut rng);
         run
@@ -867,7 +871,8 @@ impl RogueRun {
             self.queue_choices(s);
             return None;
         }
-        let new = !self.sigils.contains(&id);
+        let new = !self.sigils.contains(&id) && !self.spares().contains(&id);
+        let fits = self.sigils.len() < self.slots(data);
         if new {
             // Diamond Ankh: LP when gained.
             if let Some(s) = data.sigil(&id)
@@ -875,7 +880,11 @@ impl RogueRun {
             {
                 self.lp += s.gain_lp;
             }
-            self.sigils.push(id.clone());
+            // Spirit Mode: with no free slot it is a spare.
+            match self.spirit.as_mut().filter(|_| !fits) {
+                Some(s) => s.spares.push(id.clone()),
+                None => self.sigils.push(id.clone()),
+            }
         }
         self.refresh_deck_rules(data);
         let fusion = self.fuse(data);
@@ -1120,9 +1129,9 @@ impl RogueRun {
     }
 
     /// Whether a cursed sigil choice holds the run (the offer, or Set It
-    /// Up's card): no duel or shop until it is made.
+    /// Up's card), or a Duel Spirit's buff: no duel or shop until it is made.
     pub fn choice_pending(&self) -> bool {
-        self.stage == Stage::Ready && (self.cursed_offer.is_some() || self.set_it_up_pending())
+        self.stage == Stage::Ready && (self.cursed_offer.is_some() || self.set_it_up_pending() || self.buff_offer().is_some())
     }
 
     /// Set It Up: the card it adds (one in the deck, not already chosen).
@@ -1154,7 +1163,7 @@ impl RogueRun {
         if !self.has_run_effect(data, |e| *e == super::RunEffect::FreeShopSigil) || self.greed_taken == Some(self.round) {
             return;
         }
-        let obtainable = data.obtainable(&self.sigils);
+        let obtainable = data.obtainable(&self.all_sigils());
         let Some(shop) = self.shop.as_mut() else { return };
         let stock: Vec<usize> = shop
             .sigils

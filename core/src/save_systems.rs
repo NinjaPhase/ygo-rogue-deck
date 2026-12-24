@@ -38,7 +38,7 @@ impl SaveData {
         }
         // Relic Picker's offer.
         if let Some(p) = run.pending_choice().filter(|p| p.kind == ChoiceKind::Sigil).cloned() {
-            let obtainable = data.obtainable(&run.sigils);
+            let obtainable = data.obtainable(&run.all_sigils());
             let mut options: Vec<String> = p.options.iter().filter(|o| obtainable.contains(o)).cloned().collect();
             let want = p.count.max(1) as usize;
             if options.len() < want

@@ -45,6 +45,7 @@ mod sigils_tokens;
 mod sigils_traits;
 mod sigils_triggered;
 mod spirit_effects;
+mod spirit_run;
 mod save;
 mod scenarios;
 mod spoils;

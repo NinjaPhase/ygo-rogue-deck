@@ -412,6 +412,13 @@ pub fn apply_curses(
     // The player's sigils in force: those with a script are in the Duel.
     cfg.sigils[you].extend(run.unsealed(data, &sealed_now).into_iter().filter_map(|s| run.duel_card(s, db)));
 
+    // Spirit Mode: the Duel Spirit, its passive, the active groups and its
+    // buffs.
+    if let Some((spirit, cards)) = run.spirit_in_duel(data, db) {
+        cfg.sigils[you].extend(cards);
+        cfg.spirits[you] = Some(spirit);
+    }
+
     // Relic Mirror: the boss gets copies of some of the player's sigils
     // in force (sealed ones have nothing to copy).
     let mut purse = 0;
