@@ -1,6 +1,6 @@
 # Trap Cards and protection
 
-Groups for later: no sigils designed yet.
+Win with Trap Cards, or keep your best monsters alive. Ambush has no sigils yet.
 
 How the text reads, and every other group, is in
 [COMMON_SIGILS.md](../COMMON_SIGILS.md).
@@ -26,3 +26,10 @@ Focus monsters. Asks you to: protect your focus monsters.
 | **Rank I** | The first time per turn a focus monster you control would be destroyed by battle, that monster is not destroyed. |
 | **Rank II** | The Rank I effect also applies to destruction by card effects. |
 | **Rank III** | After the Rank I effect applies, destroy the monster that battled your monster, or the card whose effect would have destroyed your monster. |
+
+## Sigils
+
+| Sigil | Effect | Groups | Rarity |
+|---|---|---|---|
+| **Umbrella** | The first battle damage you take per turn is halved. | Barrier, Daylight | Common |
+| **Bubble Wrap** | Monsters you control cannot be destroyed by battle during your turn. | Barrier, Lone Wolf | Rare |

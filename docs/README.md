@@ -30,7 +30,7 @@
   add to it.
 - [spirit/COMMON_SIGILS.md](spirit/COMMON_SIGILS.md): every sigil and group of
   Spirit Mode, built or not. Its `sigils/` has a file for each
-  theme.
+  theme, and [MIXING.md](spirit/MIXING.md) says which groups go together.
 
 ## Rogue Mode
 

@@ -40,7 +40,7 @@ The card roulette after a win. Asks you to: play with the cards you win.
 |---|---|---|---|
 | **Piggy Bank** | Each time you win a Duel, earn 20 additional coins. | Treasury, Old Guard | Common |
 | **Better Odds** | The card roulette has 1 additional wheel. | Treasury, Pot Luck | Rare |
-| **Free Spin** | Your first reroll in each card roulette costs 0 coins. | Pot Luck, Yugimon Rules | Common |
+| **Free Spin** | Your first reroll in each card roulette costs 0 coins. | Treasury, Pot Luck | Common |
 | **Scrapbook** | Each time you win a Normal Monster from the card roulette, add 1 additional copy of that monster to your Trunk. | Pot Luck, Storybook | Common |
 | **Trophy Shelf** | Each time you win a Duel in which monsters you control destroyed 3 or more monsters by battle, the card roulette has 1 additional wheel. | Pot Luck, Tag Team | Rare |
 | **Souvenir** | Monsters you control that you won from the card roulette gain 300 ATK. | Pot Luck, Front Line | Common |

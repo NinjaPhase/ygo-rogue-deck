@@ -71,10 +71,14 @@ card that can hold them.
 | **Candelabra** | Monsters you control with a Spell Counter gain 300 ATK. | Conduit, Reflection Mirror | Common |
 | **Star Chart** | At the start of the Duel: Add 1 random card that can hold a Spell Counter from your Deck to your hand. | Conduit, Reflection Mirror | Rare |
 | **Tuning Fork** | The maximum number of Spell Counters on each card you control is increased by 1. | Conduit, Spellbook | Rare |
-| **Wax Seal** | Once per turn, if a monster you control would be destroyed, you can remove 1 Spell Counter from that monster instead. | Conduit, Reflection Mirror | Rare |
+| **Wax Seal** | Once per turn, if a monster you control would be destroyed, you can remove 1 Spell Counter from that monster instead. | Conduit, Barrier | Rare |
 | **Inlaid Gem** | Monsters you control that are equipped with an Equip Card can hold Spell Counters (max. 3). | Conduit, Armory | Super |
 | **Moonlit Basin** | Each time a card you control with a Spell Counter leaves the field, place the Spell Counters that were on that card on your Duel Spirit. | Conduit, Reflection Mirror | Super |
 | **Ley Line** | Each time a cost or effect of a card you control removes Spell Counters from your field, you can remove any of those Spell Counters from your Duel Spirit instead. | Conduit, Spellbook | Ultra |
+| **Midnight Ink** | DARK Spellcaster monsters you control gain 300 ATK. | Arcana, Nightfall | Common |
+| **Prayer Beads** | Each time you activate a Spell Card, gain 200 LP. | Spellbook, Daylight | Common |
+| **Sparkler** | Each time you activate a Spell Card, inflict 200 damage to your opponent. | Spellbook, Brushfire | Common |
+| **Picture Frame** | Once per turn, if a Normal Monster you control is sent to the GY: You can add 1 Normal Monster with a different name from your Deck to your hand. | Reflection Mirror, Storybook | Super |
 
 ## What Conduit does with your cards
 

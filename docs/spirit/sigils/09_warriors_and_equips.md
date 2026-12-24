@@ -66,14 +66,14 @@ Warrior monsters against defenders. Pool: 12%. Asks you to: attack what hides.
 | **Battle Standard** | Warrior monsters you control gain 200 ATK/DEF. | Round Table, Little Army | Common |
 | **Muster Roll** | At the start of the Duel: Add 1 random Level 4 or lower Warrior monster from your Deck to your hand. | Round Table, Front Line | Rare |
 | **Anvil** | Warrior monsters you control gain 200 ATK for each Equip Card you control (max. 600). | Armory, Round Table | Rare |
-| **Dented Shield** | Once per turn, if a monster you control would be destroyed, you can send 1 Equip Card equipped to that monster to the GY instead. | Armory, Mudslide | Rare |
+| **Dented Shield** | Once per turn, if a monster you control would be destroyed, you can send 1 Equip Card equipped to that monster to the GY instead. | Armory, Barrier | Rare |
 | **Thrown Gauntlet** | While the only monster you control is a Warrior monster, that monster gains 600 ATK. | Armory, Lone Wolf | Rare |
 | **Rift Blade** | Monsters destroyed by battle with Warrior monsters you control are banished. | Rift, Armory | Common |
 | **Sword Belt** | Once per turn, after a monster you control attacks, you can equip 1 Equip Card equipped to that monster to 1 other monster you control. | Armory, Tag Team | Super |
-| **Notched Blade** | Each time a Warrior monster you control destroys a monster by battle, that Warrior monster gains 200 ATK. | Lone Wolf, Dojo | Common |
+| **Notched Blade** | Each time a Warrior monster you control destroys a monster by battle, that Warrior monster gains 200 ATK. | Lone Wolf, Beanstalk | Common |
 | **Challenge Letter** | Once per turn, you can target 1 monster your opponent controls; change that monster to face-up Attack Position. | Lone Wolf, Armory | Common |
 | **Tea Set** | Once per turn, during your End Phase, if the only monster you control is a Warrior monster: Draw 1 card. | Lone Wolf, Dojo | Super |
-| **Exile's Cloak** | Each time a card is banished, gain 200 LP. | Rift, Lone Wolf | Common |
+| **Exile's Cloak** | Each time a card is banished, gain 200 LP. | Rift, Daylight | Common |
 | **Straw Hat** | Each time a Warrior monster you control inflicts battle damage to your opponent, banish the top card of your opponent's Deck. | Rift, Dojo | Rare |
 | **Broom** | Once per turn, during your Standby Phase: Banish 1 random card from your opponent's GY. | Rift, Dojo | Common |
 | **Signpost** | Once per turn, during your End Phase, you can add 1 of your banished Warrior monsters to your hand. | Rift, Round Table | Rare |
@@ -84,10 +84,10 @@ Warrior monsters against defenders. Pool: 12%. Asks you to: attack what hides.
 
 | Build | Sigils | Ranks | How it plays |
 |---|---|---|---|
-| **The champion** | Thrown Gauntlet, Notched Blade, Tea Set | Lone Wolf II, Dojo I | One Warrior gains 1000 ATK, 200 more for each win, and draws a card every turn |
+| **The champion** | Thrown Gauntlet, Notched Blade, Tea Set | Lone Wolf II | One Warrior gains 1000 ATK, 200 more for each win, and draws a card every turn |
 | **The knights** | Battle Standard, Muster Roll, Anvil | Round Table II | Each Warrior makes the others stronger, and a fallen one finds the next |
 | **The scrapyard** | Whetstone, Dented Shield, Anvil | Armory II | Each Equip Card you lose deals 300 damage, and 1 comes back per turn |
 | **The exile** | Rift Blade, Straw Hat, Broom | Rift II, Dojo I | Your opponent's GY empties, and each banished card gives ATK |
-| **The ninja** | Smoke Pellet, Wooden Sword, Notched Blade | Dojo II | Strike a defender, then hide before your opponent can strike back |
+| **The ninja** | Smoke Pellet, Wooden Sword, Straw Hat | Dojo II | Strike a defender, then hide before your opponent can strike back. Each hit banishes a card from the Deck |
 
 Lone Wolf and Round Table ask for opposite things: one Warrior, or many.
