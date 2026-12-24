@@ -19,9 +19,12 @@ serde_json = { version = "1", optional = true }
 
 [features]
 default = []
-# Story Mode on the title menu. Off: only Rogue Mode is offered (Story Mode's
-# code is still built in, just unreachable).
+# Story Mode on the title menu. Off: it isn't offered (its code is still built
+# in, just unreachable).
 story = []
+# Spirit Mode on the title menu, the same way. Seeds with `"mode": "spirit"`
+# work without it.
+spirit = []
 # Send finished duel logs to the telemetry server (`duel_core::log::upload`),
 # at `DUEL_TELEMETRY_URL` when built (see `.env.example`), and show the
 # Duel Logs settings. Off by default: duels are only logged locally.
