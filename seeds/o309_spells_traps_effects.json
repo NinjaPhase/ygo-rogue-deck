@@ -52,7 +52,7 @@
           "zone": 2
         },
         {
-          "card": "Dark Magician",
+          "card": 46986414,
           "pos": "atk",
           "zone": 3
         },
@@ -74,7 +74,7 @@
           "zone": 1
         }
       ],
-      "graveyard": [
+      "grave": [
         "Man-Eater Bug",
         "Morphing Jar",
         "Mushroom Man",

@@ -60,13 +60,13 @@
         "Dark Paladin"
       ],
       "grave": [
-        "Dark Magician",
+        46986414,
         "Polymerization",
         "Blue-Eyes White Dragon"
       ],
       "monsters": [
         {
-          "card": "Dark Magician",
+          "card": 46986414,
           "pos": "atk",
           "zone": 0
         },
