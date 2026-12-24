@@ -42,7 +42,8 @@ Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 ## Adding to it
 
 Every sigil and group, built or not: [COMMON_SIGILS.md](COMMON_SIGILS.md),
-one file for each theme in `sigils/`.
+one file for each theme in `sigils/`. Every Duel Spirit: [SPIRITS.md](SPIRITS.md),
+one file each in `spirits/`.
 
 - **A sigil:** its row in [`sigils/`](sigils/), its entry in `sigils.json` (`groups`: its ids in
   `groups.json`, only the groups that are built: add the other one with its group; `effect_text`; `icon`, from `assets/img/sigils/`), its script
@@ -55,7 +56,8 @@ one file for each theme in `sigils/`.
   the Sigils button, each needs a short `prompt:` (about 30 characters): the
   player picks between them by it (Storybook). Then add the group to the
   `groups` of the sigils in the game that belong to it.
-- **A Spirit:** move it from `soon.json` to a file in `spirits/`, with its
+- **A Spirit:** its file in [`spirits/`](spirits/) with a passive and 4 own
+  buffs, the same text in the data below; move it from `soon.json` to a file in `spirits/`, with its
   loadout; its passive in `passives.json` and `spirits.ygo`; its own buffs in
   `buffs.json` (`"spirit": "<its id>"`) and `buffs.ygo`.
 - **Its text** says when a Chain Link starts: only a colon, a semicolon or
