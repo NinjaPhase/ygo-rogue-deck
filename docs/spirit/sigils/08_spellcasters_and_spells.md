@@ -3,7 +3,8 @@
 Build up Spell Counters, use a Spell Card every turn, and make losing a monster cost
 your opponent.
 
-In the game: the texts are those of `assets/data/spirit/`. Rarity is planned. How the
+In the game, but for [Conduit](#planned-conduit): the texts are those of
+`assets/data/spirit/`. Rarity is planned. How the
 text reads, and every other group, is in [COMMON_SIGILS.md](../COMMON_SIGILS.md).
 
 ## Groups
@@ -49,3 +50,53 @@ Focus monsters sent to the GY. Asks you to: trade your focus monsters.
 | **Chalk Circle** | At the start of the Duel: Add 1 random Ritual Spell Card from your Deck to your hand. | Arcana, Spellbook | Rare |
 | **Ritual Bell** | Once per turn, if you Ritual Summon a monster: Draw 1 card. | Arcana, Reflection Mirror | Super |
 | **Runesmith's Hammer** | Each time you activate an Equip Spell Card, gain 300 LP. | Arcana, Armory | Common |
+
+## Planned: Conduit
+
+Spell Counters that move between your Duel Spirit and your cards. Asks you to: keep a
+card that can hold them. Designed, not built yet.
+
+| Rank | Effect |
+|---|---|
+| **Rank I** | Once per turn, you can target 1 face-up card you control that can hold a Spell Counter; move 1 Spell Counter between that target and your Duel Spirit. |
+| **Rank II** | The Rank I effect can move up to 2 Spell Counters instead of 1. |
+| **Rank III** | The Rank I effect can move up to 3 Spell Counters instead of 1. |
+
+- **To move** a Spell Counter is to remove it from one and place it on the other, in one
+  direction each time. Mana Prism sees it as removed.
+- Nothing goes over its maximum: a counter that doesn't fit isn't moved.
+- **Can hold one:** Skilled Dark Magician, Skilled White Magician, Royal Magical Library,
+  Magical Marionette, Breaker the Magical Warrior, Blast Magician, Hannibal Necromancer,
+  Silent Magician LV4, Legendary Flame Lord, Pitch-Black Power Stone and Tower of Babel.
+
+### Sigils
+
+| Sigil | Effect | Groups | Rarity |
+|---|---|---|---|
+| **Spare Battery** | At the start of the Duel: Place 2 Spell Counters on your Duel Spirit. | Conduit, Arcana | Common |
+| **Glass Funnel** | After your first Spell Card activated per turn resolves, you can place 1 Spell Counter on 1 card you control that can hold a Spell Counter. | Conduit, Spellbook | Common |
+| **Candelabra** | Monsters you control with a Spell Counter gain 300 ATK. | Conduit, Reflection Mirror | Common |
+| **Star Chart** | At the start of the Duel: Add 1 random card that can hold a Spell Counter from your Deck to your hand. | Conduit, Reflection Mirror | Rare |
+| **Tuning Fork** | The maximum number of Spell Counters on each card you control is increased by 1. | Conduit, Spellbook | Rare |
+| **Wax Seal** | Once per turn, if a monster you control would be destroyed, you can remove 1 Spell Counter from that monster instead. | Conduit, Reflection Mirror | Rare |
+| **Inlaid Gem** | Monsters you control that are equipped with an Equip Card can hold Spell Counters (max. 3). | Conduit, Armory | Super |
+| **Moonlit Basin** | Each time a card you control with a Spell Counter leaves the field, place the Spell Counters that were on that card on your Duel Spirit. | Conduit, Reflection Mirror | Super |
+| **Ley Line** | Each time a cost or effect of a card you control removes Spell Counters from your field, you can remove any of those Spell Counters from your Duel Spirit instead. | Conduit, Spellbook | Ultra |
+
+### What it does with your cards
+
+| Card | With Conduit |
+|---|---|
+| **Skilled Dark Magician** | At Rank II, activate 1 Spell Card, move 2 more counters to this monster, and Summon "Dark Magician" the same turn. With Moonlit Basin the 3 counters go back to your Duel Spirit |
+| **Breaker the Magical Warrior** | A new counter every turn: 1 Spell/Trap Card destroyed per turn |
+| **Royal Magical Library** | Its counters pay for your Duel Spirit's effects, or your Duel Spirit's pay for its draw |
+| **Miracle Restoring** | With Ley Line, 2 counters from your Duel Spirit bring back "Dark Magician" |
+| **Mega Ton Magical Cannon** | With Ley Line and Arcana II, 6 of its 10 counters can come from your Duel Spirit |
+
+### To settle
+
+- **Tower of Babel:** its 4th counter deals 3000 damage to the player who activated the
+  Spell Card. If that counter was moved there, no Spell Card was activated: is it only
+  destroyed?
+- **Ley Line changes a rule:** `spirit-counters` says cards cannot use your Duel Spirit's
+  counters.

@@ -63,6 +63,10 @@ Dark Magician's first 10 sigils, in 4 groups. Arcana and Armory are theme groups
 | **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 4 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
 | **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 4 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 
+One more theme group is planned, with 9 sigils:
+[Conduit](sigils/08_spellcasters_and_spells.md#planned-conduit) moves Spell Counters
+between your Duel Spirit and your cards.
+
 ## Rarity
 
 Any run can use all of these, whatever their rarity. Rarity sets how often one is
