@@ -1,0 +1,63 @@
+{
+  "name": "Spirit Mode, a buff",
+  "desc": "The choice of a buff after the second Shadow Duel.",
+  "mode": "spirit",
+  "screen": "buff",
+  "seed": 3,
+  "round": 6,
+  "sigils": [
+    "violet_staff",
+    "endless_inkwell",
+    "mana_prism"
+  ],
+  "spares": [
+    "chalk_circle"
+  ],
+  "buffs": [
+    "quick_recall"
+  ],
+  "deck": [
+    46986414,
+    46986414,
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Dark Magic Attack",
+    "Dark Magic Attack",
+    "Breaker the Magical Warrior",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Apprentice Magician",
+    "Apprentice Magician",
+    "Apprentice Magician",
+    "Old Vindictive Magician",
+    "Old Vindictive Magician",
+    "Royal Magical Library",
+    "Royal Magical Library",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Swords of Revealing Light",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Pot of Greed",
+    "Dark Magic Curtain",
+    "Thousand Knives",
+    "Thousand Knives",
+    "Magical Dimension",
+    "Magical Dimension",
+    "Black Pendant",
+    "Black Pendant",
+    "Mage Power",
+    "Mage Power",
+    "Pitch-Black Power Stone",
+    "Pitch-Black Power Stone",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Heavy Storm",
+    "Fissure",
+    "Fissure"
+  ]
+}

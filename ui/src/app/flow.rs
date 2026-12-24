@@ -14,8 +14,9 @@ impl AppView {
     pub(crate) fn write_save(&mut self) -> Option<String> {
         // The run's sigil systems follow what changed (a sigil gained, a
         // Deck edit): Relic Picker's offer, Bounty List, Pure Chaos.
-        if let (Some(save), Some(db), Ok(data)) = (self.save.as_mut(), self.db.as_ref(), self.rogue_data.as_ref()) {
-            save.prepare_run(db, data);
+        let data = self.rogue_data();
+        if let (Some(save), Some(db), Ok(data)) = (self.save.as_mut(), self.db.as_ref(), data) {
+            save.prepare_run(db, &data);
         }
         let save = self.save.as_ref()?;
         self.store.save(save).err().map(|e| {
@@ -35,8 +36,8 @@ impl AppView {
         match loaded {
             Ok(Some(mut save)) => {
                 // A Rogue save from before runs existed starts a fresh run.
-                if mode == Mode::Rogue {
-                    let data = match self.rogue_data() {
+                if mode.is_run() {
+                    let data = match self.data_for(mode) {
                         Ok(d) => d,
                         Err(e) => {
                             self.screen = Screen::Slots { mode, confirm_delete: None, error: Some(e) };
@@ -90,7 +91,7 @@ impl AppView {
                 return self.go_hub(cx);
             }
             // A run has no start options.
-            Ok(None) if mode == Mode::Rogue => return self.create_save(mode, slot, StartKind::Scratch, cx),
+            Ok(None) if mode.is_run() => return self.create_save(mode, slot, StartKind::Scratch, cx),
             Ok(None) => self.screen = Screen::NewSave { mode, slot, start: StartKind::Starter, starter: 0 },
             Err(e) => self.screen = Screen::Slots { mode, confirm_delete: None, error: Some(e) },
         }
@@ -98,7 +99,12 @@ impl AppView {
     }
 
     pub(crate) fn create_save(&mut self, mode: Mode, slot: usize, start: StartKind, cx: &mut Context<Self>) {
-        let data = if mode == Mode::Rogue { self.rogue_data().map(Some) } else { Ok(None) };
+        // The cards first: they gate the run data.
+        if let Err(e) = self.card_db() {
+            self.screen = Screen::Slots { mode, confirm_delete: None, error: Some(e) };
+            return cx.notify();
+        }
+        let data = if mode.is_run() { self.data_for(mode).map(Some) } else { Ok(None) };
         match self.card_db().and_then(|db| Ok((db, data?))) {
             Ok((db, data)) => {
                 self.save = Some(SaveData::new(mode, slot, start, &db, data.as_deref(), now_seed()));

@@ -61,6 +61,7 @@ impl AppView {
         let save = self.save.as_ref();
         let mode = match save.map(|s| s.mode) {
             Some(Mode::Rogue) => "rogue",
+            Some(Mode::Spirit) => "spirit",
             Some(Mode::Story) => "story",
             None => "free",
         };
@@ -77,7 +78,7 @@ impl AppView {
             mode,
             seats,
         );
-        if let (Some(run), Ok(data)) = (save.and_then(|s| s.rogue.as_ref()), &self.rogue_data) {
+        if let (Some(run), Ok(data)) = (save.and_then(|s| s.rogue.as_ref()), &self.rogue_data()) {
             header.rogue = Some(log::RogueInfo {
                 round: run.round,
                 opponent: run.opponent(data).name.clone(),

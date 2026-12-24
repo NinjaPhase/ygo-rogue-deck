@@ -1,3 +1,3 @@
 [
-  {"id": "violet_arcanist", "kind": "passive", "name": "Dark Magician", "icon": "spirit/dark_magician.png", "spirit": "dark_magician", "effect_text": "Your first Spell Card activated per turn places 1 Spell Counter on your Duel Spirit. Once per turn, you can remove 3 Spell Counters from your Duel Spirit; add 1 Spell Card from your GY to your hand."}
+  {"id": "violet_arcanist", "kind": "passive", "name": "Dark Magician", "icon": "../cards_cropped/46986414.jpg", "spirit": "dark_magician", "effect_text": "Your first Spell Card activated per turn places 1 Spell Counter on your Duel Spirit. Once per turn, you can remove 3 Spell Counters from your Duel Spirit; add 1 Spell Card from your GY to your hand."}
 ]

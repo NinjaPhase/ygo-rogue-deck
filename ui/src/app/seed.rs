@@ -7,7 +7,7 @@
 //! curses, Challenge levels and LP all behave as in a run. A `board` then
 //! lays out the duel's turn, phase and zones (`duel_core::scenario`).
 
-use duel_core::rogue::{Offer, Stage};
+use duel_core::rogue::{Offer, SigilKind, Stage};
 use duel_core::scenario::{PlacedMonster, PlacedSpell, Setup, Side, build_with};
 use duel_core::{CardDb, CardId, Mode, Phase, Position, SaveData, StartKind};
 use gpui_kit::*;
@@ -171,7 +171,7 @@ impl AppView {
         self.seeded = true;
         match seed.get("screen").and_then(Value::as_str) {
             // The run's prep screen (build the deck, the shop, the next duel).
-            Some("prep") => self.show_hub(None, cx),
+            Some("prep" | "buff") => self.show_hub(None, cx),
             // The run's shop (from the prep screen, as its Shop button).
             Some("shop") => {
                 self.show_hub(None, cx);
@@ -199,14 +199,19 @@ impl AppView {
             return Err(format!("unknown key {k:?} (keys: {})", KEYS.join(", ")));
         }
         let db = self.card_db()?;
-        let data = self.rogue_data()?;
+        let mode = match str_of(seed, "mode")?.as_deref() {
+            None | Some("rogue") => Mode::Rogue,
+            Some("spirit") => Mode::Spirit,
+            Some(x) => return Err(format!("mode: \"rogue\" or \"spirit\", not {x:?}")),
+        };
+        let data = self.data_for(mode)?;
         let rng = seed.get("seed").map(|v| v.as_u64().ok_or("seed: a number")).transpose()?.unwrap_or_else(now_seed);
         // Restart deals the same again, even a seed timed from the clock.
         let mut kept = seed.clone();
         kept["seed"] = rng.into();
         self.seed_file = Some(kept);
 
-        let mut save = SaveData::new(Mode::Rogue, 0, StartKind::Scratch, &db, Some(&data), rng);
+        let mut save = SaveData::new(mode, 0, StartKind::Scratch, &db, Some(&data), rng);
         let run = save.rogue.as_mut().ok_or("no Rogue data")?;
         run.stage = Stage::Ready;
         if seed.get("round").is_some() && seed.get("shadow").is_some() {
@@ -243,6 +248,28 @@ impl AppView {
         }
         if let Some(list) = seed.get("curses") {
             run.curses = ids(list, "curses", |id| data.curses.iter().any(|c| c.id == id))?;
+        }
+        if mode == Mode::Spirit {
+            // As a run at this round: a Spirit, and the slots its won Shadow
+            // Duels opened.
+            run.bosses_beaten = data.rounds.iter().take(run.round as usize).filter(|r| r.shadow).count() as u32;
+            if run.character.is_none() {
+                run.character = data.characters.iter().find(|c| c.playable()).map(|c| c.id.clone());
+            }
+            let kind = |id: &str, k: SigilKind| data.sigil(id).is_some_and(|s| s.kind == k);
+            let spirit = run.spirit.get_or_insert_default();
+            if let Some(list) = seed.get("buffs") {
+                spirit.buffs = ids(list, "buffs", |id| kind(id, SigilKind::Buff))?;
+            }
+            if let Some(list) = seed.get("spares") {
+                spirit.spares = ids(list, "spares", |id| kind(id, SigilKind::Sigil))?;
+            }
+            let slots = run.slots(&data);
+            if run.sigils.len() > slots {
+                return Err(format!("sigils: {} for {slots} slots (a later round has more)", run.sigils.len()));
+            }
+        } else if seed.get("buffs").is_some() || seed.get("spares").is_some() {
+            return Err("buffs and spares: only with mode \"spirit\"".into());
         }
         run.offers.clear();
         run.opponent_pick = 0;
@@ -283,8 +310,13 @@ impl AppView {
                 *save.trunk.entry(id).or_insert(0) += 1;
             }
         }
-        if !["duel", "prep", "shop"].contains(&screen) {
-            return Err(format!("screen: \"duel\", \"prep\" or \"shop\", not {screen:?}"));
+        if !["duel", "prep", "shop", "buff"].contains(&screen) {
+            return Err(format!("screen: \"duel\", \"prep\", \"shop\" or \"buff\", not {screen:?}"));
+        }
+        // The choice of a buff, as after a won Shadow Duel.
+        if screen == "buff" {
+            let run = save.rogue.as_mut().filter(|r| r.spirit.is_some()).ok_or("screen \"buff\": only with mode \"spirit\"")?;
+            run.offer_buffs(&data, rng);
         }
         if screen != "duel" && seed.get("board").is_some() {
             return Err("board: only for screen \"duel\"".into());
@@ -293,7 +325,8 @@ impl AppView {
             save.coins = c.as_u64().ok_or("coins: a number")? as u32;
         }
         // The shop's stock, rolled as after a win (no guidance).
-        if screen == "shop" && save.rogue.as_ref().is_some_and(|r| r.shop.is_none()) {
+        let stocked = screen == "shop" || (screen == "prep" && mode == Mode::Spirit && save.rogue.as_ref().is_some_and(|r| r.round > 0));
+        if stocked && save.rogue.as_ref().is_some_and(|r| r.shop.is_none()) {
             let offer = {
                 let aff = save.affinity(&db, &data).ok_or("no Rogue run")?;
                 let run = save.rogue.as_ref().ok_or("no Rogue run")?;
@@ -343,6 +376,7 @@ impl AppView {
 const KEYS: &[&str] = &[
     "name", "desc", "seed", "round", "shadow", "challenge", "character", "lp", "sigils", "curses", "opponent",
     "opponent_deck", "deck", "extra", "trunk", "coins", "screen", "run", "board", "shop_sigils",
+    "mode", "buffs", "spares",
 ];
 
 const SIDE_KEYS: &[&str] = &["lp", "hand", "deck", "extra", "grave", "banished", "monsters", "spell_traps", "field"];

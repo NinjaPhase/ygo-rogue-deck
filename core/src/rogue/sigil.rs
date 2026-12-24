@@ -298,6 +298,8 @@ impl SigilDef {
             // other times (Sun and Moon Dial) doesn't.
             .chain(self.extra.iter().map(|b| b.sentence(if b.while_.is_empty() { "more " } else { "" })))
             .chain(self.effect_text.clone())
+            // A group of Spirit Mode: each Rank's, one adding to the last.
+            .chain(self.ranks.iter().zip(["I", "II", "III"]).map(|(t, n)| format!("Rank {n}: {t}")))
             .collect::<Vec<_>>()
             .join(" ")
     }

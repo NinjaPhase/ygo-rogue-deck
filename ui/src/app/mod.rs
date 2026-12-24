@@ -64,6 +64,13 @@ fn load_rogue_data() -> Result<Arc<RogueData>, String> {
     RogueData::load(&dir).map(Arc::new).map_err(|e| format!("Rogue data ({}): {e}", dir.display()))
 }
 
+/// Spirit Mode's data: its own sigils and Spirits on Rogue Mode's run
+/// (`paths::spirit_dir`).
+fn load_spirit_data() -> Result<Arc<RogueData>, String> {
+    let dir = paths::spirit_dir();
+    RogueData::load_spirit(paths::rogue_dir(), &dir).map(Arc::new).map_err(|e| format!("Spirit data ({}): {e}", dir.display()))
+}
+
 /// A seed from the clock.
 pub fn now_seed() -> u64 {
     std::time::SystemTime::now()
@@ -121,6 +128,9 @@ pub struct AppView {
     pub(crate) db: Option<Arc<CardDb>>,
     /// Rogue Mode's sigils and opponents (or why they could not be read).
     pub(crate) rogue_data: Result<Arc<RogueData>, String>,
+    /// Spirit Mode's. Read either through [`AppView::rogue_data`] (the open
+    /// save's) or [`AppView::data_for`].
+    pub(crate) spirit_data: Result<Arc<RogueData>, String>,
     /// Story Mode's Initial Decks and duelists (or why they could not be read).
     pub(crate) story_data: Result<Arc<duel_core::story::StoryData>, String>,
     /// The image folders.
@@ -276,6 +286,7 @@ impl AppView {
             save: None,
             db: None,
             rogue_data: load_rogue_data(),
+            spirit_data: load_spirit_data(),
             story_data: load_story_data(),
             paths: Paths::from_env(),
             saved_steps: None,
@@ -406,29 +417,31 @@ impl AppView {
         if db.is_empty() {
             return Err("the card database is empty".into());
         }
-        // Rogue Mode offers only what works with these cards.
-        if let Ok(data) = &self.rogue_data {
-            let mut gated = (**data).clone();
-            gated.gate(&db);
-            self.rogue_data = Ok(Arc::new(gated));
+        // The runs offer only what works with these cards.
+        for data in [&mut self.rogue_data, &mut self.spirit_data] {
+            if let Ok(d) = data {
+                let mut gated = (**d).clone();
+                gated.gate(&db);
+                *data = Ok(Arc::new(gated));
+            }
         }
         let db = Arc::new(db);
         self.db = Some(db.clone());
         Ok(db)
     }
 
-    /// Why Rogue Mode can't be opened (`None`: it can): it is Under
+    /// Why Rogue Mode (or Spirit Mode) can't be opened (`None`: it can): it is Under
     /// Construction while no duelist's cards and relic all work, or no
     /// opponent's deck for the first duel does (see `RogueData::gate`).
     /// Loads the card database.
-    pub(crate) fn rogue_closed(&mut self) -> Option<String> {
+    pub(crate) fn rogue_closed(&mut self, mode: Mode) -> Option<String> {
         if let Err(e) = self.card_db() {
             return Some(e);
         }
         // Unreadable data is reported where it is used, as before.
-        let data = self.rogue_data().ok()?;
+        let data = self.data_for(mode).ok()?;
         (!data.runs_open()).then(|| {
-            "Rogue Mode is Under Construction: no duelist's cards and relic all work in the new duel engine yet.".to_string()
+            format!("{} is Under Construction: no duelist's cards and relic all work in the new duel engine yet.", mode.name())
         })
     }
 
@@ -459,8 +472,15 @@ impl AppView {
         run.cursed_offer.as_ref().filter(|_| run.stage == duel_core::rogue::Stage::Ready).map(|o| o.rerolls_left)
     }
 
+    /// The run data of `mode`'s saves.
+    pub(crate) fn data_for(&self, mode: Mode) -> Result<Arc<RogueData>, String> {
+        if mode == Mode::Spirit { self.spirit_data.clone() } else { self.rogue_data.clone() }
+    }
+
+    /// The open save's run data (Rogue Mode's with none open), or why it
+    /// could not be read.
     pub(crate) fn rogue_data(&self) -> Result<Arc<RogueData>, String> {
-        self.rogue_data.clone()
+        self.data_for(self.save.as_ref().map_or(Mode::Rogue, |s| s.mode))
     }
 }
 
@@ -634,7 +654,7 @@ impl Render for AppView {
                 }
                 _ => div(),
             },
-            Screen::Rogue(r) => match (&self.save, &self.db, &self.rogue_data) {
+            Screen::Rogue(r) => match (&self.save, &self.db, &self.rogue_data()) {
                 (Some(save), Some(db), Ok(data)) => {
                     screens::rogue::render(r, &self.profile, save, db, data, &self.paths, self.settings.roulette, window, cx)
                 }

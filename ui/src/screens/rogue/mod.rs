@@ -20,6 +20,7 @@ use crate::app::AppView;
 use crate::paths::Paths;
 use crate::screens::pack_open::{self, Opening};
 use crate::screens::sigil_fusion::{self, FusionAnim};
+use crate::screens::spirit;
 use crate::theme;
 
 pub(crate) mod actions;
@@ -134,6 +135,8 @@ pub struct RogueState {
     pub fusion_focus: Option<(String, usize)>,
     /// The card roulette after a won duel (the run's spoils), while up.
     pub spoils: Option<Box<spoils::Roulette>>,
+    /// Spirit Mode's screens (see `screens::spirit`).
+    pub spirit: crate::screens::spirit::SpiritUi,
 }
 
 impl RogueState {
@@ -182,12 +185,14 @@ impl RogueState {
             deck_view: None,
             fusion_focus: None,
             spoils: None,
+            spirit: Default::default(),
         }
     }
 
     /// Start checking sigils (Y on the round screen), if there are any.
     pub fn start_check(&mut self, save: &SaveData) {
-        let on_round_screen = !self.in_shop && !self.guiding && self.opening.is_none() && self.fusion.is_none();
+        // Spirit Mode's circuit is walked as it is.
+        let on_round_screen = save.mode != duel_core::Mode::Spirit && !self.in_shop && !self.guiding && self.opening.is_none() && self.fusion.is_none();
         if let Some(r) = save.rogue.as_ref().filter(|r| on_round_screen && r.stage == Stage::Ready && !r.choice_pending() && !r.sigils.is_empty()) {
             self.checking = true;
             // Described at once: the first row is where the highlight lands.
@@ -233,10 +238,13 @@ pub fn render(
     let pending = run.pending_choice().filter(|_| choice::showing(save));
     let body = match &run.stage {
         _ if pending.is_some() => choice::choice_screen(state, run, pending.expect("checked"), db, data, dirs, cx),
+        Stage::ChooseCharacter if data.is_spirit() => spirit::select_screen(state, profile, db, data, dirs, cx),
         Stage::ChooseCharacter => character_screen(state, profile, db, data, dirs, cx),
         Stage::ChooseSigil { offers } => choose_sigil_screen(offers, run, data, &dirs.sigils, cx),
         // After a won Shadow Duel: a cursed sigil must be taken first.
         Stage::Ready if run.cursed_offer.is_some() => choose_cursed_screen(state, run, data, &dirs.sigils, cx),
+        // Or a buff for the Duel Spirit.
+        Stage::Ready if run.buff_offer().is_some() => spirit::body_under_status(run, save, data, spirit::buff_screen(state, run, data, dirs, cx)),
         // After a won duel (and its cursed sigil): the card roulette.
         _ if spoils::pending(run) => spoils::spoils_screen(state.spoils.as_deref(), save, db, dirs, roulette, window, cx),
         Stage::Ready if run.set_it_up_pending() => set_it_up_screen(state, save, db, &dirs.img, cx),
@@ -246,6 +254,8 @@ pub fn render(
         }
         Stage::Ready if state.guiding && run.is_shadow(data) => shadow_screen(state, save, run, db, data, dirs, cx),
         Stage::Ready if state.guiding && run.paths(data).len() > 1 => path_screen(state, run, db, data, dirs, cx),
+        Stage::Ready if state.spirit.loadout => with_status(run, save, data, spirit::loadout_screen(state, run, data, dirs, cx)),
+        Stage::Ready if run.spirit.is_some() => with_status(run, save, data, spirit::spirit_ready_screen(state, save, db, data, dirs, cx)),
         Stage::Ready | Stage::Shop(_) => with_status(run, save, data, ready_screen(state, save, db, data, dirs, cx)),
         Stage::Won | Stage::Lost => end_screen(state, save, db, data, dirs, cx),
     };

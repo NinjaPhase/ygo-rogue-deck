@@ -26,6 +26,7 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             Some((CueKind::Life(l), ms)) if l.changes().any(|c| c.player == p) => Some((if l.burn { 0xff9a3b } else { 0x8dff3b }, clash::life::glow(l, p, ms))),
             _ => None,
         },
+        counters: d.spirit(p).map(|_| (d.spirit_counters(p), d.spirit_counter_max(p))),
     });
     let center = b.result_text().unwrap_or_else(|| {
         let mut s = format!(

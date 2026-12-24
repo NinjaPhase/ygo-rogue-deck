@@ -47,7 +47,7 @@ impl AppView {
             Screen::Rogue(r) => {
                 let stage = self.save.as_ref().and_then(|s| s.rogue.as_ref()).map(|run| format!("{:?}", std::mem::discriminant(&run.stage)));
                 let spoils = self.save.as_ref().and_then(|s| s.rogue.as_ref()).is_some_and(crate::screens::rogue::spoils::pending);
-                format!("{base}{stage:?}{}{}{spoils}", r.in_shop, r.guiding)
+                format!("{base}{stage:?}{}{}{}{spoils}", r.in_shop, r.guiding, r.spirit.loadout)
             }
             Screen::Slots { mode, .. } => format!("{base}{mode:?}"),
             Screen::Unlock(u) => format!("{base}{}", u.at),
@@ -61,12 +61,14 @@ impl AppView {
         let Some(run) = self.save.as_ref().and_then(|s| s.rogue.as_ref()) else {
             return self.scenario_shadow && matches!(self.screen, Screen::Battle(_));
         };
-        let Ok(data) = &self.rogue_data else { return false };
+        let Ok(data) = &self.rogue_data() else { return false };
         let shadow = |round: u32| data.rounds.get(round as usize).is_some_and(|r| r.shadow);
         match &self.screen {
             Screen::Versus(v) => v.info.shadow,
             // A lost run ends in red, whatever the round, and so does the
             // cursed sigil pick after a won Shadow Duel.
+            // A buff for the Duel Spirit isn't a curse.
+            Screen::Rogue(_) if run.buff_offer().is_some() => false,
             // The card roulette: red after a Shadow Duel, whatever comes next.
             Screen::Rogue(_) if crate::screens::rogue::spoils::pending(run) => run.spoils.as_ref().is_some_and(|s| s.shadow),
             Screen::Rogue(r) => {

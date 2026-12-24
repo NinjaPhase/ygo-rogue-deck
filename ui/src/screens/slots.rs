@@ -48,7 +48,7 @@ fn rogue_slot(slot: usize, s: &SaveSummary, data: Option<&RogueData>, rounds: u3
     let next = (r.round + 1).min(rounds);
     let shadow = !r.over && data.is_some_and(|d| d.rounds.get(r.round as usize).is_some_and(|x| x.shadow));
     let who = data.zip(r.character.as_deref()).and_then(|(d, id)| d.character(id));
-    let portrait = who.map(|c| paths.duelists.join(&c.portrait)).filter(|p| p.is_file());
+    let portrait = who.and_then(|c| paths.character(c));
     // Rounded to stay inside the plate's cut corner.
     let corner = px(24.0);
     let duelist = div()
@@ -177,7 +177,8 @@ fn delete_text(info: &SlotInfo, data: Option<&RogueData>) -> String {
 impl AppView {
     pub(crate) fn render_slots(&self, mode: Mode, confirm: Option<usize>, error: Option<&String>, cx: &mut Context<Self>) -> Div {
         let slots = self.store.list(mode);
-        let data = self.rogue_data.as_ref().ok().map(|d| &**d);
+        let data = self.data_for(mode).ok();
+        let data = data.as_deref();
         let rounds = data.map_or(9, |d| d.rounds());
         let items: Vec<Stateful<Div>> = (0..SLOTS)
             .map(|slot| {
@@ -232,7 +233,7 @@ impl AppView {
                                 .gap_1()
                                 .text_color(theme::cy())
                                 .child(cy::ico("add_circle", 26.0))
-                                .child(cy::bold(17.0).child(if mode == Mode::Rogue { "NEW RUN" } else { "NEW GAME" }))
+                                .child(cy::bold(17.0).child(if mode.is_run() { "NEW RUN" } else { "NEW GAME" }))
                                 .child(div().text_xs().text_color(theme::muted()).child("EMPTY SLOT")),
                         )
                         .into_any_element(),
@@ -301,7 +302,7 @@ impl AppView {
                     v_flex()
                         .gap_6()
                         .items_start()
-                        .child(screen_title(if mode == Mode::Rogue { "casino" } else { "menu_book" }, mode.name(), "Choose a save"))
+                        .child(screen_title(crate::screens::title::mode_icon(mode), mode.name(), "Choose a save"))
                         .child(rows)
                         .children(error.map(|e| div().text_color(theme::c(theme::RED)).child(e.clone())))
                         .child(nav::button(Target::new("slots-back"), Btn::new("slots-back").icon("arrow_back").label("Back"), false, cx, |this, _, _| {

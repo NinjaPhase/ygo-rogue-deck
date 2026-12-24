@@ -8,6 +8,7 @@ pub mod pack_view;
 pub mod rogue;
 pub mod settings;
 pub mod shop;
+pub mod spirit;
 pub mod sigil_fusion;
 pub mod slots;
 pub mod story;

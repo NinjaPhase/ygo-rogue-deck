@@ -72,6 +72,7 @@ impl AppView {
                 }
                 v.push((PadButton::B, "Back"));
             }
+            Screen::Rogue(_) if crate::screens::spirit::controls(self, nav).is_some() => v = crate::screens::spirit::controls(self, nav).unwrap_or_default(),
             // A sigil's choice: pick (Relic Picker: reroll; Card Picker: type to search).
             Screen::Rogue(r) if r.opening.is_none() && r.fusion.is_none() && crate::screens::rogue::choice::on_screen(self) => {
                 v = vec![(PadButton::Dpad, "Move"), (PadButton::A, "Choose")];

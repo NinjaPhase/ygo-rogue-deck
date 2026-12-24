@@ -70,6 +70,8 @@ pub(crate) fn round_meter(run: &RogueRun, data: &RogueData) -> Div {
 /// The run's status between rounds: round, coins, deck, sigils.
 pub(crate) fn status_bar(run: &RogueRun, save: &SaveData, data: &RogueData) -> Div {
     let deck_ok = save.deck.len() >= save.deck_min();
+    // Spirit Mode: of its slots.
+    let sigils = if run.spirit.is_some() { format!("{}/{}", run.sigils.len(), run.slots(data)) } else { run.held(data).count().to_string() };
     let label = |t: &str| div().font_family(theme::MONO).text_xs().text_color(theme::muted()).child(t.to_string());
     h_flex()
         .w_full()
@@ -125,7 +127,7 @@ pub(crate) fn status_bar(run: &RogueRun, save: &SaveData, data: &RogueData) -> D
             h_flex()
                 .gap_1()
                 .items_center()
-                .child(crate::widgets::text::stat_fixed("auto_awesome", theme::mg(), run.held(data).count().to_string(), 2))
+                .child(crate::widgets::text::stat_fixed("auto_awesome", theme::mg(), sigils, if run.spirit.is_some() { 3 } else { 2 }))
                 .child(label("SIGILS")),
         )
 }

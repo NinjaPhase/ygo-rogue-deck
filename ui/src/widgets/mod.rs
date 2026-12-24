@@ -15,6 +15,7 @@ pub mod card_container;
 pub mod card_size;
 pub mod tabs;
 pub mod toast;
+pub mod hex_art;
 pub mod marquee;
 pub mod modal;
 pub mod profiler;

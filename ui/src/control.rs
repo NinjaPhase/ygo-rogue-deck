@@ -226,11 +226,13 @@ fn deck_up_runs(saves: &Path) -> Result<(), String> {
     let db = crate::paths::load_db()?;
     let store = SaveStore::new(saves);
     for slot in 0..duel_core::save::SLOTS {
-        let Some(mut save) = store.load(Mode::Rogue, slot).map_err(|e| e.to_string())? else { continue };
-        let trunk: Vec<_> = save.trunk.iter().flat_map(|(&id, &n)| std::iter::repeat_n(id, n as usize)).collect();
-        let moved = trunk.into_iter().filter(|&id| save.add_to_deck(&db, id).is_ok()).count();
-        store.save(&save).map_err(|e| e.to_string())?;
-        eprintln!("rogue slot {}: {moved} cards into the deck ({} main, {} extra)", slot + 1, save.deck.len(), save.extra.len());
+        for mode in Mode::ALL.into_iter().filter(|m| m.is_run()) {
+            let Some(mut save) = store.load(mode, slot).map_err(|e| e.to_string())? else { continue };
+            let trunk: Vec<_> = save.trunk.iter().flat_map(|(&id, &n)| std::iter::repeat_n(id, n as usize)).collect();
+            let moved = trunk.into_iter().filter(|&id| save.add_to_deck(&db, id).is_ok()).count();
+            store.save(&save).map_err(|e| e.to_string())?;
+            eprintln!("{} slot {}: {moved} cards into the deck ({} main, {} extra)", mode.name(), slot + 1, save.deck.len(), save.extra.len());
+        }
     }
     Ok(())
 }

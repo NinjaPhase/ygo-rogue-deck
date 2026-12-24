@@ -66,6 +66,11 @@ pub fn load_db() -> Result<CardDb, String> {
     Ok(db)
 }
 
+/// Spirit Mode's data (`DUEL_SPIRIT_DATA`).
+pub fn spirit_dir() -> PathBuf {
+    path_from("DUEL_SPIRIT_DATA", "assets/data/spirit")
+}
+
 /// The AI's rules, read from `ai_file()`.
 pub fn load_ai() -> Result<RuleAgent, String> {
     let path = ai_file();
@@ -102,6 +107,15 @@ impl Paths {
             glyphs: path_from("DUEL_GAMEPAD", "assets/img/gamepad"),
             ui_img: path_from("DUEL_UI_IMG", "assets/img/ui"),
         }
+    }
+
+    /// A duelist's portrait, or a Duel Spirit's card art, if it is there.
+    pub fn character(&self, c: &duel_core::rogue::CharacterDef) -> Option<PathBuf> {
+        let path = match &c.spirit {
+            Some(s) => self.img.join(format!("{}.jpg", s.card)),
+            None => self.duelists.join(&c.portrait),
+        };
+        path.is_file().then_some(path)
     }
 
     /// The card back.

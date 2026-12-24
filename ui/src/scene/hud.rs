@@ -17,6 +17,8 @@ use crate::util::grouped;
 pub const DETAIL_W: f32 = 270.0;
 /// A name plate: the player's name, the LP bar, the LP count.
 pub const PLATE_W: f32 = 236.0;
+/// A Duel Spirit's colour (Spirit Mode).
+const SPIRIT: u32 = 0xb79bff;
 pub const PLATE_H: f32 = 80.0;
 /// The portrait box beside a name plate (gpui draws the picture).
 pub const AVATAR: f32 = 76.0;
@@ -201,6 +203,8 @@ pub struct PlayerHud {
     /// Its LP alight (effect damage) or filling (a gain): the colour, and
     /// how much of it.
     pub glow: Option<(u32, f32)>,
+    /// Spell Counters on its Duel Spirit, and the most it can hold.
+    pub counters: Option<(u32, u32)>,
 }
 
 /// A monster's ATK/DEF, drawn on a plate the card's width under it.
@@ -952,6 +956,28 @@ impl Painter<'_> {
         }
     }
 
+    /// A Duel Spirit's Spell Counters, on a tab over its player's plate `r`:
+    /// a gem for each it can hold, the ones it has lit, and "4/6".
+    fn spirit_counters(&mut self, (n, max): (u32, u32), r: [f32; 4], pal: Pal) {
+        const H: f32 = 22.0;
+        const STEP: f32 = 15.0;
+        // More than the most are kept when that falls.
+        let gems = max.max(n);
+        let text = format!("{n}/{max}");
+        let wd = 14.0 + gems as f32 * STEP + 6.0 + self.width_in(Face::Mono, &text, 14.0) + 10.0;
+        let (x, y) = (r[0], r[1] - H - 3.0);
+        self.rect([x, y, x + wd, y + H], rgb(pal.body, 0.86));
+        self.rect([x, y, x + 3.0, y + H], rgb(SPIRIT, 1.0));
+        for i in 0..gems {
+            let gx = x + 14.0 + i as f32 * STEP + 5.0;
+            self.gem(gx, y + H / 2.0, 12.0, rgb(SPIRIT, 0.9));
+            if i >= n {
+                self.gem(gx, y + H / 2.0, 8.0, rgb(pal.body, 1.0));
+            }
+        }
+        self.text_in(Face::Mono, &text, 14.0, x + 14.0 + gems as f32 * STEP + 6.0, y + H / 2.0, Align::Left, rgb(FG, 1.0));
+    }
+
     /// A badge's number at `x` (left edge), centred on `cy`: rolling up
     /// from the old one while its tick plays. Returns its width.
     fn badge_num(&mut self, sh: &Shown, size: f32, x: f32, cy: f32, tint: [f32; 4]) -> f32 {
@@ -1191,6 +1217,9 @@ pub fn build(
     let opp = &hud.players[1 - HUMAN];
     p.name_plate(opp, opponent_plate(w, opp.avatar), pal.accent, true, pal);
     p.name_plate(&hud.players[HUMAN], human_plate(h, hud.players[HUMAN].avatar), pal.lead, false, pal);
+    if let Some(c) = hud.players[HUMAN].counters {
+        p.spirit_counters(c, human_plate(h, hud.players[HUMAN].avatar), pal);
+    }
 
     // The duel track: TURN n, the phase plates, End Turn; the result in
     // its place once the duel is over.
@@ -1341,7 +1370,7 @@ mod tests {
                 start_lp: 8000,
                 active: false,
                 avatar: false,
-                glow: None,
+                glow: None, counters: None,
             }),
             center: String::new(),
             turn: 1,

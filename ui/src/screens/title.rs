@@ -142,20 +142,26 @@ fn glitch_logo(t: f32) -> Div {
 
 /// The modes the title menu offers, first the default: Story Mode only with
 /// the `story` feature.
-pub(crate) const MODES: &[Mode] = if cfg!(feature = "story") { &[Mode::Story, Mode::Rogue] } else { &[Mode::Rogue] };
+pub(crate) const MODES: &[Mode] = if cfg!(feature = "story") { &[Mode::Story, Mode::Rogue, Mode::Spirit] } else { &[Mode::Rogue, Mode::Spirit] };
+
+/// A mode's icon, on the title menu and over its saves.
+pub(crate) fn mode_icon(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Story => "menu_book",
+        Mode::Rogue => "casino",
+        Mode::Spirit => "auto_awesome",
+    }
+}
 
 impl AppView {
     pub(crate) fn render_title(&self, error: Option<&String>, cx: &mut Context<Self>) -> Div {
         // Known once the card database is loaded (opening Rogue Mode loads it).
-        let building = self.db.is_some() && self.rogue_data().ok().is_some_and(|d| !d.runs_open());
-        let sub = move |mode: Mode| match mode {
+        let building = |mode: Mode| self.db.is_some() && self.data_for(mode).ok().is_some_and(|d| !d.runs_open());
+        let sub = |mode: Mode| match mode {
             Mode::Story => "Collect · Duel · Earn coins",
-            Mode::Rogue if building => "Under Construction",
+            Mode::Rogue | Mode::Spirit if building(mode) => "Under Construction",
             Mode::Rogue => "Lose once, start over",
-        };
-        let icon = |mode: Mode| match mode {
-            Mode::Story => "menu_book",
-            Mode::Rogue => "casino",
+            Mode::Spirit => "Play as a Duel Spirit",
         };
         // The hero fan: three cards baked tilted, with their sheen and glow,
         // by docs/design/ui-themes/make_hero.py (hero_0..2.png, left to right),
@@ -223,9 +229,9 @@ impl AppView {
                     .top(px(330.0))
                     .gap_3()
                     .children(MODES.iter().copied().enumerate().map(|(i, mode)| {
-                        nav::menu_entry(Target::new(mode.name()).primary_if(i == 0), icon(mode), mode.name(), sub(mode), false, cx, move |this, _, cx| {
-                            if mode == Mode::Rogue
-                                && let Some(why) = this.rogue_closed()
+                        nav::menu_entry(Target::new(mode.name()).primary_if(i == 0), mode_icon(mode), mode.name(), sub(mode), false, cx, move |this, _, cx| {
+                            if mode.is_run()
+                                && let Some(why) = this.rogue_closed(mode)
                             {
                                 this.screen = Screen::Title { error: Some(why) };
                                 cx.notify();

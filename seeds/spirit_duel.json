@@ -1,0 +1,93 @@
+{
+  "name": "Spirit Mode, a Duel",
+  "desc": "Dark Magician with 5 sigils: Arcana II, Spellbook I, Armory I (True Form raises them while Dark Magician is out). Spells place Spell Counters on the Spirit; the Sigils button (RB) uses them. Spells, Equips and a Dark Magician in hand.",
+  "mode": "spirit",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "violet_staff",
+    "endless_inkwell",
+    "mana_prism",
+    "runesmiths_hammer",
+    "quartermasters_crate"
+  ],
+  "buffs": [
+    "true_form",
+    "masters_lesson"
+  ],
+  "deck": [
+    46986414,
+    46986414,
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Dark Magic Attack",
+    "Dark Magic Attack",
+    "Breaker the Magical Warrior",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Apprentice Magician",
+    "Apprentice Magician",
+    "Apprentice Magician",
+    "Old Vindictive Magician",
+    "Old Vindictive Magician",
+    "Royal Magical Library",
+    "Royal Magical Library",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Swords of Revealing Light",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Pot of Greed",
+    "Dark Magic Curtain",
+    "Thousand Knives",
+    "Thousand Knives",
+    "Magical Dimension",
+    "Magical Dimension",
+    "Black Pendant",
+    "Black Pendant",
+    "Mage Power",
+    "Mage Power",
+    "Pitch-Black Power Stone",
+    "Pitch-Black Power Stone",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Heavy Storm",
+    "Fissure",
+    "Fissure"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Dark Magic Curtain",
+        "Black Pendant",
+        "Mage Power",
+        "Skilled Dark Magician",
+        "Dark Magic Attack",
+        "Pot of Greed"
+      ],
+      "monsters": [
+        "Gemini Elf"
+      ],
+      "grave": [
+        "Thousand Knives",
+        46986414
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Gemini Elf"
+      ],
+      "spell_traps": [
+        "Mirror Force"
+      ]
+    }
+  }
+}

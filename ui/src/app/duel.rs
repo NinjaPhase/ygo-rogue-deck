@@ -71,7 +71,8 @@ impl AppView {
         let opponent = b.opponent_name.clone();
         let db = self.db.clone();
         let names = db.clone();
-        let data = self.rogue_data.clone().ok();
+        let data = self.rogue_data().ok();
+        let all = data.clone();
         if let Some(save) = &mut self.save {
             save.battle = None;
             let min_before = save.deck_min();
@@ -122,8 +123,8 @@ impl AppView {
             // for a run won as Yami Yugi; Tea Gardner, for a duel won with
             // 10,000 LP) are queued for their unlock screens.
             let mut challenge_note = None;
-            if let Some(run) = save.rogue.as_mut() {
-                let all = self.rogue_data.as_ref().ok().cloned();
+            // A Spirit run has none of it: no feats, levels or unlocks.
+            if let Some(run) = save.rogue.as_mut().filter(|r| r.spirit.is_none()) {
                 let open = |p: &rogue::Profile| -> Vec<String> {
                     all.as_ref().map(|d| d.characters.iter().filter(|c| c.open(p)).map(|c| c.id.clone()).collect()).unwrap_or_default()
                 };
@@ -147,7 +148,7 @@ impl AppView {
                 [boss_note, cards_note, challenge_note].into_iter().flatten().reduce(|a, b| format!("{a} · {b}"));
             self.reward_lp = save.rogue.as_ref().filter(|_| run_on).map(|run| {
                 let mut note = lp_note(run, names.as_deref());
-                if let Some(data) = self.rogue_data.as_ref().ok() {
+                if let Some(data) = &all {
                     note += &systems_note(run, data, had_bounty);
                 }
                 note
@@ -245,8 +246,7 @@ impl AppView {
         let run = self.save.as_ref()?.rogue.as_ref()?;
         let data = self.rogue_data().ok()?;
         let c = data.character(run.character.as_deref()?)?;
-        let portrait = Some(self.paths.duelists.join(&c.portrait)).filter(|p| p.is_file());
-        Some((c.name.clone(), portrait))
+        Some((c.name.clone(), self.paths.character(c)))
     }
 
     /// Put the run's character on `battle`'s name plate.
@@ -448,7 +448,8 @@ impl AppView {
         let mut starting_lp = None;
         let mut opponent_name = "Opponent".to_string();
         // The run's sigil systems before the duel (Magic Mirror's copy...).
-        if let (Some(save), Ok(data)) = (self.save.as_mut(), self.rogue_data.clone()) {
+        let data = self.rogue_data();
+        if let (Some(save), Ok(data)) = (self.save.as_mut(), data) {
             save.begin_rogue_duel(&db, &data, seed);
         }
         let run = self.save.as_ref().and_then(|s| s.rogue.clone());
@@ -495,6 +496,7 @@ impl AppView {
             extra,
             // The run's: `apply_curses`.
             sigils: Default::default(),
+            spirits: Default::default(),
         };
         // The run's sigils, and a Shadow Duel's curses.
         if let Some(run) = &run {

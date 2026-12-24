@@ -480,6 +480,8 @@ impl AppView {
                     None => gamepad::log!("nothing {dir:?} of the highlight ({} element(s) on screen)", entries.len()),
                 }
             }
+            // Spirit Mode's screens' own buttons.
+            PadEvent::Press(b) if screens::spirit::press(self, b, cx) => {}
             // Opening packs: A held speeds the reveal up.
             PadEvent::Press(PadButton::A) if screens::pack_open::press_a(self) => {}
             PadEvent::Press(PadButton::A) => {
@@ -858,6 +860,7 @@ impl AppView {
             Screen::Shop(s) if s.opening.is_none() => self.leave_shop(cx),
             Screen::Shop(_) => {}
             Screen::Rogue(r) if r.checking => r.stop_check(),
+            Screen::Rogue(r) if r.spirit.loadout && r.opening.is_none() => screens::spirit::close_loadout(self),
             // Card Picker's "Are you sure?": No.
             Screen::Rogue(r) if r.pick_confirm.is_some() => r.pick_confirm = None,
             Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() && r.pack.sort_open => r.pack.sort_open = false,
@@ -885,7 +888,7 @@ impl AppView {
                     nav.focused = Some(screens::rogue::character::tile_key(r.duelist));
                 } else {
                     let _ = self.write_save();
-                    self.show_slots(Mode::Rogue, cx);
+                    self.show_slots(self.save.as_ref().map_or(Mode::Rogue, |s| s.mode), cx);
                 }
             }
             Screen::Battle(b) => {

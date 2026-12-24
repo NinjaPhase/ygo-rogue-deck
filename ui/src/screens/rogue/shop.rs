@@ -341,7 +341,7 @@ fn deck_ware(shop: &Shop, cx: &mut Context<AppView>) -> Option<Div> {
 fn sigil_shelf(shop: &Shop, cx: &mut Context<AppView>) -> Div {
     let Shop { state, data, dirs, run, offer, busy, .. } = *shop;
     let scroll = &state.shop_scroll;
-    let obtainable = data.obtainable(&run.sigils);
+    let obtainable = data.obtainable(&run.all_sigils());
     let offered: Vec<(usize, &SigilDef, bool)> = offer
         .sigils
         .iter()
@@ -437,7 +437,7 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
     let Shop { state, save, db, data, dirs, run, offer, busy, .. } = *shop;
     let scroll = &state.shop_scroll;
     let (img_dir, pack_dir) = (&dirs.img, &dirs.packs);
-    let obtainable = data.obtainable(&run.sigils);
+    let obtainable = data.obtainable(&run.all_sigils());
     // A sigil's fusion tiles (made here: `buy` holds `cx` below).
     let owned: Vec<String> = run.held(data).map(|s| s.id.clone()).collect();
     let mut tiles = match &state.hovered {
@@ -462,6 +462,16 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
         }
         _ => None,
     };
+    // Spirit Mode: a sigil that is a spare can go straight to the Loadout.
+    let mut loadout = crate::screens::spirit::shop_spare(state, run).map(|id| {
+        div().w_full().flex_none().child(nav::button(
+            Target::new("shop-loadout").scroll(scroll),
+            Btn::new("shop-loadout").primary().w_full().icon("auto_awesome").label("Loadout").child(h_flex().ml_auto().child(shop.glyph(PadButton::X))),
+            false,
+            cx,
+            move |this, _, _| crate::screens::spirit::open_loadout(this, None, Some(&id)),
+        ))
+    });
     let mut buy = |price: u32, can: bool, sold: bool, on: Box<dyn Fn(&mut AppView, &mut Window, &mut Context<AppView>)>| {
         let label = if sold { "Sold" } else { "Buy" };
         let price_color: Hsla = if save.can_pay(price) { rgb(theme::GOLD).into() } else { rgb(theme::RED).into() };
@@ -620,7 +630,9 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
                 .child(div().pt_1().flex_none().child(kind_bar("Sigil", theme::c(theme::LIME))))
                 .child(name_line(state, &sigil.name))
                 .child(body)
-                .children(at.map(|i| buy(run.offer_sigil_price(data, i), !sold && !busy && shop.can_buy(run.offer_sigil_price(data, i)), sold, Box::new(move |this, _, _| buy_sigil(this, i)))))
+                .children(run.spirit.as_ref().map(|_| crate::screens::spirit::shop_groups(run, data, sigil)))
+                .children(loadout.take())
+                .children(at.filter(|_| !run.spares().contains(&sigil.id)).map(|i| buy(run.offer_sigil_price(data, i), !sold && !busy && shop.can_buy(run.offer_sigil_price(data, i)), sold, Box::new(move |this, _, _| buy_sigil(this, i)))))
         }),
         Some(ShopItem::Deck) => offer.deck.clone().and_then(|(code, sold)| {
             let set = db.set(&code)?;

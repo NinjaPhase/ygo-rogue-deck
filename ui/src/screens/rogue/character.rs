@@ -71,7 +71,7 @@ pub(crate) fn character_screen(state: &RogueState, profile: &Profile, db: &CardD
         // As B from the duelists: back to the saves (the run waits here).
         .child(nav::button(Target::new("duelist-back"), Btn::new("duelist-back").icon("arrow_back").label("Back").small(), false, cx, |this, _, cx| {
             let _ = this.write_save();
-            this.show_slots(duel_core::Mode::Rogue, cx);
+            this.show_slots(this.save.as_ref().map_or(duel_core::Mode::Rogue, |s| s.mode), cx);
         }));
 
     let tiles = all.iter().enumerate().map(|(i, c)| duelist_tile(i, c, c.open(profile), i == pick, state, dirs, cx));
