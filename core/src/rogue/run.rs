@@ -1345,6 +1345,12 @@ impl RogueRun {
                 score.total += coins;
             }
         }
+        // Promised in the Duel (Prize Belt, Pawn Ticket, Wanted Poster).
+        for (id, coins) in &stats.coins_if_won {
+            let name = data.sigil(id).map_or(id.as_str(), |s| &s.name);
+            score.lines.push(line(name, String::new(), *coins as i32));
+            score.total += coins;
+        }
         for s in self.owned(data) {
             if s.clutch_coins > 0 && lp < 2000 {
                 score.lines.push(line(&s.name, format!("won at {lp} LP"), s.clutch_coins as i32));

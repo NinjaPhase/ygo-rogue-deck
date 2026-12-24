@@ -128,6 +128,11 @@ pub(super) struct SigilState {
     name_locks: Vec<(PlayerId, String)>,
     /// The Spell Counters on each player's Duel Spirit.
     pub(super) spirit_counters: [u32; 2],
+    /// The coins each player paid this Duel.
+    pub(super) coins_paid: [u32; 2],
+    /// The coins sigils give their player if they win the Duel, by the
+    /// sigil's id.
+    pub(super) coins_if_won: Vec<(PlayerId, String, u32)>,
     /// The first Spell Card each player activated, in which turn.
     pub(super) first_spells: [Option<(u32, Option<Tracked>)>; 2],
     /// The Equip Cards on their way from the field, and who controlled each.

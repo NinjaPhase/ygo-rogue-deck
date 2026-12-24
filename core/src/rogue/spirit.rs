@@ -11,7 +11,7 @@ use rand::seq::SliceRandom;
 use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
-use crate::card::CardDb;
+use crate::card::{CardDb, CardId};
 use crate::engine::{DuelSpirit, SigilCard, TOP_RANK};
 
 use super::data::RogueData;
@@ -38,6 +38,9 @@ pub struct SpiritRun {
     /// The buffs gained, oldest first (ids).
     #[serde(default)]
     pub buffs: Vec<String>,
+    /// The cards won from the card roulette, each once, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub won: Vec<CardId>,
     /// The buffs to choose from after a won Shadow Duel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer: Option<BuffOffer>,
@@ -94,6 +97,11 @@ impl RogueRun {
     /// The sigils owned and in no slot (none in Rogue Mode).
     pub fn spares(&self) -> &[String] {
         self.spirit.as_ref().map_or(&[], |s| &s.spares)
+    }
+
+    /// The cards won from the card roulette this run.
+    pub fn won_cards(&self) -> &[CardId] {
+        self.spirit.as_ref().map_or(&[], |s| &s.won)
     }
 
     /// Every sigil owned: in slots, then the spares.
@@ -226,7 +234,8 @@ impl RogueRun {
     }
 
     /// What the Spirit brings to a Duel besides the sigils in slots: its
-    /// passive, the active groups and the buffs, and itself.
+    /// passive, the active groups and the buffs, and itself. The coins are
+    /// the save's (`SaveData::bring_coins`).
     pub fn spirit_in_duel(&self, data: &RogueData, db: &CardDb) -> Option<(DuelSpirit, Vec<SigilCard>)> {
         let (_, spirit) = self.duel_spirit(data)?;
         let mut cards: Vec<SigilCard> = data.sigil(&spirit.passive).and_then(|p| p.duel_card(db)).into_iter().collect();
@@ -238,6 +247,6 @@ impl RogueRun {
             }
         }
         cards.extend(self.buffs(data).filter_map(|b| b.duel_card(db)));
-        Some((DuelSpirit { card: spirit.card, races: spirit.races.clone(), groups }, cards))
+        Some((DuelSpirit { card: spirit.card, races: spirit.races.clone(), groups, coins: 0, won: self.won_cards().to_vec() }, cards))
     }
 }

@@ -1235,5 +1235,30 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   count. (for review)
 - `stand-together` - With two monsters with your Duel Spirit's name, each is
   the other's "other" monster: both gain the 500 ATK. (for review)
+- `coins-in-a-duel` - "Coins you have", in a Duel, are the run's as it began,
+  less those paid in it. Coins earned come after the Duel, so they don't count
+  before. Coins paid are gone even if you lose. "If you win the Duel" (Prize
+  Belt, Pawn Ticket, Wanted Poster) adds up during the Duel and is paid with
+  the reward. (for review)
+- `coins-for-battle-and-banishing` - Prize Belt, Wanted Poster and Trophy
+  Shelf count a monster destroyed while yours was attacked, and one destroyed
+  together with yours. Pawn Ticket counts each card, banished from your GY by
+  you, as a cost or by an effect; not one your opponent banishes. (for review)
+- `won-from-the-card-roulette` - A card you own with the name of one you won
+  this run, whichever copy it is. A card that was rerolled or moved away from
+  wasn't won. Your opponent's cards never count, a monster you took control
+  of included. (for review)
+- `weak-to-an-attribute` - EARTH is weak to WATER, FIRE to EARTH, WIND to
+  FIRE, WATER to WIND; LIGHT and DARK to each other. DIVINE has no weakness
+  and nothing is weak to it. The Attributes are those the monsters have on
+  the field. (user; DIVINE for review)
+- `second-spin-is-the-same-roulette` - Pot Luck III's second spin is part of
+  the same card roulette: the same cards, with as many wheels. "Your first
+  reroll" and "once per card roulette" count over both spins, and what is
+  unused after the first is still there in the second. It never spins a third
+  time. (for review)
+- `ranks-outside-a-duel` - What a Rank does outside Duels goes by the sigils in
+  slots: a Rank raised in the Duel (True Form) doesn't change the coins or the
+  card roulette after it. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

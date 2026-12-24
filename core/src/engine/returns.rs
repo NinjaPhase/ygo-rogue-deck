@@ -34,7 +34,7 @@ impl Duel {
         let mut done = Vec::new();
         for (r, moved, _, owner) in self.take_all(&refs, ev) {
             let position = on_field.iter().find(|&&(x, _)| x == r).map_or(Position::FaceUpAttack, |&(_, p)| p);
-            if self.put_in_banished(owner, moved, r.player, me, ev)
+            if self.put_in_banished(owner, moved, r, me, ev)
                 && let Some(t) = self.players[owner].banished.cards().last().map(|c| c.tracked())
             {
                 let end_of = till_end_phase.then_some(self.turn);

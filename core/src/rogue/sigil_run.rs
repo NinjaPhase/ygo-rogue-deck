@@ -147,6 +147,25 @@ pub enum RunEffect {
     /// second copy (Carbon Copy). Hook: `SaveData::buy_offer_card` /
     /// `buy_offer_pack`.
     CloneChance { percent: u32 },
+    /// One more card on the card roulette after a duel won in which the
+    /// player's monsters destroyed `kills` or more by battle (Trophy
+    /// Shelf). Hook: `RogueRun::spoils_count`.
+    KillWheel { kills: u32 },
+    /// The first `count` rerolls of each card roulette are free (Free
+    /// Spin). Hook: `Spoils::reroll_price`.
+    FreeRespins { count: u32 },
+    /// Once per card roulette, a card on it can be changed for the one at
+    /// its left or right (Pot Luck). Hook: `SaveData::nudge_spoils`.
+    Nudge,
+    /// `count` random Super Rare or rarer cards join the beaten Deck's on
+    /// the card roulette (Pot Luck). Hook: `RogueRun::roll_spoils`.
+    RareSpoils { count: u32 },
+    /// A `percent`% chance that the card roulette spins a second time (Pot
+    /// Luck). Hook: `RogueRun::roll_spoils`, `SaveData::accept_spoils`.
+    SecondSpin { percent: u32 },
+    /// Each Normal Monster won from the card roulette brings a second copy
+    /// (Scrapbook). Hook: `SaveData::accept_spoils`.
+    NormalCopies,
     /// After each won duel, `coins` for each Level 3 or lower monster in the
     /// Deck (The Underdog Clause). Hook: `RogueRun::sigil_coins_with`.
     LowLevelCoins { coins: u32 },
@@ -322,9 +341,13 @@ pub fn owns_fusion_material(db: &CardDb, id: CardId, owned: impl IntoIterator<It
 }
 
 impl RogueRun {
-    /// Every out-of-duel effect of the owned sigils, with its sigil.
+    /// Every out-of-duel effect of the owned sigils, with its sigil, then
+    /// those of the active groups (Spirit Mode), up to their Ranks.
     pub fn run_effects<'a>(&'a self, data: &'a RogueData) -> impl Iterator<Item = (&'a SigilDef, &'a RunEffect)> + 'a {
-        self.owned(data).flat_map(|s| s.run.iter().map(move |e| (s, e)))
+        let groups = self.spirit.as_ref().map(|_| self.group_ranks(data)).unwrap_or_default();
+        self.owned(data)
+            .flat_map(|s| s.run.iter().map(move |e| (s, e)))
+            .chain(groups.into_iter().flat_map(|g| g.group.rank_run.iter().take(g.rank as usize).flatten().map(move |e| (g.group, e))))
     }
 
     /// What sigil `id` costs this run in the shop: its price, after the

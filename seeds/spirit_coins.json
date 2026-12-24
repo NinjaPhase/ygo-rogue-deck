@@ -1,0 +1,96 @@
+{
+  "name": "Spirit Mode, coins in a Duel",
+  "desc": "Treasury III with 260 coins: monsters gain 200 ATK, and the Sigils button (RB) pays 50 coins to draw 2 cards. Prize Belt, Wanted Poster and Pawn Ticket pay for a win: Gemini Elf (EARTH, Level 4) over a FIRE monster, a DARK one over a LIGHT one, Soul Release on your own GY. Skilled Dark Magician was won from the card roulette (Souvenir).",
+  "mode": "spirit",
+  "seed": 7,
+  "round": 6,
+  "coins": 260,
+  "sigils": [
+    "prize_belt",
+    "wanted_poster",
+    "pawn_ticket",
+    "piggy_bank",
+    "souvenir"
+  ],
+  "run": {
+    "spirit": {
+      "won": [
+        73752131
+      ]
+    }
+  },
+  "deck": [
+    46986414,
+    46986414,
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Dark Magic Attack",
+    "Dark Magic Attack",
+    "Breaker the Magical Warrior",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Apprentice Magician",
+    "Apprentice Magician",
+    "Apprentice Magician",
+    "Old Vindictive Magician",
+    "Old Vindictive Magician",
+    "Royal Magical Library",
+    "Royal Magical Library",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Swords of Revealing Light",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Pot of Greed",
+    "Dark Magic Curtain",
+    "Thousand Knives",
+    "Thousand Knives",
+    "Magical Dimension",
+    "Magical Dimension",
+    "Black Pendant",
+    "Black Pendant",
+    "Mage Power",
+    "Mage Power",
+    "Pitch-Black Power Stone",
+    "Pitch-Black Power Stone",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Heavy Storm",
+    "Fissure",
+    "Fissure"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Soul Release",
+        "Black Pendant",
+        "Pot of Greed"
+      ],
+      "monsters": [
+        "Gemini Elf",
+        "Skilled Dark Magician"
+      ],
+      "grave": [
+        "Thousand Knives",
+        "Fissure",
+        "Gemini Elf"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Hinotama Soul",
+        "Mystical Elf"
+      ],
+      "spell_traps": [
+        "Mirror Force"
+      ]
+    }
+  }
+}

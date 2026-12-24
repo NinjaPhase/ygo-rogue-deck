@@ -27,6 +27,10 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             _ => None,
         },
         counters: d.spirit(p).map(|_| (d.spirit_counters(p), d.spirit_counter_max(p))),
+        coins: {
+            let promised = d.coins_if_won(p).iter().map(|c| c.1).sum();
+            (promised > 0 || d.ranks(p).iter().any(|(id, _)| id == "treasury")).then(|| (d.coins(p), promised))
+        },
     });
     let center = b.result_text().unwrap_or_else(|| {
         let mut s = format!(

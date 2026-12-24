@@ -83,7 +83,7 @@ impl AppView {
             }
             // The card roulette: spin, reroll, spin all, continue.
             Screen::Rogue(_) if crate::screens::rogue::spoils::on_screen(self) => {
-                v = vec![(PadButton::Dpad, "Move"), (PadButton::A, "Spin"), (PadButton::X, "Reroll"), (PadButton::Y, "Spin all"), (PadButton::Start, "Continue")];
+                v = vec![(PadButton::Dpad, "Move"), (PadButton::A, if crate::screens::rogue::spoils::on_side(nav) { "Take" } else { "Spin" }), (PadButton::X, "Reroll"), (PadButton::Y, "Spin all"), (PadButton::Start, "Continue")];
             }
             // As the mockup's cursed sigil pick, with upstream's reroll.
             Screen::Rogue(r) if r.opening.is_none() && r.fusion.is_none() && self.cursed_rerolls().is_some() => {

@@ -244,7 +244,7 @@ mod tests {
         let new = save.reroll_spoils(0).unwrap();
         assert_eq!(save.coins, coins + crate::save::WIN_REWARD - crate::rogue::SPOILS_REROLL_PRICE);
         assert_eq!(save.in_trunk(new), 1, "the old card swapped for the new");
-        save.accept_spoils();
+        save.accept_spoils(&db);
         assert!(save.spoils().is_none());
         // A loss: coins and the record, no roulette.
         save.story_mut().opponent = Some("joey_wheeler".into());

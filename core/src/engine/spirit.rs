@@ -13,6 +13,13 @@ const MORE_COUNTERS: u32 = 6;
 /// The highest Rank.
 pub const TOP_RANK: u32 = 3;
 
+/// Attribute `a` beats `b`: monsters of `b` are weak to `a` (rule
+/// `weak-to-an-attribute`). DIVINE is outside the wheel.
+pub fn beats(a: &str, b: &str) -> bool {
+    const WHEEL: [(&str, &str); 6] = [("light", "dark"), ("dark", "light"), ("water", "earth"), ("earth", "fire"), ("fire", "wind"), ("wind", "water")];
+    WHEEL.iter().any(|(x, y)| a.eq_ignore_ascii_case(x) && b.eq_ignore_ascii_case(y))
+}
+
 impl Duel {
     /// The Duel Spirit `p` plays as.
     pub fn spirit(&self, p: PlayerId) -> Option<&DuelSpirit> {
@@ -63,6 +70,54 @@ impl Duel {
             let key = self.name_key(s.card);
             self.names_of(r).into_iter().any(|id| self.name_key(id) == key)
         })
+    }
+
+    /// The coins `p` has now: what they started the Duel with, less what
+    /// they paid in it. Coins earned come after the Duel (rule
+    /// `coins-in-a-duel`).
+    pub fn coins(&self, p: PlayerId) -> u32 {
+        self.spirit(p).map_or(0, |s| s.coins).saturating_sub(self.coins_paid(p))
+    }
+
+    /// The coins `p` paid this Duel (Treasury).
+    pub fn coins_paid(&self, p: PlayerId) -> u32 {
+        self.lasting.sigils.coins_paid[p]
+    }
+
+    pub(super) fn pay_coins(&mut self, p: PlayerId, n: u32) {
+        self.lasting.sigils.coins_paid[p] += n.min(self.coins(p));
+    }
+
+    /// The coins `p`'s sigils give them if they win this Duel, by the
+    /// sigil's id (Prize Belt, Pawn Ticket, Wanted Poster).
+    pub fn coins_if_won(&self, p: PlayerId) -> Vec<(String, u32)> {
+        self.lasting.sigils.coins_if_won.iter().filter(|c| c.0 == p).map(|(_, id, n)| (id.clone(), *n)).collect()
+    }
+
+    /// The sigil at `at` promises its player `n` more, `max` in all.
+    pub(super) fn promise_coins(&mut self, at: CardRef, n: u32, max: u32) {
+        let Some(id) = self.sigil_card(at).map(|s| s.id.clone()) else { return };
+        let all = &mut self.lasting.sigils.coins_if_won;
+        match all.iter_mut().find(|(p, s, _)| *p == at.player && *s == id) {
+            Some((_, _, had)) => *had = (*had + n).min(max),
+            None => all.push((at.player, id, n.min(max))),
+        }
+    }
+
+    /// The card at `r` is `p`'s own, and has the name of one they won from
+    /// the card roulette this run (rule `won-from-the-card-roulette`).
+    pub(super) fn won_from_roulette(&self, r: CardRef, p: PlayerId) -> bool {
+        let Some(s) = self.spirit(p).filter(|s| !s.won.is_empty() && self.owner_of(r) == p) else { return false };
+        self.card_at(r).is_some_and(|id| {
+            let key = self.name_key(id);
+            s.won.iter().any(|&w| self.name_key(w) == key)
+        })
+    }
+
+    /// The monster at `r` is weak to an Attribute of one of those at `to`.
+    pub(super) fn weak_to(&self, r: CardRef, to: &[CardRef]) -> bool {
+        let mine = self.attributes_of(r);
+        to.iter().flat_map(|&t| self.attributes_of(t)).any(|a| mine.iter().any(|m| beats(&a, m)))
     }
 
     /// The Rank of the group at `at` now: 0 if it isn't one.

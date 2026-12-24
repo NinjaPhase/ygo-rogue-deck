@@ -84,3 +84,48 @@ sigil whetstone {
         resolve: [ damage($opp, 300) ];
     }
 }
+
+// Coins and the card roulette. The other sigils of Treasury and Pot Luck are
+// the run's only (`run` in sigils.json).
+
+sigil souvenir {
+    effect {
+        label: "Monsters you control that you won from the card roulette gain 300 ATK.";
+        continuous: [ boost(won_from_roulette & controlled, 300, 0) ];
+    }
+}
+
+sigil doggy_bag {
+    effect {
+        label: "At the start of the Duel: Add 1 random card that you won from the card roulette from your Deck to your hand.";
+        condition: [ when(duel_start()), count(won_from_roulette & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(random(won_from_roulette & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil prize_belt {
+    effect {
+        label: "Each time a Level 4 monster you control destroys a monster by battle, earn 5 additional coins if you win the Duel (max. 25).";
+        maintenance: true;
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(level == 4, $event.by) > 0 ];
+        resolve: [ coins_if_you_win(5, 25) ];
+    }
+}
+
+sigil pawn_ticket {
+    effect {
+        label: "Each time you banish a card from your GY, earn 5 additional coins if you win the Duel (max. 25).";
+        maintenance: true;
+        condition: [ when(banished_from_graveyard($user, by = $user)) ];
+        resolve: [ coins_if_you_win(5, 25) ];
+    }
+}
+
+sigil wanted_poster {
+    effect {
+        label: "Each time a monster you control destroys a monster weak to its Attribute by battle, earn 5 additional coins if you win the Duel (max. 25).";
+        maintenance: true;
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(weak_to($event.by), $event.card) > 0 ];
+        resolve: [ coins_if_you_win(5, 25) ];
+    }
+}

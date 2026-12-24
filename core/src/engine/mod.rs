@@ -74,7 +74,7 @@ mod luck;
 mod restrict;
 mod sigils;
 mod spirit;
-pub use spirit::TOP_RANK;
+pub use spirit::{TOP_RANK, beats};
 mod sigil_damage;
 mod sigil_rituals;
 mod sigil_start;

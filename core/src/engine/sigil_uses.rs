@@ -564,7 +564,7 @@ impl Duel {
         for (r, moved, _, owner) in self.take_all(materials, ev) {
             let card = moved.id;
             if banish {
-                self.put_in_banished(owner, moved, r.player, me, ev);
+                self.put_in_banished(owner, moved, r, me, ev);
             } else {
                 self.put_in_grave(owner, moved, false);
             }
@@ -778,7 +778,7 @@ impl Duel {
         self.lasting.batch += 1;
         let before = self.spawned.len();
         for (r, moved, _, owner) in self.take_all(&tributes, ev) {
-            self.put_in_banished(owner, moved, r.player, me, ev);
+            self.put_in_banished(owner, moved, r, me, ev);
         }
         let waiting: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(waiting);

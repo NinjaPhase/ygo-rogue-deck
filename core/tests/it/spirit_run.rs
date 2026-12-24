@@ -83,7 +83,7 @@ fn sigils_fill_the_slots_then_become_spares() {
     assert_eq!(ranks(&s), [("arcana".into(), 2), ("reflection_mirror".into(), 1), ("spellbook".into(), 0)]);
     // Neither is offered again.
     let left = data.obtainable(&run(&s).all_sigils());
-    assert_eq!(left.len(), 6);
+    assert_eq!(left.len(), 19);
     assert!(!left.contains(&"whetstone".to_string()) && !left.contains(&"arcana".to_string()));
 
     let r = s.rogue.as_mut().unwrap();
@@ -148,10 +148,11 @@ fn the_shop_sells_only_sigils_you_lack_and_leans_to_your_groups() {
     let (db, data) = (db(), spirit_data());
     // How many offered share a group with Whetstone (Armory, Reflection
     // Mirror), over the same shops: in a slot, and as a spare.
-    let mut near = [0u32; 2];
-    for (spare, near) in near.iter_mut().enumerate() {
-        for seed in 0..150 {
-            let mut s = started(1);
+    let start = started(1);
+    let shops = |spare: usize, seeds: std::ops::Range<u64>| {
+        let mut near = 0u32;
+        for seed in seeds {
+            let mut s = start.clone();
             gain(&mut s, &["whetstone"]);
             if spare == 1 {
                 s.rogue.as_mut().unwrap().take_out(0).unwrap();
@@ -160,10 +161,18 @@ fn the_shop_sells_only_sigils_you_lack_and_leans_to_your_groups() {
             for (id, _) in &s.shop_offer().unwrap().sigils {
                 let d = data.sigil(id).unwrap();
                 assert!(d.kind.is_sigil() && id != "whetstone");
-                *near += u32::from(d.groups.iter().any(|g| g == "armory" || g == "reflection_mirror"));
+                near += u32::from(d.groups.iter().any(|g| g == "armory" || g == "reflection_mirror"));
             }
         }
-    }
+        near
+    };
+    let near = std::thread::scope(|t| {
+        let parts: Vec<_> = (0..2).flat_map(|spare| (0..4).map(move |k| (spare, k))).map(|(spare, k)| (spare, t.spawn(move || (&shops)(spare, k * 80..(k + 1) * 80)))).collect();
+        parts.into_iter().fold([0u32; 2], |mut near, (spare, part)| {
+            near[spare] += part.join().unwrap();
+            near
+        })
+    });
     assert!(near[0] > near[1] + 30, "{near:?}");
     // Buying one with every slot full makes it a spare.
     let mut s = started(1);
@@ -179,12 +188,14 @@ fn the_shop_sells_only_sigils_you_lack_and_leans_to_your_groups() {
 fn next_duel(s: &mut SaveData, seed: u64) -> (Duel, Vec<String>) {
     let (db, data) = (db(), spirit_data());
     s.begin_rogue_duel(&db, &data, seed);
+    let s = &*s;
     let run = run(s);
     let (_, list) = run.foe(&data);
     let mut decks = [s.deck.clone(), opponent_deck(&db, list)];
     let extra = [s.extra.clone(), opponent_extra(&db, list)];
     let mut cfg = DuelConfig { seed, first_player: (seed % 2) as usize, max_turns: Some(60), starting_lp: Some(run.duel_lp(&data)), extra, ..Default::default() };
     apply_curses(run, &data, &db, 0, &mut cfg, &mut decks);
+    s.bring_coins(0, &mut cfg);
     run.apply_sigil_rules(&data, 0, &mut cfg);
     let ids = cfg.sigils[0].iter().map(|c| c.id.clone()).collect();
     (Duel::new(db, decks, cfg).unwrap().0, ids)
@@ -262,7 +273,23 @@ fn whole_runs_play_to_the_end() {
                     let mut seats: [&mut dyn Agent; 2] = [&mut a, &mut b];
                     log::play(&mut d, &mut seats, None, 20_000);
                     assert!(d.result.is_some(), "run {seed}, round {round}: stuck on {:?}", d.prompt());
-                    win(&mut s, seed * 1000 + u64::from(round));
+                    // What the Duel came to: coins promised and paid.
+                    let (coins, paid, promised) = (s.coins, d.coins_paid(0), d.coins_if_won(0));
+                    assert!(paid <= coins && promised.iter().all(|c| c.1 <= 25));
+                    let mut st = DuelStats::new(4000);
+                    st.observe(&d, 0);
+                    st.my_lp = None;
+                    let mut score = Scorecard::flat("Win", 0);
+                    run(&s).sigil_coins_with(&data, true, &st, &s.holdings(&db), &mut score);
+                    assert!(score.total >= promised.iter().map(|c| c.1).sum());
+                    s.record_rogue_result(true, &score, &st, &db, &data, seed * 1000 + u64::from(round));
+                    assert_eq!(s.coins, coins - paid + score.total);
+                    // The card roulette: a reroll, a move, and both spins.
+                    if s.spoils().is_some() {
+                        let _ = s.reroll_spoils(0);
+                        let _ = s.nudge_spoils(0, rng.gen_bool(0.5));
+                        while s.accept_spoils(&db) {}
+                    }
                     if let Some(o) = run(&s).buff_offer().cloned() {
                         s.choose_buff(&db, &data, o.options.choose(&mut rng).unwrap()).unwrap();
                     }
@@ -271,4 +298,212 @@ fn whole_runs_play_to_the_end() {
             });
         }
     });
+}
+
+// ------------------------------------------------ coins and the card roulette
+
+/// A run with `ids` in slots (as many as it takes).
+fn with(ids: &[&str], seed: u64) -> SaveData {
+    let mut s = started(seed);
+    s.rogue.as_mut().unwrap().sigils = ids.iter().map(|s| s.to_string()).collect();
+    s
+}
+
+/// `s` after a won Duel of `stats`.
+fn won(mut s: SaveData, stats: &DuelStats, seed: u64) -> SaveData {
+    s.record_rogue_result(true, &Scorecard::flat("Win", 0), stats, &db(), &spirit_data(), seed);
+    s
+}
+
+fn roulette(ids: &[&str], seed: u64) -> SaveData {
+    won(with(ids, 1), &DuelStats::new(4000), seed)
+}
+
+/// The coins a won Duel gives, by line.
+fn lines(s: &SaveData, stats: &DuelStats, won: bool) -> Vec<(String, i32)> {
+    let mut score = Scorecard::flat("Win", 0);
+    let before = score.lines.len();
+    run(s).sigil_coins_with(&spirit_data(), won, stats, &s.holdings(&db()), &mut score);
+    score.lines[before..].iter().map(|l| (l.label.clone(), l.coins)).collect()
+}
+
+#[test]
+fn coins_after_a_won_duel() {
+    let st = DuelStats::new(4000);
+    assert_eq!(lines(&with(&["piggy_bank"], 1), &st, true), [("Piggy Bank".to_string(), 20)], "one sigil of Treasury: no Rank");
+    let two = with(&["piggy_bank", "shop_sign"], 1);
+    assert_eq!(lines(&two, &st, true), [("Piggy Bank".to_string(), 20), ("Treasury".to_string(), 15)]);
+    assert_eq!(lines(&two, &st, false), []);
+    // Pocket Money counts the Deck.
+    let mut s = with(&["pocket_money"], 1);
+    s.deck = vec![90357090, 90357090, 91152256, 55144522];
+    assert_eq!(lines(&s, &st, true), [("Pocket Money".to_string(), 6)]);
+    // Promised in the Duel.
+    let mut st = DuelStats::new(4000);
+    st.coins_if_won = vec![("prize_belt".into(), 15)];
+    assert_eq!(lines(&with(&["prize_belt"], 1), &st, true), [("Prize Belt".to_string(), 15)]);
+    assert_eq!(lines(&with(&["prize_belt"], 1), &st, false), []);
+}
+
+#[test]
+fn coins_paid_in_a_duel_are_gone_won_or_lost() {
+    for win in [true, false] {
+        let mut s = with(&[], 1);
+        s.coins = 80;
+        let mut st = DuelStats::new(4000);
+        st.coins_paid = 50;
+        s.record_rogue_result(win, &Scorecard::flat("", 10), &st, &db(), &spirit_data(), 1);
+        assert_eq!(s.coins, 40);
+    }
+}
+
+#[test]
+fn a_duel_knows_the_coins_and_the_cards_won() {
+    let mut s = roulette(&["piggy_bank", "shop_sign", "loyalty_card"], 4);
+    let card = s.spoils().unwrap().cards[0];
+    assert!(run(&s).won_cards().is_empty(), "not till the roulette is closed");
+    s.accept_spoils(&db());
+    assert_eq!(run(&s).won_cards(), [card]);
+    s.coins = 230;
+    let cards: Vec<_> = s.trunk.iter().flat_map(|(&id, &n)| vec![id; n as usize]).collect();
+    for id in cards {
+        let _ = s.add_to_deck(&db(), id);
+    }
+    let (d, _) = next_duel(&mut s, 1);
+    assert_eq!((d.coins(0), d.spirit(0).unwrap().won.clone()), (230, vec![card]));
+    assert_eq!(d.ranks(0), [("treasury".to_string(), 2)]);
+}
+
+#[test]
+fn shops_with_loyalty_card_and_shop_sign() {
+    let data = spirit_data();
+    let plain = roulette(&[], 9);
+    let more = roulette(&["shop_sign"], 9);
+    assert_eq!(more.shop_offer().unwrap().sigils.len(), plain.shop_offer().unwrap().sigils.len() + 1);
+    let cheap = with(&["loyalty_card"], 1);
+    assert_eq!((run(&plain).sigil_price(&data, "souvenir"), run(&cheap).sigil_price(&data, "souvenir")), (50, 40));
+}
+
+#[test]
+fn wheels_of_the_card_roulette() {
+    let kills = |n| {
+        let mut st = DuelStats::new(4000);
+        st.destroyed_battle = n;
+        st
+    };
+    let wheels = |ids: &[&str], n| won(with(ids, 1), &kills(n), 3).spoils().unwrap().cards.len();
+    assert_eq!((wheels(&[], 9), wheels(&["better_odds"], 0)), (1, 2));
+    assert_eq!((wheels(&["trophy_shelf"], 2), wheels(&["trophy_shelf"], 3)), (1, 2));
+    assert_eq!(wheels(&["trophy_shelf", "better_odds"], 3), 3);
+}
+
+#[test]
+fn free_spin_pays_the_first_reroll() {
+    let mut s = roulette(&["free_spin"], 3);
+    s.coins = 20;
+    assert_eq!(s.spoils().unwrap().reroll_price(), 0);
+    s.reroll_spoils(0).unwrap();
+    assert_eq!((s.coins, s.spoils().unwrap().reroll_price()), (20, SPOILS_REROLL_PRICE));
+    s.reroll_spoils(0).unwrap();
+    assert_eq!(s.coins, 5);
+}
+
+#[test]
+fn pot_luck_moves_one_wheel_once() {
+    let held = |s: &SaveData, id| s.owned(id);
+    for left in [true, false] {
+        let mut s = roulette(&["better_odds", "souvenir"], 3);
+        let sp = s.spoils().unwrap().clone();
+        assert_eq!((sp.cards.len(), sp.beside.len()), (2, 2));
+        for (c, [a, b]) in sp.cards.iter().zip(&sp.beside) {
+            assert!(a != c && b != c && a != b && sp.source.contains(a) && sp.source.contains(b));
+        }
+        let (old, new) = (sp.cards[1], sp.beside[1][usize::from(!left)]);
+        let total = s.trunk.values().sum::<u32>();
+        let (had_old, had_new) = (held(&s, old), held(&s, new));
+        assert!(s.clone().nudge_spoils(2, left).is_err(), "no such wheel");
+        assert_eq!(s.nudge_spoils(1, left).unwrap(), new);
+        assert_eq!((held(&s, old), held(&s, new)), (had_old - 1, had_new + 1));
+        assert_eq!(s.trunk.values().sum::<u32>(), total);
+        assert_eq!(s.spoils().unwrap().cards, [sp.cards[0], new]);
+        assert!(s.nudge_spoils(0, left).is_err(), "once per roulette");
+        s.accept_spoils(&db());
+        assert!(run(&s).won_cards().contains(&new));
+    }
+    // A reroll changes what is beside that wheel only.
+    let mut s = roulette(&["better_odds", "free_spin"], 3);
+    let before = s.spoils().unwrap().beside.clone();
+    s.reroll_spoils(0).unwrap();
+    let sp = s.spoils().unwrap();
+    assert_eq!(sp.beside[1], before[1]);
+    assert!(!sp.beside[0].contains(&sp.cards[0]));
+    // Without the Rank, no wheel moves.
+    let mut s = roulette(&["better_odds"], 3);
+    assert!(s.nudge_spoils(0, true).is_err());
+}
+
+#[test]
+fn pot_luck_two_adds_five_rare_cards() {
+    let db = db();
+    let plain = roulette(&["better_odds", "souvenir"], 3).spoils().unwrap().source.clone();
+    let s = roulette(&["better_odds", "souvenir", "scrapbook"], 3);
+    let all = &s.spoils().unwrap().source;
+    assert_eq!(all[..plain.len()], plain[..]);
+    let more = &all[plain.len()..];
+    assert_eq!(more.iter().collect::<std::collections::BTreeSet<_>>().len(), 5, "{more:?}");
+    assert!(more.iter().all(|&id| card_rarity(&db, id) >= Rarity::Super && db.is_ready(id)));
+}
+
+#[test]
+fn pot_luck_three_spins_again_a_quarter_of_the_time() {
+    let db = db();
+    let four = ["better_odds", "souvenir", "scrapbook", "free_spin"];
+    let mut twice = 0;
+    for seed in 0..200 {
+        let mut s = roulette(&four, seed);
+        let first = s.spoils().unwrap().clone();
+        let again = s.accept_spoils(&db);
+        assert_eq!(again, first.again);
+        if !again {
+            assert!(s.spoils().is_none());
+            continue;
+        }
+        twice += 1;
+        let second = s.spoils().unwrap().clone();
+        assert!(second.second && !second.again && second.cards.len() == first.cards.len() && second.source == first.source);
+        // What was left over is still there: the free reroll and the move.
+        assert_eq!((second.free_rerolls, second.beside.len()), (1, 2));
+        assert!(second.cards.iter().all(|&c| s.owned(c) > 0));
+        assert!(!s.accept_spoils(&db));
+        assert!(first.cards.iter().chain(&second.cards).all(|c| run(&s).won_cards().contains(c)), "both spins' cards");
+    }
+    assert!((30..=70).contains(&twice), "{twice} of 200");
+    // Three sigils: never.
+    assert!((0..40).all(|seed| !roulette(&four[..3], seed).spoils().unwrap().again));
+}
+
+#[test]
+fn scrapbook_copies_normal_monsters() {
+    let db = db();
+    let mut seen = [0; 2];
+    for seed in 0..30 {
+        let mut s = roulette(&["scrapbook"], seed);
+        let card = s.spoils().unwrap().cards[0];
+        let had = s.owned(card);
+        s.accept_spoils(&db);
+        let normal = is_normal_monster(&db, card);
+        assert_eq!(s.owned(card), had + usize::from(normal));
+        seen[usize::from(normal)] += 1;
+    }
+    assert!(seen[0] > 0 && seen[1] > 0, "{seen:?}");
+}
+
+#[test]
+fn a_roulette_never_closed_is_won_as_the_next_duel_ends() {
+    let s = roulette(&["better_odds"], 3);
+    let cards = s.spoils().unwrap().cards.clone();
+    let back: SaveData = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert_eq!(back, s);
+    let s = won(back, &DuelStats::new(4000), 4);
+    assert!(cards.iter().all(|c| run(&s).won_cards().contains(c)));
 }

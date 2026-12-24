@@ -441,6 +441,17 @@ pub fn card_rarity(db: &CardDb, id: CardId) -> Rarity {
         .unwrap_or(Rarity::Common)
 }
 
+/// Every card the packs hold whose [`card_rarity`] is Super Rare or higher,
+/// and that is ready.
+pub fn rare_cards(db: &CardDb) -> Vec<CardId> {
+    let mut lowest = std::collections::BTreeMap::new();
+    for (id, r) in pack_sets(db).into_iter().flat_map(|s| s.cards.iter()) {
+        let kept = lowest.entry(*id).or_insert(*r);
+        *kept = (*kept).min(*r);
+    }
+    lowest.into_iter().filter(|&(id, r)| r >= Rarity::Super && db.is_ready(id)).map(|(id, _)| id).collect()
+}
+
 /// A category's shelf, upstream's featured stock (`restock`): up to
 /// [`GUIDED_CARDS`] of its cards (`own`), each weighed by its focus and
 /// its card weight (`base`), the first [`CategoryDef::deck_slots`] of them

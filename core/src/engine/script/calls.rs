@@ -346,6 +346,7 @@ impl Duel {
             card_test::FUSION_SUMMONED => self.fusion_summoned(r),
             card_test::FOCUS => self.is_focus(r, env.me),
             card_test::SPIRIT_MONSTER => self.has_spirits_name(r, env.me),
+            card_test::WON_FROM_ROULETTE => self.won_from_roulette(r, env.me),
             _ => false,
         }
     }
@@ -455,6 +456,12 @@ impl Duel {
             "first_standby_phase" => Value::Int((self.phase == Phase::Standby && self.turn_player == env.me && self.lasting.sigils.standbys[env.me] == 1) as i32),
             "carried" => Value::Int(env.this.and_then(|t| self.sigil_card(t)).map_or(0, |s| s.carried as i32)),
             "spirit_counters" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.spirit_counters(p) as i32).sum()),
+            "coins" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.coins(p) as i32).sum()),
+            "weak_to" => {
+                let to = as_cards(st.stack.pop());
+                let it = as_cards(st.stack.pop());
+                Value::Int(it.first().is_some_and(|&r| self.weak_to(r, &to)) as i32)
+            }
             "rank" => Value::Int(env.this.map_or(0, |t| self.rank_at(t) as i32)),
             "total_ranks" => Value::Int(as_players(st.stack.pop()).iter().flat_map(|&p| self.ranks(p)).map(|(_, n)| n as i32).sum()),
             "passive_removes_fewer_by" => Value::Int(self.passive_removes_fewer(env.me)),
@@ -1094,6 +1101,19 @@ impl Duel {
                 let n = as_int(st.stack.pop()).max(0) as u32;
                 for p in as_players(st.stack.pop()) {
                     if name == "add_spirit_counters" { self.add_spirit_counters(p, n) } else { self.remove_spirit_counters(p, n) }
+                }
+            }
+            "pay_coins" => {
+                let n = as_int(st.stack.pop()).max(0) as u32;
+                for p in as_players(st.stack.pop()) {
+                    self.pay_coins(p, n);
+                }
+            }
+            "coins_if_you_win" => {
+                let max = as_int(st.stack.pop()).max(0) as u32;
+                let n = as_int(st.stack.pop()).max(0) as u32;
+                if let Some(at) = ctx.this {
+                    self.promise_coins(at, n, max);
                 }
             }
             "copy_spell" => {

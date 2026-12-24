@@ -171,7 +171,7 @@ impl AppView {
         self.seeded = true;
         match seed.get("screen").and_then(Value::as_str) {
             // The run's prep screen (build the deck, the shop, the next duel).
-            Some("prep" | "buff") => self.show_hub(None, cx),
+            Some("prep" | "buff" | "roulette") => self.show_hub(None, cx),
             // The run's shop (from the prep screen, as its Shop button).
             Some("shop") => {
                 self.show_hub(None, cx);
@@ -310,13 +310,24 @@ impl AppView {
                 *save.trunk.entry(id).or_insert(0) += 1;
             }
         }
-        if !["duel", "prep", "shop", "buff"].contains(&screen) {
-            return Err(format!("screen: \"duel\", \"prep\", \"shop\" or \"buff\", not {screen:?}"));
+        if !["duel", "prep", "shop", "buff", "roulette"].contains(&screen) {
+            return Err(format!("screen: \"duel\", \"prep\", \"shop\", \"buff\" or \"roulette\", not {screen:?}"));
         }
         // The choice of a buff, as after a won Shadow Duel.
         if screen == "buff" {
             let run = save.rogue.as_mut().filter(|r| r.spirit.is_some()).ok_or("screen \"buff\": only with mode \"spirit\"")?;
             run.offer_buffs(&data, rng);
+        }
+        // The card roulette, as after winning this round's Duel with 3
+        // monsters destroyed by battle (Trophy Shelf).
+        if screen == "roulette" {
+            let run = save.rogue.as_mut().ok_or("screen \"roulette\": no run")?;
+            let mut stats = duel_core::rogue::DuelStats::new(8000);
+            stats.destroyed_battle = 3;
+            run.spoils = run.roll_spoils(&db, &data, &stats, rng);
+            for id in run.spoils.iter().flat_map(|s| s.cards.clone()).collect::<Vec<_>>() {
+                *save.trunk.entry(id).or_insert(0) += 1;
+            }
         }
         if screen != "duel" && seed.get("board").is_some() {
             return Err("board: only for screen \"duel\"".into());

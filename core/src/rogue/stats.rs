@@ -142,6 +142,11 @@ pub struct DuelStats {
     pub grave_monsters: u32,
     /// The player's Ritual Summons this duel (Ritual Scar).
     pub rituals: u32,
+    /// Coins the player paid during the duel, as last seen (Treasury).
+    pub coins_paid: u32,
+    /// Coins their sigils give them if they win, by the sigil's id, as last
+    /// seen (Prize Belt, Pawn Ticket, Wanted Poster).
+    pub coins_if_won: Vec<(String, u32)>,
     /// Dice rolled and coins tossed for the player's effects (Duke
     /// Devlin's unlock).
     pub dice_rolled: u32,
@@ -486,6 +491,8 @@ impl DuelStats {
         self.most_monsters = self.most_monsters.max(self.monsters.0);
         self.my_lp = Some(duel.players[me].lp);
         self.went_second = duel.first_player() != me;
+        self.coins_paid = duel.coins_paid(me);
+        self.coins_if_won = duel.coins_if_won(me);
         self.grave_monsters = duel.players[me].graveyard.iter().filter(|&&id| duel.card(id).is_some_and(|c| c.is_monster())).count() as u32;
     }
 

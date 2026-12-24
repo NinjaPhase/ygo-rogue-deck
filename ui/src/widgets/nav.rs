@@ -139,7 +139,7 @@ impl PadNav {
     }
 
     /// Whether the mouse (in mouse mode) or the controller is on `key`.
-    fn is_hot(&self, key: &ElementId) -> bool {
+    pub fn is_hot(&self, key: &ElementId) -> bool {
         if self.gamepad() {
             self.focused.as_ref() == Some(key)
         } else {

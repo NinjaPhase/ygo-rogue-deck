@@ -12,9 +12,11 @@ Spirit in place of cursed sigils. Dark Magician is the only Spirit so far.
 | **Duel Spirit** | A monster, its **focus** (Dark Magician's: Spellcaster monsters), a **passive** effect, its starting packs and staple cards. It isn't on the field |
 | **Slots** | 3 at the start, 4 and 5 after the first two Shadow Duels, 6 with the buff Wider Circuit. Only sigils in a slot do anything |
 | **Spares** | A sigil bought with every slot full, or taken out, waits as a spare. They are changed between Duels, in the Loadout |
-| **Groups** | Each sigil belongs to two. 2 sigils of a group in slots: Rank I; 3: Rank II; 4 or more: Rank III. A Rank adds to the ones before it |
+| **Groups** | Each sigil belongs to one or two of those built. 2 sigils of a group in slots: Rank I; 3: Rank II; 4 or more: Rank III. A Rank adds to the ones before it |
 | **Buffs** | After each of the first two Shadow Duels, 1 of 3 (2 of the Spirit's own, 1 any Spirit can have), with 1 reroll. Wider Circuit is offered only after the second |
 | **Spell Counters** | On the Spirit, by your name plate in the Duel: 3 at most, 6 from Arcana's Rank II |
+| **Coins** | Some sigils and Treasury count or pay the run's coins in a Duel. The Duel then shows them by your name plate, with those promised for a win |
+| **Card roulette** | Pot Luck and its sigils change it: more wheels, a move to the card at the left or right, a free reroll, rarer cards, a second spin |
 
 A Spirit run has no Challenge levels, unlocks, feats, sigil fusions or cursed
 sigils, and doesn't touch the profile. The curses Relic Seal and Relic Mirror
@@ -27,11 +29,13 @@ are left out: what they would do to groups isn't ruled yet.
 | `assets/data/spirit/` | `sigils.json`, `groups.json`, `buffs.json`, `passives.json`, `spirits/*.json` (one file a Spirit), `soon.json` (those shown as Coming soon). The rest of the data is Rogue's (`RogueData::load_spirit`) |
 | `core/scripts/spirit/*.ygo` | What each of them does in a Duel (YGOSCRIPT.md, section 9b) |
 | `core/src/rogue/spirit.rs` | Slots, spares, Ranks, the buff offer. A Spirit run is a `RogueRun` with `spirit: Some(SpiritRun)`; `RogueRun::sigils` are those in slots |
-| `core/src/engine/spirit.rs` | The Spirit in a Duel: its Spell Counters and the live Ranks |
+| `core/src/engine/spirit.rs` | The Spirit in a Duel: its Spell Counters, the live Ranks, coins, and the cards won from the card roulette |
+| `core/src/rogue/sigil_run.rs` | What sigils and Ranks do outside Duels (`RunEffect`) |
+| `core/src/rogue/spoils.rs` | The card roulette; its screen is `ui/src/screens/rogue/spoils.rs` |
 | `ui/src/screens/spirit/` | Its screens. The shop, packs, roulette and Duel are Rogue's |
 | `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color` |
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |
-| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel |
+| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette |
 
 Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 
@@ -40,11 +44,14 @@ Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 Every sigil and group, built or not: [COMMON_SIGILS.md](COMMON_SIGILS.md),
 one file for each theme in `sigils/`.
 
-- **A sigil:** its row in [`sigils/`](sigils/), its entry in `sigils.json` (`groups`: two ids of
-  `groups.json`; `effect_text`; `icon`, from `assets/img/sigils/`), its script
-  in `sigils.ygo` with the same text, a test in `spirit_effects.rs`.
+- **A sigil:** its row in [`sigils/`](sigils/), its entry in `sigils.json` (`groups`: its ids in
+  `groups.json`, only the groups that are built: add the other one with its group; `effect_text`; `icon`, from `assets/img/sigils/`), its script
+  in `sigils.ygo` with the same text, a test in `spirit_effects.rs`. One that
+  works outside Duels has `run` instead of a script, and its test in
+  `spirit_run.rs`.
 - **A group:** its entry in `groups.json` (`ranks`: three texts), a script
-  whose effects check `rank()`, then the icon tool.
+  whose effects check `rank()`, then the icon tool. What a Rank does outside
+  Duels is `rank_run`, a list for each Rank.
 - **A Spirit:** move it from `soon.json` to a file in `spirits/`, with its
   loadout; its passive in `passives.json` and `spirits.ygo`; its own buffs in
   `buffs.json` (`"spirit": "<its id>"`) and `buffs.ygo`.

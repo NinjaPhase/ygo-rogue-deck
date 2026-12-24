@@ -205,6 +205,9 @@ pub struct PlayerHud {
     pub glow: Option<(u32, f32)>,
     /// Spell Counters on its Duel Spirit, and the most it can hold.
     pub counters: Option<(u32, u32)>,
+    /// The coins they have, and those their sigils promise for a win, when a
+    /// sigil or group in the Duel is about them (Treasury, Prize Belt).
+    pub coins: Option<(u32, u32)>,
 }
 
 /// A monster's ATK/DEF, drawn on a plate the card's width under it.
@@ -958,7 +961,8 @@ impl Painter<'_> {
 
     /// A Duel Spirit's Spell Counters, on a tab over its player's plate `r`:
     /// a gem for each it can hold, the ones it has lit, and "4/6".
-    fn spirit_counters(&mut self, (n, max): (u32, u32), r: [f32; 4], pal: Pal) {
+    /// Returns where it ends.
+    fn spirit_counters(&mut self, (n, max): (u32, u32), r: [f32; 4], pal: Pal) -> f32 {
         const H: f32 = 22.0;
         const STEP: f32 = 15.0;
         // More than the most are kept when that falls.
@@ -976,6 +980,24 @@ impl Painter<'_> {
             }
         }
         self.text_in(Face::Mono, &text, 14.0, x + 14.0 + gems as f32 * STEP + 6.0, y + H / 2.0, Align::Left, rgb(FG, 1.0));
+        x + wd
+    }
+
+    /// The coins `n` its player has, from `x` on over their plate `r`, and
+    /// "+10 if you win".
+    fn purse(&mut self, (n, more): (u32, u32), x: f32, r: [f32; 4], pal: Pal) {
+        const H: f32 = 22.0;
+        let gold = rgb(crate::theme::GOLD, 1.0);
+        let text = format!("{n} coins");
+        let bonus = if more > 0 { format!("+{more} if you win") } else { String::new() };
+        let (tw, bw) = (self.width_in(Face::Mono, &text, 14.0), self.width_in(Face::Mono, &bonus, 14.0));
+        let wd = 26.0 + tw + if more > 0 { bw + 10.0 } else { 0.0 } + 10.0;
+        let y = r[1] - H - 3.0;
+        self.rect([x, y, x + wd, y + H], rgb(pal.body, 0.86));
+        self.rect([x, y, x + 3.0, y + H], gold);
+        self.gem(x + 15.0, y + H / 2.0, 12.0, gold);
+        self.text_in(Face::Mono, &text, 14.0, x + 26.0, y + H / 2.0, Align::Left, rgb(FG, 1.0));
+        self.text_in(Face::Mono, &bonus, 14.0, x + 26.0 + tw + 10.0, y + H / 2.0, Align::Left, gold);
     }
 
     /// A badge's number at `x` (left edge), centred on `cy`: rolling up
@@ -1217,8 +1239,10 @@ pub fn build(
     let opp = &hud.players[1 - HUMAN];
     p.name_plate(opp, opponent_plate(w, opp.avatar), pal.accent, true, pal);
     p.name_plate(&hud.players[HUMAN], human_plate(h, hud.players[HUMAN].avatar), pal.lead, false, pal);
-    if let Some(c) = hud.players[HUMAN].counters {
-        p.spirit_counters(c, human_plate(h, hud.players[HUMAN].avatar), pal);
+    let plate = human_plate(h, hud.players[HUMAN].avatar);
+    let after = hud.players[HUMAN].counters.map_or(plate[0], |c| p.spirit_counters(c, plate, pal) + 4.0);
+    if let Some(c) = hud.players[HUMAN].coins {
+        p.purse(c, after, plate, pal);
     }
 
     // The duel track: TURN n, the phase plates, End Turn; the result in
@@ -1370,7 +1394,7 @@ mod tests {
                 start_lp: 8000,
                 active: false,
                 avatar: false,
-                glow: None, counters: None,
+                glow: None, counters: None, coins: None,
             }),
             center: String::new(),
             turn: 1,

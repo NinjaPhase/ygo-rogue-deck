@@ -503,6 +503,10 @@ impl AppView {
             let data = self.rogue_data()?;
             rogue::apply_curses(run, &data, &db, HUMAN, &mut cfg, &mut decks);
             rogue::apply_challenge(run, &data, &db, HUMAN, &mut cfg);
+            // Spirit Mode: the coins Treasury counts and pays with.
+            if let Some(save) = &self.save {
+                save.bring_coins(HUMAN, &mut cfg);
+            }
             run.apply_sigil_rules(&data, HUMAN, &mut cfg);
         }
         if let Some(r) = &mut self.renderer {

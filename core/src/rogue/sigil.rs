@@ -224,6 +224,10 @@ pub struct SigilDef {
     /// A group's effect at each Rank, I first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ranks: Vec<String>,
+    /// What a group does outside the duel at each Rank, I first, one adding
+    /// to the last (Treasury, Pot Luck).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rank_run: Vec<Vec<super::RunEffect>>,
     /// A buff's or passive's Duel Spirit (`None`: any Spirit's buff).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spirit: Option<String>,

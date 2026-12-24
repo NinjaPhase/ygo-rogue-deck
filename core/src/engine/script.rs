@@ -2940,6 +2940,7 @@ impl Duel {
         match (name, st.stack.as_slice()) {
             (Some("remove_counters"), [.., Value::Cards(c), Value::Int(n)]) => !c.is_empty() && c.iter().all(|&r| self.field_card(r).is_some_and(|f| f.counters as i32 >= *n)),
             (Some("needs"), [.., Value::Cards(c)]) => !c.is_empty(),
+            (Some("pay_coins"), [.., Value::Players(p), Value::Int(n)]) => p.iter().all(|&p| self.coins(p) as i32 >= *n),
             _ => true,
         }
     }
@@ -3738,7 +3739,7 @@ impl Duel {
                 // Necrovalley.
                 what.retain(|r| r.loc != Location::Grave || !self.grave_locked(r.player));
                 for (r, moved, _, owner) in self.take_all(&what, ev) {
-                    if self.put_in_banished(owner, moved, r.player, me, ev) {
+                    if self.put_in_banished(owner, moved, r, me, ev) {
                         done.push(r);
                     }
                 }
@@ -3980,7 +3981,7 @@ impl Duel {
                 let before: Vec<(CardRef, Option<Position>)> = what.iter().map(|&r| (r, self.field_card(r).filter(|_| r.loc == Location::Monster).map(|f| f.position))).collect();
                 for (r, moved, _, owner) in self.take_all(&what, ev) {
                     let card = moved.id;
-                    if !self.put_in_banished(owner, moved, r.player, me, ev) {
+                    if !self.put_in_banished(owner, moved, r, me, ev) {
                         continue;
                     }
                     let is = self.players[owner].banished.cards().last().map(|c| c.tracked()).unwrap_or_default();

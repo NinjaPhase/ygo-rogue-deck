@@ -493,17 +493,22 @@ impl Duel {
         true
     }
 
-    /// Banish `moved`, that `from` had, by `by`'s effect. A Token is gone
+    /// Banish `moved`, that was at `from`, by `by`'s effect. A Token is gone
     /// instead: whether it was banished.
-    pub(super) fn put_in_banished(&mut self, owner: PlayerId, moved: Card, from: PlayerId, by: PlayerId, ev: &mut Vec<Event>) -> bool {
+    pub(super) fn put_in_banished(&mut self, owner: PlayerId, moved: Card, from: CardRef, by: PlayerId, ev: &mut Vec<Event>) -> bool {
         let card = moved.id;
         self.not_to_grave(card);
         if self.card(card).is_some_and(|c| c.is_token()) {
             return false;
         }
         self.keep_banished(owner, moved);
-        ev.push(Event::Banished { player: from, card, by });
-        self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));
+        ev.push(Event::Banished { player: from.player, card, by });
+        let at = CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1);
+        self.note_banished(at);
+        // 1: by its own player (Pawn Ticket).
+        if from.loc == Location::Grave {
+            self.sigils_hear(crate::script::op::event::BANISHED_FROM_GRAVEYARD, from.player, u16::from(by == from.player), Some(at), News::default());
+        }
         true
     }
 
@@ -646,7 +651,7 @@ impl Duel {
         let destroying = self.destroying.replace(by);
         if banish {
             ev.push(Event::Destroyed { player: r.player, card, battle });
-            self.put_in_banished(owner, moved, r.player, r.player, ev);
+            self.put_in_banished(owner, moved, r, r.player, ev);
         } else if shuffle || to_top || bottom {
             // Grave Protector: shuffled into the Deck (an Extra Deck monster
             // goes back to the Extra Deck, a Token is gone), not sent to the GY.
@@ -698,7 +703,7 @@ impl Duel {
                 // Not a card effect: no chain, no "destroyed".
                 let (owner, by) = (self.owner_of(m), self.effect_player.unwrap_or(m.player));
                 if let Some((moved, _)) = self.take(m, ev) {
-                    self.put_in_banished(owner, moved, m.player, by, ev);
+                    self.put_in_banished(owner, moved, m, by, ev);
                 }
             } else {
                 self.destroy(m, false, ev);

@@ -910,7 +910,7 @@ impl Duel {
     fn borrow_done(&mut self, tod: &Link, _eff: &EffectDecl, ev: &mut Vec<Event>) {
         let Some(x) = tod.targets.first().and_then(|&(_, _, t)| self.find(t)).filter(|r| r.loc == Location::Grave) else { return };
         if let Some((moved, _)) = self.take(x, ev) {
-            self.put_in_banished(x.player, moved, x.player, tod.player, ev);
+            self.put_in_banished(x.player, moved, x, tod.player, ev);
         }
     }
 

@@ -667,6 +667,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
+    "coins", "weak_to", "pay_coins", "coins_if_you_win", "banished_from_graveyard",
     "needs", "spirit_counters", "rank", "total_ranks", "passive_removes_fewer", "passive_removes_fewer_by", "add_spirit_counters", "remove_spirit_counters", "equips_one_of", "can_be_equipped_with", "equip_from_deck",
     "spell_counters_removed", "first_spell_activated", "first_spell_resolved", "field_monster_sent_to_graveyard", "equip_card_sent_to_graveyard", "destroyed_by_group_effect", "raises_ranks", "spirit_holds_six_counters",
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
@@ -1658,6 +1659,11 @@ impl Cx<'_> {
             ("first_spell_resolved", 1) => (op::event::FIRST_SPELL_RESOLVED, whose, 0),
             ("field_monster_sent_to_graveyard", 1) => (op::event::FIELD_MONSTER_TO_GRAVEYARD, whose, 0),
             ("equip_card_sent_to_graveyard", 1) => (op::event::EQUIP_CARD_TO_GRAVEYARD, whose, 0),
+            ("banished_from_graveyard", 1) => (op::event::BANISHED_FROM_GRAVEYARD, whose, 0),
+            ("banished_from_graveyard", 2) => match named(1, "by").and_then(word).as_deref() {
+                Some("$user") if whose == Some(op::who::USER) => (op::event::BANISHED_FROM_GRAVEYARD, whose, 1),
+                _ => return self.err(&ev.pos, "whose GY, and `by = $user` for cards you banish from yours: banished_from_graveyard($user, by = $user)"),
+            },
             ("destroyed_by_group_effect", 1) => (op::event::DESTROYED_BY_GROUP, whose, 0),
             ("monster_flipped", 1) => (op::event::TURNED_FACE_UP, whose, 0),
             ("rolled_die", 1) => (op::event::ROLLED_DIE, whose, 0),
@@ -4048,7 +4054,7 @@ impl Cx<'_> {
                 Ok(Ty::Bool)
             }
             // Level Up!: the filter's card, then the listing cards.
-            "listed_by" | "material_listed_on" | "lists_name_of" | "equips_one_of" | "can_be_equipped_with" => {
+            "listed_by" | "material_listed_on" | "lists_name_of" | "equips_one_of" | "can_be_equipped_with" | "weak_to" => {
                 self.arity(e, name, args, &[1], "cards whose `lists:` or `materials:` name it, or that it equips: listed_by($out.1), material_listed_on($event.card)")?;
                 if !pred {
                     return self.err(&e.pos, format!("`{name}` is a card's: use it in a filter, select(monster & listed_by($out.1), 1, $user.deck)"));

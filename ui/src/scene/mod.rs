@@ -1861,7 +1861,7 @@ mod tests {
             let mut sheet = image::RgbaImage::new(if at.is_some() { 1280 } else { 1920 }, if at.is_some() { 800 * times.len() as u32 } else { 1200 });
             for (i, ms) in times.into_iter().enumerate() {
                 let mut v = view(&duel);
-                let player = |p: usize| hud::PlayerHud { name: if p == HUMAN { "You" } else { "Opponent" }.into(), lp: 8000, start_lp: 8000, active: p == HUMAN, avatar: true, glow: None, counters: None };
+                let player = |p: usize| hud::PlayerHud { name: if p == HUMAN { "You" } else { "Opponent" }.into(), lp: 8000, start_lp: 8000, active: p == HUMAN, avatar: true, glow: None, counters: None, coins: None };
                 v.hud = Some(Hud { players: [player(0), player(1)], center: "Turn 3".into(), turn: 3, over: false, shadow: false, clock: 0.0, phase: duel_core::Phase::Main1, enabled: vec![], hover: None, pad_focus: None, labels: vec![], badges: vec![], chain: vec![], effect: None });
                 match &cue {
                     Shown::Clash(p, _) => {
@@ -1939,6 +1939,7 @@ mod tests {
             avatar: false,
             glow: None,
             counters: None,
+            coins: None,
         };
         v.hud = Some(Hud {
             players: [player(0), player(1)],

@@ -909,6 +909,11 @@ pub mod calls {
         ("carried", "", 'i'),
         // Spirit Mode: the Spell Counters on their Duel Spirit.
         ("spirit_counters", "p", 'i'),
+        // Spirit Mode: the coins they have now (Treasury).
+        ("coins", "p", 'i'),
+        // In a filter: a monster weak to an Attribute of one of those
+        // monsters (Wanted Poster).
+        ("weak_to", "cc", 'b'),
         // The Rank now of the group whose effect this is.
         ("rank", "", 'i'),
         // The Ranks of their active groups, added up (Shared Strength).
@@ -1196,6 +1201,12 @@ pub mod calls {
         // can hold, or remove them from it (Spirit Mode).
         ("add_spirit_counters", "pi", 'n'),
         ("remove_spirit_counters", "pi", 'n'),
+        // In `cost:`: they pay that many coins; with fewer the effect isn't
+        // offered (Treasury).
+        ("pay_coins", "pi", 'n'),
+        // The sigil gives its player that many coins if they win the Duel,
+        // no more than the second number in all (Prize Belt).
+        ("coins_if_you_win", "ii", 'n'),
         // That Equip Spell in the Deck is equipped to that monster, as
         // `equip_from_graveyard` (Armory).
         ("equip_from_deck", "cc", 'n'),
@@ -2724,7 +2735,8 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 27] = [
+pub const SIGIL_EVENTS: [u16; 28] = [
+    event::BANISHED_FROM_GRAVEYARD,
     event::SPELL_COUNTERS_REMOVED,
     event::FIRST_SPELL_ACTIVATED,
     event::FIRST_SPELL_RESOLVED,
@@ -2998,6 +3010,10 @@ pub mod event {
     /// A sigil's `destroyed_by_group_effect(<whose>)`: an effect of one of
     /// that player's groups destroyed a card, once for each (Knife Storm).
     pub const DESTROYED_BY_GROUP: u16 = 199;
+    /// A sigil's `banished_from_graveyard(<whose>[, by = <whose>])`: a card
+    /// in that player's GY was banished, once for each, `$event.card` now;
+    /// 1: by that player (Pawn Ticket).
+    pub const BANISHED_FROM_GRAVEYARD: u16 = 200;
     /// A sigil's `duel_start()`: the first turn's Draw Phase starts, the
     /// opening hands dealt. Each sigil hears it for its own player.
     pub const DUEL_START: u16 = 84;
@@ -3596,6 +3612,9 @@ tests! {
     FOCUS = "focus",
     // With the name of its player's Duel Spirit (Manifest).
     SPIRIT_MONSTER = "spirit_monster",
+    // Its player's own, with the name of a card they won from the card
+    // roulette this run (Souvenir).
+    WON_FROM_ROULETTE = "won_from_roulette",
 }
 
 /// What a `lists:` entry lists a card for.

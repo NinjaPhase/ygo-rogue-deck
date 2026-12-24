@@ -226,7 +226,7 @@ impl Duel {
         // They go first, then the monster comes out.
         let (banished, mut tributed): (Vec<CardRef>, Vec<CardRef>) = picked.into_iter().partition(|r| r.loc == Location::Grave || rite && r.loc == Location::Hand);
         for (r, moved, _, owner) in self.take_all(&banished, ev) {
-            self.put_in_banished(owner, moved, r.player, me, ev);
+            self.put_in_banished(owner, moved, r, me, ev);
         }
         // The hand's from the last, so the others keep their places (with
         // some of the hand banished, none of it is Tributed).

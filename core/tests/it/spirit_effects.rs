@@ -42,22 +42,33 @@ fn cards(ids: &[&str]) -> (Vec<SigilCard>, Vec<String>) {
 }
 
 fn dark_magician(groups: Vec<String>) -> DuelSpirit {
-    DuelSpirit { card: DM, races: vec!["spellcaster".into()], groups }
+    DuelSpirit { card: DM, races: vec!["spellcaster".into()], groups, ..Default::default() }
 }
 
 /// The start of a Duel player 0 plays as Dark Magician with `ids`, both
 /// Decks `deck`.
 fn new_duel(ids: &[&str], deck: &[CardId]) -> Duel {
+    rich_duel(ids, deck, 0, &[])
+}
+
+/// [`new_duel`], player 0 bringing `coins` and having won the cards `won`
+/// from the card roulette.
+fn rich_duel(ids: &[&str], deck: &[CardId], coins: u32, won: &[CardId]) -> Duel {
     let (mine, groups) = cards(ids);
     let mut main = vec![FANG; 40 - deck.len()];
     main.extend(deck);
-    let cfg = DuelConfig { sigils: [mine, Vec::new()], spirits: [Some(dark_magician(groups)), None], ..Default::default() };
+    let cfg = DuelConfig { sigils: [mine, Vec::new()], spirits: [Some(DuelSpirit { coins, won: won.to_vec(), ..dark_magician(groups) }), None], ..Default::default() };
     Duel::new(db(), [main.clone(), main], cfg).unwrap().0
 }
 
 /// Player 0's Main Phase 1 in turn 3, holding `hand`.
 fn spirit(ids: &[&str], hand: &[CardId]) -> Duel {
-    let mut d = new_duel(ids, &[]);
+    rich(ids, hand, 0, &[])
+}
+
+/// [`spirit`], with `coins` and the cards `won`.
+fn rich(ids: &[&str], hand: &[CardId], coins: u32, won: &[CardId]) -> Duel {
+    let mut d = rich_duel(ids, &[], coins, won);
     to_phase(&mut d, Phase::Main1);
     d.turn = 3;
     d.players[0].hand = hand.to_vec().into();
@@ -609,6 +620,141 @@ fn always_ready_and_lifeline() {
     d.apply(Action::Attack { attacker: 0, target: action::AttackTarget::Direct }).unwrap();
     run(&mut d);
     assert_eq!(d.players[0].lp, 100);
+}
+
+// ------------------------------------------------ coins and the card roulette
+
+#[test]
+fn treasury_two_gives_100_atk_for_each_100_coins_up_to_300() {
+    for (rank, coins, gain) in [("treasury:1", 500, 0), ("treasury:2", 99, 0), ("treasury:2", 100, 100), ("treasury:2", 299, 200), ("treasury:2", 1000, 300)] {
+        let mut d = rich(&[rank], &[], coins, &[]);
+        place(&mut d, 0, 0, FANG, ATT);
+        place(&mut d, 1, 0, FANG, ATT);
+        assert_eq!((atk(&d, 0, 0), atk(&d, 1, 0)), (1200 + gain, 1200), "{rank}, {coins} coins");
+    }
+}
+
+#[test]
+fn treasury_three_pays_50_coins_once_per_duel() {
+    assert!(!usable(&rich(&["treasury:3"], &[], 49, &[]), 0), "too few coins");
+    assert!(!usable(&rich(&["treasury:2"], &[], 500, &[]), 0), "Rank III's");
+    let mut d = rich(&["treasury:3"], &[], 120, &[]);
+    place(&mut d, 0, 0, FANG, ATT);
+    assert_eq!(atk(&d, 0, 0), 1300);
+    use_sigil(&mut d, 0);
+    assert_eq!((d.coins(0), d.coins_paid(0)), (70, 50), "its cost");
+    assert_eq!(atk(&d, 0, 0), 1200, "the coins left count");
+    run(&mut d);
+    assert_eq!(d.players[0].hand.len(), 2);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert!(!usable(&d, 0), "once per Duel");
+}
+
+#[test]
+fn souvenir_strengthens_your_own_cards_you_won() {
+    let mut d = rich(&["souvenir"], &[], 0, &[FANG]);
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 0, 1, CELTIC, ATT);
+    place(&mut d, 1, 0, FANG, ATT);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1), atk(&d, 1, 0)), (1500, 1400, 1200));
+    // The opponent's copy, taken, isn't one you won.
+    d.players[0].monsters[0].as_mut().unwrap().owner = Some(1);
+    assert_eq!(atk(&d, 0, 0), 1200);
+}
+
+#[test]
+fn doggy_bag_adds_a_card_you_won() {
+    let mut d = rich_duel(&["doggy_bag"], &[POT], 0, &[POT]);
+    run(&mut d);
+    assert!(d.players[0].hand.contains(&POT));
+    // None won: nothing happens.
+    let mut d = rich_duel(&["doggy_bag"], &[], 0, &[POT]);
+    let mut plain = new_duel(&[], &[]);
+    run(&mut d);
+    run(&mut plain);
+    assert_eq!(d.players[0].hand.len(), plain.players[0].hand.len());
+}
+
+/// Player 0's `mine` attacks player 1's `theirs`: the coins promised after.
+fn battle(id: &str, mine: CardId, theirs: CardId, pos: Position) -> Vec<(String, u32)> {
+    let mut d = spirit(&[id], &[]);
+    place(&mut d, 0, 0, mine, ATT);
+    place(&mut d, 1, 0, theirs, pos);
+    to_phase(&mut d, Phase::Battle);
+    attack_monster(&mut d, 0, 0);
+    run(&mut d);
+    d.coins_if_won(0)
+}
+
+#[test]
+fn prize_belt_pays_for_level_4_monsters_kills() {
+    let five = vec![("prize_belt".to_string(), 5)];
+    assert_eq!(battle("prize_belt", SKILLED, FANG, ATT), five);
+    assert_eq!(battle("prize_belt", DM, FANG, ATT), [], "Level 7");
+    assert_eq!(battle("prize_belt", FANG, SKILLED, ATT), [], "it lost");
+    assert_eq!(battle("prize_belt", SKILLED, SKILLED, ATT), five, "both destroyed");
+    // Attacked, it counts too; and never over 25.
+    let mut d = spirit(&["prize_belt"], &[]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    for n in 1..=6 {
+        next_turn(&mut d, Phase::Main1);
+        if d.turn_player == 0 {
+            next_turn(&mut d, Phase::Main1);
+        }
+        place(&mut d, 1, 0, FANG, ATT);
+        d.players[0].lp = 8000;
+        to_phase(&mut d, Phase::Battle);
+        attack_monster(&mut d, 0, 0);
+        run(&mut d);
+        assert_eq!(d.coins_if_won(0), [("prize_belt".to_string(), (5 * n).min(25))]);
+    }
+    assert_eq!(d.coins_if_won(1), []);
+}
+
+#[test]
+fn wanted_poster_pays_for_monsters_weak_to_the_attribute() {
+    const ELF: CardId = 15025844; // Mystical Elf, LIGHT L4 800/2000
+    const HINOTAMA: CardId = 96851799; // Hinotama Soul, FIRE L2 600/500
+    let five = vec![("wanted_poster".to_string(), 5)];
+    assert_eq!(battle("wanted_poster", SKILLED, ELF, ATT), five, "DARK beats LIGHT");
+    assert_eq!(battle("wanted_poster", BLUE_EYES, SKILLED, ATT), five, "LIGHT beats DARK");
+    assert_eq!(battle("wanted_poster", CELTIC, HINOTAMA, SET), five, "EARTH beats FIRE, face-down before");
+    assert_eq!(battle("wanted_poster", CELTIC, FANG, ATT), [], "EARTH and EARTH");
+    assert_eq!(battle("wanted_poster", SKILLED, HINOTAMA, ATT), [], "DARK and FIRE");
+}
+
+/// Each of the six beats one other, and is beaten by one.
+#[test]
+fn each_attribute_beats_one_and_divine_none() {
+    let all = ["light", "dark", "water", "earth", "fire", "wind", "divine"];
+    for a in &all[..6] {
+        assert_eq!(all.iter().filter(|b| engine::beats(a, b)).count(), 1, "{a}");
+        assert_eq!(all.iter().filter(|b| engine::beats(b, a)).count(), 1, "{a}");
+    }
+    assert!(all.iter().all(|b| !engine::beats("divine", b)));
+    assert!(engine::beats("WATER", "earth") && engine::beats("wind", "water") && !engine::beats("water", "fire"));
+}
+
+#[test]
+fn pawn_ticket_pays_for_each_card_you_banish_from_your_gy() {
+    const SOUL_RELEASE: CardId = 5758500;
+    let mut d = spirit(&["pawn_ticket"], &[SOUL_RELEASE]);
+    d.players[0].graveyard = vec![FANG, POT].into();
+    d.players[1].graveyard = vec![FANG].into();
+    activate(&mut d, SOUL_RELEASE, vec![CardRef::grave(0, 0), CardRef::grave(0, 1), CardRef::grave(1, 0)]);
+    run(&mut d);
+    assert_eq!(d.players[0].banished.len(), 2);
+    assert_eq!(d.coins_if_won(0), [("pawn_ticket".to_string(), 10)], "not for the opponent's card");
+    // Banished by the opponent: nothing.
+    let mut d = spirit(&["pawn_ticket"], &[]);
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![SOUL_RELEASE].into();
+    d.players[0].graveyard = vec![FANG].into();
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![CardRef::grave(0, 0)] }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].banished.len(), 1);
+    assert_eq!(d.coins_if_won(0), []);
 }
 
 // ------------------------------------------------------------------ chains

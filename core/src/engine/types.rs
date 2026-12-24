@@ -37,6 +37,13 @@ pub struct DuelSpirit {
     /// The ids among its player's sigils that are groups, whose
     /// `SigilCard::carried` is their Rank.
     pub groups: Vec<String>,
+    /// The coins its player had as the Duel started (Treasury).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub coins: u32,
+    /// The cards its player won from the card roulette this run (Souvenir,
+    /// Doggy Bag).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub won: Vec<CardId>,
 }
 
 fn no_spirits(s: &[Option<DuelSpirit>; 2]) -> bool {

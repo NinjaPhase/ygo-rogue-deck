@@ -343,7 +343,7 @@ impl SaveData {
             self.receive(c, None);
         }
         self.story_mut().spoils =
-            Some(rogue::Spoils { cards, source, seed, rerolls: 0, opponent: opp.name.clone(), shadow: false });
+            Some(rogue::Spoils { cards, source, seed, opponent: opp.name.clone(), ..Default::default() });
         coins
     }
 
@@ -1198,6 +1198,10 @@ impl SaveData {
         } else {
             self.losses += 1;
         }
+        // The last roulette, if it was never closed: its cards are won.
+        while self.accept_spoils(db) {}
+        // Paid during the Duel, won or lost (Treasury).
+        self.coins = self.coins.saturating_sub(stats.coins_paid);
         let coins_held = self.coins;
         // The Main Deck this duel was played with (Copycat's was borrowed).
         let played = self.duel_decks(db, data).0;
@@ -1215,7 +1219,7 @@ impl SaveData {
                 run.last_cards = cards.clone();
                 // The spoils, when the run goes on: in the trunk now, shown
                 // (and rerollable) on the card roulette.
-                run.spoils = (run.round + 1 < data.rounds()).then(|| run.roll_spoils(db, data, seed)).flatten();
+                run.spoils = (run.round + 1 < data.rounds()).then(|| run.roll_spoils(db, data, stats, seed)).flatten();
                 cards.extend(run.spoils.iter().flat_map(|s| s.cards.iter().copied()));
             }
             // Healed before the shop is rolled: it weighs by the LP after.
@@ -1309,7 +1313,15 @@ impl SaveData {
         }
     }
 
-    /// Reroll spoils slot `slot` for [`rogue::SPOILS_REROLL_PRICE`]: its card
+    /// The player's Duel Spirit brings the save's coins to a Duel about to
+    /// start (after `rogue::apply_curses`).
+    pub fn bring_coins(&self, you: crate::PlayerId, cfg: &mut crate::engine::DuelConfig) {
+        if let Some(s) = &mut cfg.spirits[you] {
+            s.coins = self.coins;
+        }
+    }
+
+    /// Reroll spoils slot `slot` for [`rogue::Spoils::reroll_price`]: its card
     /// leaves the trunk and a new one from the same Deck takes its place.
     /// Returns the new card. `Err(SoldOut)`: no spoils on offer, no such
     /// slot, or the card is no longer in the trunk.
@@ -1320,12 +1332,29 @@ impl SaveData {
         if self.trunk.get(&old).copied().unwrap_or(0) == 0 {
             return Err(ShopError::SoldOut);
         }
-        self.pay(rogue::SPOILS_REROLL_PRICE)?;
+        self.pay(spoils.reroll_price())?;
+        take_one(&mut self.trunk, old);
+        self.receive(new, None);
+        self.spoils_mut().expect("checked").rerolled(slot, new);
+        Ok(new)
+    }
+
+    /// Pot Luck: slot `slot` stops one card further `left` or right. The
+    /// card there takes the place of its own, in the trunk too, and no other
+    /// slot can be moved. Returns the new card. `Err(SoldOut)`: no move
+    /// left, no such slot, or the card is no longer in the trunk.
+    pub fn nudge_spoils(&mut self, slot: usize, left: bool) -> Result<CardId, ShopError> {
+        let spoils = self.spoils().ok_or(ShopError::SoldOut)?;
+        let new = spoils.beside.get(slot).ok_or(ShopError::SoldOut)?[usize::from(!left)];
+        let old = *spoils.cards.get(slot).ok_or(ShopError::SoldOut)?;
+        if self.trunk.get(&old).copied().unwrap_or(0) == 0 {
+            return Err(ShopError::SoldOut);
+        }
         take_one(&mut self.trunk, old);
         self.receive(new, None);
         let spoils = self.spoils_mut().expect("checked");
         spoils.cards[slot] = new;
-        spoils.rerolls += 1;
+        spoils.beside.clear();
         Ok(new)
     }
 
@@ -1350,14 +1379,32 @@ impl SaveData {
     }
 
     /// Close the spoils: their cards stay in the trunk, and can no longer be
-    /// rerolled.
-    pub fn accept_spoils(&mut self) {
-        if let Some(run) = self.rogue.as_mut() {
-            run.spoils = None;
+    /// rerolled. A Spirit run remembers them as won, Scrapbook's second
+    /// copies come now, and so do the cards of a second spin (Pot Luck),
+    /// whose spoils are then the ones on offer: whether there is one.
+    pub fn accept_spoils(&mut self, db: &CardDb) -> bool {
+        if let Some(run) = self.rogue.as_mut()
+            && let Some(done) = run.spoils.take()
+        {
+            if let Some(spirit) = run.spirit.as_mut() {
+                spirit.won.extend(&done.cards);
+                spirit.won.sort_unstable();
+                spirit.won.dedup();
+            }
+            run.spoils = done.second_spin();
+            let mut gained = run.spoils.as_ref().map(|s| s.cards.clone()).unwrap_or_default();
+            if done.normal_copies {
+                gained.extend(done.cards.iter().filter(|id| rogue::is_normal_monster(db, **id)));
+            }
+            for id in gained {
+                self.receive(id, None);
+            }
+            return self.rogue.as_ref().is_some_and(|r| r.spoils.is_some());
         }
         if let Some(story) = self.story.as_mut() {
             story.spoils = None;
         }
+        false
     }
 
     /// The run's card pool (Deck, Extra Deck and trunk), for the cursed

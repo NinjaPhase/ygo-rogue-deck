@@ -34,7 +34,7 @@ Everything is optional. Cards are names (case ignored) or ids.
 |---|---|
 | `mode` | `"rogue"` (left out: the same) or `"spirit"`: a Spirit Mode run ([spirit/SPIRIT_MODE.md](spirit/SPIRIT_MODE.md)). `character` is then a Duel Spirit (left out: Dark Magician), `sigils` those in its slots (`assets/data/spirit/sigils.json`; no more than the round has slots) |
 | `spares`, `buffs` | `"spirit"` only: the sigils in no slot, and the buffs won (`assets/data/spirit/buffs.json`) |
-| `screen` | `"buff"` (`"spirit"` only): the choice of a buff after a Shadow Duel. `"duel"` (left out: the same) starts the duel; `"prep"` opens the run's prep screen instead (deck building, the shop, the next duel); `"shop"` opens the run's shop, its stock rolled as after a win (round 2 unless `round` is given; not round 1, when the shop isn't open). `board` is for `"duel"` only |
+| `screen` | `"buff"` (`"spirit"` only): the choice of a buff after a Shadow Duel. `"roulette"`: the card roulette of this round's won Duel, with 3 monsters destroyed by battle. `"duel"` (left out: the same) starts the duel; `"prep"` opens the run's prep screen instead (deck building, the shop, the next duel); `"shop"` opens the run's shop, its stock rolled as after a win (round 2 unless `round` is given; not round 1, when the shop isn't open). `board` is for `"duel"` only |
 | `seed` | the duel's seed (shuffles, coins, dice); left out: the time |
 | `round` | rounds won before this duel (0: round 1). The round decides the opponent's tier and whether it is a Shadow Duel (`assets/data/rogue/rounds.json`: rounds 3, 6 and 9, i.e. `round` 2, 5 and 8) |
 | `shadow` | `true`: the first Shadow Duel round (instead of `round`) |

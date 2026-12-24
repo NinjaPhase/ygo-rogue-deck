@@ -94,3 +94,22 @@ sigil reflection_mirror {
         resolve: [ destroy(select(spell | trap | rank() >= 3, lower_of(rank(), 2), ($user | $opp).field, up_to = true)) ];
     }
 }
+
+// Rank I is the run's (`rank_run` in groups.json).
+sigil treasury {
+    effect {
+        label: "Monsters you control gain 100 ATK for each 100 coins you have (max. 300).";
+        continuous: [ boost(rank() >= 2 & controlled, 100, 0, per = lower_of(coins($user) / 100, 3)) ];
+    }
+    effect {
+        label: "Once per Duel, you can pay 50 coins; draw 2 cards.";
+        limit: once_per_duel;
+        condition: [ rank() >= 3, coins($user) >= 50 ];
+        cost: [ pay_coins($user, 50) ];
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+// All of it is the run's: it is here to count as an active group.
+sigil pot_luck {
+}

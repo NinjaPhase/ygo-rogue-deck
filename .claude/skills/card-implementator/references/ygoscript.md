@@ -1153,6 +1153,11 @@ Duel without one.
 | `equips_one_of(cards)` | filter: an Equip Spell that could be equipped to one of those cards |
 | `can_be_equipped_with(cards)` | filter: a monster those Equip Spells could be equipped to |
 | `equip_from_deck(card, monster)` | equips it from the Deck; it isn't activated (Armory III) |
+| `coins($user)` | the coins they have now: the run's as the Duel began, less those paid in it (Treasury II, rule `coins-in-a-duel`) |
+| `pay_coins($user, n)` | in a `cost:`; check `coins($user) >= n` in `condition:` (Treasury III) |
+| `coins_if_you_win(n, max)` | this sigil gives its player `n` more coins if they win the Duel, `max` in all (Prize Belt) |
+| `won_from_roulette` | filter: the player's own card, with the name of one won from the card roulette this run (Souvenir) |
+| `weak_to(cards)` | filter: a monster weak to the Attribute of one of those monsters (Wanted Poster, rule `weak-to-an-attribute`) |
 | `needs(cards)` | in a `cost:`: pays nothing, but the effect isn't offered with none of those cards (Reflection Mirror) |
 
 Events, for `when(...)`:
@@ -1164,6 +1169,7 @@ Events, for `when(...)`:
 | `spell_counters_removed($user)` | the player removes 1 or more, from the Spirit or from cards, once each time |
 | `field_monster_sent_to_graveyard($user)` | a monster they controlled goes from the field to the GY |
 | `equip_card_sent_to_graveyard($user)` | an Equip Card they controlled goes to the GY |
+| `banished_from_graveyard($user)` | a card is banished from their GY, once for each card; with `by = $user`, only by the player themselves (Pawn Ticket) |
 | `destroyed_by_group_effect($user)` | a group's effect of theirs destroys a card, once for each card |
 
 In `continuous:`:
@@ -1173,6 +1179,11 @@ In `continuous:`:
 | `spirit_holds_six_counters(cond)` | while `cond`, the Spirit can hold 6 (Arcana II) |
 | `raises_ranks(filter)` | while a face-up card fits, each active group is 1 Rank higher, III at most (True Form) |
 | `passive_removes_fewer(n)` | what `passive_removes_fewer_by()` reads (Quick Recall) |
+
+What a sigil or a group's Rank does outside Duels (coins, the shop, the card
+roulette) isn't script: it is `run` in `sigils.json`, `rank_run` in
+`groups.json`. A group with nothing to do in a Duel still needs an empty
+script, to count as active: `sigil pot_luck { }`.
 
 Tests: `core/tests/it/spirit_effects.rs`.
 
