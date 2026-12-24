@@ -23,13 +23,13 @@ The card roulette after a win. Asks you to: play with the cards you win.
 
 | Rank | Effect |
 |---|---|
-| **Rank I** | Once per card roulette, you can move 1 wheel up or down by 1 card. |
+| **Rank I** | Once per card roulette, you can move 1 wheel left or right by 1 card. |
 | **Rank II** | The card roulette also includes 5 random Super Rare or rarer cards. |
 | **Rank III** | The card roulette has a 25% chance to spin a second time. You keep the cards from both spins. |
 
 - **Today** the card roulette has 1 wheel, or 5 after a Shadow Duel. Each stops on a
   random card from the Deck your opponent used, and a reroll costs 15 coins.
-- **Rank I** shows the card above and the card below before you choose, so each win is a
+- **Rank I** shows the cards to the left and right before you choose, so each win is a
   pick from 3.
 - **Rank II** adds them for that roulette only. With a Deck of 40, that is 1 stop in 9.
 - **A card you won** from the card roulette is any card with that name, from this run.
