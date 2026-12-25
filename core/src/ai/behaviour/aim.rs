@@ -51,14 +51,15 @@ pub fn best_enemy(v: &View, acts: &[&Action]) -> Option<(CardRef, Action, i32)> 
 }
 
 /// The best monster to revive (`MonsterValue` of the GY card), from our own
-/// GY only with `own_only`.
-pub fn best_revive(v: &View, acts: &[&Action], own_only: bool) -> Option<(Action, i32)> {
+/// GY only with `own_only`. `up`: it comes back face-up, so a FLIP effect is
+/// worth nothing.
+pub fn best_revive(v: &View, acts: &[&Action], own_only: bool, up: bool) -> Option<(Action, i32)> {
     best_by(v, acts, |t| {
         let &[r] = t else { return None };
         if r.loc != Location::Grave || (own_only && r.player != v.me) {
             return None;
         }
-        v.id_at(r).map(|id| v.value_of_id(id, false))
+        v.id_at(r).map(|id| if up { v.value_face_up(id) } else { v.value_of_id(id, false) })
     })
 }
 

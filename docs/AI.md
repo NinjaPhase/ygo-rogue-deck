@@ -119,6 +119,16 @@ Walls when they don't change the battle or save the Duel. Whose monster an
 Equip Card is for is read from its script (`rules/equips.rs`), so a new one
 needs nothing here.
 
+The `respond` rule plays any Spell or Trap no behaviour knows as soon as it can,
+which is usually the opponent's Draw Phase. `waste::in_vain` holds those whose
+script only Special Summons, when nothing would be summoned, and those that only
+change ATK or DEF for the turn (Shrink, Limiter Removal), unless trying them out
+(`View::battle_gain`) makes the battle being fought go better. A card that does
+anything else needs a behaviour to be kept for the right time.
+
+In an attack, a face-down monster is taken to have
+`thresholds.face_down_power` (1400) too.
+
 ## Sigils and curses
 
 An opponent can have sigils too (Relic Mirror, Challenge Level 5). Most need

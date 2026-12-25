@@ -32,6 +32,13 @@ fn snatch_steal(v: &View, acts: &[&Action]) -> Verdict {
 
 fn book_of_moon(v: &View, acts: &[&Action]) -> Verdict {
     const SCORE: i32 = 180;
+    // Turned face-down, it attacks no more.
+    if let Some(b) = v.their_attack()
+        && v.their_attack_outcome().is_some_and(|h| h.damage >= v.my_lp())
+        && !v.already_answered(b.attacker)
+    {
+        return Verdict::some(targeting(v, acts, b.attacker), 190, "stop a lethal attack", "can't target the attacker");
+    }
     if !v.our_turn()
         && let Some(b) = v.their_attack()
         && let Some(defender) = b.defender

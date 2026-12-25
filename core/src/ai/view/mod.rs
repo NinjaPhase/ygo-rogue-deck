@@ -15,6 +15,7 @@ mod ahead;
 mod battle;
 mod value;
 
+pub use ahead::DUEL;
 pub use battle::{Battle, Hit};
 
 use std::cell::RefCell;

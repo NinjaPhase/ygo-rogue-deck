@@ -25,6 +25,16 @@ const AXE_OF_DESPAIR: CardId = 40619825;
 const THREATENING_ROAR: CardId = 36361633;
 const RUSH_RECKLESSLY: CardId = 70046172;
 const CASTLE_WALLS: CardId = 44209392;
+const RETURN_FROM_DD: CardId = 27174286;
+const LIMITER_REMOVAL: CardId = 23171610;
+const REVERSE_TRAP: CardId = 77622396;
+const SHRINK: CardId = 55713623;
+const MASK_OF_WEAKNESS: CardId = 57882509;
+const BIG_MARCH: CardId = 1689516;
+const BOOK_OF_MOON: CardId = 14087893;
+const PREMATURE_BURIAL: CardId = 70828912;
+const MAGICIAN_OF_FAITH: CardId = 31560081;
+const GEMINI_ELF: CardId = 69140098; // 1900/900
 
 /// A monster in Attack Position.
 fn fight(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
@@ -225,4 +235,99 @@ fn rush_recklessly_and_castle_walls_save_us_in_battle() {
     assert_eq!(defends(CASTLE_WALLS, 8000, &[(LA_JINN, FaceUpDefense)], &[SILVER_FANG]), (true, true));
     assert_eq!(defends(CASTLE_WALLS, 8000, &[(LA_JINN, FaceUpDefense)], &[LA_JINN]), (false, true));
     assert_eq!(defends(CASTLE_WALLS, 8000, &[(MYSTICAL_ELF, FaceUpDefense)], &[LA_JINN]), (false, true));
+}
+
+/// The AI's own turn with its Set `card`, passing the opponent's windows:
+/// whether it used it before a battle.
+fn uses_outside_battle(d: &mut Duel, card: CardId) -> bool {
+    while !d.is_over() && d.turn < 5 {
+        let legal = d.legal_actions();
+        let a = if d.prompt().player == 0 { choose(d) } else { [Action::Pass, Action::NextPhase, Action::EndTurn].into_iter().find(|a| legal.contains(a)).unwrap_or_else(|| legal[0].clone()) };
+        if activates(&a, card, d) && d.phase != Phase::Battle {
+            return true;
+        }
+        d.apply(a).unwrap();
+    }
+    false
+}
+
+#[test]
+fn stats_for_the_turn_are_not_changed_outside_a_battle() {
+    for id in [LIMITER_REMOVAL, REVERSE_TRAP, SHRINK, BIG_MARCH] {
+        let mut d = duel(&[]);
+        fight(&mut d, 0, 0, MECHANICALCHASER);
+        fight(&mut d, 0, 1, SILVER_FANG);
+        place(&mut d, 1, 0, BEWD, Position::FaceUpAttack);
+        set_trap(&mut d, 0, 0, id);
+        assert!(!uses_outside_battle(&mut d, id), "{id}");
+    }
+}
+
+#[test]
+fn stats_for_the_turn_are_changed_to_win_a_battle() {
+    use Position::*;
+    // 1800 - 700 loses to 1400; 3000 - 700 beats it all the same.
+    assert_eq!(defends(MASK_OF_WEAKNESS, 8000, &[(CELTIC, FaceUpAttack)], &[LA_JINN]), (true, true));
+    assert_eq!(defends(MASK_OF_WEAKNESS, 8000, &[(CELTIC, FaceUpAttack)], &[BEWD]), (false, true));
+    assert_eq!(defends(SHRINK, 8000, &[(GEMINI_ELF, FaceUpAttack)], &[BEWD]), (true, true));
+    // The Machines it doubles are destroyed: only for the Duel.
+    assert_eq!(defends(LIMITER_REMOVAL, 8000, &[(MECHANICALCHASER, FaceUpAttack)], &[GEMINI_ELF]), (false, true));
+    assert_eq!(defends(LIMITER_REMOVAL, 1000, &[(MECHANICALCHASER, FaceUpAttack)], &[BEWD]), (true, true));
+}
+
+#[test]
+fn return_from_the_different_dimension_is_for_damage() {
+    let with = |banished: &[CardId], theirs: Option<CardId>| {
+        let mut d = third_turn(&[]);
+        d.players[0].banished = banished.to_vec().into();
+        if let Some(m) = theirs {
+            fight(&mut d, 1, 0, m);
+        }
+        set_trap(&mut d, 0, 0, RETURN_FROM_DD);
+        assert_eq!(d.phase, Phase::Main1);
+        activates(&choose(&d), RETURN_FROM_DD, &d)
+    };
+    // Half our LP for nothing.
+    assert!(!with(&[], None));
+    // 1200 damage isn't worth 4000 LP; 4900 is.
+    assert!(!with(&[SILVER_FANG], None));
+    assert!(with(&[BEWD, GEMINI_ELF], None));
+    assert!(!with(&[GEMINI_ELF, LA_JINN], Some(BEWD)));
+}
+
+#[test]
+fn return_from_the_different_dimension_is_not_used_in_their_turn() {
+    let mut d = duel(&[]);
+    d.players[0].banished = vec![SILVER_FANG].into();
+    set_trap(&mut d, 0, 0, RETURN_FROM_DD);
+    assert!(!uses_outside_battle(&mut d, RETURN_FROM_DD));
+}
+
+#[test]
+fn book_of_moon_stops_a_lethal_attack() {
+    // A weak attacker is no threat, until it is about to win.
+    assert_eq!(defends(BOOK_OF_MOON, 8000, &[], &[SILVER_FANG]), (false, true));
+    assert_eq!(defends(BOOK_OF_MOON, 300, &[], &[SILVER_FANG]), (true, true));
+}
+
+#[test]
+fn a_flip_monster_is_not_the_one_to_revive_face_up() {
+    let mut d = duel(&[PREMATURE_BURIAL]);
+    d.players[0].graveyard = vec![MAGICIAN_OF_FAITH, BEWD].into();
+    let a = choose(&d);
+    let Action::Activate { targets, .. } = &a else { panic!("{a:?}") };
+    assert_eq!(d.card_at(targets[0]), Some(BEWD));
+}
+
+#[test]
+fn a_weak_monster_does_not_attack_a_face_down_one() {
+    let attacks = |id: CardId| {
+        let mut d = third_turn(&[]);
+        fight(&mut d, 0, 0, id);
+        place(&mut d, 1, 0, MYSTICAL_ELF, Position::FaceDownDefense);
+        to_phase(&mut d, Phase::Battle);
+        matches!(choose(&d), Action::Attack { .. })
+    };
+    assert!(!attacks(SILVER_FANG));
+    assert!(attacks(LA_JINN));
 }
