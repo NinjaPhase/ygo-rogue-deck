@@ -53,13 +53,13 @@ EARTH and WATER monsters, and battle positions. Pool: 43%. Asks you to: hold, an
 
 ## Sigils
 
-| Sigil | Effect | Groups | Rarity |
-|---|---|---|---|
-| **Weather Vane** | Once per turn, you can change the Attribute of all monsters your opponent controls to 1 Attribute of your choice until the end of this turn. | Yugimon Rules, Spectrum | Ultra |
-| **Kindling** | Each time a FIRE monster you control destroys a monster by battle, inflict 300 damage to your opponent. | Brushfire, Yugimon Rules | Common |
-| **Bellows** | FIRE monsters and WIND monsters you control gain 200 ATK/DEF. | Brushfire, Yugimon Rules | Common |
-| **Paper Kite** | Once per turn, if you Normal Summon a WIND monster: You can return 1 Spell/Trap Card your opponent controls to the hand. | Brushfire, Little Army | Super |
-| **Matchbox** | Once per turn, you can discard 1 FIRE or WIND monster; inflict 500 damage to your opponent. | Brushfire, Monochrome | Rare |
-| **Rain Barrel** | Each time a WATER monster you control is sent to the GY, gain 300 LP. | Mudslide, Yugimon Rules | Common |
-| **Paving Stone** | The first time per turn an EARTH monster you control would be destroyed by battle, that monster is not destroyed. | Mudslide, Monochrome | Rare |
-| **Clay Pot** | EARTH monsters and WATER monsters you control gain 200 ATK/DEF. | Mudslide, Spectrum | Common |
+| In game | Sigil | Effect | Groups | Rarity |
+|:-:|---|---|---|---|
+|  | **Weather Vane** | Once per turn, you can change the Attribute of all monsters your opponent controls to 1 Attribute of your choice until the end of this turn. | Yugimon Rules, Spectrum | Ultra |
+|  | **Kindling** | Each time a FIRE monster you control destroys a monster by battle, inflict 300 damage to your opponent. | Brushfire, Yugimon Rules | Common |
+|  | **Bellows** | FIRE monsters and WIND monsters you control gain 200 ATK/DEF. | Brushfire, Yugimon Rules | Common |
+|  | **Paper Kite** | Once per turn, if you Normal Summon a WIND monster: You can return 1 Spell/Trap Card your opponent controls to the hand. | Brushfire, Little Army | Super |
+|  | **Matchbox** | Once per turn, you can discard 1 FIRE or WIND monster; inflict 500 damage to your opponent. | Brushfire, Monochrome | Rare |
+|  | **Rain Barrel** | Each time a WATER monster you control is sent to the GY, gain 300 LP. | Mudslide, Yugimon Rules | Common |
+|  | **Paving Stone** | The first time per turn an EARTH monster you control would be destroyed by battle, that monster is not destroyed. | Mudslide, Monochrome | Rare |
+|  | **Clay Pot** | EARTH monsters and WATER monsters you control gain 200 ATK/DEF. | Mudslide, Spectrum | Common |

@@ -59,27 +59,29 @@ Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower. Pool: 6% (F
 
 ## Sigils
 
-| Sigil | Effect | Groups | Rarity |
-|---|---|---|---|
-| **Marching Boots** | While you control 2 or more monsters, monsters you control gain 200 ATK/DEF. | Little Army, Front Line | Common |
-| **Toy Drum** | While you control 3 or more Level 3 or lower monsters, Level 3 or lower monsters you control gain 400 ATK. | Little Army, Giant Slayers | Rare |
-| **Watering Can** | Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF until the end of your opponent's next turn. | Little Army, Beanstalk | Rare |
-| **Popcorn Box** | Once per turn, if a monster you control is flipped face-up: You can Special Summon 1 Level 3 or lower monster from your hand. | Little Army, Jack-in-the-Box | Super |
-| **Short Sword** | Level 4 or lower monsters you control gain 200 ATK. | Giant Slayers, Front Line | Common |
-| **Slingshot** | Each time a Level 3 or lower monster you control attacks, inflict 200 damage to your opponent. | Giant Slayers, Brushfire | Common |
-| **Tape Measure** | While a Level 3 or lower monster you control battles, that monster gains ATK equal to the Level of your opponent's battling monster x 100. | Giant Slayers, Yugimon Rules | Super |
-| **Banana Peel** | Once per turn, if your opponent Summons a Level 5 or higher monster: You can change that monster to Defense Position. | Giant Slayers, Mudslide | Rare |
-| **Trophy Tooth** | Once per turn, if a monster you control destroys a monster with a higher Level by battle: Draw 1 card. | Giant Slayers, Tag Team | Rare |
-| **Firecracker** | Once per turn, if your opponent takes effect damage: Inflict 300 damage to your opponent. | Hornet Nest, Brushfire | Rare |
-| **Honey Jar** | Each time a monster you control is destroyed, gain 300 LP. | Hornet Nest, Daylight | Common |
-| **Burr** | Each time a monster you control is destroyed by battle, the monster that destroyed that monster loses 500 ATK. | Hornet Nest, Mudslide | Common |
-| **Black Ribbon** | While there are 5 or more monsters in your GY, monsters you control gain 300 ATK. | Hornet Nest, Nightfall | Common |
-| **Dominoes** | Once per turn, if a monster you control is destroyed by battle: Monsters you control gain 400 ATK until the end of your next turn. | Hornet Nest, Tag Team | Rare |
-| **Stepladder** | Once per turn, you can target 1 Level 3 or lower monster you control; that monster's Level becomes 4 until the end of this turn. | Beanstalk, Front Line | Common |
-| **Growth Chart** | Once per turn, if you Tribute Summon a monster: Draw 1 card. | Beanstalk, Nightfall | Super |
-| **Seed Packet** | At the start of the Duel: Add 1 random Level 2 or lower monster from your Deck to your hand. | Beanstalk, Jack-in-the-Box | Rare |
-| **Sunflower** | Once per turn, during your Standby Phase: Gain 200 LP for each monster you control. | Beanstalk, Daylight | Common |
-| **Pillow Fort** | Defense Position monsters you control gain 500 DEF. | Jack-in-the-Box, Mudslide | Common |
-| **Sleepover Tent** | Each time you Set a monster, gain 300 LP. | Jack-in-the-Box, Daylight | Common |
-| **Paper Mask** | Face-down monsters you control cannot be destroyed by card effects. | Jack-in-the-Box, Nightfall | Rare |
-| **Spring Coil** | Each time a monster you control is flipped face-up, that monster gains 500 ATK. | Jack-in-the-Box, Tag Team | Common |
+| In game | Sigil | Effect | Groups | Rarity |
+|:-:|---|---|---|---|
+|  | **Marching Boots** | While you control 2 or more monsters, monsters you control gain 200 ATK/DEF. | Little Army, Front Line | Common |
+|  | **Toy Drum** | While you control 3 or more Level 3 or lower monsters, Level 3 or lower monsters you control gain 400 ATK. | Little Army, Giant Slayers | Rare |
+| ✅ | **Watering Can** | Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF until the end of your opponent's next turn. | Little Army, Beanstalk | Rare |
+|  | **Popcorn Box** | Once per turn, if a monster you control is flipped face-up: You can Special Summon 1 Level 3 or lower monster from your hand. | Little Army, Jack-in-the-Box | Super |
+|  | **Short Sword** | Level 4 or lower monsters you control gain 200 ATK. | Giant Slayers, Front Line | Common |
+|  | **Slingshot** | Each time a Level 3 or lower monster you control attacks, inflict 200 damage to your opponent. | Giant Slayers, Brushfire | Common |
+|  | **Tape Measure** | While a Level 3 or lower monster you control battles, that monster gains ATK equal to the Level of your opponent's battling monster x 100. | Giant Slayers, Yugimon Rules | Super |
+|  | **Banana Peel** | Once per turn, if your opponent Summons a Level 5 or higher monster: You can change that monster to Defense Position. | Giant Slayers, Mudslide | Rare |
+|  | **Trophy Tooth** | Once per turn, if a monster you control destroys a monster with a higher Level by battle: Draw 1 card. | Giant Slayers, Tag Team | Rare |
+|  | **Firecracker** | Once per turn, if your opponent takes effect damage: Inflict 300 damage to your opponent. | Hornet Nest, Brushfire | Rare |
+|  | **Honey Jar** | Each time a monster you control is destroyed, gain 300 LP. | Hornet Nest, Daylight | Common |
+|  | **Burr** | Each time a monster you control is destroyed by battle, the monster that destroyed that monster loses 500 ATK. | Hornet Nest, Mudslide | Common |
+|  | **Black Ribbon** | While there are 5 or more monsters in your GY, monsters you control gain 300 ATK. | Hornet Nest, Nightfall | Common |
+|  | **Dominoes** | Once per turn, if a monster you control is destroyed by battle: Monsters you control gain 400 ATK until the end of your next turn. | Hornet Nest, Tag Team | Rare |
+|  | **Stepladder** | Once per turn, you can target 1 Level 3 or lower monster you control; that monster's Level becomes 4 until the end of this turn. | Beanstalk, Front Line | Common |
+|  | **Growth Chart** | Once per turn, if you Tribute Summon a monster: Draw 1 card. | Beanstalk, Nightfall | Super |
+|  | **Seed Packet** | At the start of the Duel: Add 1 random Level 2 or lower monster from your Deck to your hand. | Beanstalk, Jack-in-the-Box | Rare |
+|  | **Sunflower** | Once per turn, during your Standby Phase: Gain 200 LP for each monster you control. | Beanstalk, Daylight | Common |
+|  | **Pillow Fort** | Defense Position monsters you control gain 500 DEF. | Jack-in-the-Box, Mudslide | Common |
+|  | **Sleepover Tent** | Each time you Set a monster, gain 300 LP. | Jack-in-the-Box, Daylight | Common |
+|  | **Paper Mask** | Face-down monsters you control cannot be destroyed by card effects. | Jack-in-the-Box, Nightfall | Rare |
+|  | **Spring Coil** | Each time a monster you control is flipped face-up, that monster gains 500 ATK. | Jack-in-the-Box, Tag Team | Common |
+|  | **Cramped Dollhouse** | Level 3 or lower monsters you control gain 600 ATK. **Taint:** You cannot control more than 3 monsters. | Little Army, Giant Slayers | Tainted |
+|  | **Overwound Toy** | Level 3 or lower monsters you control can make a second attack during each Battle Phase. **Taint:** Once per turn, during your End Phase: Destroy all monsters you control that attacked this turn. | Giant Slayers, Beanstalk | Tainted |

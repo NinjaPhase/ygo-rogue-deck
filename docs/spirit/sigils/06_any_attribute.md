@@ -29,8 +29,8 @@ One Attribute. Asks you to: control only one.
 
 ## Sigils
 
-| Sigil | Effect | Groups | Rarity |
-|---|---|---|---|
-| **Box of Crayons** | While you control monsters with 2 or more different Attributes, Level 3 or lower monsters you control gain 400 ATK. | Spectrum, Little Army | Rare |
-| **Paint Set** | Once per turn, you can target 1 monster you control; change that monster's Attribute to 1 Attribute of your choice until the end of this turn. | Spectrum, Monochrome | Rare |
-| **Mood Ring** | At the start of the Duel: Declare 1 Attribute. Monsters you control with the declared Attribute gain 300 ATK. | Spectrum, Monochrome | Super |
+| In game | Sigil | Effect | Groups | Rarity |
+|:-:|---|---|---|---|
+|  | **Box of Crayons** | While you control monsters with 2 or more different Attributes, Level 3 or lower monsters you control gain 400 ATK. | Spectrum, Little Army | Rare |
+|  | **Paint Set** | Once per turn, you can target 1 monster you control; change that monster's Attribute to 1 Attribute of your choice until the end of this turn. | Spectrum, Monochrome | Rare |
+|  | **Mood Ring** | At the start of the Duel: Declare 1 Attribute. Monsters you control with the declared Attribute gain 300 ATK. | Spectrum, Monochrome | Super |

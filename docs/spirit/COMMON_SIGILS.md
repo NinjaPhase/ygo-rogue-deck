@@ -30,9 +30,10 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 ## The sigils and groups
 
 117 sigils in 30 groups, and Ambush with none yet: 54 Common, 40 Rare,
-15 Super, 8 Ultra. Each theme has a file in `sigils/`, with its groups and sigils. A sigil
+15 Super, 8 Ultra. The 10 [Tainted sigils](#tainted-sigils) come on top, and aren't
+counted below. Each theme has a file in `sigils/`, with its groups and sigils. A sigil
 is in the file of its first group, but the [wildcards](sigils/10_wildcards.md) have
-their own. [MIXING.md](MIXING.md) says which groups go together.
+their own. ✅ marks those in the game. [MIXING.md](MIXING.md) says which groups go together.
 
 Pool is the share of the game's scripted Main Deck monsters.
 
@@ -80,6 +81,46 @@ Rarity sets how often a sigil is sold and what it costs:
 | **Rare** | A search, a condition worth building on | 65 |
 | **Super** | Cards or a free Special Summon every turn | 80 |
 | **Ultra** | Changes how a group or the shop works | 100 |
+
+## Tainted sigils
+
+**Planned: none is in the game yet.** A Tainted sigil is stronger than the others, and has
+a drawback, its **Taint**, that lasts as long as you have it. They are in their themes'
+tables, with "Tainted" as their Rarity.
+
+- **When:** after the first Shadow Duel you must take 1 of 3. They are never sold.
+- **Locked:** it goes in the slot that Shadow Duel gave you, and stays there for the rest
+  of the run. It can't be taken out, made a spare or sold.
+- **Groups:** it counts towards its groups like any other sigil. At least 1 of the 3 is
+  in a group you already have a sigil of.
+- **A second one:** a challenge mode may add a second locked Tainted sigil later.
+
+To design one: the Taint must cost the builds that want the sigil, and change how you play
+more than it changes numbers. One that weakens Effect Monsters costs a Deck of Normal
+Monsters nothing.
+
+| Sigil | In short | File |
+|---|---|---|
+| **IOU** | Many coins, but saving them weakens your monsters | [00_coins_and_shops](sigils/00_coins_and_shops.md#sigils) |
+| **Burnt Storybook** | A full GY that nothing leaves | [01_normal_monsters](sigils/01_normal_monsters.md#sigils) |
+| **Cramped Dollhouse** | Strong small monsters, but only 3 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md#sigils) |
+| **Overwound Toy** | Small monsters attack twice, then break | [02_level_3_or_lower](sigils/02_level_3_or_lower.md#sigils) |
+| **Frayed Rope** | Strong Level 4 monsters that fall together | [03_level_4](sigils/03_level_4.md#sigils) |
+| **Hollow Charm** | Saves a monster every turn, for 500 damage | [07_traps_and_protection](sigils/07_traps_and_protection.md#sigils) |
+| **Overdue Book** | 2 cards a turn, but only 1 Spell Card | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md#sigils) |
+| **Draft Notice** | 2 Warriors at once that can only be Set | [09_warriors_and_equips](sigils/09_warriors_and_equips.md#sigils) |
+| **Thirsty Blade** | A Warrior that grows quickly, and can't stop attacking | [09_warriors_and_equips](sigils/09_warriors_and_equips.md#sigils) |
+| **Black Candle** | Your Duel Spirit's card in hand, and a loss until it is on the field | [11_duel_spirit](sigils/11_duel_spirit.md#sigils) |
+
+To settle:
+
+- **Draft Notice:** does the lock follow the monster out of the hand? (Suggested: yes,
+  wherever it goes, so it can't be Special Summoned from the GY either. It can still be
+  Flip Summoned, Tributed or discarded.)
+- **A reroll:** buffs have 1. (Suggested: the same.)
+- **Wildcards:** can Spare Key swap a Tainted sigil out, or Tracing Paper copy one?
+  (Suggested: it can't be swapped, and a copy has the Taint too.)
+- **The numbers** are first guesses, none measured.
 
 ## What they make together
 

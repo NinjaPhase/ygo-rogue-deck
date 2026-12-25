@@ -58,27 +58,29 @@ Warrior monsters against defenders. Pool: 12%. Asks you to: attack what hides.
 
 ## Sigils
 
-| Sigil | Effect | Groups | Rarity |
-|---|---|---|---|
-| **Runed Blade** | Monsters you control that are equipped with an Equip Card gain 300 ATK. | Armory, Spellbook | Common |
-| **Quartermaster's Crate** | At the start of the Duel: Add 1 random Equip Spell Card from your Deck to your hand. | Armory, Spellbook | Rare |
-| **Whetstone** | Each time an Equip Card you control is sent to the GY, inflict 300 damage to your opponent. | Armory, Reflection Mirror | Common |
-| **Battle Standard** | Warrior monsters you control gain 200 ATK/DEF. | Round Table, Little Army | Common |
-| **Roll Call** | At the start of the Duel: Add 1 Level 4 or lower Warrior monster from your Deck to your hand. | Round Table, Front Line | Rare |
-| **Anvil** | Warrior monsters you control gain 200 ATK for each Equip Card you control (max. 600). | Armory, Round Table | Rare |
-| **Dented Shield** | Once per turn, if a monster you control would be destroyed, you can send 1 Equip Card equipped to that monster to the GY instead. | Armory, Barrier | Rare |
-| **Thrown Gauntlet** | While the only monster you control is a Warrior monster, that monster gains 600 ATK. | Armory, Lone Wolf | Rare |
-| **Rift Blade** | Monsters destroyed by battle with Warrior monsters you control are banished. | Rift, Armory | Common |
-| **Sword Belt** | Once per turn, after a monster you control attacks, you can equip 1 Equip Card equipped to that monster to 1 other monster you control. | Armory, Tag Team | Super |
-| **Notched Blade** | Each time a Warrior monster you control destroys a monster by battle, that Warrior monster gains 200 ATK. | Lone Wolf, Beanstalk | Common |
-| **Challenge Letter** | Once per turn, you can target 1 monster your opponent controls; change that monster to face-up Attack Position. | Lone Wolf, Armory | Common |
-| **Tea Set** | Once per turn, during your End Phase, if the only monster you control is a Warrior monster: Draw 1 card. | Lone Wolf, Dojo | Super |
-| **Exile's Cloak** | Each time a card is banished, gain 200 LP. | Rift, Daylight | Common |
-| **Straw Hat** | Each time a Warrior monster you control inflicts battle damage to your opponent, banish the top card of your opponent's Deck. | Rift, Dojo | Rare |
-| **Broom** | Once per turn, during your Standby Phase: Banish 1 random card from your opponent's GY. | Rift, Dojo | Common |
-| **Signpost** | Once per turn, during your End Phase, you can add 1 of your banished Warrior monsters to your hand. | Rift, Round Table | Rare |
-| **Wooden Sword** | Warrior monsters you control gain 500 ATK while battling a Defense Position monster. | Dojo, Round Table | Common |
-| **Smoke Pellet** | Once per turn, after a Warrior monster you control attacks, you can change that monster to face-down Defense Position. | Dojo, Jack-in-the-Box | Rare |
+| In game | Sigil | Effect | Groups | Rarity |
+|:-:|---|---|---|---|
+| ✅ | **Runed Blade** | Monsters you control that are equipped with an Equip Card gain 300 ATK. | Armory, Spellbook | Common |
+| ✅ | **Quartermaster's Crate** | At the start of the Duel: Add 1 random Equip Spell Card from your Deck to your hand. | Armory, Spellbook | Rare |
+| ✅ | **Whetstone** | Each time an Equip Card you control is sent to the GY, inflict 300 damage to your opponent. | Armory, Reflection Mirror | Common |
+| ✅ | **Battle Standard** | Warrior monsters you control gain 200 ATK/DEF. | Round Table, Little Army | Common |
+| ✅ | **Roll Call** | At the start of the Duel: Add 1 Level 4 or lower Warrior monster from your Deck to your hand. | Round Table, Front Line | Rare |
+| ✅ | **Anvil** | Warrior monsters you control gain 200 ATK for each Equip Card you control (max. 600). | Armory, Round Table | Rare |
+|  | **Dented Shield** | Once per turn, if a monster you control would be destroyed, you can send 1 Equip Card equipped to that monster to the GY instead. | Armory, Barrier | Rare |
+| ✅ | **Thrown Gauntlet** | While the only monster you control is a Warrior monster, that monster gains 600 ATK. | Armory, Lone Wolf | Rare |
+| ✅ | **Rift Blade** | Monsters destroyed by battle with Warrior monsters you control are banished. | Rift, Armory | Common |
+|  | **Sword Belt** | Once per turn, after a monster you control attacks, you can equip 1 Equip Card equipped to that monster to 1 other monster you control. | Armory, Tag Team | Super |
+| ✅ | **Notched Blade** | Each time a Warrior monster you control destroys a monster by battle, that Warrior monster gains 200 ATK. | Lone Wolf, Beanstalk | Common |
+| ✅ | **Challenge Letter** | Once per turn, you can target 1 monster your opponent controls; change that monster to face-up Attack Position. | Lone Wolf, Armory | Common |
+| ✅ | **Tea Set** | Once per turn, during your End Phase, if the only monster you control is a Warrior monster: Draw 1 card. | Lone Wolf, Dojo | Super |
+|  | **Exile's Cloak** | Each time a card is banished, gain 200 LP. | Rift, Daylight | Common |
+| ✅ | **Straw Hat** | Each time a Warrior monster you control inflicts battle damage to your opponent, banish the top card of your opponent's Deck. | Rift, Dojo | Rare |
+| ✅ | **Broom** | Once per turn, during your Standby Phase: Banish 1 random card from your opponent's GY. | Rift, Dojo | Common |
+| ✅ | **Signpost** | Once per turn, during your End Phase, you can add 1 of your banished Warrior monsters to your hand. | Rift, Round Table | Rare |
+| ✅ | **Wooden Sword** | Warrior monsters you control gain 500 ATK while battling a Defense Position monster. | Dojo, Round Table | Common |
+| ✅ | **Smoke Pellet** | Once per turn, after a Warrior monster you control attacks, you can change that monster to face-down Defense Position. | Dojo, Jack-in-the-Box | Rare |
+|  | **Draft Notice** | At the start of the Duel: Add 2 Level 4 or lower Warrior monsters from your Deck to your hand. **Taint:** For the rest of the Duel, monsters added by this effect can only be Set. | Round Table, Front Line | Tainted |
+|  | **Thirsty Blade** | Each time a Warrior monster you control destroys a monster by battle, that Warrior monster gains 400 ATK. **Taint:** Warrior monsters you control must attack, if able. | Lone Wolf, Beanstalk | Tainted |
 
 ## What they do together
 

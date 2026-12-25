@@ -9,17 +9,17 @@ cost: one in 3 slots leaves only 2 sigils to make a Rank.
 
 ## Sigils
 
-| Sigil | Effect | Groups | Rarity |
-|---|---|---|---|
-| **Joker** | Before each Duel, choose 1 group. This sigil is in that group. | Any 1 | Ultra |
-| **Keystone** | Your groups with only 1 sigil are Rank I. | None | Ultra |
-| **Masquerade Ticket** | All monsters you control are treated as focus monsters. | Barrier, Reflection Mirror | Ultra |
-| **Hourglass** | Once per Duel, you can raise the Rank of each of your active groups by 1 until the end of this turn (max. Rank III). | None | Super |
-| **Tracing Paper** | Before each Duel, choose 1 of your other sigils. This sigil has the same effect as that sigil. | None | Super |
-| **Spare Key** | Once per Duel, during your Standby Phase, you can swap 1 of your other sigils with 1 of your spares. | None | Super |
-| **Fortune Cookie** | At the start of the Duel: This sigil joins 2 random groups of your other sigils until the end of the Duel. | 2 random | Rare |
-| **Patchwork Quilt** | Monsters you control gain 100 ATK for each of your active groups. | None | Rare |
-| **Odd Sock** | While none of your groups are active, monsters you control gain 600 ATK. | None | Rare |
+| In game | Sigil | Effect | Groups | Rarity |
+|:-:|---|---|---|---|
+|  | **Joker** | Before each Duel, choose 1 group. This sigil is in that group. | Any 1 | Ultra |
+|  | **Keystone** | Your groups with only 1 sigil are Rank I. | None | Ultra |
+|  | **Masquerade Ticket** | All monsters you control are treated as focus monsters. | Barrier, Reflection Mirror | Ultra |
+|  | **Hourglass** | Once per Duel, you can raise the Rank of each of your active groups by 1 until the end of this turn (max. Rank III). | None | Super |
+|  | **Tracing Paper** | Before each Duel, choose 1 of your other sigils. This sigil has the same effect as that sigil. | None | Super |
+|  | **Spare Key** | Once per Duel, during your Standby Phase, you can swap 1 of your other sigils with 1 of your spares. | None | Super |
+|  | **Fortune Cookie** | At the start of the Duel: This sigil joins 2 random groups of your other sigils until the end of the Duel. | 2 random | Rare |
+|  | **Patchwork Quilt** | Monsters you control gain 100 ATK for each of your active groups. | None | Rare |
+|  | **Odd Sock** | While none of your groups are active, monsters you control gain 600 ATK. | None | Rare |
 
 ## Where they are good
 

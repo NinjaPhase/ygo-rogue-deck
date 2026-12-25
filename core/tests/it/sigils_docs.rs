@@ -125,3 +125,29 @@ fn the_skills_copy_is_the_same() {
     let ours = section("docs/cards/YGOSCRIPT.md").replace(" The steps from picking one\nto finishing it are in [IMPLEMENTING_SIGILS.md](IMPLEMENTING_SIGILS.md).", "");
     assert_eq!(ours, section(".claude/skills/card-implementator/references/ygoscript.md"));
 }
+
+/// Spirit Mode's tables (`docs/spirit/sigils/`): each sigil of the game has
+/// one row, with a tick and its text; one not built yet has no tick.
+#[test]
+fn spirit_modes_tables_tick_the_sigils_in_the_game() {
+    let game: Vec<serde_json::Value> = serde_json::from_str(&read("assets/data/spirit/sigils.json")).unwrap();
+    let mut rows = std::collections::BTreeMap::new();
+    for f in std::fs::read_dir(format!("{ROOT}/docs/spirit/sigils")).unwrap() {
+        let file = f.unwrap().file_name().into_string().unwrap();
+        let doc = read(&format!("docs/spirit/sigils/{file}"));
+        let table = doc.split("\n## Sigils\n").nth(1).expect("its sigils").split("\n## ").next().unwrap();
+        for row in table.lines().filter(|l| l.contains("| **")) {
+            let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+            let name = cells[2].trim_matches('*').to_string();
+            assert!(rows.insert(name.clone(), (cells[1] == "✅", cells[3].to_string())).is_none(), "{file}: {name} is there twice");
+        }
+    }
+    for s in &game {
+        let (name, text) = (s["name"].as_str().unwrap(), s["effect_text"].as_str().unwrap());
+        let (tick, doc) = rows.remove(name).unwrap_or_else(|| panic!("{name} has no row"));
+        assert!(tick, "{name} is in the game: tick it");
+        assert_eq!(doc, text, "{name}");
+    }
+    let wrong: Vec<_> = rows.iter().filter(|(_, r)| r.0).map(|(n, _)| n).collect();
+    assert!(wrong.is_empty(), "ticked, but not in the game: {wrong:?}");
+}
