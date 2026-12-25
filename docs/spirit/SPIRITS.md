@@ -2,7 +2,7 @@
 
 Every Duel Spirit of [Spirit Mode](SPIRIT_MODE.md), one file each in `spirits/`, in the
 order of the game's list. Command Knight and Baby Dragon can be played. Dark Magician is in the
-game but locked, shown blacked out; the others are shown as "Coming soon". Names and numbers may change.
+game but locked, shown blacked out; the others aren't shown. Names and numbers may change.
 
 ## What a Spirit has
 

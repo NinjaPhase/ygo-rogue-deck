@@ -1,9 +1,10 @@
 //! A new run: choose a Duel Spirit. Laid out as Rogue Mode's Choose a
-//! duelist (`rogue::character`), with the Spirit's focus, passive, starting
-//! sigil and own buffs in place of a relic and Challenge levels.
+//! duelist (`rogue::character`), with the Spirit's focus, passive and starting
+//! sigil in place of a relic and Challenge levels. Those not in the game yet
+//! (`soon.json`) aren't shown.
 
 use duel_core::CardDb;
-use duel_core::rogue::{CharacterDef, Profile, SigilKind};
+use duel_core::rogue::{CharacterDef, Profile};
 
 use super::*;
 use crate::paths::card_path;
@@ -12,13 +13,12 @@ use crate::screens::rogue::character::{START_RUN, tile_key};
 use crate::widgets::card_detail::card_image;
 use crate::widgets::cy::Btn;
 use crate::widgets::tilted::tilted;
-use crate::files::{Files, img};
 
-const COLS: usize = 6;
-const TILE_W: f32 = 56.0;
-const TILE_H: f32 = 72.0;
+const COLS: usize = 3;
+const TILE_W: f32 = 120.0;
+const TILE_H: f32 = 152.0;
 const GAP: f32 = 8.0;
-const GRID_H: f32 = 6.0 * (TILE_H + GAP);
+const GRID_H: f32 = 3.0 * (TILE_H + GAP);
 const PACK_W: f32 = 56.0;
 const PACK_H: f32 = 102.0;
 
@@ -27,9 +27,9 @@ pub(crate) fn select_screen(state: &RogueState, profile: &Profile, db: &CardDb, 
     let pick = state.duelist.min(all.len().saturating_sub(1));
     let Some(who) = all.get(pick) else { return div() };
     let open = all.iter().filter(|c| c.open(profile)).count();
-    let soon = all.iter().filter(|c| !c.playable()).count();
-    let locked = all.len() - open - soon;
-    let counts = [Some(format!("New run \u{b7} {open} of {} ready", all.len())), (locked > 0).then(|| format!("{locked} locked")), (soon > 0).then(|| format!("{soon} coming soon"))];
+    let known = all.iter().filter(|c| c.playable()).count();
+    let locked = known - open;
+    let counts = [Some(format!("New run \u{b7} {open} of {known} ready")), (locked > 0).then(|| format!("{locked} locked"))];
     let header = h_flex()
         .w_full()
         .items_end()
@@ -41,13 +41,12 @@ pub(crate) fn select_screen(state: &RogueState, profile: &Profile, db: &CardDb, 
             let _ = this.write_save();
             this.show_slots(duel_core::Mode::Spirit, cx);
         }));
-    let tiles: Vec<_> = all.iter().enumerate().map(|(i, c)| tile(i, c, c.open(profile), i == pick, dirs, cx)).collect();
+    let tiles: Vec<_> = all.iter().enumerate().filter(|(_, c)| c.playable()).map(|(i, c)| tile(i, c, c.open(profile), i == pick, dirs, cx)).collect();
     let ready = who.open(profile);
     let status = if ready {
         h_flex().gap_1().items_center().text_color(rgb(theme::LIME)).child(cy::ico("check", 14.0)).child(cy::spaced("READY", 11.0, 0.14))
     } else {
-        let (icon, says) = if who.playable() { ("lock", "LOCKED") } else { ("hourglass_top", "COMING SOON") };
-        h_flex().gap_1().items_center().text_color(theme::muted()).child(cy::ico(icon, 14.0)).child(cy::spaced(says, 11.0, 0.14))
+        h_flex().gap_1().items_center().text_color(theme::muted()).child(cy::ico("lock", 14.0)).child(cy::spaced("LOCKED", 11.0, 0.14))
     };
     let name_bar = h_flex()
         .w_full()
@@ -84,9 +83,6 @@ pub(crate) fn select_screen(state: &RogueState, profile: &Profile, db: &CardDb, 
 }
 
 fn tile(i: usize, c: &CharacterDef, open: bool, picked: bool, dirs: &Paths, cx: &mut Context<AppView>) -> Stateful<Div> {
-    // In the game (locked: blacked out), or the card's art, faded.
-    let known = c.playable();
-    let path = c.spirit.as_ref().filter(|_| !known).map(|s| dirs.img.join(format!("{}.jpg", s.card))).filter(|p| p.file_on_disk());
     let el = div()
         .id(tile_key(i))
         .relative()
@@ -98,10 +94,9 @@ fn tile(i: usize, c: &CharacterDef, open: bool, picked: bool, dirs: &Paths, cx: 
         .border_color(if picked { theme::cy() } else { theme::cya(0.22) })
         .bg(theme::cya(0.05))
         .cursor_pointer()
-        .when(known, |d| d.child(portrait(dirs, c, TILE_W - 2.0, TILE_H - 2.0, !open)))
-        .when(known && !open, |d| d.child(div().absolute().right(px(2.0)).bottom(px(2.0)).text_color(theme::cy()).child(cy::ico("lock", 14.0))))
-        .children(path.map(|p| img(p).absolute().inset_0().size_full().object_fit(ObjectFit::Cover).grayscale(true).opacity(0.4)))
-        .when(!known, |d| d.child(div().absolute().inset_0().flex().items_center().justify_center().text_color(theme::cya(0.7)).child(cy::ico("hourglass_top", 18.0))));
+        // Locked: blacked out.
+        .child(portrait(dirs, c, TILE_W - 2.0, TILE_H - 2.0, !open))
+        .when(!open, |d| d.child(div().absolute().right(px(6.0)).bottom(px(6.0)).text_color(theme::cy()).child(cy::ico("lock", 20.0))));
     let target = Target::new(tile_key(i)).group("duelists").primary_if(picked).on_focus(move |this, _, _| focus_duelist(this, i));
     nav::tile(
         target,
@@ -117,7 +112,7 @@ fn tile(i: usize, c: &CharacterDef, open: bool, picked: bool, dirs: &Paths, cx: 
 }
 
 /// The Spirit's focus, passive, starting packs and staples, and at the right
-/// its picture, starting sigil and the buffs only it can be offered.
+/// its picture and starting sigil.
 fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Paths) -> Div {
     let panel = cy::panel(h_flex()).flex_1().min_w_0().h(px(GRID_H + 54.0)).items_start().gap_5();
     let Some(spirit) = &who.spirit else { return panel };
@@ -126,8 +121,8 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
             v_flex()
                 .items_center()
                 .gap_2()
-                .child(if who.playable() { portrait(dirs, who, 300.0, 300.0, true) } else { art(dirs, spirit.card, 200.0, 200.0).opacity(0.45) })
-                .child(cy::bold(20.0).mt_2().child(if who.playable() { "LOCKED" } else { "COMING SOON" }))
+                .child(portrait(dirs, who, 300.0, 300.0, true))
+                .child(cy::bold(20.0).mt_2().child("LOCKED"))
                 .child(div().text_color(theme::muted()).child(format!("Focus: {}", spirit.focus))),
         );
     };
@@ -156,19 +151,17 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
         .child(part("auto_awesome", "Passive").child(body(data.sigil(&spirit.passive).map(|p| p.text()).unwrap_or_default())))
         .child(part("layers", "Starting packs").child(h_flex().gap(px(20.0)).items_center().child(fan).child(names)))
         .child(part("style", "Staple cards").child(staples));
-    let own: Vec<_> = data.sigils.iter().filter(|b| b.kind == SigilKind::Buff && b.spirit.as_deref() == Some(who.id.as_str())).collect();
-    // As tall as what is under it leaves room for.
-    let tall = if own.is_empty() { 290.0 } else { 120.0 };
-    let row = |mark: AnyElement, name: &str, color: Hsla, text: String| {
-        h_flex().w_full().gap(px(10.0)).items_start().child(mark).child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .child(div().font_family(theme::BODY).font_weight(FontWeight::BOLD).text_size(px(14.5)).line_height(px(20.0)).text_color(color).child(name.to_string()))
-                .child(div().text_size(px(13.0)).line_height(px(17.0)).child(text)),
+    let relic = data.sigil(&l.relic).map(|s| {
+        part("diamond", "Starting sigil").child(
+            h_flex().w_full().gap(px(10.0)).items_start().child(sigil_icon(&dirs.sigils, s, 44.0)).child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().font_family(theme::BODY).font_weight(FontWeight::BOLD).text_size(px(14.5)).line_height(px(20.0)).text_color(theme::cy()).child(s.name.clone()))
+                    .child(div().text_size(px(13.0)).line_height(px(17.0)).child(s.text())),
+            ),
         )
-    };
-    let relic = data.sigil(&l.relic).map(|s| part("diamond", "Starting sigil").child(row(sigil_icon(&dirs.sigils, s, 44.0).into_any_element(), &s.name, theme::cy(), s.text())));
+    });
     let right = v_flex()
         .flex_none()
         .w(px(268.0))
@@ -177,12 +170,7 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
         .gap(px(14.0))
         .border_l_1()
         .border_color(theme::cya(0.2))
-        .child(portrait(dirs, who, 246.0, tall, false))
-        .children(relic)
-        .when(!own.is_empty(), |d| {
-            d.child(cy::section_head("flare", "Own buffs"))
-                .child(div().text_size(px(12.5)).text_color(theme::muted()).child("After each Shadow Duel you choose 1 of 3 buffs. 2 of them are from these."))
-                .children(own.iter().map(|b| row(mark(b, true, 24.0).into_any_element(), &b.name, color_of(b), b.text())))
-        });
+        .child(portrait(dirs, who, 246.0, 290.0, false))
+        .children(relic);
     panel.child(left).child(right)
 }
