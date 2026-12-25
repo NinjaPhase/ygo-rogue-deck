@@ -2,7 +2,7 @@
 with the game for Windows and for Linux, and the two files the game updates
 itself from (see `duel_core::update`).
 
-    python tools/release.py [--out dist] [--features spirit] [--previous vX.Y.Z]
+    python tools/release.py [--out dist] [--features story] [--previous vX.Y.Z]
 
 Run it on Windows: it builds the Windows game, then runs itself in WSL to
 build the Linux one (WSL's Ubuntu needs Rust and the game's build
@@ -36,9 +36,9 @@ aren't for this version (compile them again after raising it). Besides the zip i
 The release before is the highest version below this one on GitHub (or
 `--previous`); its manifest comes from there with `gh`. Without one (the
 first release with an updater) there is no patch: players update from the
-full zip. The game is always built with the `updater` and `telemetry`
-features, and without the others it has by default: Spirit Mode isn't ready
-for a release (`--features spirit` puts it in). Publish all three files with the `gh release create` line it prints.
+full zip. The game is always built with the `updater`, `telemetry` and
+`spirit` features; Story Mode isn't ready for a release (`--features story`
+puts it in). Publish all three files with the `gh release create` line it prints.
 """
 
 from __future__ import annotations
@@ -62,8 +62,8 @@ LINUX_GAME = "ygo-rogue"
 ZIP = "ygo-rogue.zip"
 MANIFEST = "manifest.json"
 # A release's features, in place of the game's default ones: it updates
-# itself and sends duel logs, and Spirit Mode isn't on its title menu.
-FEATURES = ["updater", "telemetry"]
+# itself, sends duel logs, and has Spirit Mode on its title menu.
+FEATURES = ["updater", "telemetry", "spirit"]
 # The telemetry server's key, built into the game (core/build.rs).
 TELEMETRY_KEY = ROOT / "telemetry" / "keys" / "telemetry.key"
 
@@ -304,7 +304,7 @@ def previous_manifest(tag: str) -> dict | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=ROOT / "dist")
-    ap.add_argument("--features", help="more features, besides updater and telemetry")
+    ap.add_argument("--features", help="more features, besides updater, telemetry and spirit")
     ap.add_argument("--previous", help="the release to patch from (default: the highest version below this one)")
     ap.add_argument("--linux-only", action="store_true", help=argparse.SUPPRESS)  # the WSL half
     ap.add_argument("--list", choices=["data", "art", "all"], help="print the paths shipped (data, art or both), one a line, and stop")

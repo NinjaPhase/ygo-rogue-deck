@@ -46,6 +46,10 @@ pub struct Profile {
     /// Duelist id → the highest level they have won a run at.
     #[serde(default)]
     pub character_levels: BTreeMap<String, u8>,
+    /// The Duel Spirits a run has been won as (their ids). Apart from the
+    /// duelists' levels, so a Spirit run opens nothing of Rogue Mode's.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub spirits_won: BTreeSet<String>,
     /// The sigils whose picture has been shown, in any run and any save
     /// slot (their ids). A fusion's tile on a sigil's info is in colour only
     /// once it is here, a black silhouette before.
@@ -93,6 +97,11 @@ impl Profile {
     /// Sigil `id`'s picture was shown. Returns whether that is new.
     pub fn see(&mut self, id: &str) -> bool {
         !self.seen_sigils.contains(id) && self.seen_sigils.insert(id.to_string())
+    }
+
+    /// Whether a run has been won as `id`, a duelist or a Duel Spirit.
+    pub fn won_as(&self, id: &str) -> bool {
+        self.highest(id).is_some() || self.spirits_won.contains(id)
     }
 
     /// The highest level `character` has beaten (`None`: no run won).

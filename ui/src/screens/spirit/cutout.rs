@@ -1,5 +1,5 @@
-//! The Duel Spirits' pictures: cut out of their background, and blacked out
-//! while a Spirit is locked.
+//! The Duel Spirits' pictures: cut out of their background, blacked out
+//! while a Spirit is locked, and all white as it is unlocked.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,7 +18,7 @@ const RIM: i32 = 2;
 pub(crate) fn portrait(dirs: &Paths, who: &CharacterDef, w: f32, h: f32, locked: bool) -> Div {
     match (dirs.cutout(who), &who.spirit) {
         (Some(p), _) => {
-            let source = if locked { black(p) } else { p.into() };
+            let source = if locked { shape(p, Fill::Black) } else { p.into() };
             div().relative().flex_none().w(px(w)).h(px(h)).child(img(source).absolute().inset_0().size_full().object_fit(ObjectFit::Contain))
         }
         (None, Some(s)) => art(dirs, s.card, w, h).when(locked, |d| d.opacity(0.4)),
@@ -26,21 +26,40 @@ pub(crate) fn portrait(dirs: &Paths, who: &CharacterDef, w: f32, h: f32, locked:
     }
 }
 
-/// The cutout at `path`, all black within a thin line of light.
-fn black(path: PathBuf) -> ImageSource {
-    ImageSource::Custom(Arc::new(move |window: &mut Window, cx: &mut App| window.use_asset::<Black>(&path, cx)))
+/// `who`'s cutout all in white, `w` by `h` (none without a cutout).
+pub(super) fn white_shape(dirs: &Paths, who: &CharacterDef, w: f32, h: f32) -> Option<Div> {
+    let source = shape(dirs.cutout(who)?, Fill::White);
+    Some(div().relative().flex_none().w(px(w)).h(px(h)).child(img(source).absolute().inset_0().size_full().object_fit(ObjectFit::Contain)))
 }
 
-enum Black {}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Fill {
+    /// Within a thin line of light.
+    Black,
+    White,
+}
 
-impl Asset for Black {
-    type Source = PathBuf;
+/// The shape of the cutout at `path`.
+fn shape(path: PathBuf, fill: Fill) -> ImageSource {
+    let source = (path, fill);
+    ImageSource::Custom(Arc::new(move |window: &mut Window, cx: &mut App| window.use_asset::<Shape>(&source, cx)))
+}
+
+enum Shape {}
+
+impl Asset for Shape {
+    type Source = (PathBuf, Fill);
     type Output = Result<Arc<RenderImage>, ImageCacheError>;
 
-    fn load(path: PathBuf, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+    fn load((path, fill): Self::Source, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         let task = cx.background_executor().spawn(async move {
             let pic = crate::files::open_image(&path).map_err(|e| ImageCacheError::Asset(format!("{}: {e}", path.display()).into()))?;
-            Ok(Arc::new(RenderImage::new(vec![image::Frame::new(blacken(&pic.to_rgba8()))])))
+            let mut pic = pic.to_rgba8();
+            match fill {
+                Fill::Black => pic = blacken(&pic),
+                Fill::White => pic.pixels_mut().for_each(|p| *p = Rgba([255, 255, 255, p[3]])),
+            }
+            Ok(Arc::new(RenderImage::new(vec![image::Frame::new(pic)])))
         });
         async move { task.await }
     }

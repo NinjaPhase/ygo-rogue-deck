@@ -34,7 +34,7 @@ impl UnlockRule {
     /// Whether `profile` has met the rule.
     pub fn met(&self, profile: &super::Profile) -> bool {
         match self {
-            UnlockRule::WonAs(id) => profile.highest(id).is_some(),
+            UnlockRule::WonAs(id) => profile.won_as(id),
             UnlockRule::Feat { metric, target } => profile.feat(metric) >= *target,
             UnlockRule::Level(level) => profile.character_levels.values().any(|l| l >= level),
         }
@@ -146,10 +146,6 @@ pub struct SpiritDef {
     /// Its passive places Spell Counters on it.
     #[serde(default)]
     pub holds_counters: bool,
-    /// In the game, but not to be chosen yet: shown blacked out. Nothing
-    /// unlocks it so far.
-    #[serde(default)]
-    pub locked: bool,
 }
 
 impl CharacterDef {
@@ -165,10 +161,9 @@ impl CharacterDef {
         self.status == CharacterStatus::Playable && !self.loadouts.is_empty() && !self.playable()
     }
 
-    /// Whether `profile` has met their unlock rule (true with none, but for
-    /// a locked Duel Spirit).
+    /// Whether `profile` has met their unlock rule (true with none).
     pub fn unlocked(&self, profile: &super::Profile) -> bool {
-        !self.spirit.as_ref().is_some_and(|s| s.locked) && self.unlock_by.as_ref().is_none_or(|r| r.met(profile))
+        self.unlock_by.as_ref().is_none_or(|r| r.met(profile))
     }
 
     /// Whether a run can start as them now: playable and unlocked.

@@ -3,6 +3,10 @@
   "name": "Dark Magician",
   "portrait": "dark_magician.png",
   "status": "playable",
+  "unlock": "Win a run with Command Knight",
+  "unlock_by": {
+    "won_as": "command_knight"
+  },
   "spirit": {
     "card": 46986414,
     "focus": "Spellcaster monsters",
@@ -10,8 +14,7 @@
       "spellcaster"
     ],
     "passive": "violet_arcanist",
-    "holds_counters": true,
-    "locked": true
+    "holds_counters": true
   },
   "loadouts": [
     {
@@ -26,7 +29,8 @@
         46986414,
         73752131,
         2314238
-      ]
+      ],
+      "relic": "violet_staff"
     }
   ]
 }
