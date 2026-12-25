@@ -4,9 +4,10 @@
 
 use crate::action::{Action, AttackTarget};
 use crate::card::{CardKind, Subtype};
+use crate::effects::Trigger;
 use crate::engine::PromptKind;
 use crate::phase::Phase;
-use crate::state::{CardRef, Position};
+use crate::state::{CardRef, Location, Position};
 use crate::CardId;
 
 use super::super::behaviour::aim::Choice;
@@ -14,7 +15,10 @@ use super::super::view::View;
 
 /// `DefaultMonsterSummon`: Level 4 or lower, or enough of our monsters
 /// weaker than it to tribute (and no face-up copy of it already).
-pub fn monster_summon_ok(v: &View, i: usize, id: CardId) -> bool {
+///
+/// Not WindBot's: the monsters weaker than it are the ones Tributed
+/// ([`worth_tributing`]), not just there.
+pub fn monster_summon_ok(v: &View, legal: &[Action], i: usize, id: CardId) -> bool {
     if v.card(id).is_none() {
         return false;
     }
@@ -25,64 +29,81 @@ pub fn monster_summon_ok(v: &View, i: usize, id: CardId) -> bool {
     if !unique {
         return false;
     }
-    let needed = (v.hand_level(i) - 4 + 1) / 2;
+    legal.iter().any(|a| summons(a) == Some(i) && worth_tributing(v, a))
+}
+
+/// The hand index of the card a Normal Summon or Set plays.
+fn summons(a: &Action) -> Option<usize> {
+    match a {
+        Action::NormalSummon { hand_idx, .. } | Action::SetMonster { hand_idx, .. } => Some(*hand_idx),
+        _ => None,
+    }
+}
+
+/// Every Tribute of a Normal Summon or Set is weaker than the monster it is
+/// for. Theirs (Soul Exchange) and one that goes back to them this turn
+/// (Change of Heart) cost us nothing.
+fn worth_tributing(v: &View, a: &Action) -> bool {
+    let (Action::NormalSummon { hand_idx, tributes } | Action::SetMonster { hand_idx, tributes }) = a else { return true };
+    let Some(&id) = v.hand().get(*hand_idx) else { return true };
     let atk = v.played(id).0;
-    let weaker = v.monsters(v.me).iter().filter(|&&r| v.power(r) < atk).count() as i32;
-    weaker >= needed
+    tributes.iter().map(|&z| crate::action::tribute_ref(v.me, z)).all(|r| {
+        r.loc != Location::Monster || r.player != v.me || v.borrowed(r) || v.atk(r).max(v.power(r)) < atk
+    })
 }
 
 /// A monster whose effect works only when it is attacked face-down (Blast
-/// Sphere, Kiseitai, Marshmallon): always Set, never flipped face-up by us.
-/// Not WindBot's.
+/// Sphere, Kiseitai): always Set, never flipped face-up by us. Not WindBot's.
 pub fn ambush(v: &View, id: CardId) -> bool {
-    let _ = (v, id);
-    false
+    has_trigger(v, id, Trigger::AttackedFaceDown)
 }
 
-/// `OnSelectMonsterSummonOrSet`: Set a Level 4 or lower monster when we
-/// have no face-up monster and every opponent monster beats it. A 0 ATK
-/// monster is Set too (WindBot puts it in face-up Defense, which a Normal
-/// Summon here can't).
-///
-/// Not WindBot's: it is also Set when one of their face-up Attack Position
-/// monsters would run it over, and we can't destroy that monster in battle
-/// ourselves, unless an equip in our hand or a Field Spell on the field
-/// lifts it past them. An [`ambush`] monster is always Set.
+/// A FLIP monster (Man-Eater Bug): always Set, and flipped face-up by us only
+/// when its effect is worth it. Not WindBot's.
+pub fn flips(v: &View, id: CardId) -> bool {
+    has_trigger(v, id, Trigger::Flip)
+}
+
+fn has_trigger(v: &View, id: CardId, t: Trigger) -> bool {
+    v.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == t))
+}
+
+/// Whether a monster with these stats should start in Attack Position: it
+/// beats one of their monsters (with `boost` more ATK), or they have none and
+/// it attacks better than it defends, or its attack wins the Duel this turn.
+/// Not WindBot's.
+pub fn starts_in_attack(v: &View, (atk, def): (i32, i32), boost: i32) -> bool {
+    let theirs = v.monsters(v.op);
+    if theirs.is_empty() && atk > def || theirs.iter().any(|&r| v.beats(atk + boost, r)) {
+        return true;
+    }
+    atk > 0 && v.opens_lethal(&[], &[atk])
+}
+
+/// `OnSelectMonsterSummonOrSet`, but not WindBot's choice: a monster is Set
+/// unless it [`starts_in_attack`], with what an equip in our hand or a Field
+/// Spell on the field would add. [`flips`] and [`ambush`] monsters are always
+/// Set, and one with 0 ATK. An Effect Monster worth a Tribute (Jinzo) is
+/// always summoned: face-down its effect does nothing.
 pub fn prefers_set(v: &View, id: CardId) -> bool {
     let Some(c) = v.card(id) else { return false };
-    if ambush(v, id) {
+    if ambush(v, id) || flips(v, id) {
         return true;
     }
-    if c.level > 4 {
+    if c.level > 4 && c.subtypes.contains(&Subtype::Effect) {
         return false;
     }
-    let atk = v.played(id).0;
-    if atk == 0 {
-        return true;
-    }
-    let atk = atk + boost_available(v, c);
-    if !v.monsters(v.me).iter().any(|&r| v.face_up(r)) && v.all_enemy_better_than(atk, true) {
-        return true;
-    }
-    let ours = v.best_power(v.me, true);
-    v.monsters(v.op)
-        .into_iter()
-        .any(|r| v.face_up(r) && v.is_attack(r) && v.atk(r) > atk && v.atk(r) >= ours)
+    let stats = v.played(id);
+    stats.0 == 0 || !starts_in_attack(v, stats, boost_available(v, c))
 }
 
-/// The most ATK `c` could gain once summoned: the best helpful equip in
-/// our hand, plus Field Spells on the field (not yet in its printed ATK; with
+/// The most ATK `c` could gain once summoned: the best equip in our hand
+/// that fits it, plus Field Spells on the field (not yet in its printed ATK; with
 /// sigils in the duel [`View::played`] has counted them).
 fn boost_available(v: &View, c: &crate::card::CardData) -> i32 {
     use crate::effects::Continuous;
     let race_ok = |races: &[String]| races.iter().any(|r| c.race.as_deref().is_some_and(|cr| cr.eq_ignore_ascii_case(r)));
-    let equip = v.hand()
-        .iter()
-        .filter_map(|&id| v.card(id))
-        .filter(|d| d.effects.iter().any(|e| e.is_equip()))
-        .map(|_| 300)
-        .max()
-        .unwrap_or(0);
+    let equip = v.equip_gain(c.id);
     if v.has_sigils() {
         return equip;
     }
@@ -99,8 +120,9 @@ fn boost_available(v: &View, c: &crate::card::CardData) -> i32 {
 }
 
 /// The Normal Summon (or Set) of the card at `hand_idx`, tributing the
-/// monsters that cost least by `cost` (lowest first).
-pub fn summon_action(legal: &[Action], hand_idx: usize, set: bool, cost: &dyn Fn(usize) -> i32) -> Option<Action> {
+/// monsters that cost least by `cost` (lowest first), none of them stronger
+/// than it ([`worth_tributing`]).
+pub fn summon_action(v: &View, legal: &[Action], hand_idx: usize, set: bool, cost: &dyn Fn(usize) -> i32) -> Option<Action> {
     legal
         .iter()
         .filter(|a| match a {
@@ -108,6 +130,7 @@ pub fn summon_action(legal: &[Action], hand_idx: usize, set: bool, cost: &dyn Fn
             Action::SetMonster { hand_idx: h, .. } => set && *h == hand_idx,
             _ => false,
         })
+        .filter(|a| worth_tributing(v, a))
         .min_by_key(|a| match a {
             Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. } => {
                 tributes.iter().map(|&z| cost(z)).sum::<i32>()
@@ -140,9 +163,9 @@ pub fn summonable(legal: &[Action]) -> Vec<usize> {
 pub fn summon_or_set_card(v: &View, legal: &[Action], hand_idx: usize, set: bool, why: String) -> Choice {
     let cost = |z: usize| v.monster_value(crate::action::tribute_ref(v.me, z));
     let a = if set {
-        summon_action(legal, hand_idx, true, &cost).or_else(|| summon_action(legal, hand_idx, false, &cost))
+        summon_action(v, legal, hand_idx, true, &cost).or_else(|| summon_action(v, legal, hand_idx, false, &cost))
     } else {
-        summon_action(legal, hand_idx, false, &cost).or_else(|| summon_action(legal, hand_idx, true, &cost))
+        summon_action(v, legal, hand_idx, false, &cost).or_else(|| summon_action(v, legal, hand_idx, true, &cost))
     }?;
     let verb = if sets(&a) { "set" } else { "summon" };
     Some((a, format!("{verb}: {why}")))
@@ -164,7 +187,7 @@ pub fn effect_summon(v: &View, legal: &[Action]) -> Choice {
         legal
             .iter()
             .filter(|a| matches!(a, Action::NormalSummon { .. } | Action::SetMonster { .. }))
-            .min_by_key(|a| cost(a))
+            .min_by_key(|a| (!worth_tributing(v, a), cost(a)))
             .map(|a| (a.clone(), "summon: the effect makes us summon one".into()))
     })
 }
@@ -176,10 +199,10 @@ fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
         summonable(legal).into_iter().filter_map(|i| hand.get(i).map(|&id| (i, id))).collect();
     cands.sort_by_key(|&(i, id)| (-v.played(id).0, i));
     let (i, id) =
-        cands.into_iter().find(|&(i, id)| monster_summon_ok(v, i, id))?;
+        cands.into_iter().find(|&(i, id)| monster_summon_ok(v, legal, i, id))?;
     let set = prefers_set(v, id);
     let name = v.card(id).map_or(String::new(), |c| c.name.clone());
-    let why = if ambush(v, id) {
+    let why = if ambush(v, id) || flips(v, id) {
         format!("{name} works face-down")
     } else if set {
         format!("{name} can't beat their monsters")
@@ -191,6 +214,10 @@ fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
 
 /// `DefaultMonsterRepos`, for each monster that can change position (a
 /// face-down one by Flip Summon, unless it's an [`ambush`] monster).
+///
+/// Not WindBot's: a [`flips`] monster is Flip Summoned for its effect, when
+/// that leaves us better off by `flip_gain`; and a monster that wouldn't
+/// have started in Attack Position isn't turned to it either.
 pub fn reposition(v: &View, legal: &[Action]) -> Choice {
     for a in legal {
         let zone = match a {
@@ -201,6 +228,12 @@ pub fn reposition(v: &View, legal: &[Action]) -> Choice {
         let Some(pos) = v.position(r) else { continue };
         if pos == Position::FaceDownDefense && v.id_at(r).is_some_and(|id| ambush(v, id)) {
             continue;
+        }
+        if pos == Position::FaceDownDefense && v.id_at(r).is_some_and(|id| flips(v, id)) {
+            match v.gain(a) {
+                Some(n) if n >= v.t.n("flip_gain", 300) => return Some((a.clone(), format!("its FLIP effect is worth {n}"))),
+                _ => continue,
+            }
         }
         let (atk, def) = (v.atk(r), v.def(r));
         if atk == 0 {
@@ -217,6 +250,7 @@ pub fn reposition(v: &View, legal: &[Action]) -> Choice {
         if !pos.is_attack()
             && !enemy_better
             && (atk > def || (v.phase() == Phase::Main1 && atk >= v.best_power(v.op, false)))
+            && starts_in_attack(v, (atk, def), 0)
         {
             return Some((a.clone(), format!("{atk} ATK can fight: to Attack Position")));
         }

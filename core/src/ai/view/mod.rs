@@ -27,6 +27,7 @@ use crate::engine::{Duel, PromptKind, opponent};
 use crate::phase::Phase;
 use crate::state::{CardRef, Location, PlayerId, Position};
 
+use super::rules::equips;
 use super::tables::AiTables;
 
 /// One decision's view: who is deciding, and their numbers.
@@ -37,6 +38,8 @@ pub struct View<'a> {
     pub t: &'a AiTables,
     /// What monsters would have on our field, once asked.
     played: RefCell<HashMap<CardId, (i32, i32)>>,
+    /// The ATK our equips would give them, once asked.
+    equipped: RefCell<HashMap<CardId, i32>>,
 }
 
 /// An activation on the chain, as both players see it.
@@ -56,7 +59,7 @@ impl<'a> View<'a> {
 
     /// The duel as `me` sees it, whoever is to act.
     fn of(duel: &'a Duel, me: PlayerId, t: &'a AiTables) -> Self {
-        Self { duel, me, op: opponent(me), t, played: RefCell::default() }
+        Self { duel, me, op: opponent(me), t, played: RefCell::default(), equipped: RefCell::default() }
     }
 
     // -------------------------------------------------------- the duel
@@ -284,6 +287,31 @@ impl<'a> View<'a> {
             return self.t.n("face_down_power", 0);
         }
         if self.is_attack(r) { self.duel.atk(r) } else { self.duel.def(r) }
+    }
+
+    /// Whether a monster of ours with `atk` in Attack Position would win a
+    /// battle against their monster at `r`: destroy it, or do damage. A
+    /// face-down one is taken to have `face_down_def` DEF.
+    pub fn beats(&self, atk: i32, r: CardRef) -> bool {
+        if self.known(r).is_none() {
+            return atk > self.t.n("face_down_def", 1400);
+        }
+        atk > self.power(r) && (self.is_attack(r) || !self.stands(r))
+    }
+
+    /// Our monster at `r` goes back to them at the end of the turn (Change of
+    /// Heart).
+    pub fn borrowed(&self, r: CardRef) -> bool {
+        self.duel.field_card(r).is_some_and(|m| m.control_until.is_some())
+    }
+
+    /// The most ATK an Equip Card in our hand would give the monster `id` once
+    /// it is on our field: only those that can be equipped to it.
+    pub fn equip_gain(&self, id: CardId) -> i32 {
+        *self.equipped.borrow_mut().entry(id).or_insert_with(|| {
+            let fits = self.duel.equips_if_played(self.me, id);
+            fits.into_iter().filter_map(|e| self.duel.card(e)).map(|c| equips::atk_gain(self.duel, c)).max().unwrap_or(0)
+        })
     }
 
     /// `GetBestPower`: -1 with no monsters.

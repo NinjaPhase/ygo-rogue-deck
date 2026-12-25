@@ -5,6 +5,7 @@
 //! by what an effect does (its script's categories), not by which card it
 //! is.
 
+pub mod equips;
 pub mod waste;
 
 use serde::{Deserialize, Serialize};
@@ -289,7 +290,6 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
         };
         use crate::script::op::category as cat;
         let bit = match kind {
-            EffectKind::Equip => cat::EQUIP,
             EffectKind::Damage => cat::DAMAGE,
             EffectKind::Recover => cat::RECOVER,
             EffectKind::DestroyAll => cat::DESTROY_ALL,
@@ -306,8 +306,14 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
         let ok = match kind {
             // A Field Spell's lasting boost.
             EffectKind::Field => data.subtypes.contains(&crate::card::Subtype::Field),
+            // Only the helpful ones; `weaken` has the others.
+            EffectKind::Equip => eff.is_equip() && !equips::harms(duel, data) && !equips::takes_control(data),
+            EffectKind::Weaken => equips::harms(duel, data),
+            // Equips have rules of their own, which choose the monster.
+            EffectKind::Lasting => eff.script.category & bit != 0 && !eff.is_equip(),
             _ => bit != 0 && eff.script.category & bit != 0,
-        };        if !ok {
+        };
+        if !ok {
             return false;
         }
     }

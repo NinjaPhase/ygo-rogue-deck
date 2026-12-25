@@ -83,9 +83,16 @@ fn witch_is_set_when_outclassed_and_summoned_otherwise() {
     let a = agent("2004.json").choose(&d, &d.legal_actions());
     assert!(matches!(a, Action::SetMonster { .. }), "{a:?}");
 
-    let d = duel(&[WITCH]);
+    // Something she beats.
+    let mut d = duel(&[WITCH]);
+    place(&mut d, 1, 0, WITCH, Position::FaceUpAttack);
+    d.players[1].monsters[0].as_mut().unwrap().base_stats = Some([1000, 1000]);
     let a = agent("2004.json").choose(&d, &d.legal_actions());
     assert!(matches!(a, Action::NormalSummon { .. }), "{a:?}");
+    // Against an empty field she defends better (1100/1200).
+    let d = duel(&[WITCH]);
+    let a = agent("2004.json").choose(&d, &d.legal_actions());
+    assert!(matches!(a, Action::SetMonster { .. }), "{a:?}");
 }
 
 #[test]

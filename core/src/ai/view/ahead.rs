@@ -60,6 +60,10 @@ impl View<'_> {
             PromptKind::Pick { .. } => classic::pick(&v, &legal).map_or_else(|| pick::pick(d, &legal), |(a, _)| a),
             PromptKind::ChooseTargets { .. } => {
                 let acts: Vec<&Action> = legal.iter().filter(|a| matches!(a, Action::Activate { .. })).collect();
+                // At theirs, if it can (Man-Eater Bug), as the rules would.
+                let theirs = |a: &&&Action| aim::targets(a).iter().all(|r| r.player != self.me);
+                let at_them: Vec<&Action> = acts.iter().filter(theirs).copied().collect();
+                let acts = if at_them.is_empty() { acts } else { at_them };
                 aim::target_choice(&v, &acts).map(|(a, _)| a).or_else(|| acts.first().map(|a| (*a).clone())).unwrap_or_else(|| fallback(&legal))
             }
             _ => fallback(&legal),

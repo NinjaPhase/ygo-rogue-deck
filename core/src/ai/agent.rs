@@ -157,11 +157,10 @@ pub(super) fn answer(duel: &Duel, v: &View, legal: &[Action]) -> Option<(&'stati
         PromptKind::Declare { .. } => ("declare", duel.ai_declare(), None),
         // Itself (Mooyan Curry's LP).
         PromptKind::ChoosePlayer { .. } => ("choose_player", Action::ChoosePlayer { opponent: false }, None),
-        // Defense when it defends better than it attacks.
+        // As a Normal Summon would start (never face-down here).
         PromptKind::ChoosePosition { monster, .. } => {
             // ... where it can be (Shield Breaker).
-            let (atk, def) = v.played(monster);
-            let defense = def > atk && legal.contains(&Action::ChoosePosition { defense: true });
+            let defense = !windbot::starts_in_attack(v, v.played(monster), 0) && legal.contains(&Action::ChoosePosition { defense: true });
             ("choose_position", Action::ChoosePosition { defense }, None)
         }
         // An effect's Normal Summon or Set (Ultimate Offering): as in the

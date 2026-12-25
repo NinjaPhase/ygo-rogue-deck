@@ -109,7 +109,7 @@ pub fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
                     && !v.t.never_summon.contains(&o)
                     && score(o) > mine
             });
-            !beaten && windbot::monster_summon_ok(v, i, id)
+            !beaten && windbot::monster_summon_ok(v, legal, i, id)
         };
         if ok && best.is_none_or(|(s, ..)| score(id) > s) {
             best = Some((score(id), i, id));
@@ -120,9 +120,9 @@ pub fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
     let set = set_it(id);
     let sac = |z: usize| v.sacrifice(crate::action::tribute_ref(v.me, z));
     let a = if set {
-        windbot::summon_action(legal, i, true, &sac).or_else(|| windbot::summon_action(legal, i, false, &sac))
+        windbot::summon_action(v, legal, i, true, &sac).or_else(|| windbot::summon_action(v, legal, i, false, &sac))
     } else {
-        windbot::summon_action(legal, i, false, &sac).or_else(|| windbot::summon_action(legal, i, true, &sac))
+        windbot::summon_action(v, legal, i, false, &sac).or_else(|| windbot::summon_action(v, legal, i, true, &sac))
     }?;
     let verb = if windbot::sets(&a) { "set" } else { "summon" };
     Some((a, format!("{verb} {} (summon score {score})", c.name)))
