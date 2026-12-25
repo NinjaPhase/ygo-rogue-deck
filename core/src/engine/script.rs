@@ -3175,6 +3175,7 @@ impl Duel {
         // In face-down Defense Position: Set (Shadow of Eyes answers it).
         if !position.is_face_up() {
             self.happenings.push(Happening::Set { at: r, card });
+            self.sigils_hear(crate::script::op::event::SET, p, 0, Some(r), super::sigils::News::default());
         }
         self.players[p].summoned_this_turn = true;
         self.lasting.special_summons.retain(|&(_, t)| t == self.turn);
@@ -4472,6 +4473,8 @@ impl Duel {
                     self.turn + 1
                 } else if mode == 5 {
                     UNTIL_NEGATED_BOOST
+                } else if mode == 6 {
+                    self.turn + if self.turn_player == me { 2 } else { 1 }
                 } else if self.turn_player == me {
                     self.turn + 1
                 } else {

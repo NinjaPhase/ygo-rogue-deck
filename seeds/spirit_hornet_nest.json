@@ -1,0 +1,85 @@
+{
+  "name": "Spirit Mode, Hornet Nest",
+  "desc": "Hornet Nest III: attack Summoned Skull with Silver Fang. It takes the killer with it, another small monster comes back from the GY, and Honey Jar, Firecracker and Dominoes answer too. Or use Dark Hole.",
+  "mode": "spirit",
+  "character": "baby_dragon",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "firecracker",
+    "honey_jar",
+    "burr",
+    "dominoes",
+    "black_ribbon"
+  ],
+  "deck": [
+    "Baby Dragon",
+    "Baby Dragon",
+    "Baby Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    89631139,
+    89631139,
+    "Summoned Skull",
+    "Summoned Skull",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Petit Dragon",
+    "Petit Dragon",
+    "Time Wizard",
+    "Time Wizard",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Kuriboh",
+    "Kuriboh",
+    "Man-Eater Bug",
+    "Man-Eater Bug",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Scapegoat",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Dark Hole"
+      ],
+      "monsters": [
+        "Silver Fang",
+        "Baby Dragon",
+        "Kuriboh"
+      ],
+      "grave": [
+        "Petit Dragon",
+        "Hayabusa Knight",
+        "Time Wizard",
+        "Silver Fang"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Blue-Eyes White Dragon"
+      ]
+    }
+  }
+}

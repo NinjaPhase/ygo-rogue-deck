@@ -357,6 +357,196 @@ sigil welcome_mat {
     }
 }
 
+// Level 3 or lower monsters: many, brave, spiteful, growing or hidden.
+
+// "Monsters you control" counts face-down ones.
+sigil marching_boots {
+    effect {
+        label: "While you control 2 or more monsters, monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(controlled, 200, 200, while = count(monster, $user.monster_zone) >= 2) ];
+    }
+}
+
+sigil toy_drum {
+    effect {
+        label: "While you control 3 or more Level 3 or lower monsters, Level 3 or lower monsters you control gain 400 ATK.";
+        continuous: [ boost(level <= 3 & controlled, 400, 0, while = count(face_up & level <= 3, $user.monster_zone) >= 3) ];
+    }
+}
+
+sigil popcorn_box {
+    effect {
+        label: "Once per turn, if a monster you control is flipped face-up: You can Special Summon 1 Level 3 or lower monster from your hand.";
+        condition: [ when(monster_flipped($user)) ];
+        optional: true;
+        prompt: "Special Summon 1 Level 3 or lower monster from your hand?";
+        limit: once_per_turn;
+        cost: [ needs(all(monster & level <= 3 & summonable, $user.hand)) ];
+        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.hand)) ];
+    }
+}
+
+sigil short_sword {
+    effect {
+        label: "Level 4 or lower monsters you control gain 200 ATK.";
+        continuous: [ boost(level <= 4 & controlled, 200, 0) ];
+    }
+}
+
+// As the attack is declared; a replay is the same attack.
+sigil slingshot {
+    effect {
+        label: "Each time a Level 3 or lower monster you control attacks, inflict 200 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(attack_declared($user, replay = false)), count(level <= 3, $event.card) > 0 ];
+        resolve: [ damage($opp, 200) ];
+    }
+}
+
+// Whichever of the two attacks. A direct attack has no such monster; one
+// face-down has no Level until it is flipped.
+sigil tape_measure {
+    effect {
+        label: "While a Level 3 or lower monster you control battles, that monster gains ATK equal to the Level of your opponent's battling monster x 100.";
+        continuous: [
+            boost(level <= 3 & attacking & controlled, 100, 0, per = sum(level, face_up & being_attacked, $opp.monster_zone)),
+            boost(level <= 3 & being_attacked & controlled, 100, 0, per = sum(level, face_up & attacking, $opp.monster_zone))
+        ];
+    }
+}
+
+sigil banana_peel {
+    effect {
+        label: "Once per turn, if your opponent Summons a Level 5 or higher monster: You can change that monster to Defense Position.";
+        condition: [ when(summoned($opp, NORMAL | FLIP | SPECIAL | TRIBUTE | RITUAL | FUSION)), count(face_up & attack_position & level >= 5, $event.card) > 0 ];
+        optional: true;
+        prompt: "Change that monster to Defense Position?";
+        limit: once_per_turn;
+        resolve: [ change_position(all(face_up & attack_position, $event.card), position = defense) ];
+    }
+}
+
+sigil trophy_tooth {
+    effect {
+        label: "Once per turn, if a monster you control destroys a monster with a higher Level by battle: Draw 1 card.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), $event.card.level > $event.by.level ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil firecracker {
+    effect {
+        label: "Once per turn, if your opponent takes effect damage: Inflict 300 damage to your opponent.";
+        condition: [ when(took_effect_damage($opp)) ];
+        limit: once_per_turn;
+        resolve: [ damage($opp, 300) ];
+    }
+}
+
+sigil honey_jar {
+    effect {
+        label: "Each time a monster you control is destroyed, gain 300 LP.";
+        maintenance: true;
+        condition: [ when(monster_destroyed($user)) ];
+        resolve: [ gain_lp($user, 300) ];
+    }
+}
+
+// For as long as it stays face-up on the field.
+sigil burr {
+    effect {
+        label: "Each time a monster you control is destroyed by battle, the monster that destroyed that monster loses 500 ATK.";
+        maintenance: true;
+        condition: [ when(monster_destroyed($user, by = battle)) ];
+        resolve: [ boost(all(face_up, $event.by), -500, 0, until = face_up) ];
+    }
+}
+
+sigil black_ribbon {
+    effect {
+        label: "While there are 5 or more monsters in your GY, monsters you control gain 300 ATK.";
+        continuous: [ boost(controlled, 300, 0, while = count(monster, $user.graveyard) >= 5) ];
+    }
+}
+
+sigil dominoes {
+    effect {
+        label: "Once per turn, if a monster you control is destroyed by battle: Monsters you control gain 400 ATK until the end of your next turn.";
+        condition: [ when(monster_destroyed($user, by = battle)) ];
+        limit: once_per_turn;
+        resolve: [ boost(all(face_up, $user.monster_zone), 400, 0, until = end_of_your_next_turn) ];
+    }
+}
+
+sigil stepladder {
+    effect {
+        label: "Once per turn, you can target 1 Level 3 or lower monster you control; that monster's Level becomes 4 until the end of this turn.";
+        limit: once_per_turn;
+        resolve: [ target(face_up & level <= 3, 1, $user.monster_zone, 1), set_level_this_turn(all(face_up, $target.1), 4) ];
+    }
+}
+
+sigil growth_chart {
+    effect {
+        label: "Once per turn, if you Tribute Summon a monster: Draw 1 card.";
+        condition: [ when(summoned($user, TRIBUTE)) ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil seed_packet {
+    effect {
+        label: "At the start of the Duel: Add 1 random Level 2 or lower monster from your Deck to your hand.";
+        condition: [ when(duel_start()), count(monster & level <= 2 & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(random(monster & level <= 2 & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil sunflower {
+    effect {
+        label: "Once per turn, during your Standby Phase: Gain 200 LP for each monster you control.";
+        condition: [ during($user.standby_phase), count(monster, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 200 * count(monster, $user.monster_zone)) ];
+    }
+}
+
+// One face-down gains it as it is flipped by an attack.
+sigil pillow_fort {
+    effect {
+        label: "Defense Position monsters you control gain 500 DEF.";
+        continuous: [ boost(defense_position & controlled, 0, 500) ];
+    }
+}
+
+sigil sleepover_tent {
+    effect {
+        label: "Each time you Set a monster, gain 300 LP.";
+        maintenance: true;
+        condition: [ when(set($user)) ];
+        resolve: [ gain_lp($user, 300) ];
+    }
+}
+
+sigil paper_mask {
+    effect {
+        label: "Face-down monsters you control cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_down & monster & controlled) ];
+    }
+}
+
+// For as long as it stays face-up on the field.
+sigil spring_coil {
+    effect {
+        label: "Each time a monster you control is flipped face-up, that monster gains 500 ATK.";
+        maintenance: true;
+        condition: [ when(monster_flipped($user)) ];
+        resolve: [ boost(all(face_up, $event.card), 500, 0, until = face_up) ];
+    }
+}
+
 // The Duel Spirits' starting sigils (`relic` in their files).
 
 sigil roll_call {

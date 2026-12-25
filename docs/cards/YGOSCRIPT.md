@@ -1591,6 +1591,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(summoned($user, NORMAL \| FLIP \| SPECIAL \| TRIBUTE \| RITUAL \| FUSION))`: any of these; once for monsters summoned together | the monster | |
 | `when(destroys_by_battle($user.monster_zone))` | the monster destroyed | the one that destroyed it / the destroyed monster's original ATK |
 | `when(battle_damage($user.monster_zone, $opp))` | the monster that dealt it | the damage |
+| `when(attack_declared($user, replay = false))`: the declaration only, not a replay's new target, for "each time" (Slingshot) | the attacker | its target |
 | `when(attack_declared($user))` | the attacker | its target (none: a direct attack) |
 | `when(monster_destroyed($user[, by = battle \| effect]))`: Tokens too | the monster | by battle, the one that destroyed it / its ATK as it was destroyed |
 | `when(monster_destroyed($user, by = effect, together = true))`: once for the monsters destroyed together; the filter `other_name_than_destroyed` leaves out all their names (Grandmaster's Scroll) | the first of them | |
@@ -1757,6 +1758,13 @@ Duel without one.
 | `weak_to(cards)` | filter: a monster weak to the Attribute of one of those monsters (Wanted Poster, rule `weak-to-an-attribute`) |
 | `needs(cards)` | in a `cost:`: pays nothing, but the effect isn't offered with none of those cards (Reflection Mirror) |
 
+Two more actions its texts need:
+
+| Action | |
+|---|---|
+| `boost(cards, atk, def, until = end_of_your_next_turn)` | "until the end of your next turn": used in the opponent's turn, that is the next one (Dominoes) |
+| `set_level_this_turn(cards, n)` | the Level of face-up monsters is `n` until the end of this turn, while they stay face-up on the field (Stepladder) |
+
 Events, for `when(...)`:
 
 | Event | When |
@@ -1767,6 +1775,7 @@ Events, for `when(...)`:
 | `field_monster_sent_to_graveyard($user)` | a monster they controlled goes from the field to the GY |
 | `equip_card_sent_to_graveyard($user)` | an Equip Card they controlled goes to the GY |
 | `banished_from_graveyard($user)` | a card is banished from their GY, once for each card; with `by = $user`, only by the player themselves (Pawn Ticket) |
+| `set($user)` | the player Set a monster (Tribute Set too), or Special Summoned one face-down; `$event.card` the monster (Sleepover Tent) |
 | `finished_attack($user)` | the end of the Damage Step of an attack by a monster of theirs, `$event.card`, that is still on the field (Smoke Pellet) |
 | `destroyed_by_group_effect($user)` | a group's effect of theirs destroys a card, once for each card |
 
@@ -1776,6 +1785,7 @@ In `continuous:`:
 |---|---|
 | `spirit_holds_six_counters(cond)` | while `cond`, the Spirit can hold 6 (Arcana II) |
 | `counts_as_two_tributes(filter), double_tribute(filter)` | together, in one `continuous:`: monsters of the first filter can be 2 Tributes for a Tribute Summon or Set of one of the second (Baby Dragon) |
+| `one_counts_as_two_tributes(filter), double_tribute(filter)` | the same, but only 1 of the monsters Tributed for a Summon is 2 Tributes by it (Beanstalk II) |
 | `can_attack_again_in_a_row(filter)` | a monster it holds for that attacked can attack once more than it could, before another attacks; with `limit: once_per_turn;`, one of them each turn (Baby Dragon) |
 | `raises_ranks(filter)` | while a face-up card fits, each active group is 1 Rank higher, III at most (True Form) |
 | `passive_removes_fewer(n)` | what `passive_removes_fewer_by()` reads (Quick Recall) |

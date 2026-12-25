@@ -1,9 +1,10 @@
 # Sigils and groups
 
-Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 50 so far
-(`assets/data/spirit/sigils.json`): Dark Magician's first 9, the other 2 starting sigils, all of
+Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 71 so far
+(`assets/data/spirit/sigils.json`): Dark Magician's first 9, Roll Call, all of
 [Coins and shops](sigils/00_coins_and_shops.md),
-[Normal Monsters](sigils/01_normal_monsters.md) and
+[Normal Monsters](sigils/01_normal_monsters.md),
+[Level 3 or lower monsters](sigils/02_level_3_or_lower.md) and
 [Your Duel Spirit's own card](sigils/11_duel_spirit.md), and most of
 [Warriors](sigils/09_warriors_and_equips.md). Names and numbers may change.
 

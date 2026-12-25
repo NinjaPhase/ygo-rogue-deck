@@ -17,11 +17,11 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 
 Grow one small monster with Watering Can and attack twice with it, or Tribute it alone for
 "Red-Eyes Black Dragon". [Old Guard and Storybook](../sigils/01_normal_monsters.md) work
-for the big Normal Monsters and the small ones. Little Army and Beanstalk will be its
-groups too, once they are in the game.
+for the big Normal Monsters and the small ones. [Little Army and Beanstalk](../sigils/02_level_3_or_lower.md) are its groups: Watering Can
+belongs to both.
 
 ## To settle
 
 - Its own buffs. Until it has some, all 3 offered after a Shadow Duel are ones any Spirit
   can have.
-- Beanstalk's Rank II is the same double Tribute, but for any monster.
+- Beanstalk's Rank II is the same double Tribute for any monster, but of only 1 of those Tributed.

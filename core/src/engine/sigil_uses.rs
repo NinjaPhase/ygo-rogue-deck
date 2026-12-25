@@ -83,12 +83,13 @@ impl Duel {
     }
 
     /// A sigil of the player whose hand `hand` is in lets the monster at `r`
-    /// be 2 Tributes for that one (Baby Dragon).
-    pub(super) fn sigil_doubles_tribute(&self, r: CardRef, hand: CardRef) -> bool {
+    /// be 2 Tributes for that one, by `rule`: each of them (Baby Dragon,
+    /// `TWO_TRIBUTES`), or 1 (Beanstalk, `ONE_TWO_TRIBUTES`).
+    pub(super) fn sigil_doubles_tribute(&self, rule: u16, r: CardRef, hand: CardRef) -> bool {
         (0..self.players[hand.player].sigils.len()).map(|i| CardRef::sigil(hand.player, i)).any(|at| {
             self.card_at(at).and_then(|id| self.card(id)).into_iter().flat_map(|c| &c.effects).any(|e| {
                 let holds = |rule: u16, to: CardRef| e.continuous.iter().any(|c| matches!(*c, Continuous::Rule { kind, pred } if kind == rule && self.script_pred_on(at, pred, to)));
-                holds(rule::TWO_TRIBUTES, r) && holds(rule::DOUBLE_TRIBUTE, hand)
+                holds(rule, r) && holds(rule::DOUBLE_TRIBUTE, hand)
             })
         })
     }

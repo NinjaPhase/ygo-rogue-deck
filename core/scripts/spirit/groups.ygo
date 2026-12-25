@@ -272,3 +272,130 @@ sigil dojo {
         continuous: [ can_attack_directly(face_up & (race == WARRIOR | focus) & controlled & rank() >= 3) ];
     }
 }
+
+// The Level 3 or lower monsters' groups.
+
+// The Rank as it resolves says where from.
+sigil little_army {
+    effect {
+        label: "Level 3 or lower monsters you control gain 100 ATK for each Level 3 or lower monster you control.";
+        continuous: [ boost(level <= 3 & controlled, 100, 0, per = count(face_up & level <= 3, $user.monster_zone)) ];
+    }
+    effect {
+        label: "Once per turn, if you Normal Summon a monster: You can Special Summon 1 Level 3 or lower monster from your hand.";
+        condition: [
+            when(summoned($user, NORMAL)),
+            rank() >= 2,
+            free_zones($user) > 0,
+            count(monster & level <= 3 & summonable, $user.hand) > 0
+                | rank() >= 3 & count(monster & level <= 3 & summonable, $user.graveyard) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 Level 3 or lower monster?";
+        limit: once_per_turn;
+        resolve: [
+            if(rank() >= 3, [
+                special_summon(select(monster & level <= 3 & summonable, 1, $user.hand | $user.graveyard))
+            ], [
+                special_summon(select(monster & level <= 3 & summonable, 1, $user.hand))
+            ])
+        ];
+    }
+}
+
+// Whichever of the two attacks. One face-down has no Level until it is
+// flipped.
+sigil giant_slayers {
+    effect {
+        label: "Each Level 3 or lower monster you control gains 500 ATK while battling a Level 5 or higher monster.";
+        continuous: [
+            boost(level <= 3 & attacking & controlled, 500, 0, while = count(face_up & level >= 5 & being_attacked, $opp.monster_zone) > 0),
+            boost(level <= 3 & being_attacked & controlled, 500, 0, while = count(face_up & level >= 5 & attacking, $opp.monster_zone) > 0)
+        ];
+    }
+    effect {
+        label: "Each time a Level 3 or lower monster you control destroys a Level 5 or higher monster by battle, inflict 1000 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(destroys_by_battle($user.monster_zone)), rank() >= 2, count(level <= 3, $event.by) > 0, count(level >= 5, $event.card) > 0 ];
+        resolve: [ damage($opp, 1000) ];
+    }
+    effect {
+        label: "Once per turn, you can target 1 Level 5 or higher monster your opponent controls; halve that monster's ATK until the end of this turn.";
+        limit: once_per_turn;
+        condition: [ rank() >= 3 ];
+        resolve: [ target(face_up & level >= 5, 1, $opp.monster_zone, 1), boost(all(face_up, $target.1), 0 - atk / 2, 0, until = end_of_turn) ];
+    }
+}
+
+// What each needs is in the cost: the GY has the monsters destroyed together
+// only once all of them are gone.
+sigil hornet_nest {
+    effect {
+        label: "Each time a Level 3 or lower monster you control is destroyed, inflict 300 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(monster_destroyed($user)), count(level <= 3, $event.card) > 0 ];
+        resolve: [ damage($opp, 300) ];
+    }
+    effect {
+        label: "Once per turn, if a Level 3 or lower monster you control is destroyed by battle: You can destroy the monster that destroyed that monster.";
+        condition: [ when(monster_destroyed($user, by = battle)), rank() >= 2, count(level <= 3, $event.card) > 0 ];
+        optional: true;
+        prompt: "Destroy the monster that destroyed your monster?";
+        limit: once_per_turn;
+        cost: [ needs($event.by) ];
+        resolve: [ destroy($event.by) ];
+    }
+    effect {
+        label: "Once per turn, if a Level 3 or lower monster you control is destroyed: You can Special Summon 1 Level 3 or lower monster with a different name from your GY.";
+        condition: [ when(monster_destroyed($user)), rank() >= 3, count(level <= 3, $event.card) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Level 3 or lower monster with a different name from your GY?";
+        limit: once_per_turn;
+        cost: [ needs(all(monster & level <= 3 & summonable & name != $event.card.name, $user.graveyard)) ];
+        resolve: [ special_summon(select(monster & level <= 3 & summonable & name != $event.card.name, 1, $user.graveyard)) ];
+    }
+}
+
+// Rank I's ATK stays while the monster is face-up on the field.
+sigil beanstalk {
+    effect {
+        label: "Each time your Standby Phase begins, Level 3 or lower monsters you control gain 200 ATK.";
+        maintenance: true;
+        condition: [ during($user.standby_phase), count(face_up & level <= 3, $user.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up & level <= 3, $user.monster_zone), 200, 0, until = face_up) ];
+    }
+    effect {
+        label: "You can treat 1 Level 3 or lower monster you control as 2 Tributes for the Tribute Summon of a monster.";
+        continuous: [ one_counts_as_two_tributes(face_up & level <= 3 & controlled & rank() >= 2), double_tribute(monster) ];
+    }
+    effect {
+        label: "Once per turn, if you Tribute Summon a monster: You can Special Summon 1 Level 3 or lower monster from your GY.";
+        condition: [ when(summoned($user, TRIBUTE)), rank() >= 3, count(monster & level <= 3 & summonable, $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Level 3 or lower monster from your GY?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.graveyard)) ];
+    }
+}
+
+// A monster flipped by an attack is heard of after damage calculation.
+sigil jack_in_the_box {
+    effect {
+        label: "Each time a monster you control is flipped face-up, inflict 300 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(monster_flipped($user)) ];
+        resolve: [ damage($opp, 300) ];
+    }
+    effect {
+        label: "Once per turn, you can target 1 Level 3 or lower monster you control; change that monster to face-down Defense Position.";
+        limit: once_per_turn;
+        condition: [ rank() >= 2 ];
+        resolve: [ target(face_up & level <= 3 & !token, 1, $user.monster_zone, 1), change_position(all(face_up, $target.1), position = set) ];
+    }
+    effect {
+        label: "Once per turn, if a monster you control is flipped face-up: Draw 1 card.";
+        condition: [ when(monster_flipped($user)), rank() >= 3 ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
+    }
+}

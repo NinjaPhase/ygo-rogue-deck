@@ -1271,6 +1271,7 @@ impl Duel {
         ev.push(Event::Summon { player: tp, card, zone, set });
         if set {
             self.happenings.push(Happening::Set { at: CardRef::monster(tp, zone), card });
+            self.sigils_hear(crate::script::op::event::SET, tp, 0, Some(CardRef::monster(tp, zone)), super::sigils::News::default());
             self.release_summon_triggers();
         } else {
             self.spawned.push(Todo::WouldSummon { r: CardRef::monster(tp, zone), card, kind: SummonKind::Normal });

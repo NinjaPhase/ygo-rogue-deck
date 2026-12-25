@@ -715,6 +715,7 @@ impl Duel {
             "effect_proof_until_standby_phase_ends" => Some((0, self.standby_after(me))),
             "unaffected_until_opponents_turn_ends" => Some((0, if self.turn_player == me { turn + 1 } else { turn + 2 })),
             "copy_monster" => Some((1, u32::MAX)),
+            "set_level_this_turn" => Some((1, turn)),
             "copy_monster_this_turn" | "become_monster_this_turn" => Some((1, turn)),
             _ => None,
         };

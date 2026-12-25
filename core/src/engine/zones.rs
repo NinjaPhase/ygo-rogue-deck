@@ -149,6 +149,9 @@ impl Duel {
                         self.note_banished_leaving(m.card, m.uid);
                     }
                 }
+                // The Level given to it this turn (Stepladder) was that
+                // monster's, on the field.
+                self.lasting.level_set.retain(|s| s.0 != m.uid);
                 if m.proper {
                     self.lasting.taken_proper.push(m.uid);
                 }
@@ -1070,6 +1073,8 @@ impl Duel {
             && let Some(f) = self.field_card_mut(now)
         {
             f.renew();
+            self.lasting.level_set.retain(|s| s.0 != was.uid);
+            let Some(f) = self.field_card(now) else { return };
             // Attacked, it still is: the same monster, face-down now (Book
             // of Moon; no replay).
             let is = f.tracked();

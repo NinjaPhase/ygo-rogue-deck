@@ -2090,6 +2090,10 @@ pub mod rule {
     /// for that attacked can attack once more than it could, before any other
     /// monster attacks. With a limit, used by that attack (Baby Dragon).
     pub const ATTACKS_AGAIN: u16 = 270;
+    /// `one_counts_as_two_tributes(<filter>)`: as `counts_as_two_tributes`,
+    /// but only 1 of the monsters Tributed for a Summon is 2 Tributes by it
+    /// (Beanstalk).
+    pub const ONE_TWO_TRIBUTES: u16 = 271;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2279,6 +2283,7 @@ pub mod rule {
         ("spirit_holds_six_counters", SPIRIT_HOLDS_SIX),
         ("counts_as_two_tributes", TWO_TRIBUTES),
         ("can_attack_again_in_a_row", ATTACKS_AGAIN),
+        ("one_counts_as_two_tributes", ONE_TWO_TRIBUTES),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2750,7 +2755,8 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 29] = [
+pub const SIGIL_EVENTS: [u16; 30] = [
+    event::SET,
     event::FINISHED_ATTACK,
     event::BANISHED_FROM_GRAVEYARD,
     event::SPELL_COUNTERS_REMOVED,

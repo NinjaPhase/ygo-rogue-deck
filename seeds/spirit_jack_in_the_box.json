@@ -1,0 +1,87 @@
+{
+  "name": "Spirit Mode, Jack-in-the-Box",
+  "desc": "Jack-in-the-Box III: Flip Summon Man-Eater Bug (300 damage, a card, 500 ATK from Spring Coil, a monster from the hand with Popcorn Box), then hide it again with the Sigils button (RB). Set a monster for Sleepover Tent. Your face-down monsters survive Dark Hole.",
+  "mode": "spirit",
+  "character": "baby_dragon",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "popcorn_box",
+    "paper_mask",
+    "spring_coil",
+    "sleepover_tent",
+    "pillow_fort"
+  ],
+  "deck": [
+    "Baby Dragon",
+    "Baby Dragon",
+    "Baby Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    89631139,
+    89631139,
+    "Summoned Skull",
+    "Summoned Skull",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Petit Dragon",
+    "Petit Dragon",
+    "Time Wizard",
+    "Time Wizard",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Kuriboh",
+    "Kuriboh",
+    "Man-Eater Bug",
+    "Man-Eater Bug",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Scapegoat",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Kuriboh",
+        "Magician of Faith",
+        "Dark Hole"
+      ],
+      "monsters": [
+        {
+          "card": "Man-Eater Bug",
+          "pos": "set"
+        },
+        "Baby Dragon"
+      ],
+      "grave": [
+        "Pot of Greed"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Kuriboh",
+        "Silver Fang"
+      ]
+    }
+  }
+}

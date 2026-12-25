@@ -1,0 +1,81 @@
+{
+  "name": "Spirit Mode, Giant Slayers",
+  "desc": "Giant Slayers III: halve Summoned Skull (Sigils button, RB), then attack it with Baby Dragon: more ATK against its Level, 1000 damage, and a card from Trophy Tooth. Slingshot shoots with each attack. In the next turn your opponent may Summon a big monster: Banana Peel.",
+  "mode": "spirit",
+  "character": "baby_dragon",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "tape_measure",
+    "slingshot",
+    "trophy_tooth",
+    "banana_peel",
+    "short_sword"
+  ],
+  "deck": [
+    "Baby Dragon",
+    "Baby Dragon",
+    "Baby Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    89631139,
+    89631139,
+    "Summoned Skull",
+    "Summoned Skull",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Petit Dragon",
+    "Petit Dragon",
+    "Time Wizard",
+    "Time Wizard",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Kuriboh",
+    "Kuriboh",
+    "Man-Eater Bug",
+    "Man-Eater Bug",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Scapegoat",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Kuriboh"
+      ],
+      "monsters": [
+        "Baby Dragon",
+        "Silver Fang"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Summoned Skull"
+      ],
+      "monsters": [
+        "Summoned Skull",
+        "Blue-Eyes White Dragon"
+      ]
+    }
+  }
+}

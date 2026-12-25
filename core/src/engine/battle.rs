@@ -325,7 +325,7 @@ impl Duel {
         if let Some(id) = self.card_at(r) {
             self.spawn_trigger(r, id, Trigger::Declares, None);
         }
-        self.sigils_hear(crate::script::op::event::ATTACK_DECLARED, tp, 0, Some(r), News::by(defender));
+        self.sigils_hear(crate::script::op::event::ATTACK_DECLARED, tp, u16::from(!replay), Some(r), News::by(defender));
         // The defender's face-up Spells and Traps that answer it (Fairy
         // Box, Jam Defender).
         let them = opponent(tp);

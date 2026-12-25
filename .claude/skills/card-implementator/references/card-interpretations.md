@@ -1317,5 +1317,52 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `judged-as-it-fell` - Tin Soldier looks at the Level the monster had on the
   field as it was destroyed. A Token counts. Without a monster to add, it isn't
   offered and its use is kept. (for review)
+- `small-monsters-on-the-field` - Little Army, Toy Drum, Short Sword and the
+  lasting effects like them go by the Level a face-up monster has now, so a
+  Stepladder's Level 4 takes it out of them. A Token counts. (for review)
+- `small-monster-destroyed` - Hornet Nest goes by the Level the monster had as
+  it was destroyed, a face-down one's printed Level included, whoever destroyed
+  it, you too. Each one destroyed at the same time counts. (for review)
+- `destroying-the-killer` - Hornet Nest II isn't offered when the other monster
+  is gone already (both destroyed), and its use is kept. (for review)
+- `a-different-name-comes-back` - Hornet Nest III: a different name from the
+  monster it answers. Of two monsters destroyed together, one can come back for
+  the other. (for review)
+- `battling-a-big-monster` - Giant Slayers I and Tape Measure hold from the
+  attack's declaration to the end of the battle, whichever monster attacks. A
+  face-down monster counts once it is flipped, before damage calculation. Rank
+  II counts a monster destroyed together with yours. (for review)
+- `halved-atk-is-rounded-up` - Giant Slayers III takes off half of the ATK the
+  monster has as it resolves, rounded down. (for review)
+- `beanstalk-grows` - Beanstalk I works at the start of your Standby Phase, once
+  each, on the face-up monsters there then. The ATK stays while the monster is
+  face-up on the field, even at another Level. (for review)
+- `one-monster-as-two-tributes` - Beanstalk II counts for a Tribute Set too, and
+  only 1 of the monsters Tributed is worth 2 by it. Baby Dragon's passive has no
+  such limit. (for review)
+- `flips-in-spirit-mode` - Jack-in-the-Box, Popcorn Box and Spring Coil answer a
+  Flip Summon, an attack and a card effect alike. For an attack that is after
+  damage calculation, even if the monster is destroyed, so Spring Coil's ATK
+  doesn't change that battle. Jack-in-the-Box II can't choose a Token. (for
+  review)
+- `setting-a-monster` - Sleepover Tent answers a Normal Set, a Tribute Set and a
+  Special Summon in face-down Defense Position, as "Shadow of Eyes" does. A
+  monster turned face-down on the field isn't Set. (for review)
+- `slingshot-on-declaration` - Slingshot's damage comes as the attack is
+  declared, so an attack that is negated still did it. A replay is the same
+  attack. (for review)
+- `banana-peel` - Any Summon by your opponent, but not a monster Summoned in
+  Defense Position: there is nothing to change. (for review)
+- `firecracker` - Any effect damage your opponent takes, your own cards' and
+  sigils' or theirs. (for review)
+- `until-the-end-of-your-next-turn` - Dominoes: used in your turn, it lasts
+  through your turn after that; in your opponent's, through the turn that
+  follows. Only the monsters face-up as it resolves gain the ATK. (for review)
+- `stepladder` - The monster is Level 4 until the turn ends, it leaves the field
+  or it is turned face-down. (for review)
+- `defenders-in-the-fort` - Pillow Fort's DEF is there for a face-down monster as
+  soon as an attack flips it. (for review)
+- `paper-mask` - Face-down monsters aren't destroyed by any card effect, your own
+  included. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)
