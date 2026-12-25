@@ -9,17 +9,17 @@ cost: one in 3 slots leaves only 2 sigils to make a Rank.
 
 ## Sigils
 
-| In game | Sigil | Effect | Groups | Rarity |
-|:-:|---|---|---|---|
-|  | **Joker** | Before each Duel, choose 1 group. This sigil is in that group. | Any 1 | Ultra |
-|  | **Keystone** | Your groups with only 1 sigil are Rank I. | None | Ultra |
-|  | **Masquerade Ticket** | All monsters you control are treated as focus monsters. | Barrier, Reflection Mirror | Ultra |
-|  | **Hourglass** | Once per Duel, you can raise the Rank of each of your active groups by 1 until the end of this turn (max. Rank III). | None | Super |
-|  | **Tracing Paper** | Before each Duel, choose 1 of your other sigils. This sigil has the same effect as that sigil. | None | Super |
-|  | **Spare Key** | Once per Duel, during your Standby Phase, you can swap 1 of your other sigils with 1 of your spares. | None | Super |
-|  | **Fortune Cookie** | At the start of the Duel: This sigil joins 2 random groups of your other sigils until the end of the Duel. | 2 random | Rare |
-|  | **Patchwork Quilt** | Monsters you control gain 100 ATK for each of your active groups. | None | Rare |
-|  | **Odd Sock** | While none of your groups are active, monsters you control gain 600 ATK. | None | Rare |
+| In game | Sigil | Effect | Tainted | Groups | Rarity |
+|:-:|---|---|---|---|---|
+|  | **Joker** | Before each Duel, choose 1 group. This sigil is in that group. | **Marked Joker:** You cannot choose the group you chose for your last Duel. | Any 1 | Ultra |
+|  | **Keystone** | Your groups with only 1 sigil are Rank I. | **Crumbling Keystone:** Your groups cannot be higher than Rank II. | None | Ultra |
+|  | **Masquerade Ticket** | All monsters you control are treated as focus monsters. | **Expired Ticket:** Monsters you control that are focus monsters only because of this effect lose 200 ATK. | Barrier, Reflection Mirror | Ultra |
+|  | **Hourglass** | Once per Duel, you can raise the Rank of each of your active groups by 1 until the end of this turn (max. Rank III). | **Cracked Hourglass:** During your next turn, each of your active groups is 1 Rank lower (min. Rank I). | None | Super |
+|  | **Tracing Paper** | Before each Duel, choose 1 of your other sigils. This sigil has the same effect as that sigil. | **Smudged Paper:** Any ATK, DEF, damage, LP or coins from that effect are halved. | None | Super |
+|  | **Spare Key** | Once per Duel, during your Standby Phase, you can swap 1 of your other sigils with 1 of your spares. | **Bent Key:** The spare you swap in is in no groups for the rest of the Duel. | None | Super |
+|  | **Fortune Cookie** | At the start of the Duel: This sigil joins 2 random groups of your other sigils until the end of the Duel. | **Stale Cookie:** This sigil joins 1 group instead of 2. | 2 random | Rare |
+|  | **Patchwork Quilt** | Monsters you control gain 100 ATK for each of your active groups. | **Unravelled Quilt:** Monsters you control lose 100 ATK for each of your sigils that is in no active group. | None | Rare |
+|  | **Odd Sock** | While none of your groups are active, monsters you control gain 600 ATK. | **Lost Sock:** While any of your groups are active, monsters you control lose 300 ATK. | None | Rare |
 
 ## Where they are good
 

@@ -29,8 +29,7 @@ Focus monsters. Asks you to: protect your focus monsters.
 
 ## Sigils
 
-| In game | Sigil | Effect | Groups | Rarity |
-|:-:|---|---|---|---|
-|  | **Umbrella** | The first battle damage you take per turn is halved. | Barrier, Daylight | Common |
-|  | **Bubble Wrap** | Monsters you control cannot be destroyed by battle during your turn. | Barrier, Lone Wolf | Rare |
-|  | **Hollow Charm** | The first time per turn a monster you control would be destroyed, that monster is not destroyed. **Taint:** Each time this effect applies, take 500 damage. | Barrier, Lone Wolf | Tainted |
+| In game | Sigil | Effect | Tainted | Groups | Rarity |
+|:-:|---|---|---|---|---|
+|  | **Umbrella** | The first battle damage you take per turn is halved. | **Broken Umbrella:** The second battle damage you take per turn is increased by 50%. | Barrier, Daylight | Common |
+|  | **Bubble Wrap** | Monsters you control cannot be destroyed by battle during your turn. | **Popped Bubble Wrap:** Each time this effect keeps a monster from being destroyed, lose 500 LP. | Barrier, Lone Wolf | Rare |

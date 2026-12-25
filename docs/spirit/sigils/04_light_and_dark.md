@@ -39,11 +39,11 @@ DARK monsters and your GY. Pool: 29%. Asks you to: fill the GY with DARK monster
 
 ## Sigils
 
-| In game | Sigil | Effect | Groups | Rarity |
-|:-:|---|---|---|---|
-|  | **Sundial** | During your turn, LIGHT monsters you control gain 400 ATK. During your opponent's turn, DARK monsters you control gain 400 ATK. | Twilight, Spectrum | Rare |
-|  | **Half Mask** | LIGHT monsters and DARK monsters you control are treated as both LIGHT and DARK. | Twilight, Nightfall | Ultra |
-|  | **Eclipse Lens** | LIGHT monsters you control gain 500 ATK while battling a DARK monster. DARK monsters you control gain 500 ATK while battling a LIGHT monster. | Twilight, Yugimon Rules | Common |
-|  | **Moth Lantern** | Each time a LIGHT or DARK monster you control destroys a monster by battle, gain 500 LP. | Twilight, Daylight | Common |
-|  | **Silver Bell** | LIGHT monsters you control gain 200 ATK/DEF. | Daylight, Monochrome | Common |
-|  | **Raven Feather** | DARK monsters you control gain 200 ATK/DEF. | Nightfall, Monochrome | Common |
+| In game | Sigil | Effect | Tainted | Groups | Rarity |
+|:-:|---|---|---|---|---|
+|  | **Sundial** | During your turn, LIGHT monsters you control gain 400 ATK. During your opponent's turn, DARK monsters you control gain 400 ATK. | **Stopped Sundial:** During your turn, DARK monsters you control lose 200 ATK. During your opponent's turn, LIGHT monsters you control lose 200 ATK. | Twilight, Spectrum | Rare |
+|  | **Half Mask** | LIGHT monsters and DARK monsters you control are treated as both LIGHT and DARK. | **Cracked Mask:** Those monsters lose 200 ATK. | Twilight, Nightfall | Ultra |
+|  | **Eclipse Lens** | LIGHT monsters you control gain 500 ATK while battling a DARK monster. DARK monsters you control gain 500 ATK while battling a LIGHT monster. | **Scratched Lens:** LIGHT monsters and DARK monsters you control lose 200 ATK while battling a monster with any other Attribute. | Twilight, Yugimon Rules | Common |
+|  | **Moth Lantern** | Each time a LIGHT or DARK monster you control destroys a monster by battle, gain 500 LP. | **Flickering Lantern:** Each time a LIGHT or DARK monster you control is destroyed by battle, lose 300 LP. | Twilight, Daylight | Common |
+|  | **Silver Bell** | LIGHT monsters you control gain 200 ATK/DEF. | **Tarnished Bell:** This effect does not apply while your LP are lower than your opponent's. | Daylight, Monochrome | Common |
+|  | **Raven Feather** | DARK monsters you control gain 200 ATK/DEF. | **Molted Feather:** Each time a DARK monster you control is destroyed, lose 200 LP. | Nightfall, Monochrome | Common |

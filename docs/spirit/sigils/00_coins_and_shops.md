@@ -39,19 +39,18 @@ The card roulette after a win. Asks you to: play with the cards you win.
 
 ## Sigils
 
-| In game | Sigil | Effect | Groups | Rarity |
-|:-:|---|---|---|---|
-| ✅ | **Piggy Bank** | Each time you win a Duel, earn 20 additional coins. | Treasury, Old Guard | Common |
-| ✅ | **Better Odds** | The card roulette has 1 additional wheel. | Treasury, Pot Luck | Rare |
-| ✅ | **Free Spin** | Your first reroll in each card roulette costs 0 coins. | Treasury, Pot Luck | Common |
-| ✅ | **Scrapbook** | Each time you win a Normal Monster from the card roulette, add 1 additional copy of that monster to your Trunk. | Pot Luck, Storybook | Common |
-| ✅ | **Trophy Shelf** | Each time you win a Duel in which monsters you control destroyed 3 or more monsters by battle, the card roulette has 1 additional wheel. | Pot Luck, Tag Team | Rare |
-| ✅ | **Souvenir** | Monsters you control that you won from the card roulette gain 300 ATK. | Pot Luck, Front Line | Common |
-| ✅ | **Doggy Bag** | At the start of the Duel: Add 1 random card that you won from the card roulette from your Deck to your hand. | Pot Luck, Giant Slayers | Rare |
-| ✅ | **Loyalty Card** | Each time you win a Duel, cards, packs, and sigils in the next shop cost 20% less. | Treasury, Front Line | Ultra |
-| ✅ | **Prize Belt** | Each time a Level 4 monster you control destroys a monster by battle, earn 5 additional coins if you win the Duel (max. 25). | Treasury, Tag Team | Common |
-| ✅ | **Pocket Money** | Each time you win a Duel, earn 3 additional coins for each Level 3 or lower monster in your Deck. | Treasury, Little Army | Common |
-| ✅ | **Shop Sign** | Each time you win a Duel, the next shop sells 1 additional sigil. | Treasury, Jack-in-the-Box | Ultra |
-| ✅ | **Pawn Ticket** | Each time you banish a card from your GY, earn 5 additional coins if you win the Duel (max. 25). | Treasury, Twilight | Common |
-| ✅ | **Wanted Poster** | Each time a monster you control destroys a monster weak to its Attribute by battle, earn 5 additional coins if you win the Duel (max. 25). | Treasury, Yugimon Rules | Common |
-|  | **IOU** | Each time you win a Duel, earn 40 additional coins. **Taint:** Monsters you control lose 100 ATK for each 50 coins you have (max. 600). | Treasury, Pot Luck | Tainted |
+| In game | Sigil | Effect | Tainted | Groups | Rarity |
+|:-:|---|---|---|---|---|
+| ✅ | **Piggy Bank** | Each time you win a Duel, earn 20 additional coins. | **IOU:** You earn these coins only if you win with 4000 or more LP. | Treasury, Old Guard | Common |
+| ✅ | **Better Odds** | The card roulette has 1 additional wheel. | **Loaded Dice:** Each reroll in the card roulette costs 10 more coins. | Treasury, Pot Luck | Rare |
+| ✅ | **Free Spin** | Your first reroll in each card roulette costs 0 coins. | **Sticky Lever:** You can only reroll once in each card roulette. | Treasury, Pot Luck | Common |
+| ✅ | **Scrapbook** | Each time you win a Normal Monster from the card roulette, add 1 additional copy of that monster to your Trunk. | **Blurry Photocopy:** Each copy added by this effect costs 10 coins. | Pot Luck, Storybook | Common |
+| ✅ | **Trophy Shelf** | Each time you win a Duel in which monsters you control destroyed 3 or more monsters by battle, the card roulette has 1 additional wheel. | **Dusty Shelf:** Only monsters destroyed during your turn count. | Pot Luck, Tag Team | Rare |
+| ✅ | **Souvenir** | Monsters you control that you won from the card roulette gain 300 ATK. | **Cheap Knockoff:** Those monsters lose 300 DEF. | Pot Luck, Front Line | Common |
+| ✅ | **Doggy Bag** | At the start of the Duel: Add 1 random card that you won from the card roulette from your Deck to your hand. | **Cold Leftovers:** Then place 1 random card from your hand on the bottom of your Deck. | Pot Luck, Giant Slayers | Rare |
+| ✅ | **Loyalty Card** | Each time you win a Duel, cards, packs, and sigils in the next shop cost 20% less. | **Fine Print:** Each reroll in that shop costs 50% more. | Treasury, Front Line | Ultra |
+| ✅ | **Prize Belt** | Each time a Level 4 monster you control destroys a monster by battle, earn 5 additional coins if you win the Duel (max. 25). | **Heavy Belt:** Each time this effect applies, that Level 4 monster loses 200 ATK until the end of your opponent's next turn. | Treasury, Tag Team | Common |
+| ✅ | **Pocket Money** | Each time you win a Duel, earn 3 additional coins for each Level 3 or lower monster in your Deck. | **Empty Pockets:** Earn 3 fewer coins for each Level 5 or higher monster in your Deck (min. 0). | Treasury, Little Army | Common |
+| ✅ | **Shop Sign** | Each time you win a Duel, the next shop sells 1 additional sigil. | **Tourist Trap:** The additional sigil costs 50% more. | Treasury, Jack-in-the-Box | Ultra |
+| ✅ | **Pawn Ticket** | Each time you banish a card from your GY, earn 5 additional coins if you win the Duel (max. 25). | **Loan Shark's Note:** Each time this effect applies, lose 200 LP. | Treasury, Twilight | Common |
+| ✅ | **Wanted Poster** | Each time a monster you control destroys a monster weak to its Attribute by battle, earn 5 additional coins if you win the Duel (max. 25). | **Smudged Poster:** This effect applies only during your turn. | Treasury, Yugimon Rules | Common |

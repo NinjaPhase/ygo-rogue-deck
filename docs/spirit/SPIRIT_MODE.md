@@ -26,7 +26,7 @@ Its saves are kept either way.
 | **Card roulette** | Pot Luck and its sigils change it: more wheels, a move to the card at the left or right, a free reroll, rarer cards, a second spin |
 
 A Spirit run has no Challenge levels, unlocks, feats, sigil fusions or cursed
-sigils ([Tainted sigils](COMMON_SIGILS.md#tainted-sigils) are planned instead), and
+sigils ([Tainted sigils](COMMON_SIGILS.md#tainted-sigils) are planned), and
 doesn't touch the profile. The curses Relic Seal and Relic Mirror
 are left out: what they would do to groups isn't ruled yet.
 
@@ -56,7 +56,7 @@ Every sigil and group, built or not: [COMMON_SIGILS.md](COMMON_SIGILS.md),
 one file for each theme in `sigils/`. Every Duel Spirit: [SPIRITS.md](SPIRITS.md),
 one file each in `spirits/`.
 
-- **A sigil:** its row in [`sigils/`](sigils/) with a ✅ (a test checks that it and the text match), its entry in `sigils.json` (`groups`: its ids in
+- **A sigil:** its row in [`sigils/`](sigils/) with a ✅ (a test checks that it and the text match) and its Tainted form, its entry in `sigils.json` (`groups`: its ids in
   `groups.json`, only the groups that are built: add the other one with its group; `effect_text`; `icon`, from `assets/img/sigils/`), its script
   in `sigils.ygo` with the same text, a test in `spirit_effects.rs`. One that
   works outside Duels has `run` instead of a script, and its test in

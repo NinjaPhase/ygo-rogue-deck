@@ -20,13 +20,12 @@ It is one effect: used at Rank I, it is used up for the Duel, whatever the Rank 
 
 ## Sigils
 
-| In game | Sigil | Effect | Groups | Rarity |
-|:-:|---|---|---|---|
-| ✅ | **Name Tag** | At the start of the Duel: Place 1 monster with your Duel Spirit's name from your Deck on top of your Deck. | Manifest, Reflection Mirror | Rare |
-| ✅ | **Lantern** | Monsters you control with your Duel Spirit's name gain 300 ATK/DEF. | Manifest, Spellbook | Common |
-| ✅ | **Locket** | Each time a monster with your Duel Spirit's name is sent to your GY, inflict 300 damage to your opponent. | Manifest, Reflection Mirror | Common |
-| ✅ | **Welcome Mat** | Each time you Special Summon a monster, that monster gains 300 ATK until the end of this turn. | Manifest, Round Table | Common |
-|  | **Black Candle** | At the start of the Duel: Add 1 monster with your Duel Spirit's name from your Deck to your hand. **Taint:** While you do not control a monster with your Duel Spirit's name, monsters you control lose 300 ATK. | Manifest, Reflection Mirror | Tainted |
+| In game | Sigil | Effect | Tainted | Groups | Rarity |
+|:-:|---|---|---|---|---|
+| ✅ | **Name Tag** | At the start of the Duel: Place 1 monster with your Duel Spirit's name from your Deck on top of your Deck. | **Smudged Tag:** The first time you Summon that monster, lose 500 LP. | Manifest, Reflection Mirror | Rare |
+| ✅ | **Lantern** | Monsters you control with your Duel Spirit's name gain 300 ATK/DEF. | **Black Candle:** While you do not control a monster with your Duel Spirit's name, monsters you control lose 200 ATK. | Manifest, Spellbook | Common |
+| ✅ | **Locket** | Each time a monster with your Duel Spirit's name is sent to your GY, inflict 300 damage to your opponent. | **Empty Locket:** This effect applies only to monsters sent from your field. | Manifest, Reflection Mirror | Common |
+| ✅ | **Welcome Mat** | Each time you Special Summon a monster, that monster gains 300 ATK until the end of this turn. | **Muddy Mat:** That monster loses 300 DEF until the end of your opponent's next turn. | Manifest, Round Table | Common |
 
 ## What they do together
 
