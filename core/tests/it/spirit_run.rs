@@ -33,14 +33,16 @@ fn started_as(who: &str, seed: u64) -> SaveData {
     let (db, data) = (db(), spirit_data());
     let mut s = SaveData::new(Mode::Spirit, 0, StartKind::Scratch, &db, Some(&data), seed);
     assert_eq!(run(&s).stage, Stage::ChooseCharacter);
-    // Dark Magician is locked: these runs are his all the same.
-    let mut open = data.clone();
-    open.characters.iter_mut().filter_map(|c| c.spirit.as_mut()).for_each(|c| c.locked = false);
-    s.choose_character(&open, who, 0).unwrap();
+    s.choose_character_at(&data, &won_as("command_knight"), who, 0, 0, 0).unwrap();
     let packs = s.open_starting_packs(&db, &data, seed).unwrap();
     assert_eq!(packs.iter().map(|p| p.set.clone()).collect::<Vec<_>>(), data.character(who).unwrap().loadouts[0].packs);
     s.rogue.as_mut().unwrap().starter_packs_opened();
     s
+}
+
+/// A profile with a run won as Spirit `who`.
+fn won_as(who: &str) -> Profile {
+    Profile { spirits_won: [who.to_string()].into(), ..Profile::default() }
 }
 
 fn run(s: &SaveData) -> &RogueRun {
@@ -98,13 +100,20 @@ fn a_spirit_with_no_buffs_of_its_own_still_chooses_from_three() {
 }
 
 #[test]
-fn dark_magician_is_locked_and_starts_with_his_cards() {
+fn dark_magician_opens_with_a_run_won_as_command_knight() {
     let mut data = spirit_data();
     data.gate(&db());
     let c = data.character("dark_magician").unwrap();
     assert!(c.playable() && !c.unlocked(&Profile::default()), "in the game, not to be chosen");
+    assert_eq!(c.unlock.as_deref(), Some("Win a run with Command Knight"));
+    let won = won_as("command_knight");
+    assert!(c.open(&won) && !c.open(&won_as("baby_dragon")));
+    assert_eq!((won.shared_start(), won.highest("command_knight")), (0, None), "nothing of Rogue Mode's");
+    let kept: Profile = serde_json::from_str(&serde_json::to_string(&won).unwrap()).unwrap();
+    assert_eq!(kept, won);
     let mut s = SaveData::new(Mode::Spirit, 0, StartKind::Scratch, &db(), Some(&data), 1);
     assert!(s.choose_character(&data, "dark_magician", 0).is_err());
+    assert!(s.clone().choose_character_at(&data, &won, "dark_magician", 0, 0, 0).is_ok());
     assert!(data.runs_open());
     assert!(data.sigils.iter().all(|s| s.implemented));
     assert_eq!(data.characters.iter().filter(|c| c.playable()).count(), 3);

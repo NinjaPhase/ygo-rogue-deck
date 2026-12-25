@@ -128,21 +128,29 @@ impl AppView {
             // for a run won as Yami Yugi; Tea Gardner, for a duel won with
             // 10,000 LP) are queued for their unlock screens.
             let mut challenge_note = None;
-            // A Spirit run has none of it: no feats, levels or unlocks.
-            if let Some(run) = save.rogue.as_mut().filter(|r| r.spirit.is_none()) {
+            // A Spirit run has no feats or levels: a won one is noted, which
+            // may open another Spirit.
+            if let Some(run) = save.rogue.as_mut() {
                 let open = |p: &rogue::Profile| -> Vec<String> {
                     all.as_ref().map(|d| d.characters.iter().filter(|c| c.open(p)).map(|c| c.id.clone()).collect()).unwrap_or_default()
                 };
                 let before = open(&self.profile);
-                self.profile.observe(&mut run.feats);
+                let spirit = run.spirit.is_some();
+                if !spirit {
+                    self.profile.observe(&mut run.feats);
+                }
                 if run.stage == Stage::Won
                     && let Some(who) = run.character.clone()
                 {
-                    let level = run.challenge;
-                    challenge_note = Some(match self.profile.award(&who, level) {
-                        Some(next) => format!("Challenge Lv. {level} cleared · Lv. {next} unlocked"),
-                        None => format!("Challenge Lv. {level} cleared"),
-                    });
+                    if spirit {
+                        self.profile.spirits_won.insert(who);
+                    } else {
+                        let level = run.challenge;
+                        challenge_note = Some(match self.profile.award(&who, level) {
+                            Some(next) => format!("Challenge Lv. {level} cleared · Lv. {next} unlocked"),
+                            None => format!("Challenge Lv. {level} cleared"),
+                        });
+                    }
                 }
                 let _ = self.store.save_profile(&self.profile);
                 // Each has a screen of its own (screens::unlock), after this one.

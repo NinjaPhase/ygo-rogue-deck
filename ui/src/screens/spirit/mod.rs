@@ -28,12 +28,14 @@ mod loadout;
 mod ready;
 mod select;
 mod side;
+mod unlock;
 
 pub(crate) use buff::buff_screen;
 pub(crate) use cutout::portrait;
 pub(crate) use loadout::loadout_screen;
 pub(crate) use ready::spirit_ready_screen;
 pub(crate) use select::select_screen;
+pub(crate) use unlock::{LEAD, MIDDLE, unlock_kit, unlock_stage};
 
 /// A Spirit's own colour, and what any Spirit can have.
 pub(crate) const OWN: u32 = 0xb79bff;

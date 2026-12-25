@@ -25,7 +25,7 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 |---|---|---|---|---|
 | 00 | **[Command Knight](spirits/00_command_knight.md)** | Warrior monsters | Swarm: two Warriors a turn, each stronger | In the game, 4 buffs |
 | 01 | **[Baby Dragon](spirits/01_baby_dragon.md)** | Level 3 or lower monsters | Growth: small monsters now, a giant later | In the game, no own buffs |
-| 02 | **[Dark Magician](spirits/02_dark_magician.md)** | Spellcaster monsters | Control: bank Spell Counters and spend them well | In the game, locked |
+| 02 | **[Dark Magician](spirits/02_dark_magician.md)** | Spellcaster monsters | Control: bank Spell Counters and spend them well | In the game; unlocked by winning a run with Command Knight |
 | 03 | **[Dark Magician Girl](spirits/03_dark_magician_girl.md)** | Spellcaster monsters | Swarm: small Spellcasters avenge each other | Passive and 4 buffs |
 | 04 | **[Relinquished](spirits/04_relinquished.md)** | Spellcaster monsters and Ritual Monsters | Rituals: steal their best monster | Passive and 4 buffs |
 | 05 | **[Breaker the Magical Warrior](spirits/05_breaker_the_magical_warrior.md)** | Spellcaster and Warrior monsters | Tempo: break their Spell/Trap Cards, then attack | Passive and 4 buffs |
@@ -70,7 +70,8 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 
 ## Still to decide
 
-- **What unlocks Dark Magician**, and each Spirit after him. Nothing does yet.
+- **What unlocks each Spirit after Dark Magician.** He is unlocked by winning a run
+  with Command Knight.
 - **Ritual Monsters and [Manifest](sigils/11_duel_spirit.md):** it ignores Summoning conditions so that Relinquished
   and Black Luster Soldier can use it. "Harpie Lady Sisters" and "Great Moth" gain the
   most from that.

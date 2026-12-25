@@ -1,0 +1,73 @@
+{
+  "name": "Spirit Mode, unlocking Dark Magician",
+  "desc": "The last Duel of a run as Command Knight, won with one attack: it unlocks Dark Magician (his screen comes after Finish run).",
+  "mode": "spirit",
+  "character": "command_knight",
+  "seed": 7,
+  "round": 8,
+  "sigils": [
+    "roll_call"
+  ],
+  "deck": [
+    "Command Knight",
+    "Command Knight",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Axe Raider",
+    "Axe Raider",
+    "Axe Raider",
+    "Mystic Swordsman LV2",
+    "Mystic Swordsman LV2",
+    "Goblin Attack Force",
+    "Goblin Attack Force",
+    "D.D. Warrior Lady",
+    "Reinforcement of the Army",
+    "Reinforcement of the Army",
+    "The Warrior Returning Alive",
+    "The Warrior Returning Alive",
+    "The A. Forces",
+    "The A. Forces",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Marauding Captain"
+      ],
+      "monsters": [
+        "Command Knight"
+      ]
+    },
+    "them": {
+      "lp": 500,
+      "hand": []
+    }
+  },
+  "curses": [
+    "hunger"
+  ]
+}

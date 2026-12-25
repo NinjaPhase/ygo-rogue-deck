@@ -184,7 +184,7 @@ impl AppView {
             Screen::Slots { mode: save.mode, confirm_delete: None, error }
         } else {
             let ids = std::mem::take(&mut self.pending_unlocks);
-            Screen::Unlock(Box::new(UnlockState::new(ids, AfterUnlock::Slots { mode: save.mode, error })))
+            Screen::Unlock(Box::new(UnlockState::new(save.mode, ids, AfterUnlock::Slots { mode: save.mode, error })))
         };
         cx.notify();
     }
@@ -204,7 +204,8 @@ impl AppView {
         self.reward = None;
         let _ = self.write_save();
         let ids = std::mem::take(&mut self.pending_unlocks);
-        self.screen = Screen::Unlock(Box::new(UnlockState::new(ids, AfterUnlock::Hub)));
+        let mode = self.save.as_ref().map_or(duel_core::Mode::Rogue, |s| s.mode);
+        self.screen = Screen::Unlock(Box::new(UnlockState::new(mode, ids, AfterUnlock::Hub)));
         cx.notify();
     }
 

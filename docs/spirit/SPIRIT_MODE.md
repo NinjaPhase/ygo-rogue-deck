@@ -4,7 +4,7 @@ A run played as a **Duel Spirit**. It is Rogue Mode's run (nine Duels, its
 opponents, packs, shop, LP, card roulette and Shadow Duel curses) with sigils
 of its own that go in a few **slots**, form **groups**, and **buffs** for the
 Spirit in place of cursed sigils. Command Knight and Baby Dragon can be played;
-Dark Magician is locked.
+Dark Magician is unlocked by winning a run with Command Knight.
 
 It is on the title menu only in a build with the `spirit` feature, on by
 default: the browser version and releases (`tools/release.py`) have it. To
@@ -25,9 +25,14 @@ Its saves are kept either way.
 | **Coins** | Some sigils and Treasury count or pay the run's coins in a Duel. The Duel then shows them by your name plate, with those promised for a win |
 | **Card roulette** | Pot Luck and its sigils change it: more wheels, a move to the card at the left or right, a free reroll, rarer cards, a second spin |
 
-A Spirit run has no Challenge levels, unlocks, feats, sigil fusions or cursed
-sigils ([Tainted sigils](COMMON_SIGILS.md#tainted-sigils) are planned), and
-doesn't touch the profile. The curses Relic Seal and Relic Mirror
+A won run is noted in the profile (`Profile::spirits_won`), which can unlock
+another Spirit: `unlock` (the text) and `unlock_by` in its file, as for Rogue's
+duelists. Its screen comes after Finish run (`ui/src/screens/unlock.rs`, with
+`spirit/unlock.rs`); `seeds/spirit_unlock.json` is one attack away from it.
+
+A Spirit run has no Challenge levels, feats, sigil fusions or cursed sigils
+([Tainted sigils](COMMON_SIGILS.md#tainted-sigils) are planned), and unlocks
+nothing of Rogue Mode's. The curses Relic Seal and Relic Mirror
 are left out: what they would do to groups isn't ruled yet.
 
 ## Where it is

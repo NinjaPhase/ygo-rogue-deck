@@ -661,7 +661,7 @@ impl Render for AppView {
                 _ => div(),
             },
             Screen::Versus(v) => div().size_full().child(vs_intro::render(v, window, cx)),
-            Screen::Unlock(u) => match (&self.db, &self.rogue_data) {
+            Screen::Unlock(u) => match (&self.db, &self.data_for(u.mode)) {
                 (Some(db), Ok(data)) => screens::unlock::render(u, &self.profile, db, data, &self.paths, cx),
                 _ => div(),
             },

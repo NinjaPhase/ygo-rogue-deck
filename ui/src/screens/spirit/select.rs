@@ -123,7 +123,8 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
                 .gap_2()
                 .child(portrait(dirs, who, 300.0, 300.0, true))
                 .child(cy::bold(20.0).mt_2().child("LOCKED"))
-                .child(div().text_color(theme::muted()).child(format!("Focus: {}", spirit.focus))),
+                .child(div().text_color(theme::muted()).child(format!("Focus: {}", spirit.focus)))
+                .children(who.unlock.clone().map(|u| div().text_size(px(15.0)).text_color(theme::c(0xffb0bf)).child(u))),
         );
     };
     let body = |t: String| div().w_full().p(px(10.0)).border_1().border_color(theme::cya(0.25)).bg(theme::ca(0x020a10, 0.5)).text_size(px(13.5)).line_height(px(18.0)).child(t);
