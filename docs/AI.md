@@ -98,6 +98,27 @@ rules.
 A card has one behaviour. Without one it is played by the rules, which is fine
 for most cards: write one when the rules get its timing or target wrong.
 
+## General play
+
+`general/windbot.rs` follows WindBot, but for these:
+
+- **Starting position** (`starts_in_attack`): a monster starts in Attack
+  Position if it beats one of the opponent's monsters, if they have none and its
+  ATK is higher than its DEF, or if its attack wins the Duel. Otherwise it is
+  Set, or Special Summoned in Defense Position. A face-down monster is taken to
+  have 1400 DEF (`thresholds.face_down_def`). An Effect Monster that needs a
+  Tribute is always summoned face-up.
+- **FLIP monsters** are always Set. They are Flip Summoned when trying the
+  effect out (`v.gain`) leaves us better off by `thresholds.flip_gain` (300).
+- **Tributes** are always weaker than the monster they are for, unless they go
+  back to the opponent at the end of the turn anyway.
+
+`rules/waste.rs` keeps the rules from activating a card for nothing: a Field
+Spell over our own, an Equip Card on the wrong side, Rush Recklessly or Castle
+Walls when they don't change the battle or save the Duel. Whose monster an
+Equip Card is for is read from its script (`rules/equips.rs`), so a new one
+needs nothing here.
+
 ## Sigils and curses
 
 An opponent can have sigils too (Relic Mirror, Challenge Level 5). Most need

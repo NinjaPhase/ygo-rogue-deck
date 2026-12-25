@@ -22,6 +22,27 @@ impl Duel {
         (d.atk(r), d.def(r))
     }
 
+    /// The Equip Cards in `p`'s hand they could equip to the monster card
+    /// `id` once it is their face-up monster.
+    pub(crate) fn equips_if_played(&self, p: PlayerId, id: CardId) -> Vec<CardId> {
+        let is_equip = |c: CardId| self.card(c).is_some_and(|c| c.effects.iter().any(|e| e.is_equip()));
+        if !self.players[p].hand.iter().any(|&c| is_equip(c)) {
+            return Vec::new();
+        }
+        let mut d = self.clone();
+        let zone = d.players[p].monsters.iter().position(Option::is_none).unwrap_or(0);
+        d.players[p].monsters[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, d.turn));
+        let to = CardRef::monster(p, zone);
+        d.activations(p, None)
+            .into_iter()
+            .filter_map(|a| match a {
+                Action::Activate { source, targets } if source.loc == Location::Hand && targets.contains(&to) => d.card_at(source),
+                _ => None,
+            })
+            .filter(|&c| is_equip(c))
+            .collect()
+    }
+
     /// What damage calculation would do if `attacker` attacked `target` now.
     pub(crate) fn attack_outcome(&self, attacker: CardRef, target: AttackTarget) -> Option<BattleOutcome> {
         let mut d = self.clone();

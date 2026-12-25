@@ -1,6 +1,7 @@
 //! Answers to an attack of theirs: stop it, or destroy what makes it.
 
 use crate::action::Action;
+use crate::phase::Phase;
 use crate::state::CardRef;
 
 use super::super::behaviour::aim::{best_by, targeting, targets, use_or_lose};
@@ -17,6 +18,7 @@ pub const ALL: &[Behaviour] = &[
     Behaviour { name: "Enchanted Javelin", cards: &[ids::ENCHANTED_JAVELIN], set: Set::RogueDuelist, activate: enchanted_javelin },
     Behaviour { name: "Negate Attack", cards: &[ids::NEGATE_ATTACK], set: Set::RogueDuelist, activate: negate_attack },
     Behaviour { name: "Waboku", cards: &[ids::WABOKU], set: Set::RogueDuelist, activate: waboku },
+    Behaviour { name: "Threatening Roar", cards: &[ids::THREATENING_ROAR], set: Set::RogueDuelist, activate: threatening_roar },
 ];
 
 /// Their attacker, unless a link of ours already deals with it, or it is
@@ -154,4 +156,29 @@ fn waboku(v: &View, acts: &[&Action]) -> Verdict {
         // The outcome counts a Waboku already used.
         Ok(_) => Verdict::when(v.attack_hurts(), acts, 89, "no battle damage this turn", "the attack does little"),
     }
+}
+
+/// It keeps them from declaring attacks, but doesn't stop one already
+/// declared: used as they enter the Battle Phase, or at an attack that isn't
+/// the lethal one, when their attacks this turn would beat us.
+fn threatening_roar(v: &View, acts: &[&Action]) -> Verdict {
+    if v.our_turn() {
+        return Verdict::hold("our turn");
+    }
+    if v.phase() != Phase::Battle {
+        return Verdict::hold("not their Battle Phase yet");
+    }
+    let to_come = v.attackers_left(v.op);
+    if to_come.is_empty() {
+        return Verdict::hold("no attack left to stop");
+    }
+    if use_or_lose(v, acts) {
+        return Verdict::first(acts, 95, "about to be destroyed");
+    }
+    let lp = v.my_lp();
+    if v.their_attack_outcome().is_some_and(|h| h.damage >= lp) {
+        return Verdict::hold("too late to stop this attack");
+    }
+    let damage = v.incoming_damage(None, None);
+    Verdict::when(damage >= lp, acts, 190, format!("their attacks would do {damage}"), "their attacks don't beat us")
 }
