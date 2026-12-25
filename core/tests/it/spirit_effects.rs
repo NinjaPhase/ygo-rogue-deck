@@ -330,7 +330,7 @@ fn roll_call_lets_you_choose_the_warrior() {
 }
 
 #[test]
-fn watering_can_grows_a_small_monster_for_good() {
+fn watering_can_grows_a_small_monster_through_the_opponents_turn() {
     let mut d = spirit(&["watering_can"], &[]);
     place(&mut d, 0, 0, FANG, ATT);
     place(&mut d, 0, 1, CELTIC, ATT);
@@ -342,11 +342,13 @@ fn watering_can_grows_a_small_monster_for_good() {
     assert_eq!(stats(&d, 0, 0), (1500, 1100));
     assert!(!usable(&d, 0));
     next_turn(&mut d, Phase::Main1);
+    assert_eq!(stats(&d, 0, 0), (1500, 1100), "still there in the opponent's turn");
     next_turn(&mut d, Phase::Main1);
-    assert_eq!(stats(&d, 0, 0), (1500, 1100));
+    assert_eq!(stats(&d, 0, 0), (1200, 800), "gone as that turn ended");
+    // So it never adds up on one monster.
     use_sigil(&mut d, 0);
     run(&mut d);
-    assert_eq!(stats(&d, 0, 0), (1800, 1400));
+    assert_eq!(stats(&d, 0, 0), (1500, 1100));
 }
 
 /// Baby Dragon's focus is a Level: Level 3 or lower, of any Type.

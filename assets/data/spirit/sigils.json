@@ -48,5 +48,5 @@
   {"id": "locket", "name": "Locket", "icon": "EclipseLocket.png", "price": 50, "groups": ["manifest", "reflection_mirror"], "effect_text": "Each time a monster with your Duel Spirit's name is sent to your GY, inflict 300 damage to your opponent."},
   {"id": "welcome_mat", "name": "Welcome Mat", "icon": "NarrowGate.png", "price": 50, "groups": ["manifest", "round_table"], "effect_text": "Each time you Special Summon a monster, that monster gains 300 ATK until the end of this turn."},
   {"id": "roll_call", "name": "Roll Call", "icon": "VanguardCall.png", "price": 65, "groups": ["round_table"], "effect_text": "At the start of the Duel: Add 1 Level 4 or lower Warrior monster from your Deck to your hand."},
-  {"id": "watering_can", "name": "Watering Can", "icon": "SpringGrowth.png", "price": 65, "groups": [], "effect_text": "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF."}
+  {"id": "watering_can", "name": "Watering Can", "icon": "SpringGrowth.png", "price": 65, "groups": [], "effect_text": "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF until the end of your opponent's next turn."}
 ]

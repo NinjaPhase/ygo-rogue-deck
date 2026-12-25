@@ -369,8 +369,8 @@ sigil roll_call {
 
 sigil watering_can {
     effect {
-        label: "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF.";
+        label: "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF until the end of your opponent's next turn.";
         limit: once_per_turn;
-        resolve: [ target(face_up & level <= 3, 1, $user.monster_zone, 1), boost(all(face_up, $target.1), 300, 300, until = face_up) ];
+        resolve: [ target(face_up & level <= 3, 1, $user.monster_zone, 1), boost(all(face_up, $target.1), 300, 300, until = end_of_opponents_turn) ];
     }
 }

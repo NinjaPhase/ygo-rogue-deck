@@ -63,7 +63,7 @@ Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower. Pool: 6% (F
 |---|---|---|---|
 | **Marching Boots** | While you control 2 or more monsters, monsters you control gain 200 ATK/DEF. | Little Army, Front Line | Common |
 | **Toy Drum** | While you control 3 or more Level 3 or lower monsters, Level 3 or lower monsters you control gain 400 ATK. | Little Army, Giant Slayers | Rare |
-| **Watering Can** | Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF. | Little Army, Beanstalk | Rare |
+| **Watering Can** | Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF until the end of your opponent's next turn. | Little Army, Beanstalk | Rare |
 | **Popcorn Box** | Once per turn, if a monster you control is flipped face-up: You can Special Summon 1 Level 3 or lower monster from your hand. | Little Army, Jack-in-the-Box | Super |
 | **Short Sword** | Level 4 or lower monsters you control gain 200 ATK. | Giant Slayers, Front Line | Common |
 | **Slingshot** | Each time a Level 3 or lower monster you control attacks, inflict 200 damage to your opponent. | Giant Slayers, Brushfire | Common |
