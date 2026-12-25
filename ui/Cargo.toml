@@ -23,8 +23,8 @@ default = ["spirit", "telemetry"]
 # Story Mode on the title menu. Off: it isn't offered (its code is still built
 # in, just unreachable).
 story = []
-# Spirit Mode on the title menu, the same way. On by default (the browser
-# version has it); not in a release (`tools/release.py`). Seeds with
+# Spirit Mode on the title menu, the same way. On by default, and in a
+# release (`tools/release.py`). Seeds with
 # `"mode": "spirit"` work without it.
 spirit = []
 # Send finished duels' logs and runs' records to the telemetry server

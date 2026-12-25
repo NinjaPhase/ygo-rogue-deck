@@ -7,7 +7,7 @@ Spirit in place of cursed sigils. Command Knight and Baby Dragon can be played;
 Dark Magician is locked.
 
 It is on the title menu only in a build with the `spirit` feature, on by
-default: the browser version has it, a release (`tools/release.py`) doesn't. To
+default: the browser version and releases (`tools/release.py`) have it. To
 leave it out: `cargo run -p duel_ui --no-default-features --features telemetry`.
 Its saves are kept either way.
 

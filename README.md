@@ -98,7 +98,7 @@ Optional features of the game (`-p duel_ui --features ...`):
 | Feature | |
 |---|---|
 | `story` | Story Mode on the title menu (unfinished). |
-| `spirit` | Spirit Mode on the title menu (unfinished). On by default, but not in a release. |
+| `spirit` | Spirit Mode on the title menu (unfinished). On by default, and in a release. |
 | `updater` | Update on boot from the GitHub releases (see above). Always on in `tools/release.py`; a debug build updates only with `DUEL_UPDATE=1`. |
 | `telemetry` | Send duels (as they are played, and whole once over) and runs' records to the developer's telemetry server, under a random player id (see `telemetry/README.md`). Built in by default, but nothing is sent until the player says yes to the question on the title screen; they can change it in Settings → Duel Logs. A build without the server's key sends nothing. |
 
