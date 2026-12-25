@@ -278,7 +278,7 @@ impl Duel {
         // One more than its own attacks is a sigil's (Baby Dragon).
         let all = self.attacks_all(r);
         let its_own = self.has_attacks_left(r) && !(all && self.field_card(r).is_some_and(|m| m.attacked_targets.contains(&target_uid) || target_uid.is_none() && !m.attacked_targets.is_empty()));
-        if !replay && !its_own && self.attacks_again(r) {
+        if !replay && !its_own && !self.attacks_twice(r) && self.attacks_again(r) {
             self.use_sigil_rule(rule::ATTACKS_AGAIN, r);
         }
         // A direct attack past their monsters that only a sigil's counted rule
@@ -325,7 +325,7 @@ impl Duel {
         if let Some(id) = self.card_at(r) {
             self.spawn_trigger(r, id, Trigger::Declares, None);
         }
-        self.sigils_hear(crate::script::op::event::ATTACK_DECLARED, tp, u16::from(!replay), Some(r), News::by(defender));
+        self.sigils_hear(crate::script::op::event::ATTACK_DECLARED, tp, 0, Some(r), News::by(defender));
         // The defender's face-up Spells and Traps that answer it (Fairy
         // Box, Jam Defender).
         let them = opponent(tp);

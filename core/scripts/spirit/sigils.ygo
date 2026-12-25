@@ -362,22 +362,22 @@ sigil welcome_mat {
 // "Monsters you control" counts face-down ones.
 sigil marching_boots {
     effect {
-        label: "While you control 2 or more monsters, monsters you control gain 200 ATK/DEF.";
-        continuous: [ boost(controlled, 200, 200, while = count(monster, $user.monster_zone) >= 2) ];
+        label: "Monsters you control gain 100 ATK for each monster you control.";
+        continuous: [ boost(controlled, 100, 0, per = count(monster, $user.monster_zone)) ];
     }
 }
 
 sigil toy_drum {
     effect {
-        label: "While you control 3 or more Level 3 or lower monsters, Level 3 or lower monsters you control gain 400 ATK.";
-        continuous: [ boost(level <= 3 & controlled, 400, 0, while = count(face_up & level <= 3, $user.monster_zone) >= 3) ];
+        label: "Level 3 or lower monsters you control gain 200 ATK for each Level 3 or lower monster you control.";
+        continuous: [ boost(level <= 3 & controlled, 200, 0, per = count(face_up & level <= 3, $user.monster_zone)) ];
     }
 }
 
 sigil popcorn_box {
     effect {
-        label: "Once per turn, if a monster you control is flipped face-up: You can Special Summon 1 Level 3 or lower monster from your hand.";
-        condition: [ when(monster_flipped($user)) ];
+        label: "Once per turn, if a FLIP monster you control is flipped face-up: You can Special Summon 1 Level 3 or lower monster from your hand.";
+        condition: [ when(monster_flipped($user)), count(flip, $event.card) > 0 ];
         optional: true;
         prompt: "Special Summon 1 Level 3 or lower monster from your hand?";
         limit: once_per_turn;
@@ -386,20 +386,23 @@ sigil popcorn_box {
     }
 }
 
-sigil short_sword {
+sigil keen_eyes {
     effect {
-        label: "Level 4 or lower monsters you control gain 200 ATK.";
-        continuous: [ boost(level <= 4 & controlled, 200, 0) ];
+        label: "Once per turn, if your opponent activates a Trap Card that targets a Level 3 or lower monster you control: Negate the activation, and if you do, destroy that card.";
+        condition: [ when(card_activated($opp)), count(trap & negatable, $event.card) > 0, count(face_up & monster & level <= 3, targets_of($event.card, $user.monster_zone)) > 0 ];
+        limit: once_per_turn;
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
     }
 }
 
-// As the attack is declared; a replay is the same attack.
-sigil slingshot {
+sigil overwhelming_numbers {
     effect {
-        label: "Each time a Level 3 or lower monster you control attacks, inflict 200 damage to your opponent.";
-        maintenance: true;
-        condition: [ when(attack_declared($user, replay = false)), count(level <= 3, $event.card) > 0 ];
-        resolve: [ damage($opp, 200) ];
+        label: "Level 3 or lower monsters you control lose 200 ATK.";
+        continuous: [ boost(level <= 3 & controlled, -200, 0) ];
+    }
+    effect {
+        label: "Level 3 or lower monsters you control can attack twice in a row.";
+        continuous: [ can_attack_twice_in_a_row(face_up & level <= 3 & controlled) ];
     }
 }
 
@@ -559,8 +562,8 @@ sigil roll_call {
 
 sigil watering_can {
     effect {
-        label: "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 300 ATK/DEF until the end of your opponent's next turn.";
+        label: "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 500 ATK and 300 DEF until the end of your opponent's next turn.";
         limit: once_per_turn;
-        resolve: [ target(face_up & level <= 3, 1, $user.monster_zone, 1), boost(all(face_up, $target.1), 300, 300, until = end_of_opponents_turn) ];
+        resolve: [ target(face_up & level <= 3, 1, $user.monster_zone, 1), boost(all(face_up, $target.1), 500, 300, until = end_of_opponents_turn) ];
     }
 }

@@ -339,16 +339,16 @@ fn watering_can_grows_a_small_monster_through_the_opponents_turn() {
     assert_eq!(options_at(&d, sigil(0)), [vec![CardRef::monster(0, 0)]]);
     use_sigil(&mut d, 0);
     run(&mut d);
-    assert_eq!(stats(&d, 0, 0), (1500, 1100));
+    assert_eq!(stats(&d, 0, 0), (1700, 1100));
     assert!(!usable(&d, 0));
     next_turn(&mut d, Phase::Main1);
-    assert_eq!(stats(&d, 0, 0), (1500, 1100), "still there in the opponent's turn");
+    assert_eq!(stats(&d, 0, 0), (1700, 1100), "still there in the opponent's turn");
     next_turn(&mut d, Phase::Main1);
     assert_eq!(stats(&d, 0, 0), (1200, 800), "gone as that turn ended");
     // So it never adds up on one monster.
     use_sigil(&mut d, 0);
     run(&mut d);
-    assert_eq!(stats(&d, 0, 0), (1500, 1100));
+    assert_eq!(stats(&d, 0, 0), (1700, 1100));
 }
 
 /// Baby Dragon's focus is a Level: Level 3 or lower, of any Type.
@@ -2050,68 +2050,122 @@ fn jack_in_the_box_two_hides_one_again() {
 }
 
 #[test]
-fn marching_boots_toy_drum_and_short_sword() {
+fn marching_boots_and_toy_drum_count_your_monsters() {
     let mut d = spirit(&["marching_boots"], &[]);
-    place(&mut d, 0, 0, FANG, ATT);
-    assert_eq!(stats(&d, 0, 0), (1200, 800));
+    place(&mut d, 0, 0, SKULL, ATT);
+    place(&mut d, 1, 0, FANG, ATT);
+    assert_eq!(stats(&d, 0, 0), (2600, 1200));
     place(&mut d, 0, 1, FANG, SET);
-    assert_eq!(stats(&d, 0, 0), (1400, 1000), "one face-down counts");
+    place(&mut d, 0, 2, FANG, ATT);
+    assert_eq!((stats(&d, 0, 0), stats(&d, 0, 2), atk(&d, 1, 0)), ((2800, 1200), (1500, 800), 1200), "one face-down counts");
 
     let mut d = spirit(&["toy_drum"], &[]);
-    for (z, id) in [(0, FANG), (1, KURI), (2, CELTIC)] {
-        place(&mut d, 0, z, id, ATT);
+    place(&mut d, 0, 0, FANG, ATT);
+    assert_eq!(atk(&d, 0, 0), 1400);
+    for (z, id, pos) in [(1, KURI, ATT), (2, CELTIC, ATT), (3, FANG, SET)] {
+        place(&mut d, 0, z, id, pos);
     }
-    place(&mut d, 0, 3, FANG, SET);
-    assert_eq!(atk(&d, 0, 0), 1200);
-    place(&mut d, 0, 3, FANG, ATT);
     assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1), atk(&d, 0, 2)), (1600, 700, 1400));
+}
 
-    let mut d = spirit(&["short_sword"], &[]);
-    for (z, id) in [(0, FANG), (1, CELTIC), (2, SKULL)] {
-        place(&mut d, 0, z, id, ATT);
-    }
-    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1), atk(&d, 0, 2)), (1400, 1600, 2500));
+#[test]
+fn keen_eyes_negates_a_trap_aimed_at_a_small_monster() {
+    const BREAK: CardId = 4178474; // Raigeki Break
+    // The opponent answers Pot of Greed with Raigeki Break on `at`.
+    let shoot = |d: &mut Duel, zone: usize, at: usize| {
+        d.players[0].hand = vec![POT].into();
+        d.players[1].hand = vec![FANG].into();
+        set_trap(d, 1, zone, BREAK);
+        activate(d, POT, vec![]);
+        while !matches!(d.prompt().kind, PromptKind::Window { .. }) || d.prompt().player != 1 {
+            d.apply(Action::Pass).unwrap();
+        }
+        let source = CardRef::spell_trap(1, zone);
+        let targets = options_at(d, source).into_iter().find(|t| t.contains(&CardRef::monster(0, at))).expect("it can target it");
+        d.apply(Action::Activate { source, targets }).unwrap();
+        run(d);
+        assert!(in_grave(d, 1, BREAK));
+        d.players[0].monsters[at].is_some()
+    };
+    let field = || {
+        let mut d = spirit(&["keen_eyes"], &[]);
+        for (z, id, pos) in [(0, FANG, ATT), (1, KURI, ATT), (2, CELTIC, ATT), (3, FANG, SET)] {
+            place(&mut d, 0, z, id, pos);
+        }
+        d
+    };
+    let mut d = field();
+    assert!(!shoot(&mut d, 0, 2), "Level 4");
+    assert!(shoot(&mut d, 0, 0), "negated");
+    assert!(!shoot(&mut d, 1, 1), "once per turn");
+    assert!(!shoot(&mut field(), 0, 3), "one face-down");
 }
 
 #[test]
 fn popcorn_box_pops_one_from_the_hand() {
     let mut d = spirit(&["popcorn_box"], &[KURI, CELTIC, POT]);
     place(&mut d, 0, 0, FANG, SET);
-    place(&mut d, 0, 1, FANG, SET);
+    place(&mut d, 0, 1, EATER, SET);
+    place(&mut d, 0, 2, EATER, SET);
     flip_summon(&mut d, 0);
-    run_to_pick(&mut d);
-    assert_eq!(picks(&d), [KURI]);
-    run(&mut d);
-    assert_eq!(monsters(&d, 0).len(), 3);
-    d.players[0].hand = vec![KURI].into();
+    assert!(!use_trigger(&mut d), "not a FLIP monster");
+    // Man-Eater Bug's own effect has nothing of the opponent's to destroy.
     flip_summon(&mut d, 1);
-    assert!(!use_trigger(&mut d), "once per turn");
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&KURI));
+    assert_eq!(d.players[0].hand.to_vec(), [CELTIC, POT]);
+    d.players[0].hand = vec![KURI].into();
+    if d.players[0].monsters[2].is_some() {
+        flip_summon(&mut d, 2);
+        run(&mut d);
+    }
+    assert_eq!(d.players[0].hand.to_vec(), [KURI], "once per turn");
     let mut d = spirit(&["popcorn_box"], &[CELTIC]);
-    place(&mut d, 0, 0, FANG, SET);
+    place(&mut d, 0, 0, EATER, SET);
     flip_summon(&mut d, 0);
-    assert!(!use_trigger(&mut d));
+    run(&mut d);
+    assert_eq!(d.players[0].hand.to_vec(), [CELTIC]);
 }
 
 #[test]
-fn slingshot_shoots_with_each_attack() {
-    let mut d = spirit(&["slingshot"], &[]);
-    for (z, id) in [(0, FANG), (1, CELTIC), (2, KURI)] {
+fn overwhelming_numbers_attack_twice_in_a_row() {
+    let mut d = spirit(&["overwhelming_numbers"], &[]);
+    for (z, id) in [(0, FANG), (1, FANG), (2, CELTIC), (3, HAYABUSA)] {
         place(&mut d, 0, z, id, ATT);
     }
+    place(&mut d, 1, 0, FANG, Position::FaceUpDefense);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 2), atk(&d, 1, 0)), (1000, 1400, 1200));
+    d.players[1].monsters = Default::default();
     to_battle(&mut d);
-    for (z, total) in [(0, 1400), (1, 2800), (2, 3300)] {
-        attack(&mut d, z, AttackTarget::Direct);
-        assert_eq!(d.players[1].lp, 50_000 - total);
+    attack(&mut d, 0, AttackTarget::Direct);
+    attack(&mut d, 0, AttackTarget::Direct);
+    assert!(!can_attack(&d, 0), "twice, not more");
+    // Every one of them; another's attack in between ends it.
+    attack(&mut d, 1, AttackTarget::Direct);
+    assert!(can_attack(&d, 1));
+    attack(&mut d, 2, AttackTarget::Direct);
+    assert!(!can_attack(&d, 1) && !can_attack(&d, 2), "in a row, and not a Level 4");
+    // One that attacks twice by itself has no third.
+    attack(&mut d, 3, AttackTarget::Direct);
+    attack(&mut d, 3, AttackTarget::Direct);
+    assert!(!can_attack(&d, 3));
+    assert_eq!(d.players[1].lp, 50_000 - 3 * 1000 - 1400 - 2 * 800);
+}
+
+/// Baby Dragon's passive adds a third attack, once per turn.
+#[test]
+fn overwhelming_numbers_with_baby_dragons_passive() {
+    let mut d = spirit(&["overwhelming_numbers", DRAGON], &[]);
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    to_battle(&mut d);
+    for (z, most) in [(0, 3), (1, 2)] {
+        for _ in 0..most {
+            attack(&mut d, z, AttackTarget::Direct);
+        }
+        assert!(!can_attack(&d, z));
     }
-    // A replay is the same attack: Dojo destroys its first target, it goes
-    // on to Kuriboh.
-    let mut d = battled(&["slingshot", "dojo:2"], HAYABUSA, EATER, SET, |d| place(d, 1, 1, KURI, ATT));
-    answering(&mut d, true);
-    assert_eq!((in_grave(&d, 1, EATER), d.players[1].lp), (true, 50_000 - 200));
-    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(1) }).unwrap();
-    run(&mut d);
-    assert!(in_grave(&d, 1, KURI));
-    assert_eq!(d.players[1].lp, 50_000 - 200 - 700);
+    assert_eq!(d.players[1].lp, 50_000 - 5 * 1000);
 }
 
 #[test]

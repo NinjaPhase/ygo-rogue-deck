@@ -30,7 +30,7 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 
 ## The sigils and groups
 
-117 sigils in 30 groups, and Ambush with none yet: 54 Common, 40 Rare,
+117 sigils in 30 groups, and Ambush with none yet: 52 Common, 42 Rare,
 15 Super, 8 Ultra. Each can become
 [Tainted](#tainted-sigils). Each theme has a file in `sigils/`, with its groups and sigils. A sigil
 is in the file of its first group, but the [wildcards](sigils/10_wildcards.md) have
@@ -116,7 +116,7 @@ To settle:
 | Sigils | Ranks | What you get |
 |---|---|---|
 | **Weather Vane**, Eclipse Lens, Wanted Poster | Yugimon Rules II | Turn every opposing monster into what your main Attribute beats: 400 more ATK in those battles, and coins for winning them |
-| **Slingshot**, Firecracker, Kindling | Brushfire II | Small attackers burn, FIRE and WIND ones twice, and every burn gives your FIRE and WIND monsters ATK |
+| **Overwhelming Numbers**, Toy Drum, Tape Measure | Giant Slayers II | Small monsters attack twice each, stronger for each other one and for the Level of what they fight |
 | **Bookmark**, Old Photograph, Stamp Book | Storybook II | Send Normal Monsters to the GY for ATK. With 5 different ones there, "Dark Magician" gains 900 |
 | **Popcorn Box**, Paper Mask, Spring Coil | Jack-in-the-Box II | Turn a FLIP monster face-down again every turn and use its effect again |
 | **Seed Packet**, Watering Can, Growth Chart | Beanstalk II | Start with a small monster, grow it, then Tribute it as 2 for a Level 7 and draw |

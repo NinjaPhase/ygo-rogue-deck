@@ -675,7 +675,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 pub const FUNCTIONS: &[&str] = &[
     "coins", "weak_to", "pay_coins", "coins_if_you_win", "banished_from_graveyard",
     "needs", "spirit_counters", "rank", "total_ranks", "passive_removes_fewer", "passive_removes_fewer_by", "passive_reaches_graveyard", "passive_can_use_graveyard", "finished_attack", "add_spirit_counters", "remove_spirit_counters", "equips_one_of", "can_be_equipped_with", "equip_from_deck",
-    "spell_counters_removed", "first_spell_activated", "first_spell_resolved", "field_monster_sent_to_graveyard", "equip_card_sent_to_graveyard", "destroyed_by_group_effect", "raises_ranks", "spirit_holds_six_counters", "counts_as_two_tributes", "one_counts_as_two_tributes", "can_attack_again_in_a_row",
+    "spell_counters_removed", "first_spell_activated", "first_spell_resolved", "field_monster_sent_to_graveyard", "equip_card_sent_to_graveyard", "destroyed_by_group_effect", "raises_ranks", "spirit_holds_six_counters", "counts_as_two_tributes", "one_counts_as_two_tributes", "can_attack_again_in_a_row", "can_attack_twice_in_a_row",
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
     "attack_in_defense_with_def", "summon_or_set_without_tributing", "unaffected_by_opponents_monsters", "one_more_attack", "must_conduct_battle_phase", "negates_own_monster_effects", "normal_summons_per_turn", "lists_name_of", "add_copy_from_outside", "effect_proof_until_standby_phase_ends",
     "set_spells_act_in_opponents_turn", "set_spells_act_as_quick_play", "must_set_spells_first", "closes_outer_zones", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead",
@@ -1661,11 +1661,6 @@ impl Cx<'_> {
             },
             ("lp_paid", 1) => (op::event::LP_PAID, whose, 0),
             ("spell_counters_removed", 1) => (op::event::SPELL_COUNTERS_REMOVED, whose, 0),
-            // 1: not again for a replay, which is the same attack (Slingshot).
-            ("attack_declared", 2) => match named(1, "replay").and_then(word).as_deref() {
-                Some("false") => (op::event::ATTACK_DECLARED, whose, 1),
-                _ => return self.err(&ev.pos, "whose monster, and `replay = false` to leave out a replay's new target: attack_declared($user, replay = false)"),
-            },
             ("finished_attack", 1) => (op::event::FINISHED_ATTACK, whose, 0),
             ("first_spell_activated", 1) => (op::event::FIRST_SPELL_ACTIVATED, whose, 0),
             ("first_spell_resolved", 1) => (op::event::FIRST_SPELL_RESOLVED, whose, 0),

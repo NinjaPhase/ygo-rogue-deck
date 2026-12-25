@@ -996,7 +996,6 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(summoned($user, NORMAL \| FLIP \| SPECIAL \| TRIBUTE \| RITUAL \| FUSION))`: any of these; once for monsters summoned together | the monster | |
 | `when(destroys_by_battle($user.monster_zone))` | the monster destroyed | the one that destroyed it / the destroyed monster's original ATK |
 | `when(battle_damage($user.monster_zone, $opp))` | the monster that dealt it | the damage |
-| `when(attack_declared($user, replay = false))`: the declaration only, not a replay's new target, for "each time" (Slingshot) | the attacker | its target |
 | `when(attack_declared($user))` | the attacker | its target (none: a direct attack) |
 | `when(monster_destroyed($user[, by = battle \| effect]))`: Tokens too | the monster | by battle, the one that destroyed it / its ATK as it was destroyed |
 | `when(monster_destroyed($user, by = effect, together = true))`: once for the monsters destroyed together; the filter `other_name_than_destroyed` leaves out all their names (Grandmaster's Scroll) | the first of them | |
@@ -1191,6 +1190,7 @@ In `continuous:`:
 | `spirit_holds_six_counters(cond)` | while `cond`, the Spirit can hold 6 (Arcana II) |
 | `counts_as_two_tributes(filter), double_tribute(filter)` | together, in one `continuous:`: monsters of the first filter can be 2 Tributes for a Tribute Summon or Set of one of the second (Baby Dragon) |
 | `one_counts_as_two_tributes(filter), double_tribute(filter)` | the same, but only 1 of the monsters Tributed for a Summon is 2 Tributes by it (Beanstalk II) |
+| `can_attack_twice_in_a_row(filter)` | a monster it holds for that attacked once can attack a second time, before another attacks (Overwhelming Numbers) |
 | `can_attack_again_in_a_row(filter)` | a monster it holds for that attacked can attack once more than it could, before another attacks; with `limit: once_per_turn;`, one of them each turn (Baby Dragon) |
 | `raises_ranks(filter)` | while a face-up card fits, each active group is 1 Rank higher, III at most (True Form) |
 | `passive_removes_fewer(n)` | what `passive_removes_fewer_by()` reads (Quick Recall) |

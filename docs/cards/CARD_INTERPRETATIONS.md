@@ -3497,8 +3497,8 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `judged-as-it-fell` - Tin Soldier looks at the Level the monster had on the
   field as it was destroyed. A Token counts. Without a monster to add, it isn't
   offered and its use is kept. (for review)
-- `small-monsters-on-the-field` - Little Army, Toy Drum, Short Sword and the
-  lasting effects like them go by the Level a face-up monster has now, so a
+- `small-monsters-on-the-field` - Little Army, Toy Drum, Overwhelming
+  Numbers and the lasting effects like them go by the Level a face-up monster has now, so a
   Stepladder's Level 4 takes it out of them. A Token counts. (for review)
 - `small-monster-destroyed` - Hornet Nest goes by the Level the monster had as
   it was destroyed, a face-down one's printed Level included, whoever destroyed
@@ -3523,14 +3523,19 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `flips-in-spirit-mode` - Jack-in-the-Box, Popcorn Box and Spring Coil answer a
   Flip Summon, an attack and a card effect alike. For an attack that is after
   damage calculation, even if the monster is destroyed, so Spring Coil's ATK
-  doesn't change that battle. Jack-in-the-Box II can't choose a Token. (for
-  review)
+  doesn't change that battle. Popcorn Box answers only a FLIP monster
+  (user). Jack-in-the-Box II can't choose a Token. (for review)
 - `setting-a-monster` - Sleepover Tent answers a Normal Set, a Tribute Set and a
   Special Summon in face-down Defense Position, as "Shadow of Eyes" does. A
   monster turned face-down on the field isn't Set. (for review)
-- `slingshot-on-declaration` - Slingshot's damage comes as the attack is
-  declared, so an attack that is negated still did it. A replay is the same
-  attack. (for review)
+- `twice-in-a-row` - Overwhelming Numbers: 2 attacks in all, the second before
+  any other monster attacks. A monster that can attack twice by itself gains
+  none. A negated attack still was one; a replay is the same attack. With Baby
+  Dragon's passive, one of them can attack a third time. (for review)
+- `keen-eyes` - Only an opponent's Trap Card as it is activated, not a later
+  effect of a face-up one, and only for a face-up Level 3 or lower monster of
+  yours. It must be used on the first one each turn. One that targets other
+  cards too is negated whole. (for review)
 - `banana-peel` - Any Summon by your opponent, but not a monster Summoned in
   Defense Position: there is nothing to change. (for review)
 - `firecracker` - Any effect damage your opponent takes, your own cards' and

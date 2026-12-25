@@ -2094,6 +2094,10 @@ pub mod rule {
     /// but only 1 of the monsters Tributed for a Summon is 2 Tributes by it
     /// (Beanstalk).
     pub const ONE_TWO_TRIBUTES: u16 = 271;
+    /// `can_attack_twice_in_a_row(<filter>)`: a sigil's; a monster it holds
+    /// for that attacked once can attack a second time, before any other
+    /// monster attacks (Overwhelming Numbers).
+    pub const ATTACKS_TWICE: u16 = 272;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2284,6 +2288,7 @@ pub mod rule {
         ("counts_as_two_tributes", TWO_TRIBUTES),
         ("can_attack_again_in_a_row", ATTACKS_AGAIN),
         ("one_counts_as_two_tributes", ONE_TWO_TRIBUTES),
+        ("can_attack_twice_in_a_row", ATTACKS_TWICE),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),

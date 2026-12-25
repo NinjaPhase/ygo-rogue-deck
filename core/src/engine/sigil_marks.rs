@@ -41,6 +41,7 @@ const ON_FIELD: &[u16] = &[
     rule::TWO_TRIBUTES,
     rule::ONE_TWO_TRIBUTES,
     rule::ATTACKS_AGAIN,
+    rule::ATTACKS_TWICE,
 ];
 
 /// Those about a monster in the hand.
