@@ -16,11 +16,30 @@ pub const ALL: &[Behaviour] = &[
     Behaviour { name: "Premature Burial", cards: &[ids::PREMATURE_BURIAL], set: Set::Classic2004, activate: premature_burial },
     Behaviour { name: "Call of the Haunted", cards: &[ids::CALL_OF_THE_HAUNTED], set: Set::Classic2004, activate: call_of_the_haunted },
     Behaviour { name: "The Shallow Grave", cards: &[ids::THE_SHALLOW_GRAVE], set: Set::RogueDuelist, activate: shallow_grave },
+    Behaviour {
+        name: "Return from the Different Dimension",
+        cards: &[ids::RETURN_FROM_THE_DIFFERENT_DIMENSION],
+        set: Set::RogueDuelist,
+        activate: different_dimension,
+    },
     Behaviour { name: "Graverobber", cards: &[ids::GRAVEROBBER], set: Set::RogueDuelist, activate: graverobber },
 ];
 
+/// Half our LP for monsters that are banished again in the End Phase: only
+/// for the damage they do this turn, if that wins or is more than it costs.
+fn different_dimension(v: &View, acts: &[&Action]) -> Verdict {
+    if !v.our_turn() || v.phase() != Phase::Main1 {
+        return Verdict::hold("they'd be gone before they attack");
+    }
+    let Some(a) = acts.first() else { return Verdict::hold("not legal") };
+    let more = v.after(a, |then| then.planned_damage(&[], &[])).unwrap_or(0);
+    let gained = more - v.planned_damage(&[], &[]);
+    let worth = gained > 0 && (more >= v.their_lp() || gained > v.my_lp() / 2);
+    Verdict::when(worth, acts, 90, format!("{gained} more damage"), "not worth half our LP")
+}
+
 fn monster_reborn(v: &View, acts: &[&Action]) -> Verdict {
-    match best_revive(v, acts, false) {
+    match best_revive(v, acts, false, true) {
         Some((a, value)) => Verdict::play(a, 143, format!("revive value {value}")),
         None => Verdict::hold("nothing to revive"),
     }
@@ -30,14 +49,14 @@ fn premature_burial(v: &View, acts: &[&Action]) -> Verdict {
     if v.my_lp() <= v.t.n("premature_burial_lp", 800) {
         return Verdict::hold("too little LP");
     }
-    match best_revive(v, acts, true) {
+    match best_revive(v, acts, true, true) {
         Some((a, value)) if value >= v.t.n("premature_burial_value", 2600) => Verdict::play(a, 142, format!("revive value {value}")),
         _ => Verdict::hold("nothing worth 800 LP"),
     }
 }
 
 fn call_of_the_haunted(v: &View, acts: &[&Action]) -> Verdict {
-    let Some((a, value)) = best_revive(v, acts, true) else { return Verdict::hold("nothing to revive") };
+    let Some((a, value)) = best_revive(v, acts, true, true) else { return Verdict::hold("nothing to revive") };
     if v.our_turn() {
         return Verdict::hold("saved for their turn");
     }
@@ -57,7 +76,7 @@ fn shallow_grave(v: &View, acts: &[&Action]) -> Verdict {
     if ours < theirs + 500 {
         return Verdict::hold(format!("ours {ours}, theirs {theirs}"));
     }
-    match best_revive(v, acts, true) {
+    match best_revive(v, acts, true, false) {
         Some((a, value)) => Verdict::play(a, 90, format!("revive value {value}")),
         None => Verdict::first(acts, 90, format!("ours {ours}, theirs {theirs}")),
     }

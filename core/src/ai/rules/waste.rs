@@ -4,16 +4,85 @@
 
 use crate::CardId;
 use crate::action::{Action, AttackTarget};
-use crate::card::Subtype;
+use crate::card::{CardData, CardKind, Subtype};
+use crate::effects::Trigger;
 use crate::engine::{Duel, PromptKind, WindowCause, opponent};
 use crate::state::{CardRef, Location, PlayerId, Position};
 
 use super::super::behaviour::aim::targets;
+use super::super::view::{DUEL, View};
 use super::equips;
 
 /// Whether `a` isn't worth making, whatever the rules say.
 pub fn pointless(duel: &Duel, me: PlayerId, a: &Action) -> bool {
     misaimed(duel, me, a) || wasted(duel, me, a) || replaces_field(duel, me, a) || futile_boost(duel, me, a) || futile_dice(duel, me, a)
+}
+
+/// Whether playing the Spell or Trap `a` activates would come to nothing,
+/// tried out on a copy of the duel: a Special Summon with nothing to summon
+/// (Return from the Different Dimension, half our LP for it), or ATK and DEF
+/// changed for the turn (Limiter Removal, Shrink, Reverse Trap) outside a
+/// battle, or in one that goes no better for it. Not for a card whose effect
+/// does anything else.
+pub fn in_vain(duel: &Duel, v: &View, a: &Action) -> bool {
+    let Action::Activate { source, .. } = a else { return false };
+    if !matches!(source.loc, Location::Hand | Location::SpellTrap) {
+        return false;
+    }
+    let Some(card) = duel.card_at(*source).and_then(|id| duel.card(id)).filter(|c| !c.is_monster()) else { return false };
+    match only_does(duel, card) {
+        Some(Does::Summon) => v.summons_any(a) == Some(false),
+        // A Normal Spell can't wait for a battle.
+        Some(Does::Stats { .. }) if card.kind == CardKind::Spell && !card.subtypes.contains(&Subtype::QuickPlay) => false,
+        // The monsters destroyed for it are only worth the Duel.
+        Some(Does::Stats { destroys }) => v.battle_gain(a).is_none_or(|n| n < if destroys { DUEL } else { 1 }),
+        None => false,
+    }
+}
+
+/// All that a card's effect does.
+enum Does {
+    Summon,
+    /// Changes ATK or DEF until the end of the turn; `destroys`: and
+    /// destroys monsters then (Limiter Removal).
+    Stats { destroys: bool },
+}
+
+/// What `card`'s effect does, read from its compiled script, if that is only
+/// one of [`Does`]. What it does later (its End Phase) isn't looked at.
+fn only_does(duel: &Duel, card: &CardData) -> Option<Does> {
+    use crate::script::load::decode;
+    use crate::script::op::{Op, calls};
+    let script = duel.db().script(card.id)?;
+    let (mut summon, mut stats, mut destroys) = (false, false, false);
+    for (eff, code) in card.effects.iter().zip(&script.effects) {
+        if eff.trigger == Trigger::Later {
+            continue;
+        }
+        let mut pos = code.resolution as usize;
+        loop {
+            let ins = decode(&script.bytes, &mut pos).ok()?;
+            match ins.op {
+                Op::Ret => break,
+                Op::SpecialSummon => summon = true,
+                Op::BoostTurn | Op::BoostScaled | Op::ReverseAtkDef | Op::SetAtkTurn | Op::SetAtkBattle | Op::SwapAtkDef => stats = true,
+                Op::Act if calls::ACTS.get(ins.args[0].int() as usize).is_some_and(|c| c.0 == "halve_original_atk_this_turn") => stats = true,
+                Op::DestroyAt => destroys = true,
+                // Working out what to do it to.
+                Op::PushInt | Op::PushNeg | Op::PushInt32 | Op::Player | Op::Zone | Op::Union | Op::This | Op::It | Op::Outer | Op::LoadTarget | Op::LoadOut
+                | Op::StoreOut | Op::Pop | Op::Filter | Op::CardCode | Op::Count | Op::Exists | Op::Min | Op::Max | Op::Sum | Op::Prop | Op::Is | Op::Archetype
+                | Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge | Op::And | Op::Or | Op::Not | Op::Add | Op::Sub | Op::Mul | Op::Div | Op::Intersect
+                | Op::Except | Op::FreeZones | Op::Controller | Op::StopUnless | Op::Jump | Op::JumpUnless | Op::Select | Op::Target | Op::Query
+                | Op::LaterThisTurn => {}
+                _ => return None,
+            }
+        }
+    }
+    match (summon, stats) {
+        (true, false) if !destroys => Some(Does::Summon),
+        (false, true) => Some(Does::Stats { destroys }),
+        _ => None,
+    }
 }
 
 /// Another Field Spell while we have one face-up: ours would only go to the
