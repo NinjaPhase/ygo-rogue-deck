@@ -11,7 +11,7 @@ game but locked, shown blacked out; the others aren't shown. Names and numbers m
 | **Card** | A real monster of the game. The Spirit itself is never on the field: its card in your Deck is "a monster with your Duel Spirit's name" |
 | **Focus** | The monsters that focus groups and sigils work for, such as Reflection Mirror, Barrier and Spellbook |
 | **Passive** | Always on |
-| **Starting sigil** | In its first slot as a run begins. Dark Magician has none yet |
+| **Starting sigil** | In its first slot as a run begins |
 | **Own buffs** | 4 that only this Spirit is offered. One with none yet is offered 3 of those any Spirit can have |
 | **Packs and staples** | What its run starts with, its card among them |
 

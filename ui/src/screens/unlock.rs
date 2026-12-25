@@ -508,12 +508,13 @@ fn right_column(state: &UnlockState, who: &CharacterDef, now: usize, total: usiz
         .children(if is_spirit { spirit::unlock_kit(who, db, data, dirs) } else { kit(state, who, db, data, dirs) }.map(|k| enter(3, k.relative())))
 }
 
-/// A loadout's packs, fanned, with its staple cards beside them.
-pub(crate) fn kit_cards(l: &Loadout, db: &CardDb, dirs: &Paths) -> Div {
+/// A loadout's packs, fanned, with its staple cards beside them, all `size`
+/// times their size.
+pub(crate) fn kit_cards(l: &Loadout, size: f32, db: &CardDb, dirs: &Paths) -> Div {
     let sets: Vec<_> = l.packs.iter().filter_map(|code| db.set(code)).collect();
     let mid = (sets.len() as f32 - 1.0) / 2.0;
-    let fan = div().relative().flex_none().w(px(FAN_W)).h(px(FAN_H)).children(sets.iter().enumerate().filter_map(|(k, s)| {
-        tilted(&dirs.packs.join(&s.pack_image), 10.0 + k as f32 * 24.0, 6.0, PACK_W, PACK_H, (k as f32 - mid) * 7.0, (0.5, 1.2))
+    let fan = div().relative().flex_none().w(px(FAN_W * size)).h(px(FAN_H * size)).children(sets.iter().enumerate().filter_map(|(k, s)| {
+        tilted(&dirs.packs.join(&s.pack_image), (10.0 + k as f32 * 24.0) * size, 6.0 * size, PACK_W * size, PACK_H * size, (k as f32 - mid) * 7.0, (0.5, 1.2))
     }));
     let note = if l.random_packs {
         format!("{} random packs", duel_core::rogue::START_PACKS)
@@ -521,9 +522,9 @@ pub(crate) fn kit_cards(l: &Loadout, db: &CardDb, dirs: &Paths) -> Div {
         format!("{} starting packs", l.packs.len())
     };
     let n = l.staples.len().max(1) as f32;
-    let staple_w = STAPLE_W.min((STAPLES_ROOM - 12.0 * (n - 1.0)) / n - 2.0);
+    let staple_w = size * STAPLE_W.min((STAPLES_ROOM - 12.0 * (n - 1.0)) / n - 2.0);
     let sub = |s: &str| div().font_family(theme::DISPLAY).text_color(theme::muted()).child(cy::spaced(&s.to_uppercase(), 10.0, 0.24));
-    let packs = v_flex().flex_none().w(px(FAN_W)).items_center().gap(px(8.0)).child(fan).child(sub(&note));
+    let packs = v_flex().flex_none().w(px(FAN_W * size)).items_center().gap(px(8.0)).child(fan).child(sub(&note));
     let staples = v_flex()
         .flex_1()
         .min_w_0()
@@ -577,7 +578,7 @@ fn kit(state: &UnlockState, who: &CharacterDef, db: &CardDb, data: &RogueData, d
                     .child(div().flex_1())
                     .child(div().font_family(theme::MONO).text_size(px(13.0)).text_color(theme::fg()).child(format!("Loadout I · {}", l.name))),
             )
-            .child(kit_cards(l, db, dirs))
+            .child(kit_cards(l, 1.0, db, dirs))
             .child(
                 v_flex()
                     .pt(px(12.0))

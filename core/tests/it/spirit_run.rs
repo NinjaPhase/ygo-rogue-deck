@@ -23,7 +23,8 @@ fn db() -> CardDb {
     .clone()
 }
 
-/// A Spirit save whose run is Dark Magician's, past its starting packs.
+/// A Spirit save whose run is Dark Magician's, past its starting packs:
+/// Violet Staff is in its first slot.
 fn started(seed: u64) -> SaveData {
     started_as("dark_magician", seed)
 }
@@ -121,7 +122,7 @@ fn dark_magician_opens_with_a_run_won_as_command_knight() {
     for id in [46986414, 73752131, 2314238] {
         assert!(s.owned(id) > 0);
     }
-    assert!(run(&s).all_sigils().is_empty());
+    assert_eq!(run(&s).all_sigils(), ["violet_staff"]);
     assert!(!data.curses.iter().any(|c| c.id == "relic_seal" || c.id == "relic_mirror"));
 }
 
@@ -130,7 +131,7 @@ fn sigils_fill_the_slots_then_become_spares() {
     let data = spirit_data();
     let mut s = started(1);
     assert_eq!(run(&s).slots(&data), 3);
-    gain(&mut s, &["violet_staff", "cracked_orb", "mana_prism", "whetstone"]);
+    gain(&mut s, &["cracked_orb", "mana_prism", "whetstone"]);
     assert_eq!(run(&s).sigils, ["violet_staff", "cracked_orb", "mana_prism"]);
     assert_eq!(run(&s).spares(), ["whetstone"]);
     assert_eq!(ranks(&s), [("arcana".into(), 2), ("reflection_mirror".into(), 1), ("spellbook".into(), 0)]);
@@ -201,7 +202,8 @@ fn the_shop_sells_only_sigils_you_lack_and_leans_to_your_groups() {
     let (db, data) = (db(), spirit_data());
     // How many offered share a group with Whetstone (Armory, Reflection
     // Mirror), over the same shops: in a slot, and as a spare.
-    let start = started(1);
+    let mut start = started(1);
+    start.rogue.as_mut().unwrap().sigils.clear();
     let shops = |spare: usize, seeds: std::ops::Range<u64>| {
         let mut near = 0u32;
         for seed in seeds {
@@ -229,7 +231,7 @@ fn the_shop_sells_only_sigils_you_lack_and_leans_to_your_groups() {
     assert!(near[0] > near[1] + 30, "{near:?}");
     // Buying one with every slot full makes it a spare.
     let mut s = started(1);
-    gain(&mut s, &["violet_staff", "cracked_orb", "mana_prism"]);
+    gain(&mut s, &["cracked_orb", "mana_prism"]);
     win(&mut s, 5);
     s.coins = 1000;
     let (id, _) = s.buy_offer_sigil(&data, 0).unwrap();
@@ -258,7 +260,7 @@ fn next_duel(s: &mut SaveData, seed: u64) -> (Duel, Vec<String>) {
 fn a_duel_has_the_spirit_its_groups_and_its_buffs() {
     let data = spirit_data();
     let mut s = started(1);
-    gain(&mut s, &["violet_staff", "cracked_orb", "mana_prism", "whetstone"]);
+    gain(&mut s, &["cracked_orb", "mana_prism", "whetstone"]);
     s.rogue.as_mut().unwrap().spirit.as_mut().unwrap().buffs = vec!["quick_recall".into(), "wider_circuit".into()];
     let cards: Vec<_> = s.trunk.iter().flat_map(|(&id, &n)| vec![id; n as usize]).collect();
     for id in cards {
@@ -340,7 +342,7 @@ fn spirit_saves_have_their_own_files() {
     let _ = std::fs::remove_dir_all(&dir);
     let m = SaveStore::new(&dir);
     let mut s = started(2);
-    gain(&mut s, &["violet_staff", "cracked_orb", "mana_prism", "whetstone"]);
+    gain(&mut s, &["cracked_orb", "mana_prism", "whetstone"]);
     m.save(&s).unwrap();
     assert!(m.path(Mode::Spirit, 0).ends_with("spirit-1.dat"));
     assert_eq!(m.load(Mode::Spirit, 0).unwrap().unwrap(), s);

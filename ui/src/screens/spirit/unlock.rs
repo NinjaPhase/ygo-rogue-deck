@@ -166,13 +166,29 @@ fn pillar(t: f32) -> impl IntoElement {
     .inset_0()
 }
 
-/// The Spirit's focus and passive, its packs and its staple cards.
+/// The Spirit's focus and passive, its packs and staple cards, and its
+/// starting sigil.
 pub(crate) fn unlock_kit(who: &CharacterDef, db: &CardDb, data: &RogueData, dirs: &Paths) -> Option<Div> {
     let (spirit, l) = (who.spirit.as_ref()?, who.loadout(0)?);
     let passive = data.sigil(&spirit.passive).map(|p| p.text()).unwrap_or_default();
+    let sigil = data.sigil(&l.relic).map(|s| {
+        let head = h_flex()
+            .justify_between()
+            .items_center()
+            .child(cy::bold(14.5).line_height(px(19.0)).text_color(theme::cy()).child(s.name.clone()))
+            .child(div().font_family(theme::DISPLAY).text_color(theme::muted()).child(cy::spaced("STARTING SIGIL", 10.0, 0.24)));
+        h_flex()
+            .pt(px(10.0))
+            .border_t_1()
+            .border_color(theme::cya(0.3))
+            .gap(px(12.0))
+            .items_start()
+            .child(sigil_icon(&dirs.sigils, s, 44.0))
+            .child(v_flex().flex_1().min_w_0().gap(px(3.0)).child(head).child(div().text_size(px(13.5)).line_height(px(18.0)).child(s.text())))
+    });
     Some(
         cy::panel(v_flex())
-            .gap(px(12.0))
+            .gap(px(10.0))
             .child(
                 h_flex()
                     .pb(px(8.0))
@@ -192,10 +208,11 @@ pub(crate) fn unlock_kit(who: &CharacterDef, db: &CardDb, data: &RogueData, dirs
                     .border_1()
                     .border_color(theme::cya(0.25))
                     .bg(theme::ca(0x020a10, 0.5))
-                    .text_size(px(14.0))
-                    .line_height(px(20.0))
+                    .text_size(px(13.5))
+                    .line_height(px(18.0))
                     .child(passive),
             )
-            .child(kit_cards(l, db, dirs).pl(px(12.0))),
+            .child(kit_cards(l, if sigil.is_some() { 0.78 } else { 1.0 }, db, dirs).pl(px(12.0)))
+            .children(sigil),
     )
 }
