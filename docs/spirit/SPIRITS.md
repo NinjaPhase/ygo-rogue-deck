@@ -36,7 +36,7 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | 10 | **[Kuriboh](spirits/10_kuriboh.md)** | Level 3 or lower monsters | Survive with a field of small monsters | Passive and 1 buff |
 | 11 | **[Time Wizard](spirits/11_time_wizard.md)** | All your monsters, after a toss of heads (its passive) | Luck: coin tosses and die rolls | Passive and 1 buff |
 | 12 | **[Silent Swordsman](spirits/12_silent_swordsman.md)** | "LV" monsters | Growth: the Spirit levels up during the run | Passives, no buffs |
-| 13 | **[Blue-Eyes White Dragon](spirits/13_blue_eyes_white_dragon.md)** | Dragon monsters | Breath; riding each other, or swallowing Spell Cards | Passive and 1 buff |
+| 13 | **[Blue-Eyes White Dragon](spirits/13_blue_eyes_white_dragon.md)** | Dragon monsters | Power: all 3 copies, and Breath | Passive and 3 buffs |
 | 14 | **[Jinzo](spirits/14_jinzo.md)** | Machine monsters | Unions; coin tosses | Passive and 1 buff |
 | 15 | **[Vampire Lord](spirits/15_vampire_lord.md)** | Zombie monsters | Your GY; raising your opponent's dead | Focus only |
 | 16 | **[Summoned Skull](spirits/16_summoned_skull.md)** | Fiend monsters | Tributes; making your opponent discard | Focus only |
@@ -54,6 +54,9 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | 28 | **[Penguin Soldier](spirits/28_penguin_soldier.md)** | Aqua monsters | Returning monsters to the hand; "Umi" | Focus only |
 | 29 | **[Cure Mermaid](spirits/29_cure_mermaid.md)** | Fish monsters | Normal Monsters; attacking directly | Focus only |
 | 30 | **[Levia-Dragon - Daedalus](spirits/30_levia_dragon_daedalus.md)** | Sea Serpent monsters | Field Spell Cards; sinking the field | Focus only |
+| 31 | **[Red-Eyes Black Dragon](spirits/31_red_eyes_black_dragon.md)** | Dragon monsters | Potential: hatched early, and angrier each time it falls | Passive and 3 buffs |
+| 32 | **[Gaia the Dragon Champion](spirits/32_gaia_the_dragon_champion.md)** | Warrior and Dragon monsters | Dragonriders: a rider and his mount | Passive and 3 buffs |
+| 33 | **[Curse of Dragon](spirits/33_curse_of_dragon.md)** | Dragon monsters | Spelleater: Spell Counters Summon Dragons | Passive and 3 buffs |
 
 ## Buffs any Spirit can have
 
@@ -70,8 +73,17 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 
 ## Still to decide
 
-- **What unlocks each Spirit after Dark Magician.** He is unlocked by winning a run
-  with Command Knight.
+- **What unlocks the other Spirits.** Decided so far:
+
+  | Spirit | Unlocked by |
+  |---|---|
+  | **Dark Magician** (in the game) | Winning a run as Command Knight |
+  | **Blue-Eyes White Dragon** | Winning a run as Dark Magician |
+  | **Red-Eyes Black Dragon** | Winning a run as Baby Dragon |
+  | **Gaia the Dragon Champion** | Equipping a Warrior monster to a Dragon monster with Dragonriders |
+  | **Curse of Dragon** | Winning a Duel in which your Dragon swallowed a Spell Card |
+
+  The last two need Spirit Mode to note what happens in a Duel. Now it notes only won runs.
 - **Ritual Monsters and [Manifest](sigils/11_duel_spirit.md):** it ignores Summoning conditions so that Relinquished
   and Black Luster Soldier can use it. "Harpie Lady Sisters" and "Great Moth" gain the
   most from that.

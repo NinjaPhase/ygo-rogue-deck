@@ -1,6 +1,6 @@
 # Blue-Eyes White Dragon
 
-The Spirit for Dragon monsters.
+Overwhelming power, three times over.
 
 The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 
@@ -8,20 +8,32 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 |---|---|
 | **Card** | "Blue-Eyes White Dragon" (89631139): Level 8 LIGHT Dragon, 3000 ATK / 2500 DEF, Normal Monster |
 | **Focus** | Dragon monsters |
+| **Unlocked by** | Winning a run as Dark Magician (decided) |
 | **Passive** | You can Tribute Summon Level 7 or higher monsters with 1 less Tribute. |
+| **Starting sigil** | Gold Dragon Whistle (suggested) |
+| **Staples** | "Blue-Eyes White Dragon", 3 copies (suggested) |
 
 ## Own buffs
 
+Decided: they are about having all 3 copies. The effects are proposals.
+
 | Buff | Effect |
 |---|---|
-| (no name yet) | Once per Duel, you can destroy all monsters your opponent controls. |
+| **The Legendary Three** | Apply these effects, based on the total number of "Blue-Eyes White Dragon" in your hand, on your field and in your GY. 1 or more: Once per Duel, you can add 1 "Blue-Eyes White Dragon" from your Deck to your hand. 2 or more: Your opponent cannot target "Blue-Eyes White Dragon" you control with card effects. 3 or more: Once per Duel, you can destroy all monsters your opponent controls. |
+| **Ultimate Fusion** | Once per Duel, you can shuffle 3 "Blue-Eyes White Dragon" from your hand, field and/or GY into your Deck; Fusion Summon 1 "Blue-Eyes Ultimate Dragon" from your Extra Deck. |
+| **Caged Fury** | Once per turn, when you use Breath, you can reveal any number of "Blue-Eyes White Dragon" in your hand; they can breathe as if you controlled them. You cannot Summon them this turn. |
 
-## To build on
+## How it plays
 
-- **Main idea:** Breath: give up attacks to destroy monsters, and the cards behind them.
-- **Side ideas:** Dragons riding each other, or swallowing Spell Cards. All of it is in
-  [12_dragons.md](../sigils/12_dragons.md), none of it built.
+A Level 8 Normal Monster is hard to Summon, and 3 of them fill a hand. Each buff uses the copies
+wherever they are: The Legendary Three counts them, Caged Fury breathes from the hand, and Ultimate
+Fusion turns spent ones into 4500 ATK. Gold Dragon Whistle finds the first,
+The Legendary Three the second.
+
+[Breath](../sigils/12_dragons.md#groups) is the main group, and Manifest Summons one without Tributes.
 
 ## To settle
 
-- The other 3 buffs.
+- Ultimate Fusion needs "Blue-Eyes Ultimate Dragon" in the Extra Deck. Suggested: the buff adds it.
+- Caged Fury does nothing without Breath, and from Rank II all 3 breathe with 9000 ATK.
+- A 4th buff, if every Spirit should have 4.
