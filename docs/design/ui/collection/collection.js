@@ -1,4 +1,5 @@
-// Collection > Achievements: the mockup board.
+// Collection: the mockup board, and Rogue Mode's achievements (Spirit Mode's
+// tabs and achievements are in spirit.js).
 // Duelists, unlock wording, feats and Challenge levels are the game's own
 // (assets/data/rogue/characters/*.json, core/src/rogue/feats.rs,
 // core/src/rogue/challenge.rs); sigil counts are assets/data/rogue/sigils.
@@ -8,7 +9,7 @@
   const PORT = '../../../../assets/img/duelists/';
   // The game's icons are drawn by codepoint from a subset font
   // (ui/src/widgets/cy.rs): the mockup uses only icons it already has.
-  const CP = { add_circle: 0xe147, arrow_back: 0xe5c4, auto_awesome: 0xe65f, casino: 0xeb40, category: 0xe574, check: 0xe5ca, crown: 0xecb3, diamond: 0xead5, trophy: 0xe71a, favorite: 0xe87d, flare: 0xe3e4, group: 0xe7ef, heart_broken: 0xeac2, lock: 0xe897, lock_open: 0xe898, logout: 0xe9ba, menu_book: 0xea19, military_tech: 0xea3f, monetization_on: 0xe263, remove_circle: 0xe15c, science: 0xea4b, sell: 0xf05b, settings: 0xe8b8, shield: 0xe9e0, shopping_bag: 0xf1cc, skull: 0xf89a, stacks: 0xf500, star: 0xe838, swords: 0xf889, sync: 0xe627, trending_up: 0xe8e5, visibility: 0xe8f4, workspace_premium: 0xe7af };
+  const CP = { add_circle: 0xe147, back_hand: 0xe764, bolt: 0xea0b, emoji_events: 0xe71a, flag: 0xe153, help: 0xe887, inventory_2: 0xe1a1, keyboard_double_arrow_right: 0xeac9, layers: 0xe53b, local_fire_department: 0xef55, north_east: 0xf1e1, person: 0xe7fd, replay: 0xe042, style: 0xe41d, target: 0xe719, whatshot: 0xe80e, arrow_back: 0xe5c4, auto_awesome: 0xe65f, casino: 0xeb40, category: 0xe574, check: 0xe5ca, crown: 0xecb3, diamond: 0xead5, trophy: 0xe71a, favorite: 0xe87d, flare: 0xe3e4, group: 0xe7ef, heart_broken: 0xeac2, lock: 0xe897, lock_open: 0xe898, logout: 0xe9ba, menu_book: 0xea19, military_tech: 0xea3f, monetization_on: 0xe263, remove_circle: 0xe15c, science: 0xea4b, sell: 0xf05b, settings: 0xe8b8, shield: 0xe9e0, shopping_bag: 0xf1cc, skull: 0xf89a, stacks: 0xf500, star: 0xe838, swords: 0xf889, sync: 0xe627, trending_up: 0xe8e5, visibility: 0xe8f4, workspace_premium: 0xe7af };
   const ico = (n, cls = '') => {
     if (!CP[n]) throw new Error(`icon ${n} is not in the game's font`);
     return `<span class="ico ${cls}">${String.fromCodePoint(CP[n])}</span>`;
@@ -145,17 +146,30 @@
   const inCat = c => ACH.filter(a => a.cat === c);
   const nDone = list => list.filter(done).length;
 
+  // The frame every tab shares.
+  const TABS = [['spirits', 'Spirits', 'auto_awesome'], ['sigils', 'Sigils', 'flare'], ['ach', 'Achievements', 'trophy']];
+  const keyOf = k => key(k, { A: 'a', B: 'b', X: 'x', Y: 'y' }[k] || '');
+  const frame = ({ tab, sub, body, ctl }) => `<div class="scr">
+      <div class="s-head">${ico('workspace_premium', 'big')}<h1>Collection</h1><span class="sub">${sub}</span>
+        <div class="back">${ico('arrow_back')}BACK</div></div>
+      <div class="tabs">${key('LT')}${TABS.map(([id, n, i]) => `<div class="tab ${id === tab ? 'on' : ''}">${ico(i)}${n}</div>`).join('')}${key('RT')}</div>
+      <div class="body">${body}</div>
+      <div class="ctl">${[...ctl, ['B', 'Back']].map(([k, n]) => `<span class="k">${keyOf(k)}${n}</span>`).join('')}</div>
+    </div>`;
+
   // ------------------------------------------------------------------ pieces
   const bar = (have, need, gold) => `<div class="bar ${gold ? 'gold' : ''}"><i style="width:${Math.round(100 * have / need)}%"></i></div>`;
+  const SP = window.SPIRIT({ ico, key, bar, frame });
+  const isNew = a => P.fresh.has(a.id) || SP.P.fresh.has(a.id);
   const state = a => done(a) ? 'earned' : a.have > 0 ? 'prog' : 'locked';
   const med = (a, extra = '') => {
     const s = state(a);
     const inner = a.lv !== undefined ? `<span class="lv">${a.lv}</span>` : ico(a.icon);
-    return `<div class="med ${s === 'locked' && a.need > 1 ? '' : s} ${P.fresh.has(a.id) ? 'new' : ''} ${extra}">${inner}</div>`;
+    return `<div class="med ${s === 'locked' && a.need > 1 ? '' : s} ${isNew(a) ? 'new' : ''} ${extra}">${inner}</div>`;
   };
   const rewardMini = a => a.reward ? `<div class="rw ${unlocked(a.reward[0]) ? '' : 'lock'}">${pimg(a.reward[2])}</div>` : '';
   const tile = (a, focus) => {
-    const s = state(a), fresh = P.fresh.has(a.id);
+    const s = state(a), fresh = isNew(a);
     const ft = done(a)
       ? `<span class="ok">${ico('check')}EARNED</span>`
       : a.need > 1 ? `${bar(a.have, a.need)}<span class="v">${a.have}/${a.need}</span>` : `${bar(0, 1)}<span class="v">0/1</span>`;
@@ -169,14 +183,20 @@
       <circle cx="32" cy="32" r="${r}" fill="none" stroke="#ffd34d" stroke-width="6" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 32 32)" style="filter:drop-shadow(0 0 4px rgba(255,211,77,.7))"/>
       <text x="32" y="37" text-anchor="middle" fill="#e6fbff" font-family="Orbitron" font-weight="800" font-size="14">${Math.round(100 * f)}%</text></svg>`;
   };
-  const rail = cur => `<div class="rail">
-    <div class="ring plate">${ring(nDone(ACH), ACH.length)}<div class="t"><b>${nDone(ACH)}/${ACH.length}</b><span>Achievements</span></div></div>
-    <div class="cats">${CATS.map(([c, n, i]) => {
-      const l = inCat(c), d = nDone(l), fresh = l.some(a => P.fresh.has(a.id));
+  const MODES = { spirit: [SP.CATS, SP.ACH], rogue: [CATS, ACH] };
+  const modeOf = c => c.startsWith('sp_') ? 'spirit' : 'rogue';
+  const rail = cur => {
+    const m = modeOf(cur), [cats, all] = MODES[m];
+    return `<div class="rail">
+    <div class="switch">${key('X', 'x')}<div class="${m === 'spirit' ? 'on' : ''}">Spirit</div><div class="${m === 'rogue' ? 'on' : ''}">Rogue</div></div>
+    <div class="ring plate">${ring(nDone(all), all.length)}<div class="t"><b>${nDone(all)}/${all.length}</b><span>${m} Mode</span></div></div>
+    <div class="cats">${cats.map(([c, n, i]) => {
+      const l = all.filter(a => a.cat === c), d = nDone(l), fresh = l.some(isNew);
       return `<div class="cat ${c === cur ? 'on' : ''} ${d === l.length ? 'done' : ''}">${fresh ? '<span class="newtag newdot">NEW</span>' : ''}
         <div class="h">${ico(i)}${n}<span class="c"><b>${d}</b>/${l.length}</span></div>${bar(d, l.length, true)}</div>`;
     }).join('')}</div>
-    <div class="rule">Profile wide: every save slot and every run counts.</div></div>`;
+    <div class="rule">Every save slot and every run counts.</div></div>`;
+  };
   const status = a => {
     const s = state(a);
     if (s === 'earned') return `<span class="st earned">${ico('check')}Earned</span>`;
@@ -194,6 +214,12 @@
     : `<div class="big"><b>${a.have}</b><span>/ ${a.need}</span></div>${bar(a.have, a.need)}`;
 
   function detail(a) {
+    if (a.spirit) {
+      const n = a.spiritReward, ok = SP.open(a.spirit);
+      return `<div class="det plate"><div class="sgbig">${SP.cut(a.spirit).replace('<img', '<img style="height:134px"')}</div>
+        <div><div class="nm">${a.name}</div>${status(a)}</div><div class="tbox">${a.desc}.</div>
+        ${n ? `<div class="sect">Reward</div><div class="reward ${SP.open(n) ? '' : 'lock'}"><div class="pic sp">${SP.cut(n)}</div><div><div class="k">${SP.open(n) ? 'Unlocked Spirit' : 'Unlocks Spirit'}</div><div class="v ${SP.open(n) ? 'gold' : ''}">${SP.open(n) ? n.name : '???'}</div></div>${ico(SP.open(n) ? 'check' : 'lock', 'r')}</div>` : ''}</div>`;
+    }
     if (a.cat === 'duelists') {
       const d = a.duelist, lv = P.levels[d[0]];
       const next = lv === undefined ? 0 : Math.min(lv + 1, 6);
@@ -206,6 +232,7 @@
         ${rewardBox(a.reward)}</div>`;
     }
     let extra = '';
+    if (a.rank) extra = `<div class="fine">Best Rank reached in a Duel, in any run.</div>`;
     if (a.metric === 'dice_and_coins') extra = `<div class="fine">Dice rolled <b>${P.feats.dice_rolled}</b> · coins tossed <b>${P.feats.coins_tossed}</b> (the smaller counts).</div>`;
     if (a.metric === 'singles_bought') extra = `<div class="fine">Singles bought in the Rogue shop, added up across runs. <b>19 to go.</b></div>`;
     if (a.metric === 'clutch_boss') extra = `<div class="fine">Earned in a Shadow Duel against <b>Pegasus</b>, Round 4 (Seto Kaiba run).</div>`;
@@ -231,20 +258,19 @@
       ${P.fresh.has(a.id) ? '<span class="newtag">NEW</span>' : ''}<div class="pips">${pips}</div></div>`;
   }
 
+  const spiritTile = (a, focus) => `<div class="spa ${state(a)} ${focus ? 'focus' : ''}">${SP.cut(a.spirit)}<div class="n">${a.name}${ico(done(a) ? 'trophy' : SP.open(a.spirit) ? 'lock_open' : 'lock')}</div></div>`;
   function screen(cat, focusId) {
-    const list = inCat(cat), name = CATS.find(c => c[0] === cat)[1];
+    const [cats, all] = MODES[modeOf(cat)], list = all.filter(a => a.cat === cat), name = cats.find(c => c[0] === cat)[1];
+    const on = a => a.id === focusId;
     const grid = cat === 'duelists'
       ? `<div class="ports">${DUELISTS.map(d => portraitTile(d, `duel:${d[0]}` === focusId)).join('')}</div>`
-      : `<div class="tiles">${list.map(a => tile(a, a.id === focusId)).join('')}</div>`;
-    return `<div class="scr">
-      <div class="s-head">${ico('workspace_premium', 'big')}<h1>Collection</h1><span class="sub"><b>${nDone(ACH)}</b> of ${ACH.length} achievements</span>
-        <div class="back">${ico('arrow_back')}BACK</div></div>
-      <div class="tabs">${key('LT')}<div class="tab on">${ico('trophy')}Achievements</div>${key('RT')}<span class="hint">more tabs to come</span></div>
-      <div class="body">${rail(cat)}
-        <div class="grid"><div class="gh"><span class="label">${name}</span><span class="pg">${nDone(list)} of ${list.length} earned</span></div>${grid}</div>
-        ${detail(A[focusId])}</div>
-      <div class="ctl"><span class="k">${key('✥')}Move</span><span class="k">${key('LB')}${key('RB')}Category</span><span class="k">${key('B', 'b')}Back</span></div>
-    </div>`;
+      : cat === 'sp_spirits' ? `<div class="tiles tall">${list.map(a => spiritTile(a, on(a))).join('')}</div>`
+      : `<div class="tiles ${list.length > 15 ? 'four' : ''}">${list.map(a => tile(a, on(a))).join('')}</div>`;
+    return frame({
+      tab: 'ach', sub: `<b>${nDone(ACH) + nDone(SP.ACH)}</b> of ${ACH.length + SP.ACH.length} achievements`,
+      body: `${rail(cat)}<div class="grid"><div class="gh"><span class="label">${name}</span><span class="pg">${nDone(list)} of ${list.length} earned</span></div>${grid}</div>${detail(all.find(on))}`,
+      ctl: [['✥', 'Move'], ['LB', ''], ['RB', 'Set'], ['X', 'Spirit / Rogue']],
+    });
   }
 
   function title() {
@@ -252,10 +278,10 @@
       <img class="t-hero" src="../../../../assets/img/ui/hero_0.png" alt="">
       <div class="t-logo"><div class="pre">[ Duel ]</div><div class="big">SIMULATOR</div><div class="tag">CARD BATTLES · ROGUE RUNS</div></div>
       <div class="t-menu">
-        <div class="me"><div class="ib">${ico('menu_book')}</div><div><div class="tt">STORY MODE</div><div class="ss">Collect · Duel · Earn coins</div></div></div>
         <div class="me"><div class="ib">${ico('casino')}</div><div><div class="tt">ROGUE MODE</div><div class="ss">Lose once, start over</div></div></div>
-        <div class="me on"><div class="ib">${ico('workspace_premium')}</div><div><div class="tt">COLLECTION</div><div class="ss">Achievements</div></div>
-          <div class="tagr"><span class="newtag">${P.fresh.size} NEW</span>${nDone(ACH)}/${ACH.length}</div></div>
+        <div class="me"><div class="ib">${ico('auto_awesome')}</div><div><div class="tt">SPIRIT MODE</div><div class="ss">Play as a Duel Spirit</div></div></div>
+        <div class="me on"><div class="ib">${ico('workspace_premium')}</div><div><div class="tt">COLLECTION</div><div class="ss">Spirits · Sigils · Feats</div></div>
+          <div class="tagr"><span class="newtag">${P.fresh.size + SP.P.fresh.size} NEW</span></div></div>
         <div class="me small"><div class="ib">${ico('settings')}</div><div class="tt">SETTINGS</div></div>
         <div class="me small"><div class="ib">${ico('logout')}</div><div class="tt">QUIT</div></div>
       </div>
@@ -263,10 +289,10 @@
   }
 
   function toast() {
-    const a = A['feat:clutch_boss'];
+    const a = SP.ACH.find(x => x.id === 'rank:round_table');
     return `<div class="scr"><div class="ghost"><b>VICTORY</b>the duel's scorecard, as now</div><div class="dimmer" style="background:rgba(2,7,13,.2)"></div>
       <div class="toast plate">${med(a)}<div><div class="k">ACHIEVEMENT EARNED</div><div class="v">${a.name}</div>
-        <div class="s">${a.desc}. <b>Unlocks Serenity Wheeler.</b></div></div><span class="more">+1 MORE</span></div></div>`;
+        <div class="s">${a.desc}.</div></div><span class="more">+1 MORE</span></div></div>`;
   }
 
   function states() {
@@ -294,39 +320,49 @@
       <tr><td class="dim" colspan="5">… and the other 31 duelists: "Win a run as &lt;name&gt;", each unlocking the next duelist in the chain, if one follows.</td></tr></table>`;
   }
 
+  // Dark Magician as he is before a run is won as Command Knight.
+  function lockedDm() {
+    SP.P.won.delete('command_knight');
+    const html = SP.spirits('dark_magician');
+    SP.P.won.add('command_knight');
+    return html;
+  }
+
   // ------------------------------------------------------------------ the board
   const sec = (n, t, where, lede, body) => `<section class="sec" id="s${n}"><h2><span class="n">${String(n).padStart(2, '0')}</span>${t}<span class="where">${where}</span></h2>${lede ? `<p class="lede">${lede}</p>` : ''}${body}</section>`;
-  const counts = CATS.map(([c, n]) => `<div class="num"><b>${inCat(c).length}</b><span>${n}: ${{ duelists: 'win a run as each playable duelist', feats: 'the feats that unlock duelists', challenge: 'win a run at each Challenge level', sigils: 'sigils, fusions and curses seen' }[c]}</span></div>`).join('');
-
+  const cell = (html, cap) => `<div class="cell">${html}${cap ? `<div class="cap">${cap}</div>` : ''}</div>`;
+  const spRows = SP.ACH.filter(a => a.cat === 'sp_feats' || a.cat === 'sp_finds').map(a => `<tr class="new"><td class="dim">${SP.CATS.find(c => c[0] === a.cat)[1]}</td><td>${a.name}</td><td class="dim">${a.desc}</td></tr>`).join('');
   document.getElementById('board').innerHTML = `
-    <div class="board-head"><h1>Collection · Achievements</h1><span class="kicker">mockup board · Cyberse Link · 1280×800, no scrolling</span></div>
+    <div class="board-head"><h1>Collection</h1><span class="kicker">mockup board · with Spirit Mode · 1280×800, no scrolling</span></div>
     ${sec(0, 'The rules', 'docs/design/ui/collection', '', `<div class="rules"><ol>
-      <li><b>Collection</b> is a new title-screen entry, under the two modes: achievements belong to the <b>profile</b> (<code>saves/profile.dat</code>), not a save slot.</li>
-      <li>It opens on tabs (LT/RT). <b>Achievements</b> is the first; the tab strip is there for what the collection gets next.</li>
-      <li>Achievements come in four sets on the left rail (LB/RB): <b>Duelists, Feats, Challenge, Sigils</b>. Each set is one static page: 3×5 tiles, or a 6×6 portrait grid for duelists.</li>
-      <li>Every achievement is something the profile <b>already counts</b>: duelist wins and levels, feats, seen sigils. Only "earned, not looked at yet" is new state.</li>
-      <li>A tile shows a medallion, its name and progress. The pane on the right shows the condition, progress and the <b>reward</b>, which is the duelist it unlocks, as a silhouette until unlocked.</li>
-      <li>Earning one mid-game: a <b>toast</b> over the scorecard or run end. Duelist unlocks still get their own unlock screen after it.</li>
-    </ol><div class="nums">${counts}<div class="num" style="grid-column:span 2"><b style="color:var(--gold)">${ACH.length}</b><span>achievements in all (Dueling Engine is "coming soon" and counts once playable)</span></div></div></div>`)}
-    ${sec(1, 'Title: the way in', 'ui/src/screens/title.rs', 'Collection sits under the two modes, the same size. Its tag shows the overall count, with a NEW tag while something earned hasn\'t been looked at.', `<div class="cell">${title()}</div>`)}
-    ${sec(2, 'Feats', 'new: ui/src/screens/collection.rs', 'The 15 feats that unlock duelists, under achievement names, with the game\'s unlock wording as the condition. Counted feats (singles, coins, relics, dice) show a bar. The small picture top right of a tile is the duelist it unlocks.', `<div class="cell">${screen('feats', 'feat:singles_bought')}<div class="cap">Focus <b>Regular Customer</b>: 31 of 50 singles. The reward, Solomon Muto, is still a silhouette and "???".</div></div>`)}
-    ${sec(3, 'Feats: a new one', '', '', `<div class="cell">${screen('feats', 'feat:clutch_boss')}<div class="cap">Focus <b>Last Stand</b>, just earned: gold, NEW until focused once. The pane can say where it was earned, if we record it (see 08).</div></div>`)}
-    ${sec(4, 'Duelists', '', 'One per playable duelist: win a run as them. The portrait is in colour once won, dim once unlocked, a silhouette while locked. The seven pips are the Challenge levels won as them (Profile::character_levels).', `<div class="cell">${screen('duelists', 'duel:joey_wheeler')}<div class="cap">Focus <b>Joey Wheeler</b>: won at Lv. 2, so Loadout II is open; Lv. 3 is next. Winning as Joey unlocked Bandit Keith.</div></div>`)}
-    ${sec(5, 'Challenge', '', 'Win a run at each Challenge level, as anyone. Lv. 5 is Copycat\'s unlock.', `<div class="cell">${screen('challenge', 'lv:6')}</div>`)}
-    ${sec(6, 'Sigils', '', 'Built on the seen set the fusion tiles already use (Profile::seen_sigils): 390 sigils, 85 fusions, 56 cursed. No duelist rewards here.', `<div class="cell">${screen('sigils', 'sig:fusions_all')}<div class="cap">Focus <b>Fusion Theorist</b>: a dot per fusion, lit when seen. No names or pictures, so it gives nothing away.</div></div>`)}
-    ${sec(7, 'Tile states', '', '', states())}
-    ${sec(8, 'Earned mid-game', 'ui/src/screens/rogue/end.rs, victory scorecard', 'A toast over the scorecard or run end, top right, for about 3 s. Several at once queue up ("+1 MORE"). If it unlocks a duelist, the existing unlock screen follows as now.', `<div class="cell">${toast()}</div>`)}
-    ${sec(9, 'Every achievement', '', 'What each one checks. All but "seen" counts are already in the profile; the sigil sets need the seen set split by fusion / cursed, which RogueData already knows.', catalogue())}
-    ${sec(10, 'To build', '', '', `<div class="notes"><div><h3>New</h3><ul>
-      <li>An achievement list in data (<code>assets/data/collection/achievements.json</code>): id, set, name, icon, condition text, and a rule, the same shapes as <code>unlock_by</code> (<code>won_as</code>, <code>feat</code>, <code>level</code>) plus <code>seen</code>.</li>
-      <li><code>Profile::achievements_seen</code>: the ids looked at, for NEW. Earned is worked out from the profile, never stored.</li>
-      <li>Optional: <code>Profile::earned_at</code> (id → when, run, opponent) for "earned in…" lines. Without it the pane just says Earned.</li>
-      <li>The Collection screen and a title-screen entry; the toast widget.</li></ul></div>
-      <div><h3>Open questions</h3><ul>
-      <li><b>Story Mode</b>: wins, coins and the trunk are per save slot, so nothing there is profile wide yet. Add Story achievements later with their own counters?</li>
-      <li>Should achievements give anything beyond the duelists they already unlock? This board gives no new rewards.</li>
-      <li>Names are placeholders. Should Feats keep the game's unlock wording as the condition (as here)?</li>
-      <li>Hidden achievements ("???" until earned)? None here: the duelist screen already shows every unlock condition.</li></ul></div></div>`)}
+      <li><b>Three tabs</b> (LT/RT): <b>Spirits</b>, which it opens on, <b>Sigils</b> and <b>Achievements</b>.</li>
+      <li>It belongs to the <b>profile</b>, not a save slot: every run counts.</li>
+      <li><b>What you haven't seen stays hidden</b>: a black shape and "???". Nothing says which sigils go well together.</li>
+      <li>Duel Spirits that aren't in the game yet don't appear at all.</li>
+      <li>Rogue Mode's 390 sigils aren't browsable here. They only count for its achievements.</li>
+      <li>No rewards but the unlocks the game already has.</li>
+    </ol><div class="nums"><div class="num"><b>${SP.ACH.length}</b><span>Spirit Mode achievements</span></div><div class="num"><b>${ACH.length}</b><span>Rogue Mode achievements</span></div>
+      <div class="num" style="grid-column:span 2"><b>${SP.D.sigils.length} / ${SP.D.groups.length}</b><span>sigils and groups drawn here, from the spirit-sigils worktree. Main has 50 and 13 today; 31 groups are planned.</span></div></div></div>`)}
+    ${sec(1, 'Title: the way in', 'ui/src/screens/title.rs', 'Collection sits under the modes. The NEW tag counts achievements earned and not looked at.', cell(title()))}
+    ${sec(2, 'Spirits', 'new: ui/src/screens/collection/', 'The Spirits on the left, the chosen one in the middle, what it does on the right. A cup marks one you have won a run with.', cell(SP.spirits('command_knight'), 'On the Spirit itself, the box shows its <b>passive</b>. The tiles fit 21 Spirits; past that they shrink to 4 a row.'))}
+    ${sec(3, 'Spirits: its buffs', '', 'Y moves to the buffs. The one in focus fills the same box, so nothing moves.', cell(SP.spirits('command_knight', 'reserves'), 'A tick: taken in a run before. "???": never offered.'))}
+    ${sec(4, 'Spirits: locked', '', '', cell(lockedDm(), 'Before a run is won as Command Knight: only how to unlock it.'))}
+    ${sec(5, 'Sigils', '', 'Groups on the left, 16 to a page (LB/RB). The chosen group\'s sigils, up to 12, over its Ranks. The three bars are the best Rank ever reached.', cell(SP.sigils('round_table', SP.D.sigils.find(s => s.groups?.includes('round_table') && SP.P.seen.has(s.id)).id), 'Ranks reached are bright; the others can be read, as in a run.'))}
+    ${sec(6, 'Sigils: one not seen yet', '', '', cell(SP.sigils('treasury', SP.D.sigils.find(s => s.groups?.includes('treasury') && !SP.P.seen.has(s.id)).id)))}
+    ${sec(7, 'Sigils: a group not seen yet', '', '', cell(SP.sigils('backdraft', SP.D.sigils.find(s => s.groups?.includes('backdraft')).id), 'The second page of groups. A group is named once one of its sigils has been seen.'))}
+    ${sec(8, 'Sigils: the longest Ranks', '', '', cell(SP.sigils('spelleater', SP.D.sigils.find(s => s.groups?.includes('spelleater') && SP.P.seen.has(s.id)).id), 'Spelleater, the most text of any group today.'))}
+    ${sec(9, 'Achievements: Spirit Mode, Groups', '', 'X switches between Spirit and Rogue Mode; LB/RB goes through the sets.', cell(screen('sp_groups', 'rank:dojo'), 'Reach Rank III in each group. 24 fit on the page.'))}
+    ${sec(10, 'Achievements: Spirit Mode, Feats', '', 'All nine are proposals.', cell(screen('sp_feats', 'sf:coins')))}
+    ${sec(11, 'Achievements: Spirit Mode, Spirits', '', '', cell(screen('sp_spirits', 'spirit:command_knight')))}
+    ${sec(12, 'Achievements: Spirit Mode, Discoveries', '', '', cell(screen('sp_finds', 'f:all')))}
+    ${sec(13, 'Achievements: Rogue Mode, Feats', '', 'As before, under the switch.', cell(screen('feats', 'feat:singles_bought')))}
+    ${sec(14, 'Achievements: Rogue Mode, Duelists', '', '', cell(screen('duelists', 'duel:joey_wheeler')))}
+    ${sec(15, 'Achievements: Rogue Mode, Challenge', '', '', cell(screen('challenge', 'lv:6')))}
+    ${sec(16, 'Achievements: Rogue Mode, Sigils', '', 'Counts Rogue Mode\'s sigils only.', cell(screen('sigils', 'sig:fusions_all')))}
+    ${sec(17, 'Tile states', '', '', states())}
+    ${sec(18, 'Earned mid-game', 'victory scorecard, run end', 'A toast for about 3 s. Unlock screens follow as now.', cell(toast()))}
+    ${sec(19, 'Spirit Mode\'s feats and discoveries', '', 'Besides one for each Spirit and one for each group.', `<table class="data"><tr><th>Set</th><th>Achievement</th><th>Condition</th></tr>${spRows}</table>`)}
+    ${sec(20, 'Rogue Mode\'s achievements', '', '', catalogue())}
   `;
 
   const imgs = [...document.images].map(i => i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; }));
