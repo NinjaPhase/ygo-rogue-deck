@@ -623,6 +623,7 @@ impl Duel {
         if self.countdowns_pass(ev) {
             return;
         }
+        self.dragons_end_turn(tp);
         let next_turn = self.turn + 1;
         // The Agent of Wisdom - Mercury.
         let (them, turn) = (opponent(tp), self.turn);

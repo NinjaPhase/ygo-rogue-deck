@@ -410,3 +410,25 @@ sigil conduit {
         ];
     }
 }
+
+// The Dragon groups. Which monsters breathe is picked as it resolves; the
+// cost pays nothing, it leaves out what can't be destroyed at this Rank.
+sigil breath {
+    effect {
+        label: "Once per turn, you can target 1 face-up monster your opponent controls with DEF less than or equal to the ATK of 1 Dragon or focus monster you control; destroy that target. Your monster cannot attack this turn.";
+        limit: once_per_turn;
+        cost: [ needs(breathers($target.1)) ];
+        resolve: [ target(face_up, 5, $opp.monster_zone, 1, up_to = true), destroy(breathe($target.1)) ];
+    }
+}
+
+sigil backdraft {
+    effect {
+        label: "Once per turn, if a Dragon or focus monster you control destroys a monster by battle, or your group's effect destroys a monster: You can destroy the Spell/Trap Card behind that monster.";
+        condition: [ when(monster_burnt($user)), count(card, behind_burnt()) > 0 ];
+        optional: true;
+        prompt: "Destroy the Spell/Trap Cards behind that monster?";
+        limit: once_per_turn;
+        resolve: [ if(rank() >= 3, [ close_zones(destroy(burnt_column())) ], [ destroy(burnt_column()) ]) ];
+    }
+}

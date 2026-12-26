@@ -673,6 +673,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
+    "breathers", "behind_burnt", "breathe", "burnt_column", "close_zones", "close_burnt_zones", "move_to_another_zone", "monster_burnt", "one_breather_can_attack", "rested_breathe_double", "can_breathe_after_spell", "opponent_fills_behind_monsters",
     "coins", "weak_to", "pay_coins", "coins_if_you_win", "banished_from_graveyard",
     "spirit_counter_room", "spirit_counters_instead", "equip_cards_hold_spell_counters", "spirit_counters_removed_instead", "spell_counters_left_field",
     "needs", "spirit_counters", "rank", "total_ranks", "passive_removes_fewer", "passive_removes_fewer_by", "passive_reaches_graveyard", "passive_can_use_graveyard", "finished_attack", "add_spirit_counters", "remove_spirit_counters", "equips_one_of", "can_be_equipped_with", "equip_from_deck",
@@ -1672,6 +1673,11 @@ impl Cx<'_> {
             ("banished_from_graveyard", 2) => match named(1, "by").and_then(word).as_deref() {
                 Some("$user") if whose == Some(op::who::USER) => (op::event::BANISHED_FROM_GRAVEYARD, whose, 1),
                 _ => return self.err(&ev.pos, "whose GY, and `by = $user` for cards you banish from yours: banished_from_graveyard($user, by = $user)"),
+            },
+            ("monster_burnt", 1) => (op::event::MONSTER_BURNT, whose, 0),
+            ("monster_burnt", 2) => match named(1, "by").and_then(word).as_deref() {
+                Some("group") => (op::event::MONSTER_BURNT, whose, 1),
+                _ => return self.err(&ev.pos, "whose monster or group, and `by = group` for a group's effects only: monster_burnt($user, by = group)"),
             },
             ("destroyed_by_group_effect", 1) => (op::event::DESTROYED_BY_GROUP, whose, 0),
             ("monster_flipped", 1) => (op::event::TURNED_FACE_UP, whose, 0),

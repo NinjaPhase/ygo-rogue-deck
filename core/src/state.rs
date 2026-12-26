@@ -404,6 +404,15 @@ pub struct FieldCard {
     /// How many times its original ATK was halved (Adhesion Trap Hole).
     #[serde(default)]
     pub orig_halved: u8,
+    /// The turn it last used Breath's effect, and Spelleater's (Spirit
+    /// Mode).
+    #[serde(default)]
+    pub breathed_turn: Option<u32>,
+    #[serde(default)]
+    pub spell_breathed_turn: Option<u32>,
+    /// What it did in its controller's last turn (Held Breath, Smoke Ring).
+    #[serde(default)]
+    pub last_turn: Option<crate::engine::OwnTurn>,
     /// How many times its original ATK was halved for that turn only, after
     /// every other change to it (Shrink).
     #[serde(default)]
@@ -627,6 +636,9 @@ impl FieldCard {
             own_standbys: 0,
             orig_halved: 0,
             shrunk: None,
+            breathed_turn: None,
+            spell_breathed_turn: None,
+            last_turn: None,
         }
     }
 
@@ -714,6 +726,10 @@ pub struct Player {
     /// Spell & Trap Zones that can't be used (Narrow Gate).
     #[serde(default)]
     pub spell_traps_locked: u8,
+    /// Its Spells and Traps go behind its monsters while one of those zones
+    /// is free (Chimney).
+    #[serde(default)]
+    pub fills_behind: bool,
 }
 
 impl Player {
@@ -745,7 +761,9 @@ impl Player {
     }
 
     pub fn free_spell_trap_zone(&self) -> Option<usize> {
-        ZONE_FILL_ORDER.into_iter().find(|&z| self.spell_traps[z].is_none() && self.spell_traps_locked & (1 << z) == 0)
+        let free = |z: &usize| self.spell_traps[*z].is_none() && self.spell_traps_locked & (1 << z) == 0;
+        let behind = ZONE_FILL_ORDER.into_iter().find(|z| self.fills_behind && self.monsters[*z].is_some() && free(z));
+        behind.or_else(|| ZONE_FILL_ORDER.into_iter().find(free))
     }
 
     /// Spell & Trap Zones that are empty (and can be used).

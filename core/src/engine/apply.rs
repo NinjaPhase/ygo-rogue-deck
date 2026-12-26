@@ -811,6 +811,11 @@ impl Duel {
                         (Some((r, _)), Some((killer, _, _)), Some((at, _))) => self.sigils_answering(crate::script::op::event::BATTLE_DESTROYING, at.player, 0, Some(r), News { by: Some(killer), amount: self.original_atk_of(r), ..News::default() }),
                         _ => Vec::new(),
                     });
+                    for k in 0..2 {
+                        if let (Some((r, _)), Some(_), Some((at, _))) = (destroyed[k], killers[k], by[k]) {
+                            wins[k].extend(self.battle_burnt(at, r));
+                        }
+                    }
                     let mut defeats = Vec::new();
                     self.lasting.dying.clear();
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
@@ -1033,8 +1038,10 @@ impl Duel {
         // Narrow Gate: the first and the last, both players'.
         let closed: u8 = if (0..2).any(|p| self.has_players_rule(p, crate::script::op::players_rule::OUTER_ZONES_CLOSED)) { 1 | 1 << (MONSTER_ZONES - 1) } else { 0 };
         for p in 0..2 {
-            self.players[p].locked = locked[p] | closed;
-            self.players[p].spell_traps_locked = closed;
+            let [monsters, spell_traps] = self.closed_zones(p);
+            self.players[p].locked = locked[p] | closed | monsters;
+            self.players[p].spell_traps_locked = closed | spell_traps;
+            self.players[p].fills_behind = self.has_players_rule(opponent(p), crate::script::op::players_rule::OPPONENT_FILLS_BEHIND);
         }
     }
 

@@ -72,6 +72,8 @@ impl Duel {
             && self.in_attacking_position(r)
             && self.field_card(r).is_some_and(|m| m.no_attack_turn != Some(self.turn)
                 && !m.no_attack_turns.contains(&self.turn))
+            // Breath.
+            && !self.out_of_breath(r)
             && (self.has_attacks_left(r) || self.attacks_again(r))
             && self.can_attack(r.player)
             && !self.barred_with_others(r)
@@ -289,6 +291,9 @@ impl Duel {
         let past = target == AttackTarget::Direct && self.players[opponent(tp)].monsters.iter().any(Option::is_some);
         if past && self.lasting.direct_by_limit.is_none() && !self.attacks_directly_unlimited(r) && self.use_sigil_rule(rule::CAN_ATTACK_DIRECTLY, r) {
             self.lasting.direct_by_limit = self.tracked(r);
+        }
+        if self.breathed(r) {
+            self.use_second_wind(r);
         }
         let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
         m.attacked_this_turn = true;

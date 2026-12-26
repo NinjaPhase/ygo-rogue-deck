@@ -221,6 +221,11 @@ pub struct SigilDef {
     /// The groups a sigil belongs to (ids).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<String>,
+    /// The groups whose effects a sigil only changes (ids): it does nothing
+    /// without them, so the shop seldom sells it until they were active in a
+    /// Duel.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<String>,
     /// A group's effect at each Rank, I first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ranks: Vec<String>,

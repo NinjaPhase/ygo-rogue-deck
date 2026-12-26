@@ -1141,6 +1141,13 @@ pub mod calls {
         // The card of the effect `judges_opponent_effects` is about to let
         // resolve (Ms. Judge).
         ("judged_card", "", 'c'),
+        // Spirit Mode's Dragon groups. The user's monsters that could use
+        // Breath's effect on those cards, at the group's Rank now: none if
+        // it can't destroy them.
+        ("breathers", "c", 'c'),
+        // The Spell/Trap Cards behind the monsters `monster_burnt` is about,
+        // at Rank II those beside them too (Backdraft).
+        ("behind_burnt", "", 'c'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1551,6 +1558,19 @@ pub mod calls {
         // The next Trap Card this effect Special Summons as a monster is
         // named that, face-down too (Tiki Peace).
         ("name_next_trap_monster", "k", 'n'),
+        // Spirit Mode's Dragon groups. The user picks the monsters that use
+        // Breath's effect on those targets: the targets it destroys.
+        ("breathe", "c", 'c'),
+        // The cards behind one of the monsters `monster_burnt` is about: the
+        // user says which, if there are several (Backdraft).
+        ("burnt_column", "", 'c'),
+        // Those cards' zones, or those of the monsters `monster_burnt` is
+        // about, can't be used till the end of the opponent's next turn.
+        ("close_zones", "c", 'n'),
+        ("close_burnt_zones", "", 'n'),
+        // That Spell/Trap Card goes to another free zone of its controller's:
+        // the user says which (Crosswind).
+        ("move_to_another_zone", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -2781,7 +2801,8 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 31] = [
+pub const SIGIL_EVENTS: [u16; 32] = [
+    event::MONSTER_BURNT,
     event::SET,
     event::FINISHED_ATTACK,
     event::BANISHED_FROM_GRAVEYARD,
@@ -2919,6 +2940,18 @@ pub mod players_rule {
     /// Where a card they control removes Spell Counters from their field,
     /// any can come from their Duel Spirit, and `n` more (Ley Line).
     pub const SPIRIT_COUNTERS_INSTEAD: i32 = 37;
+    /// Once per turn, 1 Dragon can attack and use Breath's effect (Second
+    /// Wind).
+    pub const ONE_BREATHER_ATTACKS: i32 = 38;
+    /// A Dragon that did neither in its controller's last turn has twice its
+    /// ATK for Breath's effect (Held Breath).
+    pub const RESTED_BREATHE_DOUBLE: i32 = 39;
+    /// A monster that used Spelleater's effect can use Breath's, and the
+    /// other way round (Aftertaste).
+    pub const BREATHES_AFTER_SPELL: i32 = 40;
+    /// The opponent's Spells and Traps go behind their monsters first
+    /// (Chimney).
+    pub const OPPONENT_FILLS_BEHIND: i32 = 41;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 11] = [
         ("equip_cards_hold_spell_counters", EQUIPS_HOLD_COUNTERS),
@@ -2934,7 +2967,11 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 22] = [
+    pub const PLAIN: [(&str, i32); 26] = [
+        ("one_breather_can_attack", ONE_BREATHER_ATTACKS),
+        ("rested_breathe_double", RESTED_BREATHE_DOUBLE),
+        ("can_breathe_after_spell", BREATHES_AFTER_SPELL),
+        ("opponent_fills_behind_monsters", OPPONENT_FILLS_BEHIND),
         ("passive_reaches_graveyard", PASSIVE_REACHES_GRAVEYARD),
         ("set_spells_act_in_opponents_turn", SETS_ACT_IN_THEIR_TURN),
         ("set_spells_act_as_quick_play", SETS_ARE_QUICK),
@@ -3060,6 +3097,12 @@ pub mod event {
     /// controlled left the field with Spell Counters on it; `$event.amount`
     /// is how many (Moonlit Basin).
     pub const COUNTERS_LEFT_FIELD: u16 = 202;
+    /// A sigil's `monster_burnt(<whose>[, by = group])`: a Dragon or focus
+    /// monster that player controls destroyed a monster by battle, or an
+    /// effect of their groups destroyed monsters, heard once for those
+    /// destroyed together. Kinds 1: a group's only. `$event.amount` is their
+    /// zones, a bit each (Backdraft, Scorch Mark).
+    pub const MONSTER_BURNT: u16 = 203;
     /// A sigil's `first_spell_activated(<whose>)`: that player activated
     /// their first Spell Card this turn, `$event.card`.
     pub const FIRST_SPELL_ACTIVATED: u16 = 195;
@@ -3684,6 +3727,15 @@ tests! {
     // Its player's own, with the name of a card they won from the card
     // roulette this run (Souvenir).
     WON_FROM_ROULETTE = "won_from_roulette",
+    // A monster that didn't attack in its controller's last turn (Smoke
+    // Ring).
+    RESTED = "rested",
+    // A monster with no Spell/Trap Card in its column's Spell & Trap Zone
+    // (Chimney).
+    NOTHING_BEHIND = "nothing_behind",
+    // In the Spell & Trap Zone behind the monster being attacked (Fire
+    // Blanket).
+    BEHIND_ATTACKED = "behind_attacked",
 }
 
 /// What a `lists:` entry lists a card for.

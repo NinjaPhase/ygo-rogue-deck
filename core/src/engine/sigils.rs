@@ -143,6 +143,11 @@ pub(super) struct SigilState {
     pub(super) first_spells: [Option<(u32, Option<Tracked>)>; 2],
     /// The Equip Cards on their way from the field, and who controlled each.
     pub(super) leaving_equips: Vec<(crate::pile::Uid, PlayerId)>,
+    /// The zones the Dragon groups closed for a while.
+    pub(super) closed: Vec<super::dragons::ClosedZone>,
+    /// The monster that attacked and used Breath's effect in the same turn,
+    /// for each player's Second Wind.
+    pub(super) second_wind: [Option<(u32, crate::pile::Uid)>; 2],
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }

@@ -192,15 +192,16 @@ impl Duel {
         self.sigils_trigger(found);
     }
 
-    /// An effect of the card `by` destroyed `n` cards itself: heard once for
-    /// each if it was a group's.
-    pub(super) fn group_destroyed(&mut self, by: CardId, n: usize) {
+    /// An effect of the card `by` destroyed the cards at `at` (their old
+    /// places) itself: heard once for each if it was a group's.
+    pub(super) fn group_destroyed(&mut self, by: CardId, destroyed: &[CardRef]) {
         if self.cfg.spirits.iter().all(Option::is_none) {
             return;
         }
         let at = (0..2).flat_map(|p| (0..self.players[p].sigils.len()).map(move |i| CardRef::sigil(p, i))).find(|&r| self.card_at(r) == Some(by));
         if let Some(at) = at.filter(|&r| self.rank_at(r) > 0) {
-            for _ in 0..n {
+            self.group_burnt(at.player, destroyed);
+            for _ in destroyed {
                 self.sigils_hear(event::DESTROYED_BY_GROUP, at.player, 0, None, News::default());
             }
         }

@@ -619,3 +619,120 @@ sigil midnight_ink {
         continuous: [ boost(attribute == DARK & controlled, 200, 200) ];
     }
 }
+
+// Dragons.
+
+sigil gilded_scale {
+    effect {
+        label: "Dragon monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(race == DRAGON & controlled, 200, 200) ];
+    }
+}
+
+sigil bronze_dragon_whistle {
+    effect {
+        label: "At the start of the Duel: Add 1 Level 4 or lower Dragon monster from your Deck to your hand.";
+        condition: [ when(duel_start()), count(monster & race == DRAGON & level <= 4 & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(monster & race == DRAGON & level <= 4 & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil silver_dragon_whistle {
+    effect {
+        label: "At the start of the Duel: Add 1 Level 5 or 6 Dragon monster from your Deck to your hand.";
+        condition: [ when(duel_start()), count(monster & race == DRAGON & (level == 5 | level == 6) & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(monster & race == DRAGON & (level == 5 | level == 6) & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil gold_dragon_whistle {
+    effect {
+        label: "At the start of the Duel: Add 1 Level 7 or higher Dragon monster from your Deck to your hand.";
+        condition: [ when(duel_start()), count(monster & race == DRAGON & level >= 7 & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(monster & race == DRAGON & level >= 7 & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil smoke_ring {
+    effect {
+        label: "Dragon monsters you control that did not attack during your turn cannot be destroyed by battle until your next turn.";
+        continuous: [ cannot_be_destroyed_by_battle(face_up & race == DRAGON & controlled & rested & turn_of($opp)) ];
+    }
+}
+
+sigil warm_nest {
+    effect {
+        label: "Once per turn, if a Dragon monster you control is destroyed: You can add 1 Dragon monster with a lower Level from your Deck to your hand.";
+        condition: [
+            when(monster_destroyed($user)),
+            count(race == DRAGON, $event.card) > 0,
+            count(monster & race == DRAGON & level < $event.card.level & addable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Add 1 Dragon monster with a lower Level from your Deck to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(monster & race == DRAGON & level < $event.card.level & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil held_breath {
+    effect {
+        label: "If a Dragon monster you control did not attack or use Breath's Rank I effect during your turn, that monster's ATK is doubled for that effect during your next turn.";
+        continuous: [ rested_breathe_double() ];
+    }
+}
+
+// Rogue Mode has a `second_wind`.
+sigil dragons_second_wind {
+    effect {
+        label: "Once per turn, 1 Dragon monster you control can attack during the turn it uses Breath's Rank I effect.";
+        continuous: [ one_breather_can_attack() ];
+    }
+}
+
+sigil searchlight {
+    effect {
+        label: "Once per turn, you can target 1 face-down monster your opponent controls; change that monster to face-up Defense Position. FLIP effects are not activated at this time.";
+        limit: once_per_turn;
+        resolve: [ target(face_down, 1, $opp.monster_zone, 1), flip(all(face_down, $target.1), flip_effects = false) ];
+    }
+}
+
+sigil scorch_mark {
+    effect {
+        label: "Each time your group's effect destroys a monster, the zone that monster was in cannot be used until the end of your opponent's next turn.";
+        maintenance: true;
+        condition: [ when(monster_burnt($user, by = group)) ];
+        resolve: [ close_burnt_zones() ];
+    }
+}
+
+sigil chimney {
+    effect {
+        label: "Monsters your opponent controls with no Spell/Trap Card behind them lose 400 DEF.";
+        continuous: [ boost(face_up & !controlled & nothing_behind, 0, -400), opponent_fills_behind_monsters() ];
+    }
+}
+
+sigil fire_blanket {
+    effect {
+        label: "If a Dragon monster you control attacks a monster, your opponent cannot activate the Set card behind that monster until the end of the Damage Step.";
+        continuous: [ opponent_cannot_activate(face_down & behind_attacked & count(race == DRAGON & attacking, $user.monster_zone) > 0) ];
+    }
+}
+
+sigil crosswind {
+    effect {
+        label: "Once per turn, you can target 1 Spell/Trap Card your opponent controls; move that card to another Spell & Trap Zone of theirs.";
+        limit: once_per_turn;
+        condition: [ free_spell_trap_zones($opp) > 0 ];
+        resolve: [ target(card, 1, $opp.spell_trap_zone, 1), move_to_another_zone($target.1) ];
+    }
+}
+
+sigil jousting_lance {
+    effect {
+        label: "If a Dragon monster you control that is equipped with an Equip Card attacks a Defense Position monster, inflict piercing battle damage to your opponent.";
+        continuous: [ piercing(face_up & race == DRAGON & equips > 0 & controlled) ];
+    }
+}

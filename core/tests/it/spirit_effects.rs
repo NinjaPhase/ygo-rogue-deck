@@ -3161,3 +3161,6 @@ fn labels_are_the_text() {
         assert!(s.text().contains(&label) || s.ranks.iter().any(|r| r.contains(&label)), "{id}: {label}");
     }
 }
+
+#[path = "spirit_dragons.rs"]
+mod dragons;

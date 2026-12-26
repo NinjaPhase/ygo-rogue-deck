@@ -347,6 +347,9 @@ impl Duel {
             card_test::FOCUS => self.is_focus(r, env.me),
             card_test::SPIRIT_MONSTER => self.has_spirits_name(r, env.me),
             card_test::WON_FROM_ROULETTE => self.won_from_roulette(r, env.me),
+            card_test::RESTED => r.loc == Location::Monster && self.field_card(r).and_then(|m| m.last_turn).is_some_and(|l| l.player == r.player && !l.attacked),
+            card_test::NOTHING_BEHIND => r.loc == Location::Monster && self.players[r.player].spell_traps[r.idx].is_none(),
+            card_test::BEHIND_ATTACKED => r.loc == Location::SpellTrap && self.attack.is_some_and(|(a, t, _)| a.player != r.player && t == AttackTarget::Monster(r.idx)),
             _ => false,
         }
     }
@@ -693,6 +696,11 @@ impl Duel {
                 Value::Int(of.map_or(0, |g| g.1.iter().filter(|x| Some(x.0) == own).map(|x| x.1).sum()))
             }
             "event_def" => Value::Int(env.news.def),
+            "breathers" => {
+                let targets = as_cards(st.stack.pop());
+                Value::Cards(self.breathers(&targets, env.me, env.this.map_or(0, |t| self.rank_at(t))))
+            }
+            "behind_burnt" => Value::Cards(self.all_behind(env.news.amount, env.this.map_or(0, |t| self.rank_at(t)))),
             "attacker_atk" => Value::Int(self.lasting.fought.map_or(0, |f| f.atk)),
             "defender_def" => Value::Int(self.lasting.fought.map_or(0, |f| f.def)),
             other => return Err(format!("query `{other}`")),
@@ -1706,6 +1714,39 @@ impl Duel {
                     } else {
                         self.lasting.to_extra_at_end.push((t, turn));
                     }
+                }
+            }
+            "breathe" => {
+                let targets = as_cards(st.stack.pop());
+                let rank = ctx.this.map_or(0, |t| self.rank_at(t));
+                let Some(burnt) = self.breathe(&targets, rank, ctx) else {
+                    st.stack.push(Value::Cards(targets));
+                    st.pc = at;
+                    return false;
+                };
+                st.stack.push(Value::Cards(burnt));
+            }
+            "burnt_column" => {
+                let rank = ctx.this.map_or(0, |t| self.rank_at(t));
+                let Some(cards) = self.burnt_column(rank, ctx) else {
+                    st.pc = at;
+                    return false;
+                };
+                st.stack.push(Value::Cards(cards));
+            }
+            "close_zones" => {
+                let zones: Vec<CardRef> = as_cards(st.stack.pop()).into_iter().filter(|r| r.player != me).collect();
+                self.close_zones(&zones, me);
+            }
+            "close_burnt_zones" => self.close_zones(&Self::zones_of(ctx.news.amount), me),
+            "move_to_another_zone" => {
+                let cards = as_cards(st.stack.pop());
+                if let Some(&r) = cards.first()
+                    && !self.move_to_zone(r, ctx)
+                {
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
                 }
             }
             "clear_spell_counters" => {

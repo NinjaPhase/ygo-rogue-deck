@@ -3412,7 +3412,7 @@ impl Duel {
                     .collect();
                 self.lasting.destroying.clear();
                 self.shield_pass(&[]);
-                self.group_destroyed(ctx.card, done.len());
+                self.group_destroyed(ctx.card, &done);
                 st.stack.push(Value::Cards(done));
             }
             Op::SendToGraveyard => {
