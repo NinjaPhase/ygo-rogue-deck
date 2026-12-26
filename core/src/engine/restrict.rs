@@ -343,6 +343,7 @@ impl Duel {
         // Where the Spell is now.
         let gone = |d: &Self| link.is.and_then(|t| d.find(t).or_else(|| (0..2).find_map(|p| d.players[p].graveyard.find_uid(t.uid).map(|i| CardRef::grave(p, i)))));
         self.first_spell_resolved(link, gone(self));
+        self.ask_dragons();
         for p in [self.turn_player, opponent(self.turn_player)] {
             // A face-up Spell or Trap answers too (Spell Absorption).
             for at in (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))) {
@@ -399,7 +400,7 @@ impl Duel {
             return Some(false);
         }
         let kinds: [(u16, &[u8]); 3] = [(rule::ROLL_3, &[3]), (rule::ROLL_2_5, &[2, 5]), (rule::ROLL_1_3_6, &[1, 3, 6])];
-        let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len())).min(link.targets.len());
+        let costs = self.link_cost_picks(link);
         let targets: Vec<CardRef> = link.targets[costs..].iter().filter_map(|&(_, _, t)| self.find(t)).filter(|r| r.loc == Location::Monster).collect();
         let mut rolls: Vec<(CardRef, &[u8])> = Vec::new();
         for (kind, hits) in kinds {

@@ -1148,6 +1148,14 @@ pub mod calls {
         // The Spell/Trap Cards behind the monsters `monster_burnt` is about,
         // at Rank II those beside them too (Backdraft).
         ("behind_burnt", "", 'c'),
+        // The Rank of the user's Spelleater now: 0 while it isn't active.
+        ("spelleater_rank", "", 'i'),
+        // The user can use Spelleater's effect that applies a Spell Card's
+        // now: its timing only.
+        ("can_apply_swallowed", "", 'b'),
+        // Of those Normal Spell Cards in a GY, the ones whose effect the user
+        // could apply now, cost and all (Hiccup).
+        ("appliable_spells", "c", 'c'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1571,6 +1579,15 @@ pub mod calls {
         // That Spell/Trap Card goes to another free zone of its controller's:
         // the user says which (Crosswind).
         ("move_to_another_zone", "c", 'n'),
+        // The user says which of their Dragons is equipped with the Normal
+        // Spell Card that just resolved, or none: it goes to the GY.
+        ("swallow_spell", "c", 'n'),
+        // That Spell Card is equipped to that monster by Spelleater's effect
+        // (Midnight Snack).
+        ("equip_swallowed", "cc", 'n'),
+        // The user applies the effect of that Normal Spell Card in a GY,
+        // cost and all, right after this effect (Hiccup).
+        ("apply_spell", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -2801,7 +2818,9 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 32] = [
+pub const SIGIL_EVENTS: [u16; 34] = [
+    event::NORMAL_SPELL_RESOLVED,
+    event::SPELL_LOST_ITS_DRAGON,
     event::MONSTER_BURNT,
     event::SET,
     event::FINISHED_ATTACK,
@@ -2952,6 +2971,12 @@ pub mod players_rule {
     /// The opponent's Spells and Traps go behind their monsters first
     /// (Chimney).
     pub const OPPONENT_FILLS_BEHIND: i32 = 41;
+    /// Spelleater's effect takes the opponent's Normal Spells too (Magpie
+    /// Feather).
+    pub const OPPONENTS_SPELLS_TOO: i32 = 42;
+    /// ... and removes Spell Counters from any of its player's cards and
+    /// their Duel Spirit (Deep Gullet).
+    pub const COUNTERS_FROM_ANYWHERE: i32 = 43;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 11] = [
         ("equip_cards_hold_spell_counters", EQUIPS_HOLD_COUNTERS),
@@ -2967,7 +2992,9 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 26] = [
+    pub const PLAIN: [(&str, i32); 28] = [
+        ("swallows_opponents_spells", OPPONENTS_SPELLS_TOO),
+        ("swallowed_counters_from_anywhere", COUNTERS_FROM_ANYWHERE),
         ("one_breather_can_attack", ONE_BREATHER_ATTACKS),
         ("rested_breathe_double", RESTED_BREATHE_DOUBLE),
         ("can_breathe_after_spell", BREATHES_AFTER_SPELL),
@@ -3103,6 +3130,15 @@ pub mod event {
     /// destroyed together. Kinds 1: a group's only. `$event.amount` is their
     /// zones, a bit each (Backdraft, Scorch Mark).
     pub const MONSTER_BURNT: u16 = 203;
+    /// A sigil's `normal_spell_resolved($user)`: a Normal Spell Card they
+    /// activated resolved (one their opponent did, with Magpie Feather), and
+    /// a Dragon of theirs could be equipped with it: `$event.card`, still on
+    /// the field.
+    pub const NORMAL_SPELL_RESOLVED: u16 = 204;
+    /// A sigil's `spell_lost_its_dragon($user)`: a monster equipped with a
+    /// Normal Spell Card of theirs left the field; `$event.card` is that
+    /// Spell Card, where it went (Hiccup).
+    pub const SPELL_LOST_ITS_DRAGON: u16 = 205;
     /// A sigil's `first_spell_activated(<whose>)`: that player activated
     /// their first Spell Card this turn, `$event.card`.
     pub const FIRST_SPELL_ACTIVATED: u16 = 195;
@@ -3736,6 +3772,12 @@ tests! {
     // In the Spell & Trap Zone behind the monster being attacked (Fire
     // Blanket).
     BEHIND_ATTACKED = "behind_attacked",
+    // A monster equipped with a Normal Spell Card by Spelleater's effect.
+    HOLDS_A_SPELL = "holds_a_spell",
+    // A face-up Dragon of the player's that could be.
+    CAN_SWALLOW = "can_swallow",
+    // A Normal Spell Card: not Quick-Play, Equip, Field, Ritual or Continuous.
+    NORMAL_SPELL = "normal_spell",
 }
 
 /// What a `lists:` entry lists a card for.

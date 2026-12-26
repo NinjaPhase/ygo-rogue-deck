@@ -360,3 +360,266 @@ fn gilded_scale_strengthens_dragons() {
     place(&mut d, 1, 0, SPEAR, ATT);
     assert_eq!([mon(0, 0), mon(0, 1), mon(1, 0)].map(|r| (d.atk(r), d.def(r))), [(2100, 200), (1400, 1200), (1900, 0)]);
 }
+
+// -------------------------------------------------------------- Spelleater
+
+const OOKAZI: CardId = 19523799; // 800 damage
+const DOOMED: CardId = 79759861; // Tribute to the Doomed: discard 1, destroy 1 monster
+const HINOTAMA: CardId = 46130346; // 500 damage
+
+/// A Dragon at zone `z` equipped with the Spell Card `id` from the hand,
+/// with `n` Spell Counters.
+fn fed(d: &mut Duel, z: usize, id: CardId, n: u32) {
+    place(d, 0, z, SPEAR, ATT);
+    give(d, id);
+    cast_onto(d, id, Some(z));
+    d.players[0].monsters[z].as_mut().unwrap().spell_counters = n;
+}
+
+fn give(d: &mut Duel, id: CardId) {
+    let mut hand: Vec<CardId> = d.players[0].hand.iter().copied().collect();
+    hand.push(id);
+    d.players[0].hand = hand.into();
+}
+
+/// Activate `id`; the Dragon at `host` is equipped with it, or none is.
+fn cast_onto(d: &mut Duel, id: CardId, host: Option<usize>) {
+    let source = CardRef::hand(0, d.players[0].hand.iter().position(|&c| c == id).unwrap());
+    // The user's own monster isn't its target.
+    let targets = options_at(d, source).into_iter().find(|t| t.last().is_none_or(|r| r.player == 1)).unwrap();
+    d.apply(Action::Activate { source, targets }).unwrap();
+    run_to_pick(d);
+    d.apply(host.map_or(Action::Pass, |z| Action::Pick { card: mon(0, z) })).unwrap();
+    run(d);
+}
+
+fn swallowed(d: &Duel, p: usize) -> Vec<CardId> {
+    d.players[p].spell_traps.iter().flatten().filter(|f| f.swallowed).map(|f| f.card).collect()
+}
+
+fn next_turn(d: &mut Duel) {
+    let turn = d.turn;
+    turn_to(d, 1 - d.turn_player);
+    assert_eq!(d.turn, turn + 1);
+}
+
+#[test]
+fn a_dragon_swallows_a_normal_spell() {
+    let mut d = spirit(&["spelleater:1"], &[OOKAZI, OOKAZI, HINOTAMA]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    // Declined: it goes to the GY, and the effect wasn't used.
+    cast_onto(&mut d, OOKAZI, None);
+    assert!(in_grave(&d, 0, OOKAZI) && swallowed(&d, 0).is_empty());
+    cast_onto(&mut d, OOKAZI, Some(0));
+    assert_eq!(swallowed(&d, 0), [OOKAZI]);
+    assert_eq!(on_monster(&d, 0), 0, "not for the card itself");
+    assert_eq!(d.players[1].lp, 8000 - 1600);
+    // The next one isn't asked about, and counts.
+    cast(&mut d, HINOTAMA);
+    assert!(in_grave(&d, 0, HINOTAMA));
+    assert_eq!((on_monster(&d, 0), on_monster(&d, 1)), (1, 0));
+}
+
+#[test]
+fn a_dragon_holds_one_spell_and_three_counters() {
+    let mut d = spirit(&["spelleater:1"], &[HINOTAMA]);
+    fed(&mut d, 0, OOKAZI, 3);
+    next_turn(&mut d);
+    next_turn(&mut d);
+    cast(&mut d, HINOTAMA);
+    assert!(in_grave(&d, 0, HINOTAMA), "none without a Spell Card");
+    assert_eq!(on_monster(&d, 0), 3);
+    let mut d = spirit(&["spelleater:3"], &[HINOTAMA]);
+    fed(&mut d, 0, OOKAZI, 3);
+    cast(&mut d, HINOTAMA);
+    assert_eq!(on_monster(&d, 0), 4);
+}
+
+#[test]
+fn the_swallowed_spell_is_applied_again() {
+    let mut d = spirit(&["spelleater:1"], &[]);
+    fed(&mut d, 0, OOKAZI, 2);
+    assert!(!usable(&d, 0), "3 Spell Counters");
+    d.players[0].monsters[0].as_mut().unwrap().spell_counters = 3;
+    aim(&mut d, 0, vec![st(0, 2)]);
+    run(&mut d);
+    assert_eq!(d.players[1].lp, 8000 - 1600);
+    assert!(in_grave(&d, 0, OOKAZI) && swallowed(&d, 0).is_empty() && on_monster(&d, 0) == 0);
+    to_battle(&mut d);
+    assert!(!can_attack(&d, 0));
+}
+
+/// Its cost and targets are the Spell Card's.
+#[test]
+fn the_swallowed_spells_cost_is_paid_again() {
+    let mut d = spirit(&["spelleater:1"], &[CELTIC]);
+    place(&mut d, 1, 0, FANG, ATT);
+    place(&mut d, 1, 1, SKILLED, ATT);
+    fed(&mut d, 0, DOOMED, 3);
+    assert!(d.players[0].hand.is_empty() && !usable(&d, 0), "nothing to discard");
+    give(&mut d, CELTIC);
+    let at = d.players[0].spell_traps.iter().position(Option::is_some).unwrap();
+    aim(&mut d, 0, vec![st(0, at), CardRef::hand(0, 0), mon(1, 1)]);
+    run(&mut d);
+    assert!(in_grave(&d, 0, CELTIC) && in_grave(&d, 1, SKILLED) && in_grave(&d, 0, DOOMED));
+}
+
+/// Rank III: 1 more Spell Counter takes the place of the cost.
+#[test]
+fn spelleater_three_pays_with_a_counter() {
+    let mut d = spirit(&["spelleater:3"], &[CELTIC]);
+    place(&mut d, 1, 0, FANG, ATT);
+    place(&mut d, 1, 1, SKILLED, ATT);
+    fed(&mut d, 0, DOOMED, 3);
+    assert!(!usable(&d, 0));
+    d.players[0].monsters[0].as_mut().unwrap().spell_counters = 4;
+    let at = d.players[0].spell_traps.iter().position(Option::is_some).unwrap();
+    aim(&mut d, 0, vec![st(0, at), mon(1, 1)]);
+    run(&mut d);
+    assert!(in_grave(&d, 1, SKILLED) && on_monster(&d, 0) == 0);
+}
+
+/// Only at Rank II in the opponent's turn: then it is the next turn's attack
+/// that is given up.
+#[test]
+fn spelleater_two_works_in_the_opponents_turn() {
+    for rank in 1..=2 {
+        let mut d = spirit(&[&format!("spelleater:{rank}")], &[]);
+        fed(&mut d, 0, OOKAZI, 3);
+        d.set_full_chain(0, true);
+        for _ in 0..200 {
+            if d.turn_player == 1 && d.prompt().player == 0 && usable(&d, 0) {
+                break;
+            }
+            if d.turn_player == 0 && d.turn > 4 {
+                break;
+            }
+            let a = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pass | Action::NextPhase | Action::EndTurn)).unwrap_or_else(|| d.legal_actions().remove(0));
+            d.apply(a).unwrap();
+        }
+        if rank == 1 {
+            assert_eq!(swallowed(&d, 0), [OOKAZI]);
+            continue;
+        }
+        assert_eq!(d.turn_player, 1);
+        aim(&mut d, 0, vec![st(0, 2)]);
+        d.set_full_chain(0, false);
+        run(&mut d);
+        assert_eq!(d.players[1].lp, 8000 - 1600);
+        turn_to(&mut d, 0);
+        to_battle(&mut d);
+        assert!(!can_attack(&d, 0));
+    }
+}
+
+#[test]
+fn magpie_feather_takes_the_opponents() {
+    for with in [false, true] {
+        let mut d = spirit(if with { &["spelleater:1", "magpie_feather"] } else { &["spelleater:1"] }, &[]);
+        place(&mut d, 0, 0, SPEAR, ATT);
+        next_turn(&mut d);
+        d.players[1].hand = vec![OOKAZI].into();
+        d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: Vec::new() }).unwrap();
+        if with {
+            run_to_pick(&mut d);
+            pick(&mut d, mon(0, 0));
+            run(&mut d);
+            assert_eq!(swallowed(&d, 0), [OOKAZI]);
+            // It is still their card.
+            let at = d.players[0].spell_traps.iter().position(Option::is_some).unwrap();
+            assert_eq!(d.owner_of(st(0, at)), 1);
+        } else {
+            run(&mut d);
+            assert!(in_grave(&d, 1, OOKAZI));
+        }
+    }
+}
+
+#[test]
+fn aftertaste_lets_it_breathe_too() {
+    for with in [false, true] {
+        let mut d = spirit(if with { &["spelleater:1", "breath:1", "aftertaste"] } else { &["spelleater:1", "breath:1"] }, &[]);
+        place(&mut d, 1, 0, FANG, ATT);
+        fed(&mut d, 0, OOKAZI, 3);
+        aim(&mut d, 0, vec![st(0, 2)]);
+        run(&mut d);
+        assert_eq!(usable(&d, 1), with);
+    }
+}
+
+#[test]
+fn midnight_snack_feeds_a_new_dragon() {
+    let mut d = spirit(&["spelleater:1", "midnight_snack"], &[SPEAR, OOKAZI, HINOTAMA]);
+    summon(&mut d, SPEAR);
+    answering_to_pick(&mut d);
+    assert_eq!(picks(&d), [OOKAZI, HINOTAMA]);
+    let c = d.legal_actions().remove(0);
+    d.apply(c).unwrap();
+    run(&mut d);
+    assert_eq!(swallowed(&d, 0), [OOKAZI]);
+    assert_eq!(d.players[1].lp, 8000, "equipped, not activated");
+    cast(&mut d, HINOTAMA);
+    let z = d.players[0].monsters.iter().position(Option::is_some).unwrap();
+    assert_eq!(on_monster(&d, z), 1);
+}
+
+/// Yes to what is asked, up to a pick.
+fn answering_to_pick(d: &mut Duel) {
+    for _ in 0..50 {
+        let a = d.legal_actions();
+        if a.iter().any(|a| matches!(a, Action::Pick { .. })) {
+            return;
+        }
+        let asked = matches!(d.prompt().kind, PromptKind::ChooseTargets { .. });
+        let yes = a.iter().find(|a| matches!(a, Action::Answer { yes: true }) || asked && matches!(a, Action::Activate { .. })).or(a.iter().find(|a| matches!(a, Action::Pass)));
+        d.apply(yes.unwrap_or_else(|| panic!("{:?} {a:?}", d.prompt())).clone()).unwrap();
+    }
+    panic!("no pick");
+}
+
+#[test]
+fn deep_gullet_takes_counters_from_anywhere() {
+    let mut d = spirit(&["spelleater:1", "deep_gullet"], &[]);
+    fed(&mut d, 0, OOKAZI, 1);
+    assert!(!usable(&d, 0));
+    let mut d = spirit(&["spelleater:1", "deep_gullet", "spare_battery"], &[]);
+    fed(&mut d, 0, OOKAZI, 1);
+    assert_eq!(d.spirit_counters(0), 2);
+    aim(&mut d, 0, vec![st(0, 2)]);
+    run(&mut d);
+    assert_eq!((d.players[1].lp, on_monster(&d, 0), d.spirit_counters(0)), (8000 - 1600, 0, 0));
+    // More than it takes: its player says where from.
+    let mut d = spirit(&["spelleater:1", "deep_gullet", "spare_battery"], &[]);
+    fed(&mut d, 0, OOKAZI, 3);
+    assert_eq!((on_monster(&d, 0), d.spirit_counters(0)), (3, 2));
+    aim(&mut d, 0, vec![st(0, 2)]);
+    let asked = answers(&mut d, &["Remove 1 from your Duel Spirit (has 2)", "Remove 1 from \"Spear Dragon\" (Monster Zone 1, has 3)", "Remove 1 from your Duel Spirit (has 1)"]);
+    assert_eq!(asked.len(), 3);
+    // The 2 left on it go: it can't hold any without its Spell Card.
+    assert_eq!((on_monster(&d, 0), d.spirit_counters(0)), (0, 0));
+}
+
+#[test]
+fn hiccup_applies_the_spell_of_a_dragon_that_left() {
+    let mut d = spirit(&["spelleater:1", "hiccup"], &[DARK_HOLE]);
+    fed(&mut d, 0, OOKAZI, 0);
+    let source = CardRef::hand(0, 0);
+    d.apply(Action::Activate { source, targets: Vec::new() }).unwrap();
+    answering(&mut d, true);
+    assert_eq!(d.players[1].lp, 8000 - 1600);
+    assert!(in_grave(&d, 0, OOKAZI) && in_grave(&d, 0, SPEAR));
+    // Its cost can't be paid: not offered.
+    let mut d = spirit(&["spelleater:1", "hiccup"], &[CELTIC, DARK_HOLE]);
+    place(&mut d, 1, 0, FANG, ATT);
+    place(&mut d, 1, 1, CELTIC, ATT);
+    fed(&mut d, 0, DOOMED, 0);
+    d.apply(Action::Activate { source: CardRef::hand(0, 0), targets: Vec::new() }).unwrap();
+    // Only what can't be passed on, never a question.
+    while !matches!(d.prompt().kind, PromptKind::Idle) {
+        let a = d.legal_actions();
+        assert!(a.len() == 1 || matches!(d.prompt().kind, PromptKind::Window { .. }), "{:?} {a:?}", d.prompt());
+        d.apply(a[0].clone()).unwrap();
+    }
+    assert!(in_grave(&d, 0, DOOMED));
+}

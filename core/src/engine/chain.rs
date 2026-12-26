@@ -56,6 +56,10 @@ impl Duel {
         let once = eff.once_while_face_up;
         let per_copy = eff.once_per_turn;
         let eff_unchained = eff.maintenance;
+        // Spelleater: the Spell Card's effect is what goes on the chain.
+        if self.spits(source, eff) {
+            return self.spit(source, effect, targets, ev);
+        }
         // The card it answers: the summoned monster, the card activated.
         let answered = self.fits(eff, me, source, self.window.map(|w| w.cause)).flatten();
         let cost_picks = self.script_cost_picks(eff, id, targets.len());
@@ -299,7 +303,7 @@ impl Duel {
         // The End of Anubis: an effect that targets a card in a GY is
         // negated (rule `end-of-anubis`).
         if !self.live_rules(rule::NEGATE_GRAVE).is_empty() {
-            let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
+            let costs = self.link_cost_picks(link);
             if link.targets[costs.min(link.targets.len())..].iter().any(|&(at, _, _)| at.loc == Location::Grave) {
                 ev.push(Event::Negated { player: link.player, card: link.card, by: None });
                 return true;
@@ -320,7 +324,7 @@ impl Duel {
         if kind == rule::NEGATE_SPELLS_TARGETING {
             let firsts = self.live_rules(rule::NEGATE_FIRST_SPELL_TARGETING);
             if !firsts.is_empty() {
-                let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
+                let costs = self.link_cost_picks(link);
                 let found = link.targets[costs.min(link.targets.len())..].iter().filter_map(|&(_, _, t)| self.find(t)).filter(|r| is_field(r.loc)).find_map(|r| {
                     firsts
                         .iter()
@@ -336,7 +340,7 @@ impl Duel {
         }
         // Gora Turtle of Illusion: the opponent's, the card not destroyed;
         // an Equip Spell is equipped all the same, its effects negated.
-        let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
+        let costs = self.link_cost_picks(link);
         let guarded = self.live_rules(rule::NEGATE_OPPONENTS_TARGETING);
         let hit = link.targets[costs..]
             .iter()
@@ -1148,6 +1152,9 @@ impl Duel {
         }
         // Spell Ambush: one negated, or its effect, doesn't resolve.
         if !stopped && self.back_after_resolving(link.player, link.source, ev) {
+            return;
+        }
+        if !stopped && self.hold_for_dragon(link) {
             return;
         }
         self.send_to_grave(link.source, ev);

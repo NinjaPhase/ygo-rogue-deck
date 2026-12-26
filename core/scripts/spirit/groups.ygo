@@ -432,3 +432,34 @@ sigil backdraft {
         resolve: [ if(rank() >= 3, [ close_zones(destroy(burnt_column())) ], [ destroy(burnt_column()) ]) ];
     }
 }
+
+// The Dragon and its Equip Card: a Normal Spell Card it is equipped with
+// `holds_a_spell`. How the last effect is used is the engine's
+// (engine/spelleater.rs): its targets, costs and conditions are the Spell
+// Card's.
+sigil spelleater {
+    effect {
+        label: "Once per turn, after a Normal Spell Card you activated resolves, you can equip that card to 1 Dragon monster you control instead of sending it to the GY (max. 1 for each monster).";
+        maintenance: true;
+        condition: [ when(normal_spell_resolved($user)) ];
+        limit: once_per_turn;
+        resolve: [ swallow_spell($event.card) ];
+    }
+    effect {
+        label: "Each time you activate a Spell Card, place 1 Spell Counter on each monster equipped this way (max. 3).";
+        maintenance: true;
+        condition: [ when(card_activated($user)), count(spell, $event.card) > 0 ];
+        resolve: [
+            if(rank() >= 3,
+                [ add_spell_counters(all(holds_a_spell & controlled & spell_counters < 4, $user.monster_zone), 1) ],
+                [ add_spell_counters(all(holds_a_spell & controlled & spell_counters < 3, $user.monster_zone), 1) ])
+        ];
+    }
+    effect {
+        label: "Once per turn, you can remove 3 Spell Counters from one of those monsters, send that Equip Card to the GY, and pay that Spell Card's cost; apply that Spell Card's effect.";
+        speed: quick;
+        limit: once_per_turn;
+        condition: [ can_apply_swallowed() ];
+        resolve: [ ];
+    }
+}

@@ -1000,7 +1000,7 @@ impl Duel {
     /// (Spirit Reaper).
     pub(super) fn note_face_up_targets(&mut self) {
         let Some(l) = self.chain.last() else { return };
-        let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card, l.targets.len()));
+        let costs = self.link_cost_picks(l);
         let up: Vec<Tracked> = l.targets[costs..]
             .iter()
             .filter(|(r, _, _)| r.loc == Location::Monster && self.field_card(*r).is_some_and(|f| f.position.is_face_up()))

@@ -404,6 +404,9 @@ pub struct FieldCard {
     /// How many times its original ATK was halved (Adhesion Trap Hole).
     #[serde(default)]
     pub orig_halved: u8,
+    /// A Normal Spell Card equipped to a Dragon by Spelleater's effect.
+    #[serde(default)]
+    pub swallowed: bool,
     /// The turn it last used Breath's effect, and Spelleater's (Spirit
     /// Mode).
     #[serde(default)]
@@ -636,6 +639,7 @@ impl FieldCard {
             own_standbys: 0,
             orig_halved: 0,
             shrunk: None,
+            swallowed: false,
             breathed_turn: None,
             spell_breathed_turn: None,
             last_turn: None,

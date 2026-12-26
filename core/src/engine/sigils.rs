@@ -143,6 +143,14 @@ pub(super) struct SigilState {
     pub(super) first_spells: [Option<(u32, Option<Tracked>)>; 2],
     /// The Equip Cards on their way from the field, and who controlled each.
     pub(super) leaving_equips: Vec<(crate::pile::Uid, PlayerId)>,
+    /// The Normal Spells that resolved and wait on the field for Spelleater,
+    /// and what asks about the last one.
+    pub(super) held: Vec<Tracked>,
+    pub(super) swallowing: Vec<Todo>,
+    /// Spelleater's effect that applies one is being used.
+    pub(super) spitting: Option<super::spelleater::Spitting>,
+    /// The group whose effect applies the Spell Card's that is resolving.
+    pub(super) applying: Option<CardId>,
     /// The zones the Dragon groups closed for a while.
     pub(super) closed: Vec<super::dragons::ClosedZone>,
     /// The monster that attacked and used Breath's effect in the same turn,
@@ -229,6 +237,15 @@ impl Duel {
     pub(super) fn use_sigil(&mut self, source: CardRef, effect: usize) {
         if let Some(uid) = self.tracked(source).map(|t| t.uid).filter(|_| self.is_sigil(source)) {
             self.lasting.sigils.uses.push((uid, effect, self.turn));
+        }
+    }
+
+    /// The sigil at `source` didn't do what it last started to, after all.
+    pub(super) fn unuse_sigil(&mut self, source: CardRef) {
+        let Some(uid) = self.tracked(source).map(|t| t.uid) else { return };
+        let uses = &mut self.lasting.sigils.uses;
+        if let Some(i) = uses.iter().rposition(|u| u.0 == uid) {
+            uses.remove(i);
         }
     }
 

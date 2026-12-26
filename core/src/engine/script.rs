@@ -1471,6 +1471,13 @@ impl Duel {
                             let may_skip = i.op == Op::Select
                                 && i.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0
                                 && take(&mut st).is_some_and(|v| v.truthy());
+                            // Its cost isn't paid: no picks for it.
+                            if i.op == Op::Select && self.waived.get() {
+                                take(&mut st);
+                                take(&mut st);
+                                st.stack.push(Value::Cards(Vec::new()));
+                                continue;
+                            }
                             // A set of counts: exactly one of them (Skull
                             // Lair: a Level on the field).
                             let (count, sizes, cands) = match (take(&mut st), take(&mut st)) {
@@ -1590,7 +1597,7 @@ impl Duel {
                                 self.card(self.card_at(source)?)?.effects.iter().find(|x| usize::from(x.script.effect) == k)
                             };
                             let extra = if self.lasting.sigils.extra_paid || self.no_sigils() { 0 } else { decl().map_or(0, |x| self.activation_lp(env.me, source, x)) };
-                            if !half && who.iter().any(|&p| !(free && p == env.me) && !self.can_pay_lp(p, n + if p == env.me { extra } else { 0 })) {
+                            if !half && !self.waived.get() && who.iter().any(|&p| !(free && p == env.me) && !self.can_pay_lp(p, n + if p == env.me { extra } else { 0 })) {
                                 return Plan::Fail;
                             }
                         }
@@ -1600,11 +1607,11 @@ impl Duel {
                             }
                         }
                         // Mask of Restrict: no Tributes, so no Tribute cost.
-                        Op::Tribute if self.no_tributes() => return Plan::Fail,
+                        Op::Tribute if !self.waived.get() && self.no_tributes() => return Plan::Fail,
                         // Archfiend's Roar's monster Tributing itself.
-                        Op::Tribute if !bind && matches!(st.stack.last(), Some(Value::Cards(c)) if c.iter().any(|&r| !self.can_be_tributed(r))) => return Plan::Fail,
+                        Op::Tribute if !bind && !self.waived.get() && matches!(st.stack.last(), Some(Value::Cards(c)) if c.iter().any(|&r| !self.can_be_tributed(r))) => return Plan::Fail,
                         // Fewer counters than it takes (Legendary Flame Lord).
-                        Op::Act if !bind && !self.act_payable(&i, &st) => return Plan::Fail,
+                        Op::Act if !bind && !self.waived.get() && !self.act_payable(&i, &st) => return Plan::Fail,
                         // Neither effect can be chosen.
                         Op::ChooseEffect if !bind && env.declared.is_none() && self.effect_choices(s, e, &i, env, source, &st).is_empty() => return Plan::Fail,
                         // Costs aren't paid while planning.
@@ -1617,7 +1624,9 @@ impl Duel {
                                 if let Some(Value::Cards(c)) = st.stack.last_mut() {
                                     c.clone_from(&acted);
                                 }
-                                gone.extend(acted);
+                                if !self.waived.get() {
+                                    gone.extend(acted);
+                                }
                             }
                         }
                     }
@@ -2499,7 +2508,7 @@ impl Duel {
             }
         }
         // Serial Spell's copy pays no cost: it picks no cards for one.
-        if self.serial_copy {
+        if self.serial_copy || self.waived.get() {
             out.retain(|c| !c.name.starts_with("cost"));
         }
         out
@@ -2524,6 +2533,27 @@ impl Duel {
         ok
     }
 
+    /// Whether the effect has a cost to pay that something else can take the
+    /// place of: not one its effect or targets read, nor a choice made in it.
+    pub(super) fn cost_can_be_waived(&self, eff: &EffectDecl, id: CardId, me: PlayerId, source: CardRef) -> bool {
+        let Some((s, i)) = self.script_of(eff, id) else { return false };
+        let e = &s.effects[i];
+        let Some(start) = e.activation.filter(|_| !e.cost_feeds && !eff.is_fusion()) else { return false };
+        let _ = (me, source);
+        let mut pos = start as usize;
+        let mut pays = false;
+        while let Ok(ins) = decode(&s.bytes, &mut pos) {
+            match ins.op {
+                Op::Ret => break,
+                Op::ChooseEffect | Op::Declare => return false,
+                Op::PayLp | Op::Tribute | Op::Discard | Op::SendToGraveyard | Op::Banish | Op::ReturnToHand | Op::ToDeck | Op::LpAmount | Op::Destroy => pays = true,
+                Op::Act => pays |= crate::script::op::calls::ACTS.get(ins.args[0].int() as usize).is_some_and(|c| c.0 != "needs"),
+                _ => {}
+            }
+        }
+        pays
+    }
+
     /// How many of an activation's picks are its cost's (they come before
     /// its targets): not shown as targets.
     /// `picks`: how many there are.
@@ -2541,7 +2571,7 @@ impl Duel {
     /// (`lp_amount`: Bark of Dark Ruler), if it has one: its code is run up
     /// to it, which acts on nothing.
     pub(super) fn lp_amount_options(&self, li: usize) -> Option<Vec<i32>> {
-        let link = self.chain.get(li)?;
+        let link = self.chain.get(li).filter(|l| !l.cost_free)?;
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
         let start = s.effects[i].activation?;
@@ -2705,6 +2735,9 @@ impl Duel {
         let (s, i) = self.script_of(eff, link.card)?;
         let start = s.effects[i].activation?;
         let env = Env::of_link(link);
+        if link.cost_free {
+            return None;
+        }
         let mut st = VmState { pc: start as usize, ..Default::default() };
         let act = |ins: &Instr| crate::script::op::calls::ACTS.get(ins.args[0].int() as usize).map(|c| c.0);
         let mut declared = self.cost_declared.iter();
@@ -2737,7 +2770,7 @@ impl Duel {
     }
 
     pub(super) fn script_pay(&mut self, li: usize, ev: &mut Vec<Event>) {
-        let Some(link) = self.chain.get(li).cloned() else { return };
+        let Some(link) = self.chain.get(li).cloned().filter(|l| !l.cost_free) else { return };
         let Some(eff) = self.link_effect(&link).cloned() else { return };
         let Some((s, i)) = self.script_of(&eff, link.card) else { return };
         let Some(start) = s.effects[i].activation else { return };
@@ -2858,7 +2891,10 @@ impl Duel {
         }
         let env = Env { declared: link.declared, ..Env::of_ctx(ctx) };
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
-        let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
+        self.waived.set(link.cost_free);
+        let plan = self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true);
+        self.waived.set(false);
+        let mut st = match plan {
             Plan::Done(st) => st,
             _ => VmState::default(),
         };
@@ -2898,6 +2934,7 @@ impl Duel {
         let before = self.effect_player.replace(link.player);
         let before_link = self.effect_link.replace((link.is, link.targets.iter().map(|&(_, _, t)| t).collect()));
         let before_card = self.lasting.effect_card.replace(link.card);
+        let applying = std::mem::replace(&mut self.lasting.sigils.applying, link.by_group);
         loop {
             if self.is_over() {
                 break;
@@ -2917,6 +2954,7 @@ impl Duel {
                         self.effect_player = before;
                         self.effect_link = before_link;
                         self.lasting.effect_card = before_card;
+                        self.lasting.sigils.applying = applying;
                         self.vm_suspended = Some((st, ctx.clone()));
                         self.chain.push(link.clone());
                         return false;
@@ -2929,6 +2967,7 @@ impl Duel {
         self.effect_player = before;
         self.effect_link = before_link;
         self.lasting.effect_card = before_card;
+        self.lasting.sigils.applying = applying;
         true
     }
 

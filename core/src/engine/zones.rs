@@ -134,6 +134,7 @@ impl Duel {
                 let def = if face_up { self.def(r) } else { self.base_def(r) };
                 self.sigils_hear_leaving(r);
                 self.counters_leaving(r);
+                let hiccup = self.swallower_leaving(r);
                 let field_races = if face_up { self.races_of(r) } else { Vec::new() };
                 let same_type = face_up && field_races == self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect::<Vec<_>>();
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
@@ -178,6 +179,10 @@ impl Duel {
                         self.lost_equips.push((m.uid, eq_card, self.owner_of(eq)));
                     }
                     self.send_to_grave(eq, ev);
+                }
+                if let Some((uid, found)) = hiccup {
+                    let at = self.gone_to(uid);
+                    self.sigils_trigger_at(found, at);
                 }
                 // Cards linked to it stay, linked to nothing (`destroy`
                 // destroys them when it is destroyed).

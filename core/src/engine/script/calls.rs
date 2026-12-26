@@ -347,6 +347,9 @@ impl Duel {
             card_test::FOCUS => self.is_focus(r, env.me),
             card_test::SPIRIT_MONSTER => self.has_spirits_name(r, env.me),
             card_test::WON_FROM_ROULETTE => self.won_from_roulette(r, env.me),
+            card_test::HOLDS_A_SPELL => self.swallowed_by(r).is_some(),
+            card_test::CAN_SWALLOW => self.can_swallow(r, env.me),
+            card_test::NORMAL_SPELL => self.card_at(r).is_some_and(|id| self.is_normal_spell(id)),
             card_test::RESTED => r.loc == Location::Monster && self.field_card(r).and_then(|m| m.last_turn).is_some_and(|l| l.player == r.player && !l.attacked),
             card_test::NOTHING_BEHIND => r.loc == Location::Monster && self.players[r.player].spell_traps[r.idx].is_none(),
             card_test::BEHIND_ATTACKED => r.loc == Location::SpellTrap && self.attack.is_some_and(|(a, t, _)| a.player != r.player && t == AttackTarget::Monster(r.idx)),
@@ -558,7 +561,7 @@ impl Duel {
             ),
             "targets_one_monster" => {
                 let one = self.link_answered(env.event).is_some_and(|l| {
-                    let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card, l.targets.len()));
+                    let costs = self.link_cost_picks(l);
                     let now: Vec<CardRef> = l.targets[costs..].iter().filter_map(|&(_, _, t)| self.find(t)).collect();
                     l.targets.len() - costs == 1 && matches!(now.as_slice(), [r] if r.loc == Location::Monster)
                 });
@@ -696,6 +699,12 @@ impl Duel {
                 Value::Int(of.map_or(0, |g| g.1.iter().filter(|x| Some(x.0) == own).map(|x| x.1).sum()))
             }
             "event_def" => Value::Int(env.news.def),
+            "spelleater_rank" => Value::Int(self.spelleater_rank(env.me) as i32),
+            "can_apply_swallowed" => Value::Int(self.spit_timing(env.me) as i32),
+            "appliable_spells" => {
+                let cards = as_cards(st.stack.pop());
+                Value::Cards(self.appliable_spells(&cards, env.me))
+            }
             "breathers" => {
                 let targets = as_cards(st.stack.pop());
                 Value::Cards(self.breathers(&targets, env.me, env.this.map_or(0, |t| self.rank_at(t))))
@@ -1714,6 +1723,30 @@ impl Duel {
                     } else {
                         self.lasting.to_extra_at_end.push((t, turn));
                     }
+                }
+            }
+            "swallow_spell" => {
+                let cards = as_cards(st.stack.pop());
+                if let Some(&r) = cards.first()
+                    && !self.swallow_spell(r, ctx, ev)
+                {
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
+                }
+            }
+            "equip_swallowed" => {
+                let host = as_cards(st.stack.pop());
+                let what = as_cards(st.stack.pop());
+                if let (Some(&r), Some(&host)) = (what.first(), host.first())
+                    && self.can_swallow(host, me)
+                {
+                    self.equip_swallowed(r, host, me, ev);
+                }
+            }
+            "apply_spell" => {
+                if let Some(&r) = as_cards(st.stack.pop()).first() {
+                    self.apply_spell(r, me);
                 }
             }
             "breathe" => {

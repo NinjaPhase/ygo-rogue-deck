@@ -75,6 +75,7 @@ mod restrict;
 mod sigils;
 mod spirit;
 mod dragons;
+mod spelleater;
 pub use dragons::OwnTurn;
 pub use spirit::{PLACES_COUNTERS, TOP_RANK, beats};
 mod sigil_damage;
@@ -304,6 +305,8 @@ pub struct Duel {
     /// The player whose activations are being listed (Royal Oppression's
     /// effect is whoever's asks).
     asking_for: std::cell::Cell<Option<PlayerId>>,
+    /// Planning an effect whose cost isn't paid (Spelleater's Rank III).
+    waived: std::cell::Cell<bool>,
     /// A sigil's filter is being read for "every Type and Attribute": the
     /// Types are the monster's without it.
     reading_types: std::cell::Cell<bool>,
@@ -621,6 +624,7 @@ impl Duel {
             struggle_marks: Vec::new(),
             effect_link: None,
             asking_for: std::cell::Cell::new(None),
+            waived: std::cell::Cell::new(false),
             reading_types: std::cell::Cell::new(false),
             summon_turn_unseen: std::cell::Cell::new(false),
             paying_with: std::cell::RefCell::new(Vec::new()),
@@ -1013,6 +1017,9 @@ impl Duel {
             },
         };
         let Some(eff) = eff else { return Vec::new() };
+        if self.spits(source, eff) {
+            return self.spit_choices(source.player);
+        }
         if eff.is_fusion() {
             // Always picked by the player, even with only one way to fuse.
             let choice = |name: &str, prompt: &str| Choice { name: name.into(), min: 1, max: None, prompt: prompt.into(), select: true };

@@ -1440,6 +1440,9 @@ impl Duel {
                 return Vec::new();
             }
         }
+        if self.spits(source, eff) {
+            return self.spit_options(me);
+        }
         if eff.is_fusion() {
             // From a monster on the field (The Light - Hex-Sealed Fusion):
             // Tribute materials on the field, this card among them.

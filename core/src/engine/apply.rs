@@ -301,6 +301,10 @@ impl Duel {
                 let options = self.lasting.sigils.ordering.take().unwrap_or_default();
                 self.ordered(options, index as usize);
             }
+            Action::Declare { index } if self.lasting.sigils.spitting.is_some() => {
+                let said = self.declaring.take().and_then(|(_, _, _, _, values)| values.get(index as usize).copied());
+                self.spit_on(said, ev);
+            }
             Action::Declare { index } if self.lasting.effect_choice.is_some() => {
                 let (Some((player, card, _, _, _)), Some((source, effects))) = (self.declaring.take(), self.lasting.effect_choice.take()) else { return };
                 let effect = effects.get(index as usize).copied().unwrap_or_default();
@@ -625,6 +629,10 @@ impl Duel {
                 return;
             }
             let Some(t) = self.todo.pop_front() else {
+                if self.chain.is_empty() && self.release_held(ev) {
+                    self.flush_spawned();
+                    continue;
+                }
                 // The Damage Step is over, with all that answered it.
                 if self.chain.is_empty() {
                     self.lasting.fought_levels = None;

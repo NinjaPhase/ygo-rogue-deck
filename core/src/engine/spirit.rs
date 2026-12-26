@@ -198,6 +198,8 @@ impl Duel {
         if self.cfg.spirits.iter().all(Option::is_none) {
             return;
         }
+        // A Spell Card's effect a group applies is the group's.
+        let by = self.lasting.sigils.applying.unwrap_or(by);
         let at = (0..2).flat_map(|p| (0..self.players[p].sigils.len()).map(move |i| CardRef::sigil(p, i))).find(|&r| self.card_at(r) == Some(by));
         if let Some(at) = at.filter(|&r| self.rank_at(r) > 0) {
             self.group_burnt(at.player, destroyed);

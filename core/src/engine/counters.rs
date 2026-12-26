@@ -18,6 +18,15 @@ impl Duel {
             Continuous::SpellCounters { max, per_spell } => Some((max, per_spell)),
             _ => None,
         });
+        // A Dragon equipped with a Normal Spell Card (Spelleater), on top of
+        // its own.
+        if let Some(most) = self.swallowed_counters(r) {
+            return Some(match own.filter(|_| !self.negated_at(r)) {
+                Some((0, per)) => (0, per),
+                Some((max, per)) => (max.max(most), per),
+                None => (most, false),
+            });
+        }
         match own {
             Some(found) => (!self.negated_at(r)).then_some(found),
             None if r.loc == Location::SpellTrap && f.equipped_to.is_some() && !f.tie.link => {
