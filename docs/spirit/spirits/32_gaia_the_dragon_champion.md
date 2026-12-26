@@ -8,12 +8,13 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 |---|---|
 | **Card** | "Gaia the Dragon Champion" (66889139): Level 7 WIND Dragon, 2600 ATK / 2100 DEF, Fusion Monster ("Gaia The Fierce Knight" + "Curse of Dragon") |
 | **Focus** | Warrior and Dragon monsters |
-| **Unlocked by** | Equipping a Warrior monster to a Dragon monster with Dragonriders. Unlocked at the end of that Duel, won or lost (decided). The game says only "???" (decided) |
-| **Passive** | You can send 1 Warrior and 1 Dragon monster you control whose total Levels are 7 or more to the GY; Fusion Summon 1 "Gaia the Dragon Champion" from your Extra Deck. (proposed) |
+| **Unlocked by** | Equipping a Warrior monster to a Dragon monster with Dragonriders, in any run. Unlocked at the end of that Duel, won or lost. The game says only "???" |
+| **Passive** | You can send 1 Dragon monster you control and 1 Warrior monster you control, or 1 equipped to that Dragon monster by Dragonriders, whose total Levels are 7 or more to the GY; Fusion Summon 1 "Gaia the Dragon Champion" from your Extra Deck. |
+| **Starting sigil** | [Roll Call](../sigils/09_warriors_and_equips.md#sigils) |
+| **Packs** | JOEY-WHEELER x2, LOD x2 |
+| **Staples** | "Gaia the Dragon Champion", "Gaia The Fierce Knight", "Curse of Dragon" |
 
 ## Own buffs
-
-All proposed.
 
 | Buff | Effect |
 |---|---|
@@ -24,7 +25,8 @@ All proposed.
 ## How it plays
 
 [Dragonriders](../sigils/12_dragons.md#groups) is the main group. A Warrior riding a Dragon is
-strong now, or becomes "Gaia the Dragon Champion".
+strong now, or becomes "Gaia the Dragon Champion". His card starts in the Extra Deck, and
+[Manifest](../sigils/11_duel_spirit.md#groups) can Special Summon it from there.
 
 - **The unlock:** Command Knight can do it, as only focus monsters ride.
 - **A secret** (decided, in the game): "Gaia The Fierce Knight" can ride "Curse of Dragon", though
@@ -33,5 +35,4 @@ strong now, or becomes "Gaia the Dragon Champion".
 ## To settle
 
 - With Dragon monsters in his focus, Dragons can ride each other too.
-- His card starts in the Extra Deck. Suggested: every run has one there, and Manifest can Special
-  Summon it from there.
+- A 4th buff, if every Spirit should have 4.

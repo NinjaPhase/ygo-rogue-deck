@@ -1480,5 +1480,35 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   the Dragon it goes to must have a seat for it. With Two-Seat Saddle the second
   can come in a later turn; the Dragon's Level is compared with both together.
   (for review)
+- `spirit-fewer-tributes` - Blue-Eyes White Dragon's passive and Curse of
+  Dragon's are other ways to Tribute Summon, beside the usual ones: the player
+  picks which. It is a Tribute Summon even with no monster Tributed. Neither
+  works for a Set. One that must be Tribute Summoned with certain monsters can
+  use 1 less, never Spell Counters. (for review)
+- `black-flame-instead-of-attacking` - Red-Eyes Black Dragon's passive can't
+  target a Dragon that attacked this turn, as Breath can't. (for review)
+- `gaia-from-dragon-and-warrior` - The passive's monsters are sent to the GY as
+  its cost, and aren't Fusion Materials. A rider counts only with the Dragon it
+  rides. The zone they leave can be used. (for review)
+- `legendary-three-counts` - Every copy in the hand, on the field and in the GY
+  counts, also Set ones and one that rides a Dragon. Not banished ones. (for
+  review)
+- `caged-fury` - They breathe with their original ATK, are shown, and stay in
+  the hand. They can still be Set that turn. (for review)
+- `hidden-potential-later-ones` - Counts every "Red-Eyes Black Dragon" of the
+  player's destroyed since the Duel began. Those on the field already gain
+  nothing. (for review)
+- `born-to-ride` - A Level 5 or higher Warrior isn't counted when the Levels are
+  compared, beside a second rider either. Reins follows it. (for review)
+- `leap-clear` - The rider sent isn't Special Summoned by Dragonriders' Rank III:
+  the Dragon wasn't destroyed. With Dented Shield, a rider goes by Leap Clear,
+  which has no limit. (for review)
+- `two-swallowed-spells` - Both share the monster's Spell Counters, and
+  Spelleater still equips one card each turn. Applying one leaves the other.
+  (for review)
+- `never-full` - Its player is asked as the Spell Card is about to go to the GY;
+  the Spell Counters are removed all the same. (for review)
+- `loyal-return-fusion` - A Fusion Monster can't be in the hand: it returns to
+  the Extra Deck. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

@@ -1151,6 +1151,18 @@ pub mod calls {
         // Dragonriders' effect can equip a focus monster of the user's to a
         // Dragon of theirs now.
         ("can_mount", "", 'b'),
+        // What this sigil counted this Duel with `add_to_tally()`.
+        ("tally", "", 'i'),
+        // The monster `destroys_by_battle` is about was attacked, in Defense
+        // Position.
+        ("destroyed_in_defense", "", 'b'),
+        // Of those Fusion Monsters in the Extra Deck, the ones the user could
+        // Fusion Summon once the other cards have left (Ultimate Fusion).
+        ("fusions_by", "cc", 'c'),
+        // Those 2 cards, if one is a Dragon monster the user controls and the
+        // other a Warrior monster they control or that rides it, with total
+        // Levels of that much or more; else none (Gaia the Dragon Champion).
+        ("dragon_and_rider", "ci", 'c'),
         // The Rank of the user's Spelleater now: 0 while it isn't active.
         ("spelleater_rank", "", 'i'),
         // The user can use Spelleater's effect that applies a Spell Card's
@@ -1585,6 +1597,11 @@ pub mod calls {
         // The user picks a Dragon monster of theirs, then the focus monster
         // (with Two-Seat Saddle, monsters) equipped to it.
         ("mount_rider", "", 'n'),
+        // The user Fusion Summons one of those Fusion Monsters, with no
+        // Fusion Materials (Ultimate Fusion).
+        ("fusion_summon_one_of", "c", 'n'),
+        // 1 more for `tally()`.
+        ("add_to_tally", "", 'n'),
         // The user picks the other Dragon monster that focus monster goes to
         // (Reins).
         ("change_mount", "c", 'n'),
@@ -2165,6 +2182,26 @@ pub mod rule {
     /// would be destroyed, its player can send an Equip Card on it to the GY
     /// instead (Dented Shield).
     pub const EQUIP_SENT_INSTEAD: u16 = 272;
+    /// `can_tribute_one_less(<filter>)`: a sigil's; its player can Tribute
+    /// Summon a monster in the hand it holds for with 1 less Tribute
+    /// (Blue-Eyes White Dragon).
+    pub const TRIBUTE_ONE_LESS: u16 = 273;
+    /// `spirit_counters_for_tributes(<filter>)`: a sigil's; for the Tribute
+    /// Summon of a monster in the hand it holds for, its player can remove 2
+    /// Spell Counters from their Duel Spirit in place of each Tribute (Curse
+    /// of Dragon).
+    pub const COUNTERS_FOR_TRIBUTES: u16 = 274;
+    /// `can_breathe_from_hand(<filter>)`: a sigil's; monsters in the hand it
+    /// holds for can use Breath's effect, and then aren't Summoned that turn
+    /// (Caged Fury).
+    pub const BREATHES_FROM_HAND: u16 = 275;
+    /// `rider_sent_instead(<filter>)`: a sigil's; as `equip_sent_instead`,
+    /// with a focus monster equipped by Dragonriders (Leap Clear).
+    pub const RIDER_SENT_INSTEAD: u16 = 276;
+    /// `applied_spell_can_stay(<filter>)`: a sigil's; the Spell Card that
+    /// Spelleater's effect applies for a monster it holds for can stay
+    /// equipped (Never Full).
+    pub const APPLIED_SPELL_STAYS: u16 = 277;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2178,7 +2215,7 @@ pub mod rule {
     pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["equip_sent_instead", "cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
+    pub const LIMITED: &[&str] = &["equip_sent_instead", "applied_spell_can_stay", "cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2356,6 +2393,11 @@ pub mod rule {
         ("can_attack_again_in_a_row", ATTACKS_AGAIN),
         ("can_attack_twice_in_a_row", ATTACKS_TWICE),
         ("equip_sent_instead", EQUIP_SENT_INSTEAD),
+        ("can_tribute_one_less", TRIBUTE_ONE_LESS),
+        ("spirit_counters_for_tributes", COUNTERS_FOR_TRIBUTES),
+        ("can_breathe_from_hand", BREATHES_FROM_HAND),
+        ("rider_sent_instead", RIDER_SENT_INSTEAD),
+        ("applied_spell_can_stay", APPLIED_SPELL_STAYS),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2992,6 +3034,12 @@ pub mod players_rule {
     pub const RIDER_LEVEL_ABOVE: i32 = 44;
     /// ... and up to 2 monsters to the same one (Two-Seat Saddle).
     pub const TWO_RIDERS: i32 = 45;
+    /// ... and Level 5 or higher Warrior monsters to any Dragon (Born to
+    /// Ride).
+    pub const WARRIORS_RIDE_ANY: i32 = 46;
+    /// Spelleater's effect equips up to 2 Spell Cards to the same monster
+    /// (Second Stomach).
+    pub const TWO_SWALLOWED: i32 = 47;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 11] = [
         ("equip_cards_hold_spell_counters", EQUIPS_HOLD_COUNTERS),
@@ -3007,7 +3055,9 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 30] = [
+    pub const PLAIN: [(&str, i32); 32] = [
+        ("strong_warriors_ride_any", WARRIORS_RIDE_ANY),
+        ("two_swallowed_spells", TWO_SWALLOWED),
         ("rider_one_level_higher", RIDER_LEVEL_ABOVE),
         ("two_riders", TWO_RIDERS),
         ("swallows_opponents_spells", OPPONENTS_SPELLS_TOO),
@@ -3802,6 +3852,11 @@ tests! {
     CAN_SWALLOW = "can_swallow",
     // A Normal Spell Card: not Quick-Play, Equip, Field, Ritual or Continuous.
     NORMAL_SPELL = "normal_spell",
+    // Tribute Summoned by removing Spell Counters from its player's Duel
+    // Spirit (Feeding Time).
+    SUMMONED_BY_SPIRIT_COUNTERS = "summoned_by_spirit_counters",
+    // A monster equipped with a Warrior monster (Spiral Charge).
+    EQUIPPED_WITH_WARRIOR = "equipped_with_warrior",
 }
 
 /// What a `lists:` entry lists a card for.

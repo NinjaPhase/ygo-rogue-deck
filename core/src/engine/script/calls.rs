@@ -247,7 +247,8 @@ impl Duel {
     /// Colosseum, Gravekeeper's Chief, Rivalry of Warlords), and the card
     /// asking has no cost that could make room for it.
     pub(super) fn placing_banned(&self, env: &Env, r: CardRef) -> bool {
-        !env.costing
+        self.caged(r)
+            || !env.costing
             && r.loc != Location::Monster
             && self.card_at(r).is_some_and(|id| self.cannot_place(env.me, id, true, &[]))
             && !env.this.and_then(|t| self.card_at(t)).and_then(|id| self.db.script(id)).is_some_and(|s| {
@@ -352,6 +353,8 @@ impl Duel {
             card_test::CAN_SWALLOW => self.can_swallow(r, env.me),
             card_test::NORMAL_SPELL => self.card_at(r).is_some_and(|id| self.is_normal_spell(id)),
             card_test::RESTED => r.loc == Location::Monster && self.field_card(r).and_then(|m| m.last_turn).is_some_and(|l| l.player == r.player && !l.attacked),
+            card_test::SUMMONED_BY_SPIRIT_COUNTERS => r.loc == Location::Monster && self.tracked(r).is_some_and(|t| self.lasting.sigils.summoned_by_counters == Some(t)),
+            card_test::EQUIPPED_WITH_WARRIOR => self.equipped_with_warrior(r),
             card_test::NOTHING_BEHIND => r.loc == Location::Monster && self.players[r.player].spell_traps[r.idx].is_none(),
             card_test::BEHIND_ATTACKED => r.loc == Location::SpellTrap && self.attack.is_some_and(|(a, t, _)| a.player != r.player && t == AttackTarget::Monster(r.idx)),
             _ => false,
@@ -700,6 +703,23 @@ impl Duel {
                 Value::Int(of.map_or(0, |g| g.1.iter().filter(|x| Some(x.0) == own).map(|x| x.1).sum()))
             }
             "event_def" => Value::Int(env.news.def),
+            "tally" => Value::Int(env.this.map_or(0, |t| self.tally(t))),
+            // The monster just destroyed by battle was the one attacked, in
+            // Defense Position.
+            "destroyed_in_defense" => {
+                let uid = env.event.and_then(|e| self.tracked(e)).map(|t| t.uid);
+                Value::Int(self.lasting.fought.is_some_and(|f| Some(f.defender) == uid && f.in_defense) as i32)
+            }
+            "fusions_by" => {
+                let gone = as_cards(st.stack.pop());
+                let fusions = as_cards(st.stack.pop());
+                Value::Cards(self.fusions_by(env.me, &fusions, &gone))
+            }
+            "dragon_and_rider" => {
+                let n = as_int(st.stack.pop());
+                let cards = as_cards(st.stack.pop());
+                Value::Cards(self.dragon_and_rider(&cards, env.me, n))
+            }
             "can_mount" => Value::Int(self.can_mount(env.me) as i32),
             "spelleater_rank" => Value::Int(self.spelleater_rank(env.me) as i32),
             "can_apply_swallowed" => Value::Int(self.spit_timing(env.me) as i32),
@@ -1762,6 +1782,19 @@ impl Duel {
                     self.equip_swallowed(r, host, me, ev);
                 }
             }
+            "fusion_summon_one_of" => {
+                let cards = as_cards(st.stack.pop());
+                if !self.fuse_one_of(&cards, ctx, ev) {
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
+                }
+            }
+            "add_to_tally" => {
+                if let Some(t) = ctx.this {
+                    self.add_to_tally(t);
+                }
+            }
             "apply_spell" => {
                 if let Some(&r) = as_cards(st.stack.pop()).first() {
                     self.apply_spell(r, me);
@@ -1770,7 +1803,7 @@ impl Duel {
             "breathe" => {
                 let targets = as_cards(st.stack.pop());
                 let rank = ctx.this.map_or(0, |t| self.rank_at(t));
-                let Some(burnt) = self.breathe(&targets, rank, ctx) else {
+                let Some(burnt) = self.breathe(&targets, rank, ctx, ev) else {
                     st.stack.push(Value::Cards(targets));
                     st.pc = at;
                     return false;

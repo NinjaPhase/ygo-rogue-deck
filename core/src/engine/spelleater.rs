@@ -6,7 +6,7 @@ use super::ctx::Ctx;
 use super::sigils::News;
 use super::types::Picking;
 use super::*;
-use crate::script::op::{event, players_rule};
+use crate::script::op::{event, players_rule, rule};
 
 /// The Spell Counters its effect removes.
 const PRICE: u32 = 3;
@@ -26,6 +26,8 @@ pub(super) struct Spitting {
     free: Option<bool>,
     /// Where the Spell Counters come from: a card, or the Duel Spirit.
     from: Vec<Option<CardRef>>,
+    /// The Spell Card stays equipped (Never Full).
+    stays: Option<bool>,
 }
 
 impl Duel {
@@ -47,17 +49,23 @@ impl Duel {
         self.card(id).is_some_and(|c| c.kind == CardKind::Spell && !c.subtypes.iter().any(|s| matches!(s, Continuous | Equip | Field | QuickPlay | Ritual)))
     }
 
-    /// The Normal Spell Card equipped to the monster at `r`.
-    pub(super) fn swallowed_by(&self, r: CardRef) -> Option<CardRef> {
+    /// The Normal Spell Cards equipped to the monster at `r`.
+    fn swallowed_on(&self, r: CardRef) -> Vec<CardRef> {
         if r.loc != Location::Monster {
-            return None;
+            return Vec::new();
         }
-        self.equips_of(r).into_iter().map(|(_, at)| at).find(|&at| self.field_card(at).is_some_and(|f| f.swallowed))
+        self.equips_of(r).into_iter().map(|(_, at)| at).filter(|&at| self.field_card(at).is_some_and(|f| f.swallowed)).collect()
     }
 
-    /// `p` controls the face-up Dragon at `r`, and it has no Spell Card yet.
+    /// The first of them.
+    pub(super) fn swallowed_by(&self, r: CardRef) -> Option<CardRef> {
+        self.swallowed_on(r).into_iter().next()
+    }
+
+    /// `p` controls the face-up Dragon at `r`, and it has room for a Spell
+    /// Card.
     pub(super) fn can_swallow(&self, r: CardRef, p: PlayerId) -> bool {
-        r.loc == Location::Monster && r.player == p && self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.is_dragon(r) && self.swallowed_by(r).is_none()
+        r.loc == Location::Monster && r.player == p && self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.is_dragon(r) && self.swallowed_on(r).len() < self.stomachs(p)
     }
 
     fn swallowers(&self, p: PlayerId) -> Vec<CardRef> {
@@ -194,6 +202,7 @@ impl Duel {
         f.equipped_to = Some(to);
         f.swallowed = true;
         let card = f.card;
+        self.lasting.sigils.deeds[me][1] = true;
         ev.push(Event::Equip { player: me, card, to: host });
         self.spawn_trigger(host, id, Trigger::Equipped, Some(at));
         self.happenings.push(Happening::Equipped { at: host, card: id });
@@ -313,7 +322,7 @@ impl Duel {
     /// Its player used it on `targets`: what they still say, then it goes on
     /// the chain.
     pub(super) fn spit(&mut self, source: CardRef, effect: usize, targets: &[CardRef], ev: &mut Vec<Event>) {
-        self.lasting.sigils.spitting = Some(Spitting { source, effect, targets: targets.to_vec(), free: None, from: Vec::new() });
+        self.lasting.sigils.spitting = Some(Spitting { source, effect, targets: targets.to_vec(), free: None, from: Vec::new(), stays: None });
         self.spit_on(None, ev);
     }
 
@@ -372,6 +381,15 @@ impl Duel {
             };
             s.from.push(from);
         }
+        if s.stays.is_none() && self.sigil_rule(rule::APPLIED_SPELL_STAYS, host) {
+            let Some(v) = said.take() else {
+                let labels = vec!["Send that Spell Card to the GY".to_string(), "Keep it equipped (once per Duel)".to_string()];
+                self.declaring = Some((me, id, DeclareKind::Option, labels, vec![0, 1]));
+                self.lasting.sigils.spitting = Some(s);
+                return;
+            };
+            s.stays = Some(v == 1);
+        }
         self.spit_out(s, host, free, ev);
     }
 
@@ -410,10 +428,15 @@ impl Duel {
                 m.no_attack_turns.push(turn + 1);
             }
         }
-        let paying = std::mem::replace(&mut self.lasting.sigils.paying, true);
-        self.send_to_grave(at, ev);
-        self.lasting.sigils.paying = paying;
-        let from = self.gone_to(is.uid).unwrap_or(at);
+        let from = if s.stays == Some(true) {
+            self.use_sigil_rule(rule::APPLIED_SPELL_STAYS, host);
+            at
+        } else {
+            let paying = std::mem::replace(&mut self.lasting.sigils.paying, true);
+            self.send_to_grave(at, ev);
+            self.lasting.sigils.paying = paying;
+            self.gone_to(is.uid).unwrap_or(at)
+        };
         let c = Pending { player: me, source: from, card: spell, trigger, trigger_card: None, is: self.tracked(from), trigger_id: None, effect: k, news: News::default(), order: 0 };
         if self.chain.is_empty() {
             self.forget_links();
@@ -436,15 +459,14 @@ impl Duel {
 
     // ---- Hiccup ----
 
-    /// The monster at `r` leaves the field with a Spell Card on it: what
-    /// answers that, once the card is where it goes.
-    pub(super) fn swallower_leaving(&self, r: CardRef) -> Option<(crate::pile::Uid, Vec<Todo>)> {
+    /// The monster at `r` leaves the field with Spell Cards on it: what
+    /// answers that, once each card is where it goes.
+    pub(super) fn swallower_leaving(&self, r: CardRef) -> Vec<(crate::pile::Uid, Vec<Todo>)> {
         if self.no_sigils() {
-            return None;
+            return Vec::new();
         }
-        let at = self.swallowed_by(r)?;
-        let found = self.sigils_answering(event::SPELL_LOST_ITS_DRAGON, at.player, 0, Some(at), News::default());
-        Some((self.tracked(at)?.uid, found)).filter(|(_, f)| !f.is_empty())
+        let each = |at: CardRef| Some((self.tracked(at)?.uid, self.sigils_answering(event::SPELL_LOST_ITS_DRAGON, at.player, 0, Some(at), News::default())));
+        self.swallowed_on(r).into_iter().filter_map(each).filter(|(_, f)| !f.is_empty()).collect()
     }
 
     /// The Spell Cards of `cards` whose effect `p` could apply now, cost and

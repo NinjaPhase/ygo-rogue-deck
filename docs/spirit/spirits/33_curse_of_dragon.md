@@ -8,18 +8,19 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 |---|---|
 | **Card** | "Curse of Dragon" (28279543): Level 5 DARK Dragon, 2000 ATK / 1500 DEF, Normal Monster |
 | **Focus** | Dragon monsters |
-| **Unlocked by** | Winning a Duel in which your Dragon swallowed a Spell Card with Spelleater (decided). The game says only "???" (decided) |
-| **Passive** | Each time you activate a Normal Spell Card, place 1 Spell Counter on your Duel Spirit. When you Tribute Summon a Dragon monster, you can remove 2 Spell Counters from your Duel Spirit in place of each Tribute. (Spell Counters decided, the effect proposed) |
+| **Unlocked by** | Winning a Duel in which your Dragon swallowed a Spell Card with Spelleater, in any run. The game says only "???" |
+| **Passive** | Each time you activate a Normal Spell Card, place 1 Spell Counter on your Duel Spirit. When you Tribute Summon a Dragon monster, you can remove 2 Spell Counters from your Duel Spirit in place of each Tribute. |
+| **Starting sigil** | [Silver Dragon Whistle](../sigils/12_dragons.md#sigils) |
+| **Packs** | REBECCA-HAWKINS x2, LOD x2 |
+| **Staples** | "Curse of Dragon", "Stamping Destruction", "A Wingbeat of Giant Dragon" |
 
 ## Own buffs
-
-All proposed.
 
 | Buff | Effect |
 |---|---|
 | **Feeding Time** | If you Tribute Summon a Dragon monster by removing Spell Counters from your Duel Spirit: You can equip 1 Normal Spell Card from your GY to that monster by Spelleater's Rank I effect. |
 | **Second Stomach** | Spelleater's Rank I effect can equip up to 2 Normal Spell Cards to each Dragon monster. |
-| **Never Full** | Once per Duel, when you apply a Spell Card's effect with Spelleater's Rank I effect, that card stays equipped instead of going to the GY. |
+| **Never Full** | Once per Duel, when you apply a Spell Card's effect with Spelleater's Rank I effect, you can keep that card equipped instead of sending it to the GY. |
 
 ## How it plays
 
@@ -32,4 +33,4 @@ Spell Counters breathe them out. So each is spent on a new Dragon, or on fire.
 
 - The Duel Spirit holds 3 Spell Counters at most, so a Level 7 or higher Dragon still needs
   1 monster, unless Arcana's Rank II raises that to 6.
-- Second Stomach: whether both cards share the monster's Spell Counters. Suggested: yes.
+- A 4th buff, if every Spirit should have 4.

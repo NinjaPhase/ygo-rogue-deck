@@ -673,7 +673,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
-    "can_mount", "mount_rider", "change_mount", "rider_dismounted", "rider_one_level_higher", "two_riders",
+    "can_mount", "mount_rider", "change_mount", "rider_dismounted", "rider_one_level_higher", "two_riders", "strong_warriors_ride_any", "two_swallowed_spells",
+    "tally", "add_to_tally", "destroyed_in_defense", "fusions_by", "fusion_summon_one_of", "dragon_and_rider", "can_tribute_one_less", "spirit_counters_for_tributes", "can_breathe_from_hand", "rider_sent_instead", "applied_spell_can_stay",
     "spelleater_rank", "can_apply_swallowed", "appliable_spells", "swallow_spell", "equip_swallowed", "apply_spell", "normal_spell_resolved", "spell_lost_its_dragon", "swallows_opponents_spells", "swallowed_counters_from_anywhere",
     "breathers", "behind_burnt", "breathe", "burnt_column", "close_zones", "close_burnt_zones", "move_to_another_zone", "monster_burnt", "one_breather_can_attack", "rested_breathe_double", "can_breathe_after_spell", "opponent_fills_behind_monsters",
     "coins", "weak_to", "pay_coins", "coins_if_you_win", "banished_from_graveyard",

@@ -173,23 +173,23 @@ sigil storybook {
 // The Rank as it is used says where from: one use a Duel, whatever the Rank.
 sigil manifest {
     effect {
-        label: "Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand, ignoring its Summoning conditions.";
+        label: "Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand or Extra Deck, ignoring its Summoning conditions.";
         limit: once_per_duel;
         condition: [
             free_zones($user) > 0,
-            count(spirit_monster & free_summonable, $user.hand) > 0
+            count(spirit_monster & free_summonable, $user.hand | $user.extra_deck) > 0
                 | rank() >= 2 & count(spirit_monster & free_summonable, $user.graveyard) > 0
                 | rank() >= 3 & count(spirit_monster & free_summonable, $user.deck) > 0
         ];
         resolve: [
             if(rank() >= 3, [
-                special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.deck | $user.graveyard, select = true), ignore_conditions = true),
+                special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.extra_deck | $user.deck | $user.graveyard, select = true), ignore_conditions = true),
                 shuffle_deck($user)
             ], [
                 if(rank() >= 2, [
-                    special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.graveyard), ignore_conditions = true)
+                    special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.extra_deck | $user.graveyard, select = true), ignore_conditions = true)
                 ], [
-                    special_summon(select(spirit_monster & free_summonable, 1, $user.hand), ignore_conditions = true)
+                    special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.extra_deck, select = true), ignore_conditions = true)
                 ])
             ])
         ];

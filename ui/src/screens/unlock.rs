@@ -308,7 +308,7 @@ pub(crate) fn plate(name: &str, x: f32, top: f32, color: Hsla, glow: Hsla, t: f3
         .items_center()
         .gap(px(10.0))
         .opacity(k)
-        .child(cy::glow(|| cy::title(name, 34.0).text_color(color), glow.opacity(0.5)))
+        .child(cy::glow(|| cy::title(name, if name.len() > 21 { 29.0 } else { 34.0 }).text_color(color), glow.opacity(0.5)))
         .child(
             h_flex()
                 .relative()
@@ -494,7 +494,7 @@ fn right_column(state: &UnlockState, who: &CharacterDef, now: usize, total: usiz
                 .min_w_0()
                 .gap(px(3.0))
                 .child(div().font_family(theme::DISPLAY).text_color(theme::muted()).child(cy::spaced(&label.to_uppercase(), 10.0, 0.24)))
-                .child(cy::bold(17.0).text_color(white()).child(who.unlock.clone().unwrap_or_default())),
+                .child(cy::bold(17.0).text_color(white()).child(who.how_unlocked().to_string())),
         );
     v_flex()
         .absolute()
@@ -524,7 +524,8 @@ pub(crate) fn kit_cards(l: &Loadout, size: f32, db: &CardDb, dirs: &Paths) -> Di
     let n = l.staples.len().max(1) as f32;
     let staple_w = size * STAPLE_W.min((STAPLES_ROOM - 12.0 * (n - 1.0)) / n - 2.0);
     let sub = |s: &str| div().font_family(theme::DISPLAY).text_color(theme::muted()).child(cy::spaced(&s.to_uppercase(), 10.0, 0.24));
-    let packs = v_flex().flex_none().w(px(FAN_W * size)).items_center().gap(px(8.0)).child(fan).child(sub(&note));
+    // No narrower than the line under them.
+    let packs = v_flex().flex_none().w(px((FAN_W * size).max(130.0))).items_center().gap(px(8.0)).child(fan).child(sub(&note));
     let staples = v_flex()
         .flex_1()
         .min_w_0()

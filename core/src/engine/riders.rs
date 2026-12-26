@@ -42,24 +42,36 @@ impl Duel {
     }
 
     /// The Levels fit: the Dragon's is equal to, or up to 2 higher than, the
-    /// riders' together. With Stirrups, a single rider's may be 1 higher.
-    fn levels_fit(&self, p: PlayerId, dragon: CardRef, riders: &[i32], stirrups: bool) -> bool {
+    /// riders' together. With Stirrups, a single rider's may be 1 higher. One
+    /// that rides any Dragon (`None`: Born to Ride) counts for nothing.
+    fn levels_fit(&self, p: PlayerId, dragon: CardRef, riders: &[Option<i32>], stirrups: bool) -> bool {
         let most = if self.has_players_rule(p, players_rule::TWO_RIDERS) { 2 } else { 1 };
-        let (level, total) = (i32::from(self.level_of(dragon)), riders.iter().sum::<i32>());
-        !riders.is_empty()
-            && riders.len() <= most
-            && riders.iter().all(|&l| l > 0)
-            && ((total..=total + 2).contains(&level) || stirrups && riders.len() == 1 && total == level + 1 && self.has_players_rule(p, players_rule::RIDER_LEVEL_ABOVE))
+        let counted: Vec<i32> = riders.iter().copied().flatten().collect();
+        let (level, total) = (i32::from(self.level_of(dragon)), counted.iter().sum::<i32>());
+        if riders.is_empty() || riders.len() > most {
+            return false;
+        }
+        counted.is_empty()
+            || counted.iter().all(|&l| l > 0)
+                && ((total..=total + 2).contains(&level) || stirrups && riders.len() == 1 && total == level + 1 && self.has_players_rule(p, players_rule::RIDER_LEVEL_ABOVE))
     }
 
-    fn levels_riding(&self, dragon: CardRef) -> Vec<i32> {
-        self.riders_of(dragon).into_iter().map(|r| i32::from(self.level_of(r))).collect()
+    /// The Level the rider at `r` counts for: none if it can ride any Dragon
+    /// (Born to Ride: a Level 5 or higher Warrior).
+    fn riding_level(&self, r: CardRef, p: PlayerId) -> Option<i32> {
+        let level = i32::from(self.level_of(r));
+        let free = level >= 5 && self.has_players_rule(p, players_rule::WARRIORS_RIDE_ANY) && self.races_of(r).iter().any(|t| t.eq_ignore_ascii_case("warrior"));
+        (!free).then_some(level)
+    }
+
+    fn levels_riding(&self, dragon: CardRef, p: PlayerId) -> Vec<Option<i32>> {
+        self.riders_of(dragon).into_iter().map(|r| self.riding_level(r, p)).collect()
     }
 
     /// `riders` can all be equipped to the Dragon at `dragon` now.
     fn riders_fit(&self, p: PlayerId, dragon: CardRef, riders: &[CardRef]) -> bool {
-        let mut levels = self.levels_riding(dragon);
-        levels.extend(riders.iter().map(|&r| i32::from(self.level_of(r))));
+        let mut levels = self.levels_riding(dragon, p);
+        levels.extend(riders.iter().map(|&r| self.riding_level(r, p)));
         !riders.is_empty() && riders.len() <= self.players[p].free_spell_trap_zones() && (self.levels_fit(p, dragon, &levels, true) || matches!(riders, [r] if self.old_friends(dragon, *r)))
     }
 
@@ -124,6 +136,7 @@ impl Duel {
         let half = self.original_atk_of(r) / 2;
         let gemini = self.field_card(r).is_some_and(|m| m.gemini);
         let (owner, was_monster) = (self.owner_of(r), r.loc == Location::Monster);
+        let warrior = self.races_of(r).iter().any(|t| t.eq_ignore_ascii_case("warrior"));
         let Some((moved, proper)) = self.take(r, ev) else { return };
         let card = moved.id;
         if was_monster {
@@ -144,6 +157,7 @@ impl Duel {
         f.script_equip = [half, 0];
         (f.rider, f.gemini, f.proper) = (true, gemini, proper);
         self.players[me].spell_traps[zone] = Some(f);
+        self.lasting.sigils.deeds[me][0] |= warrior;
         self.sync_riders();
         ev.push(Event::Equip { player: me, card, to });
         if let Some(m) = self.card_at(to) {
@@ -161,9 +175,10 @@ impl Duel {
             return Vec::new();
         }
         let Some(host) = self.equipped_monster(r).filter(|h| h.player == p) else { return Vec::new() };
-        let own = i32::from(self.level_of(r));
+        // Reins' own text has the Levels, whoever rides.
+        let own = Some(i32::from(self.level_of(r)));
         let fits = |&d: &CardRef| {
-            let mut levels = self.levels_riding(d);
+            let mut levels = self.levels_riding(d, p);
             levels.push(own);
             d != host && (self.levels_fit(p, d, &levels, false) || self.old_friends(d, r))
         };

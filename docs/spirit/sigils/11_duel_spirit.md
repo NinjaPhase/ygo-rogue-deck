@@ -12,9 +12,9 @@ Monsters with your Duel Spirit's name. Asks you to: play your Duel Spirit's card
 
 | Rank | Effect |
 |---|---|
-| **Rank I** | Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand, ignoring its Summoning conditions. |
-| **Rank II** | The Rank I effect can Special Summon from your hand or GY instead of only your hand. |
-| **Rank III** | The Rank I effect can Special Summon from your hand, Deck, or GY instead of only your hand. |
+| **Rank I** | Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand or Extra Deck, ignoring its Summoning conditions. |
+| **Rank II** | The Rank I effect can also Special Summon from your GY. |
+| **Rank III** | The Rank I effect can also Special Summon from your Deck. |
 
 It is one effect: used at Rank I, it is used up for the Duel, whatever the Rank becomes.
 

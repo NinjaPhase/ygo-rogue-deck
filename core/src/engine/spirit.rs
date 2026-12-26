@@ -8,7 +8,7 @@ use super::*;
 use crate::script::op::{event, players_rule, rule};
 
 /// The passives and groups with `add_spirit_counters` in their script.
-pub const PLACES_COUNTERS: [&str; 5] = ["violet_arcanist", "arcana", "conduit", "spare_battery", "moonlit_basin"];
+pub const PLACES_COUNTERS: [&str; 6] = ["violet_arcanist", "spell_fed_wings", "arcana", "conduit", "spare_battery", "moonlit_basin"];
 
 /// The most Spell Counters a Duel Spirit holds, unless an effect says 6.
 const COUNTERS: u32 = 3;

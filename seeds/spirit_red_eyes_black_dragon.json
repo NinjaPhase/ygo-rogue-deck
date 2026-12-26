@@ -1,0 +1,80 @@
+{
+  "name": "Spirit Mode, Red-Eyes Black Dragon",
+  "desc": "As Red-Eyes Black Dragon, with its 3 buffs: burn with a Dragon instead of attacking, or lose Red-Eyes in battle for Last Ember and a stronger one next time (Hidden Potential). The Chick Summons one from the hand.",
+  "mode": "spirit",
+  "character": "red_eyes_black_dragon",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "bronze_dragon_whistle",
+    "warm_nest"
+  ],
+  "buffs": [
+    "hatchery",
+    "last_ember",
+    "hidden_potential"
+  ],
+  "deck": [
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    "Black Dragon's Chick",
+    "Black Dragon's Chick",
+    "Black Dragon's Chick",
+    "Inferno Fire Blast",
+    "Inferno Fire Blast",
+    "Inferno Fire Blast",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Trap Hole",
+    "Trap Hole",
+    "Trap Hole",
+    "Pot of Greed",
+    "Ookazi",
+    "Ookazi",
+    "Ookazi",
+    "Hinotama",
+    "Hinotama",
+    "Hinotama",
+    "Dark Hole",
+    "Heavy Storm"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Red-Eyes Black Dragon",
+        "Black Dragon's Chick",
+        "Inferno Fire Blast"
+      ],
+      "monsters": [
+        "Red-Eyes Black Dragon",
+        "Spear Dragon"
+      ]
+    },
+    "them": {
+      "monsters": [
+        89631139,
+        "Giant Soldier of Stone"
+      ]
+    }
+  }
+}

@@ -567,6 +567,9 @@ impl Link {
 
 /// The Tributes of a Normal Summon or Set, already paid.
 pub(super) struct TributesPaid {
+    /// Fewer than usual, as a Duel Spirit's passive allows: the Spell
+    /// Counters removed in place of the others.
+    pub(super) by_spirit: Option<u32>,
     pub(super) count: usize,
     /// The zone of the first of its own monsters Tributed, where it goes.
     pub(super) onto: Option<usize>,

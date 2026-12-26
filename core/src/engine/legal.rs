@@ -309,7 +309,27 @@ impl Duel {
     }
 
     fn summon_actions_of(&self, p: PlayerId, out: &mut Vec<Action>) {
-        for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {
+        for hand_idx in 0..self.players[p].hand.len() {
+            let from = out.len();
+            self.plain_summons(p, hand_idx, out);
+            // Fewer Tributes, or Spell Counters for them.
+            let more = self.spirit_summons(p, hand_idx, &out[from..]);
+            out.extend(more.into_iter().map(|(a, _)| a));
+            // Caged Fury: it breathed from the hand.
+            if self.caged(CardRef::hand(p, hand_idx)) {
+                let mut k = 0;
+                out.retain(|a| {
+                    k += 1;
+                    k <= from || !matches!(a, Action::NormalSummon { .. })
+                });
+            }
+        }
+    }
+
+    /// The Normal Summons and Sets of the monster in `p`'s hand at `only`,
+    /// but for those [`Self::spirit_summons`] adds.
+    pub(super) fn plain_summons(&self, p: PlayerId, only: usize, out: &mut Vec<Action>) {
+        for (hand_idx, &id) in self.players[p].hand.iter().enumerate().skip(only).take(1) {
             let Some(card) = self.card(id) else { continue };
             if !card.can_normal_summon() || self.special_only(id) {
                 continue;
@@ -490,7 +510,7 @@ impl Duel {
 
     /// `p` may Normal or Flip Summon `id` as far as the "Archfiend" monster
     /// it needs goes (`no_summon_without_archfiend`: Terrorking Archfiend).
-    fn archfiend_there(&self, p: PlayerId, id: CardId) -> bool {
+    pub(super) fn archfiend_there(&self, p: PlayerId, id: CardId) -> bool {
         self.summon_rule(id, crate::script::op::summon_rule::NEEDS_ARCHFIEND).is_none()
             || (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).any(|r| self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.in_archetype(r, "Archfiend"))
     }

@@ -1,6 +1,8 @@
 //! `equip_sent_instead(<filter>)` (Dented Shield): a monster that would be
 //! destroyed stays, an Equip Card on it sent to the GY instead. Its player
 //! chooses the Equip Card, or none, before anything is destroyed.
+//! `rider_sent_instead(<filter>)` (Leap Clear) is the same for the focus
+//! monsters Dragonriders equipped to it.
 //!
 //! A destruction by battle and one by an effect's `destroy(...)` ask before
 //! they start. Any other (a rule, a card that leaves and takes the monster
@@ -59,6 +61,17 @@ impl Shield {
 }
 
 impl Duel {
+    /// What can go instead of the monster at `r`: by which sigil's rule, and
+    /// the Equip Cards on it.
+    fn shields_of(&self, r: CardRef) -> Vec<(CardRef, u16, Vec<CardRef>)> {
+        if self.no_sigils() {
+            return Vec::new();
+        }
+        let of = |kind: u16, cards: Vec<CardRef>| self.sigil_rule_at(kind, r).map(|(at, _)| (at, kind, cards));
+        // The one with no limit first: it is the one used.
+        [of(rule::RIDER_SENT_INSTEAD, self.riders_of(r)), of(rule::EQUIP_SENT_INSTEAD, self.equips_of(r).into_iter().map(|(_, at)| at).collect())].into_iter().flatten().filter(|s| !s.2.is_empty()).collect()
+    }
+
     /// The first question about `dying`, destroyed together: its player, the
     /// sigil, and the Equip Cards to choose from. Not those destroyed too.
     fn shield_options(&self, dying: &[CardRef]) -> Option<(PlayerId, CardId, Vec<CardRef>)> {
@@ -66,9 +79,14 @@ impl Duel {
             let mut sigil = None;
             let mut equips = Vec::new();
             for &r in dying.iter().filter(|r| r.loc == Location::Monster) {
-                let Some((at, _)) = self.sigil_rule_at(rule::EQUIP_SENT_INSTEAD, r).filter(|(at, _)| at.player == p) else { continue };
-                sigil = sigil.or(self.card_at(at));
-                equips.extend(self.equips_of(r).into_iter().map(|(_, at)| at).filter(|at| !dying.contains(at)));
+                for (at, _, cards) in self.shields_of(r).into_iter().filter(|s| s.0.player == p) {
+                    for e in cards.into_iter().filter(|e| !dying.contains(e)) {
+                        sigil = sigil.or(self.card_at(at));
+                        if !equips.contains(&e) {
+                            equips.push(e);
+                        }
+                    }
+                }
             }
             sigil.filter(|_| !equips.is_empty()).map(|id| (p, id, equips))
         })
@@ -85,7 +103,9 @@ impl Duel {
                 names.push(name);
             }
         }
-        let prompt = format!("{} would be destroyed: send 1 Equip Card equipped to it to the GY instead, or Done to send none", names.join(" or "));
+        let riders = options.iter().all(|&e| self.field_card(e).is_some_and(|f| f.rider));
+        let what = if riders { "the focus monster" } else { "1 Equip Card" };
+        let prompt = format!("{} would be destroyed: send {what} equipped to it to the GY instead, or Done to send none", names.join(" or "));
         self.picking = Some(Picking { good: true, ..Picking::new(p, sigil, prompt, options, 0, 1) });
         self.lasting.shield.asked = Some(from);
         true
@@ -98,10 +118,10 @@ impl Duel {
         let from = self.lasting.shield.asked.take();
         match equip.and_then(|e| Some((e, self.equipped_monster(e)?))) {
             Some((e, m)) => {
-                if let Some((by, _)) = self.sigil_rule_at(rule::EQUIP_SENT_INSTEAD, m) {
+                if let Some((by, kind, _)) = self.shields_of(m).into_iter().find(|s| s.2.contains(&e)) {
                     self.tell_saved(m, by, false, ev);
+                    self.use_sigil_rule(kind, m);
                 }
-                self.use_sigil_rule(rule::EQUIP_SENT_INSTEAD, m);
                 let is = self.tracked(m);
                 self.lasting.shield.saved.extend(is.map(|t| (t, m)));
                 self.send_to_grave(e, ev);
@@ -187,7 +207,7 @@ impl Duel {
         if self.lasting.shield.waiting.iter().any(|w| w.is == is) {
             return true;
         }
-        if self.sigil_rule_at(rule::EQUIP_SENT_INSTEAD, r).is_none() || self.equips_of(r).iter().all(|(_, e)| self.lasting.destroying.contains(e)) {
+        if self.shields_of(r).iter().all(|s| s.2.iter().all(|e| self.lasting.destroying.contains(e))) {
             return false;
         }
         let (by, card) = (self.effect_player, self.lasting.effect_card);

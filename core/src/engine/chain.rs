@@ -1171,6 +1171,8 @@ impl Duel {
     /// `hand_idx`, Tributing the monsters in `tributes` (zones).
     pub(super) fn normal_summon(&mut self, tp: PlayerId, hand_idx: usize, tributes: &[usize], set: bool, counts: bool, ev: &mut Vec<Event>) {
         self.lasting.batch += 1;
+        let by_spirit = if set { None } else { self.spirit_summon(tp, hand_idx, tributes) };
+        let needed = self.tributes_for(CardRef::hand(tp, hand_idx));
         // The Tributed monsters, in the GY, and who controlled each (Zolga
         // under Soul Exchange), for the trigger once the monster is placed.
         let before = self.spawned.len();
@@ -1195,17 +1197,22 @@ impl Duel {
                 tributed_own.push((r.player, CardRef::grave(owner, self.players[owner].graveyard.len() - 1), id));
             }
         }
+        // Spell Counters in place of the other Tributes: a Tribute Summon all
+        // the same.
+        let price = by_spirit.unwrap_or(0);
+        self.remove_spirit_counters(tp, price);
+        let count = if price > 0 { needed } else { tributes.len() };
         // A Tributed monster's trigger (Sangan) starts once the summon
         // has succeeded, in its window, or once it was negated.
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(tributed);
         let onto = tributes.iter().copied().find(|&z| z < MONSTER_ZONES);
-        self.normal_summon_paid(tp, hand_idx, TributesPaid { count: tributes.len(), onto, own: tributed_own, mats, atks }, set, counts, ev);
+        self.normal_summon_paid(tp, hand_idx, TributesPaid { by_spirit, count, onto, own: tributed_own, mats, atks }, set, counts, ev);
     }
 
     /// [`Self::normal_summon`], its Tributes gone already.
     pub(super) fn normal_summon_paid(&mut self, tp: PlayerId, hand_idx: usize, paid: TributesPaid, set: bool, counts: bool, ev: &mut Vec<Event>) {
-        let TributesPaid { count, onto, own: tributed_own, mats, atks } = paid;
+        let TributesPaid { by_spirit, count, onto, own: tributed_own, mats, atks } = paid;
         // Court Audience: Jack's Knight without Tributing, and one of the
         // Knights in addition to the turn's Normal Summon (which is left).
         let in_hand = CardRef::hand(tp, hand_idx);
@@ -1219,7 +1226,7 @@ impl Duel {
             let needed = self.tributes_for(CardRef::hand(tp, hand_idx));
             self.card_at(CardRef::hand(tp, hand_idx)).and_then(|id| self.card(id)).and_then(|c| {
                 c.continuous().find_map(|k| match k {
-                    Continuous::FewerTributes { n, atk } if (*n as usize) < needed && count < needed => Some(if *atk > 0 { [*atk, c.def] } else { [(c.atk + 1) / 2, (c.def + 1) / 2] }),
+                    Continuous::FewerTributes { n, atk } if by_spirit.is_none() && (*n as usize) < needed && count < needed => Some(if *atk > 0 { [*atk, c.def] } else { [(c.atk + 1) / 2, (c.def + 1) / 2] }),
                     _ => None,
                 })
             })
@@ -1268,6 +1275,9 @@ impl Duel {
         if let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.tributes = count as u8;
             m.tributed = mats;
+        }
+        if by_spirit.is_some_and(|price| price > 0) {
+            self.lasting.sigils.summoned_by_counters = self.tracked(CardRef::monster(tp, zone));
         }
         let growth = std::mem::take(&mut self.lasting.growth_paid);
         if !set

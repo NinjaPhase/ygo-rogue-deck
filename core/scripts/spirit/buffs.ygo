@@ -31,12 +31,15 @@ sigil unbroken {
 
 sigil loyal_return {
     effect {
-        label: "Once per Duel, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand.";
-        condition: [ during($user.end_phase), count(spirit_monster & addable, $user.graveyard) > 0 ];
+        label: "Once per Duel, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand (a Fusion Monster returns to your Extra Deck instead).";
+        condition: [ during($user.end_phase), count(spirit_monster & (addable | fusion), $user.graveyard) > 0 ];
         optional: true;
-        prompt: "Add your Duel Spirit's monster from your GY to your hand?";
+        prompt: "Take your Duel Spirit's monster back from your GY?";
         limit: once_per_duel;
-        resolve: [ add_to_hand(select(spirit_monster & addable, 1, $user.graveyard)) ];
+        resolve: [
+            keep(select(spirit_monster & (addable | fusion), 1, $user.graveyard), 1),
+            if(count(fusion, $out.1) > 0, [ to_deck($out.1) ], [ add_to_hand($out.1) ])
+        ];
     }
 }
 
@@ -135,5 +138,148 @@ sigil masters_lesson {
     effect {
         label: "Level 4 or lower Spellcaster monsters you control gain 100 ATK for each Spell Counter on your Duel Spirit.";
         continuous: [ boost(level <= 4 & race == SPELLCASTER & controlled, 100, 0, per = spirit_counters($user)) ];
+    }
+}
+
+// Blue-Eyes White Dragon's own.
+
+// One that rides another Dragon is on the field too.
+sigil the_legendary_three {
+    effect {
+        label: "Once per Duel, you can add 1 \"Blue-Eyes White Dragon\" from your Deck to your hand.";
+        limit: once_per_duel;
+        condition: [ count(name == blue_eyes_white_dragon, $user.hand | $user.monster_zone | $user.spell_trap_zone | $user.graveyard) >= 1, count(name == blue_eyes_white_dragon & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(name == blue_eyes_white_dragon & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Your opponent cannot target \"Blue-Eyes White Dragon\" you control with card effects.";
+        continuous: [ opponent_cannot_target(name == blue_eyes_white_dragon & controlled & count(name == blue_eyes_white_dragon, $user.hand | $user.monster_zone | $user.spell_trap_zone | $user.graveyard) >= 2) ];
+    }
+    effect {
+        label: "Once per Duel, you can destroy all monsters your opponent controls.";
+        limit: once_per_duel;
+        condition: [ count(name == blue_eyes_white_dragon, $user.hand | $user.monster_zone | $user.spell_trap_zone | $user.graveyard) >= 3, count(monster, $opp.monster_zone) > 0 ];
+        resolve: [ destroy(all(monster, $opp.monster_zone)) ];
+    }
+}
+
+sigil ultimate_fusion {
+    effect {
+        label: "Once per Duel, you can shuffle 3 \"Blue-Eyes White Dragon\" from your hand, field and/or GY into your Deck; Fusion Summon 1 \"Blue-Eyes Ultimate Dragon\" from your Extra Deck.";
+        limit: once_per_duel;
+        cost: [
+            keep(select(name == blue_eyes_white_dragon, 3, $user.hand | $user.monster_zone | $user.spell_trap_zone | $user.graveyard), 1),
+            needs(fusions_by(all(name == blue_eyes_ultimate_dragon, $user.extra_deck), $out.1)),
+            to_deck($out.1),
+            shuffle_deck($user)
+        ];
+        resolve: [ fusion_summon_one_of(all(name == blue_eyes_ultimate_dragon, $user.extra_deck)) ];
+    }
+}
+
+sigil caged_fury {
+    effect {
+        label: "When you use Breath's Rank I effect, you can also reveal \"Blue-Eyes White Dragon\" in your hand to use their ATK as if you controlled them. You cannot Summon the revealed monsters this turn.";
+        continuous: [ can_breathe_from_hand(name == blue_eyes_white_dragon) ];
+    }
+}
+
+// Red-Eyes Black Dragon's own.
+
+sigil hatchery {
+    effect {
+        label: "At the start of the Duel: Add 1 \"Black Dragon's Chick\" from your Deck to your hand.";
+        condition: [ when(duel_start()), count(name == black_dragons_chick & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(name == black_dragons_chick & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil last_ember {
+    effect {
+        label: "Once per turn, if a Dragon monster you control is destroyed: You can inflict damage to your opponent equal to half its original ATK.";
+        condition: [ when(monster_destroyed($user)), count(race == DRAGON & original_atk > 1, $event.card) > 0 ];
+        optional: true;
+        prompt: "Inflict damage to your opponent equal to half its original ATK?";
+        limit: once_per_turn;
+        resolve: [ damage($opp, $event.card.original_atk / 2) ];
+    }
+}
+
+// Those on the field already gain nothing: only one Summoned after it.
+sigil hidden_potential {
+    effect {
+        label: "Each time a \"Red-Eyes Black Dragon\" you control is destroyed, \"Red-Eyes Black Dragon\" you Summon for the rest of this Duel gain 500 ATK.";
+        maintenance: true;
+        condition: [ when(monster_destroyed($user)), count(name == red_eyes_black_dragon, $event.card) > 0 ];
+        resolve: [ add_to_tally() ];
+    }
+    effect {
+        label: "Each time a \"Red-Eyes Black Dragon\" you control is destroyed, \"Red-Eyes Black Dragon\" you Summon for the rest of this Duel gain 500 ATK.";
+        maintenance: true;
+        condition: [ when(summoned($user, NORMAL | FLIP | SPECIAL | TRIBUTE | RITUAL | FUSION)), count(name == red_eyes_black_dragon, $event.card) > 0, tally() > 0 ];
+        resolve: [ boost(all(name == red_eyes_black_dragon, $event.card), 500 * tally(), 0, until = face_up) ];
+    }
+}
+
+// Gaia the Dragon Champion's own.
+
+sigil born_to_ride {
+    effect {
+        label: "Dragonriders' Rank I effect can equip Level 5 or higher Warrior monsters to Dragon monsters of any Level.";
+        continuous: [ strong_warriors_ride_any() ];
+    }
+}
+
+sigil spiral_charge {
+    effect {
+        label: "Once per turn, if \"Gaia the Dragon Champion\" you control, or a Dragon monster you control equipped with a Warrior monster, destroys a Defense Position monster by battle: That monster can attack once again in a row.";
+        condition: [
+            when(destroys_by_battle($user.monster_zone)),
+            destroyed_in_defense(),
+            count(name == gaia_the_dragon_champion | race == DRAGON & equipped_with_warrior, $event.by) > 0,
+            count(chain_attackable, $event.by) > 0
+        ];
+        optional: true;
+        prompt: "Attack again with that monster?";
+        limit: once_per_turn;
+        resolve: [ attack_again($event.by) ];
+    }
+}
+
+sigil leap_clear {
+    effect {
+        label: "If a Dragon monster you control equipped with a focus monster by Dragonriders would be destroyed, you can send that focus monster to the GY instead.";
+        continuous: [ rider_sent_instead(race == DRAGON & controlled) ];
+    }
+}
+
+// Curse of Dragon's own.
+
+sigil feeding_time {
+    effect {
+        label: "If you Tribute Summon a Dragon monster by removing Spell Counters from your Duel Spirit: You can equip 1 Normal Spell Card from your GY to that monster by Spelleater's Rank I effect.";
+        condition: [
+            when(summoned($user, TRIBUTE)), spelleater_rank() > 0,
+            count(race == DRAGON & summoned_by_spirit_counters & can_swallow, $event.card) > 0,
+            count(normal_spell, $user.graveyard) > 0, free_spell_trap_zones($user) > 0
+        ];
+        optional: true;
+        prompt: "Equip 1 Normal Spell Card from your GY to that monster?";
+        resolve: [ equip_swallowed(select(normal_spell, 1, $user.graveyard), $event.card) ];
+    }
+}
+
+sigil second_stomach {
+    effect {
+        label: "Spelleater's Rank I effect can equip up to 2 Normal Spell Cards to each Dragon monster.";
+        continuous: [ two_swallowed_spells() ];
+    }
+}
+
+sigil never_full {
+    effect {
+        label: "Once per Duel, when you apply a Spell Card's effect with Spelleater's Rank I effect, you can keep that card equipped instead of sending it to the GY.";
+        limit: once_per_duel;
+        continuous: [ applied_spell_can_stay(controlled) ];
     }
 }

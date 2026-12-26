@@ -926,7 +926,10 @@ impl Painter<'_> {
         let (lx, rx) = (x0 + 14.0, x1 - 14.0);
         let (ax, align) = if right { (rx, Align::Right) } else { (lx, Align::Left) };
         let name = p.name.to_uppercase();
-        self.text_in(Face::Display, &name, 15.0, ax, y + 15.0, align, rgb(FG, 1.0));
+        // A long one ("Blue-Eyes White Dragon") is drawn smaller.
+        let room = r[2] - r[0] - 2.0 * (ax - if right { r[2] } else { r[0] }).abs();
+        let size = (15.0 * room / self.width_in(Face::Display, &name, 15.0).max(1.0)).clamp(9.0, 15.0);
+        self.text_in(Face::Display, &name, size, ax, y + 15.0, align, rgb(FG, 1.0));
         // Segments: lit up to the LP left of the start (the opponent's
         // empty from the left, so it drains towards its portrait).
         let frac = (p.lp as f32 / p.start_lp.max(1) as f32).clamp(0.0, 1.0);

@@ -189,7 +189,7 @@ impl Duel {
                     }
                     self.send_to_grave(eq, ev);
                 }
-                if let Some((uid, found)) = hiccup {
+                for (uid, found) in hiccup {
                     let at = self.gone_to(uid);
                     self.sigils_trigger_at(found, at);
                 }

@@ -1,8 +1,8 @@
 # Duel Spirits
 
 Every Duel Spirit of [Spirit Mode](SPIRIT_MODE.md), one file each in `spirits/`, in the
-order of the game's list. Command Knight and Baby Dragon can be played. Dark Magician is in the
-game but locked, shown blacked out; the others aren't shown. Names and numbers may change.
+order of the game's list. Command Knight and Baby Dragon can be played. Dark Magician and the four
+Dragons (13, 31, 32, 33) are in the game but locked, shown blacked out; the others aren't shown. Names and numbers may change.
 
 ## What a Spirit has
 
@@ -12,7 +12,7 @@ game but locked, shown blacked out; the others aren't shown. Names and numbers m
 | **Focus** | The monsters that focus groups and sigils work for, such as Reflection Mirror, Barrier and Spellbook |
 | **Passive** | Always on |
 | **Starting sigil** | In its first slot as a run begins |
-| **Own buffs** | 4 that only this Spirit is offered. One with none yet is offered 3 of those any Spirit can have |
+| **Own buffs** | 4 that only this Spirit is offered (the Dragons have 3). One with none yet is offered 3 of those any Spirit can have |
 | **Packs and staples** | What its run starts with, its card among them |
 
 After each of the first two Shadow Duels you choose 1 of 3 buffs: 2 of the Spirit's own,
@@ -36,7 +36,7 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | 10 | **[Kuriboh](spirits/10_kuriboh.md)** | Level 3 or lower monsters | Survive with a field of small monsters | Passive and 1 buff |
 | 11 | **[Time Wizard](spirits/11_time_wizard.md)** | All your monsters, after a toss of heads (its passive) | Luck: coin tosses and die rolls | Passive and 1 buff |
 | 12 | **[Silent Swordsman](spirits/12_silent_swordsman.md)** | "LV" monsters | Growth: the Spirit levels up during the run | Passives, no buffs |
-| 13 | **[Blue-Eyes White Dragon](spirits/13_blue_eyes_white_dragon.md)** | Dragon monsters | Power: all 3 copies, and Breath | Passive and 3 buffs |
+| 13 | **[Blue-Eyes White Dragon](spirits/13_blue_eyes_white_dragon.md)** | Dragon monsters | Power: all 3 copies, and Breath | In the game, 3 buffs; unlocked by winning a run with Dark Magician |
 | 14 | **[Jinzo](spirits/14_jinzo.md)** | Machine monsters | Unions; coin tosses | Passive and 1 buff |
 | 15 | **[Vampire Lord](spirits/15_vampire_lord.md)** | Zombie monsters | Your GY; raising your opponent's dead | Focus only |
 | 16 | **[Summoned Skull](spirits/16_summoned_skull.md)** | Fiend monsters | Tributes; making your opponent discard | Focus only |
@@ -54,9 +54,9 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | 28 | **[Penguin Soldier](spirits/28_penguin_soldier.md)** | Aqua monsters | Returning monsters to the hand; "Umi" | Focus only |
 | 29 | **[Cure Mermaid](spirits/29_cure_mermaid.md)** | Fish monsters | Normal Monsters; attacking directly | Focus only |
 | 30 | **[Levia-Dragon - Daedalus](spirits/30_levia_dragon_daedalus.md)** | Sea Serpent monsters | Field Spell Cards; sinking the field | Focus only |
-| 31 | **[Red-Eyes Black Dragon](spirits/31_red_eyes_black_dragon.md)** | Dragon monsters | Potential: hatched early, and angrier each time it falls | Passive and 3 buffs |
-| 32 | **[Gaia the Dragon Champion](spirits/32_gaia_the_dragon_champion.md)** | Warrior and Dragon monsters | Dragonriders: a rider and his mount | Passive and 3 buffs |
-| 33 | **[Curse of Dragon](spirits/33_curse_of_dragon.md)** | Dragon monsters | Spelleater: Spell Counters Summon Dragons | Passive and 3 buffs |
+| 31 | **[Red-Eyes Black Dragon](spirits/31_red_eyes_black_dragon.md)** | Dragon monsters | Potential: hatched early, and angrier each time it falls | In the game, 3 buffs; unlocked by winning a run with Baby Dragon |
+| 32 | **[Gaia the Dragon Champion](spirits/32_gaia_the_dragon_champion.md)** | Warrior and Dragon monsters | Dragonriders: a rider and his mount | In the game, 3 buffs; how to unlock it is a secret |
+| 33 | **[Curse of Dragon](spirits/33_curse_of_dragon.md)** | Dragon monsters | Spelleater: Spell Counters Summon Dragons | In the game, 3 buffs; how to unlock it is a secret |
 
 ## Buffs any Spirit can have
 
@@ -66,26 +66,25 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | **Stand Together** | While you control a monster with your Duel Spirit's name, other focus monsters you control gain 500 ATK. |
 | **Shared Strength** | Monsters you control with your Duel Spirit's name gain 200 ATK x the total Ranks of your active groups. |
 | **Unbroken** | The first time per turn a monster you control with your Duel Spirit's name would be destroyed, that monster is not destroyed. |
-| **Loyal Return** | Once per Duel, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand. |
+| **Loyal Return** | Once per Duel, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand (a Fusion Monster returns to your Extra Deck instead). |
 | **Always Ready** | At the start of the Duel: Draw 1 card. |
 | **Lifeline** | Once per Duel, if your LP would become 0, your LP become 100 instead. |
 | **Keen Focus** | Once per turn, if you Summon a focus monster: Gain 500 LP. |
 
 ## Still to decide
 
-- **What unlocks the other Spirits.** Decided so far:
+- **What unlocks the other Spirits.** In the game so far:
 
   | Spirit | Unlocked by | While locked, the game says |
   |---|---|---|
-  | **Dark Magician** (in the game) | Winning a run as Command Knight | How |
+  | **Dark Magician** | Winning a run as Command Knight | How |
   | **Blue-Eyes White Dragon** | Winning a run as Dark Magician | How |
   | **Red-Eyes Black Dragon** | Winning a run as Baby Dragon | How |
   | **Gaia the Dragon Champion** | Equipping a Warrior monster to a Dragon monster with Dragonriders | "???" |
   | **Curse of Dragon** | Winning a Duel in which your Dragon swallowed a Spell Card | "???" |
 
-  The last two need Spirit Mode to note what happens in a Duel. Now it notes only won runs.
-  Players must find out how to unlock those two. The screen after unlocking one says how it was
-  done, so it needs a text of its own: now it repeats the one shown while locked.
+  Players must find out how to unlock the last two. The screen after unlocking one says how it was
+  done.
 - **Ritual Monsters and [Manifest](sigils/11_duel_spirit.md):** it ignores Summoning conditions so that Relinquished
   and Black Luster Soldier can use it. "Harpie Lady Sisters" and "Great Moth" gain the
   most from that.

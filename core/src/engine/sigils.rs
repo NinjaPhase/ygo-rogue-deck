@@ -161,6 +161,16 @@ pub(super) struct SigilState {
     /// The monster that attacked and used Breath's effect in the same turn,
     /// for each player's Second Wind.
     pub(super) second_wind: [Option<(u32, crate::pile::Uid)>; 2],
+    /// The monsters in a hand that breathed, and in which turn (Caged Fury).
+    pub(super) caged: Vec<(Tracked, u32)>,
+    /// The last monster Tribute Summoned by removing Spell Counters from a
+    /// Duel Spirit.
+    pub(super) summoned_by_counters: Option<Tracked>,
+    /// What sigils counted (`add_to_tally()`), by whose and which.
+    pub(super) tallies: Vec<(PlayerId, CardId, i32)>,
+    /// What each player did this Duel that can open a Duel Spirit: a Warrior
+    /// rode a Dragon, a Dragon swallowed a Spell Card.
+    pub(super) deeds: [[bool; 2]; 2],
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }

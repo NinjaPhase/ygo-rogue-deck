@@ -955,3 +955,6 @@ fn two_riders_both_answer() {
     run(&mut d);
     assert_eq!(d.players[0].lp, 9000);
 }
+
+#[path = "spirit_champions.rs"]
+mod champions;

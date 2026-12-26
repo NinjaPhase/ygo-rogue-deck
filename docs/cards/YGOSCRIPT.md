@@ -1823,6 +1823,10 @@ The Dragon sigils' (`docs/spirit/sigils/12_dragons.md`), in the file's order:
 | `behind_burnt()` | the Spell/Trap Cards behind the monsters `monster_burnt` is about (from Rank II beside those too) |
 | `spelleater_rank()` | the Rank of the user's Spelleater, 0 while it isn't active |
 | `can_apply_swallowed()`, `can_mount()` | a condition: Spelleater's effect can be used at this time; Dragonriders' has a monster to equip |
+| `tally()` | what this sigil has counted this Duel with `add_to_tally()` (Hidden Potential) |
+| `destroyed_in_defense()` | a condition: the monster `destroys_by_battle` is about was the one attacked, in Defense Position (Spiral Charge) |
+| `fusions_by(cards, leaving)` | of those Fusion Monsters in the Extra Deck, the ones the user could Fusion Summon once the other cards have left (Ultimate Fusion). In a cost, with `needs` |
+| `dragon_and_rider(cards, n)` | those 2 cards, if one is a Dragon the user controls and the other a Warrior they control or that rides it, with total Levels of `n` or more; else none (Gaia the Dragon Champion) |
 | `appliable_spells(cards)` | of those, the Normal Spell Cards in a GY the user could apply now, cost and all |
 
 | Filter | A card that |
@@ -1831,6 +1835,8 @@ The Dragon sigils' (`docs/spirit/sigils/12_dragons.md`), in the file's order:
 | `nothing_behind`, `behind_attacked` | has no Spell/Trap Card behind it; is behind the monster being attacked |
 | `normal_spell` | is a Normal Spell Card |
 | `holds_a_spell`, `can_swallow` | is a monster equipped with one by Spelleater; is a Dragon of the player's that could be |
+| `summoned_by_spirit_counters` | was Tribute Summoned by removing Spell Counters from the Duel Spirit (Feeding Time) |
+| `equipped_with_warrior` | is a monster equipped with a Warrior monster (Spiral Charge) |
 | `can_change_mount` | is a rider another Dragon could be equipped with (Reins) |
 
 | Action | |
@@ -1841,6 +1847,8 @@ The Dragon sigils' (`docs/spirit/sigils/12_dragons.md`), in the file's order:
 | `move_to_another_zone(card)` | the user picks another free Spell & Trap Zone of its controller's for it |
 | `swallow_spell(card)`, `equip_swallowed(card, monster)` | the user picks the Dragon equipped with that Spell Card, or none; it is equipped to that monster |
 | `apply_spell(card)` | the user applies that Normal Spell Card in a GY after this effect: cost, targets and all |
+| `fusion_summon_one_of(cards)` | the user Fusion Summons one of those Fusion Monsters with no Fusion Materials, whatever its cost was |
+| `add_to_tally()` | 1 more for `tally()` |
 | `mount_rider()`, `change_mount(card)` | the user picks the Dragon, then who rides it; the Dragon that rider goes to |
 
 | `continuous:` | |
@@ -1848,7 +1856,11 @@ The Dragon sigils' (`docs/spirit/sigils/12_dragons.md`), in the file's order:
 | `one_breather_can_attack()`, `rested_breathe_double()`, `can_breathe_after_spell()` | what Second Wind, Held Breath and Aftertaste change about Breath |
 | `opponent_fills_behind_monsters()` | the opponent's Spell/Trap Cards go behind their monsters first (Chimney) |
 | `swallows_opponents_spells()`, `swallowed_counters_from_anywhere()` | what Magpie Feather and Deep Gullet change about Spelleater |
-| `rider_one_level_higher()`, `two_riders()` | what Stirrups and Two-Seat Saddle change about Dragonriders |
+| `rider_one_level_higher()`, `two_riders()`, `strong_warriors_ride_any()` | what Stirrups, Two-Seat Saddle and Born to Ride change about Dragonriders |
+| `rider_sent_instead(filter)` | as `equip_sent_instead`, with a rider (Leap Clear) |
+| `two_swallowed_spells()`, `applied_spell_can_stay(filter)` | what Second Stomach and Never Full change about Spelleater |
+| `can_breathe_from_hand(filter)` | those monsters in the hand can breathe, and then can't be Summoned that turn (Caged Fury) |
+| `can_tribute_one_less(filter)`, `spirit_counters_for_tributes(filter)` | how a monster in the hand can be Tribute Summoned: with 1 less Tribute (Blue-Eyes White Dragon); removing 2 Spell Counters from the Duel Spirit for each Tribute (Curse of Dragon). Never a Set |
 
 How Spelleater applies a Spell Card is in `engine/spelleater.rs` (its script only says when).
 A ridden Dragon is a card of its own with both cards' effects (`core/src/ridden.rs`): compare

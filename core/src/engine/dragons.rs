@@ -52,6 +52,9 @@ impl Duel {
     /// The ATK the monster at `r` breathes with: doubled if it rested in
     /// its controller's last turn (Held Breath).
     fn breath_atk(&self, r: CardRef) -> i32 {
+        if r.loc == Location::Hand {
+            return self.base_atk(r).max(0);
+        }
         let rested = self.field_card(r).and_then(|m| m.last_turn).is_some_and(|l| l.player == r.player && !l.attacked && !l.breathed);
         let held = rested && self.is_dragon(r) && self.has_players_rule(r.player, players_rule::RESTED_BREATHE_DOUBLE);
         self.atk(r) * if held { 2 } else { 1 }
@@ -107,7 +110,7 @@ impl Duel {
         // Second Wind is one monster's: one that attacked is enough.
         let attacked = |r: &CardRef| self.field_card(*r).is_some_and(|m| m.attacked_this_turn);
         let winded = with.iter().any(attacked);
-        let all: Vec<CardRef> = self.faces_up(p).filter(|&r| self.can_breathe(r, p) && !with.contains(&r) && !(winded && attacked(&r))).collect();
+        let all: Vec<CardRef> = self.faces_up(p).filter(|&r| self.can_breathe(r, p)).chain(self.hand_breathers(p)).filter(|r| !with.contains(r) && !(winded && attacked(r))).collect();
         if rank < 2 {
             return all.into_iter().filter(|&r| self.breath_atk(r) >= need).collect();
         }
@@ -123,7 +126,7 @@ impl Duel {
 
     /// Breath: the monsters that breathe at `targets`, picked one by one
     /// till their ATK is enough. `None`: it waits for a pick.
-    pub(super) fn breathe(&mut self, targets: &[CardRef], rank: u32, ctx: &mut Ctx) -> Option<Vec<CardRef>> {
+    pub(super) fn breathe(&mut self, targets: &[CardRef], rank: u32, ctx: &mut Ctx, ev: &mut Vec<Event>) -> Option<Vec<CardRef>> {
         let p = ctx.me;
         let still: Vec<CardRef> = targets.iter().copied().filter(|&t| t.loc == Location::Monster && t.player != p && self.field_card(t).is_some_and(|m| m.position.is_face_up())).collect();
         if still.is_empty() || still.len() > 1 && rank < 3 {
@@ -142,6 +145,10 @@ impl Duel {
         }
         let turn = self.turn;
         for r in std::mem::take(&mut ctx.picked) {
+            if r.loc == Location::Hand {
+                self.cage(r, ev);
+                continue;
+            }
             if self.field_card(r).is_some_and(|m| m.attacked_this_turn) {
                 self.use_second_wind(r);
             }

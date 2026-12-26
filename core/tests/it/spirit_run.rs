@@ -34,7 +34,7 @@ fn started_as(who: &str, seed: u64) -> SaveData {
     let (db, data) = (db(), spirit_data());
     let mut s = SaveData::new(Mode::Spirit, 0, StartKind::Scratch, &db, Some(&data), seed);
     assert_eq!(run(&s).stage, Stage::ChooseCharacter);
-    s.choose_character_at(&data, &won_as("command_knight"), who, 0, 0, 0).unwrap();
+    s.choose_character_at(&data, &all_open(), who, 0, 0, 0).unwrap();
     let packs = s.open_starting_packs(&db, &data, seed).unwrap();
     assert_eq!(packs.iter().map(|p| p.set.clone()).collect::<Vec<_>>(), data.character(who).unwrap().loadouts[0].packs);
     s.rogue.as_mut().unwrap().starter_packs_opened();
@@ -84,6 +84,49 @@ fn command_knight_and_baby_dragon_are_open() {
     assert_eq!((baby.max_level, baby.races.len()), (Some(3), 0));
 }
 
+/// A profile with every Spirit unlocked.
+fn all_open() -> Profile {
+    let mut p = won_as("command_knight");
+    p.spirits_won.extend(["dark_magician", "baby_dragon"].map(String::from));
+    p.note_deeds(true, &["warrior_rode_dragon", "dragon_swallowed_spell"]);
+    p
+}
+
+#[test]
+fn the_four_dragons_and_what_opens_them() {
+    let mut data = spirit_data();
+    data.gate(&db());
+    let open = |p: &Profile| -> Vec<String> { data.characters.iter().filter(|c| c.open(p) && c.unlock.is_some()).map(|c| c.id.clone()).collect() };
+    assert_eq!(open(&won_as("dark_magician")), ["blue_eyes_white_dragon"]);
+    assert_eq!(open(&won_as("baby_dragon")), ["red_eyes_black_dragon"]);
+    let after = |won: bool, deed: &str| {
+        let mut p = Profile::default();
+        p.note_deeds(won, &[deed]);
+        open(&p)
+    };
+    assert_eq!((after(true, "warrior_rode_dragon"), after(false, "warrior_rode_dragon")), (vec!["gaia_the_dragon_champion".to_string()], vec!["gaia_the_dragon_champion".to_string()]));
+    assert_eq!((after(true, "dragon_swallowed_spell"), after(false, "dragon_swallowed_spell").len()), (vec!["curse_of_dragon".to_string()], 0));
+    // The secret ones say how only once it is done.
+    for id in ["gaia_the_dragon_champion", "curse_of_dragon"] {
+        let c = data.character(id).unwrap();
+        assert!(c.unlock.as_deref() == Some("???") && c.how_unlocked().len() > 10);
+    }
+    let cards: [(&str, &str, &[(CardId, u32)]); 4] = [
+        ("blue_eyes_white_dragon", "gold_dragon_whistle", &[(89631139, 3), (23995346, 1)]),
+        ("red_eyes_black_dragon", "bronze_dragon_whistle", &[(74677422, 1), (36262024, 1), (52684508, 1)]),
+        ("gaia_the_dragon_champion", "roll_call", &[(66889139, 1), (6368038, 1), (28279543, 1)]),
+        ("curse_of_dragon", "silver_dragon_whistle", &[(28279543, 1), (81385346, 1), (28596933, 1)]),
+    ];
+    for (who, sigil, cards) in cards {
+        for seed in 0..3 {
+            let s = started_as(who, seed);
+            assert_eq!(run(&s).sigils, [sigil]);
+            assert!(cards.iter().all(|&(id, n)| s.owned(id) as u32 >= n), "{who}");
+        }
+        assert_eq!(data.sigils.iter().filter(|b| b.spirit.as_deref() == Some(who) && b.kind == SigilKind::Buff).count(), 3, "{who}");
+    }
+}
+
 /// With no buffs of its own, a Spirit is offered 3 of any Spirit's.
 #[test]
 fn a_spirit_with_no_buffs_of_its_own_still_chooses_from_three() {
@@ -117,7 +160,7 @@ fn dark_magician_opens_with_a_run_won_as_command_knight() {
     assert!(s.clone().choose_character_at(&data, &won, "dark_magician", 0, 0, 0).is_ok());
     assert!(data.runs_open());
     assert!(data.sigils.iter().all(|s| s.implemented));
-    assert_eq!(data.characters.iter().filter(|c| c.playable()).count(), 3);
+    assert_eq!(data.characters.iter().filter(|c| c.playable()).count(), 7);
     let s = started(3);
     for id in [46986414, 73752131, 2314238] {
         assert!(s.owned(id) > 0);
