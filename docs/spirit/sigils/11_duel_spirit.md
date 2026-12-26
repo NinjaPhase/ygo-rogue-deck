@@ -36,11 +36,8 @@ It is one effect: used at Rank I, it is used up for the Duel, whatever the Rank 
 | ✅ [Dominoes](02_level_3_or_lower.md#sigils) | Hornet Nest, **Manifest** | A monster falls, and your Duel Spirit's card arrives with 400 more ATK |
 | [Library Card](00_core.md#sigils) | Swap Meet, **Manifest** | It puts your Duel Spirit's card on top |
 | [Egg Timer](00_core.md#sigils) | Swap Meet, **Manifest** | It pays when you Special Summon instead of Normal Summoning |
-| [Gold Dragon Whistle](12_dragons.md#sigils) | Breath, **Manifest** | It finds "Blue-Eyes White Dragon", for that Duel Spirit |
-| [Midnight Snack](12_dragons.md#sigils) | Spelleater, **Manifest** | Your Dragon arrives with a Spell Card swallowed |
-
-**To change in the game:** there, Chalk Circle is still in Lone Wolf instead of Manifest, and
-Dominoes is only in Hornet Nest.
+| ✅ [Gold Dragon Whistle](12_dragons.md#sigils) | Breath, **Manifest** | It finds "Blue-Eyes White Dragon", for that Duel Spirit |
+| ✅ [Midnight Snack](12_dragons.md#sigils) | Spelleater, **Manifest** | Your Dragon arrives with a Spell Card swallowed |
 
 ## What they do together
 

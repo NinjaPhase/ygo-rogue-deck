@@ -460,8 +460,8 @@ sigil burr {
 
 sigil black_ribbon {
     effect {
-        label: "While there are 5 or more monsters in your GY, monsters you control gain 300 ATK.";
-        continuous: [ boost(controlled, 300, 0, while = count(monster, $user.graveyard) >= 5) ];
+        label: "Monsters you control gain 100 ATK for each monster in your GY.";
+        continuous: [ boost(controlled, 100, 0, per = count(monster, $user.graveyard)) ];
     }
 }
 

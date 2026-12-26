@@ -2891,13 +2891,18 @@ fn honey_jar_and_burr_pay_for_the_fallen() {
 }
 
 #[test]
-fn black_ribbon_needs_five_monsters_in_your_gy() {
+fn black_ribbon_counts_the_monsters_in_your_gy() {
     let mut d = spirit(&["black_ribbon"], &[]);
     place(&mut d, 0, 0, SKULL, ATT);
-    d.players[0].graveyard = vec![FANG, FANG, FANG, FANG, POT].into();
+    place(&mut d, 1, 0, SKULL, ATT);
+    d.players[1].graveyard = vec![FANG; 3].into();
     assert_eq!(atk(&d, 0, 0), 2500);
-    d.players[0].graveyard = vec![FANG; 5].into();
-    assert_eq!(atk(&d, 0, 0), 2800);
+    // Not the Spell Card.
+    d.players[0].graveyard = vec![FANG, POT].into();
+    assert_eq!(atk(&d, 0, 0), 2600);
+    // No maximum, and only yours.
+    d.players[0].graveyard = vec![FANG; 12].into();
+    assert_eq!((atk(&d, 0, 0), atk(&d, 1, 0)), (3700, 2500));
 }
 
 #[test]
@@ -3148,7 +3153,7 @@ fn what_starts_a_chain_follows_the_wording() {
     assert!(all.len() >= 50, "{}", all.len());
     for (id, label, src) in all {
         let once = label.starts_with("Once per turn, ") || label.starts_with("Once per Duel, ");
-        let chains = label.contains([':', ';']) || once && label.contains("you can ") && !(label.contains(" would ") && label.ends_with(" instead."));
+        let chains = label.contains([':', ';']) || once && label.contains("you can ") && !(label.contains(" would ") && label.ends_with(" instead.")) && !label.contains(" instead of sending it to the GY");
         assert_eq!(!src.contains("continuous: [") && !src.contains("maintenance: true"), chains, "{id}: {label}");
     }
 }

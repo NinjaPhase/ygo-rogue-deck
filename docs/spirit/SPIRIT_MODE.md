@@ -51,7 +51,7 @@ are left out: what they would do to groups isn't ruled yet.
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |
 | `assets/data/spirit/spirits/` | Each Spirit, in the list's order: `focus` in words, `races` and `max_level` for the engine, `relic` (its starting sigil), `locked` |
 | `assets/img/spirits/` | The Spirits' cutouts (`portrait`). A locked one is blacked out by the game (`ui/src/screens/spirit/cutout.rs`) |
-| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, Round Table, Lone Wolf, Manifest, Little Army, Giant Slayers, Hornet Nest, Jack-in-the-Box, and a Duel as Command Knight and as Baby Dragon |
+| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, Round Table, Lone Wolf, Manifest, Little Army, Giant Slayers, Hornet Nest, Jack-in-the-Box, Breath with Backdraft, Dragonriders, Spelleater, and a Duel as Command Knight and as Baby Dragon |
 
 Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 

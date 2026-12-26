@@ -1213,6 +1213,52 @@ script, to count as active: `sigil pot_luck { }`.
 
 Tests: `core/tests/it/spirit_effects.rs`.
 
+The Dragon sigils' (`docs/spirit/sigils/12_dragons.md`), in the file's order:
+
+| Event | `$event.card` |
+|---|---|
+| `when(monster_burnt($user))`, `(..., by = group)` | a Dragon or focus monster of the player's destroyed a monster by battle, or their group's effect destroyed some; the group's only with `by = group` (Backdraft, Scorch Mark) |
+| `when(normal_spell_resolved($user))` | the Normal Spell Card they activated, still on the field, when a Dragon of theirs could be equipped with it (Spelleater) |
+| `when(spell_lost_its_dragon($user))` | the Normal Spell Card that was on a monster that left the field, where it went (Hiccup) |
+| `when(rider_dismounted($user))` | the focus monster on a Dragon that was destroyed, still in its Spell & Trap Zone (Dragonriders III) |
+
+| Value | |
+|---|---|
+| `breathers(cards)` | the user's monsters Breath could use on those targets |
+| `behind_burnt()` | the Spell/Trap Cards behind the monsters `monster_burnt` is about (from Rank II beside those too) |
+| `spelleater_rank()` | the Rank of the user's Spelleater, 0 while it isn't active |
+| `can_apply_swallowed()`, `can_mount()` | a condition: Spelleater's effect can be used at this time; Dragonriders' has a monster to equip |
+| `appliable_spells(cards)` | of those, the Normal Spell Cards in a GY the user could apply now, cost and all |
+
+| Filter | A card that |
+|---|---|
+| `rested` | didn't attack in its controller's last turn (Smoke Ring) |
+| `nothing_behind`, `behind_attacked` | has no Spell/Trap Card behind it; is behind the monster being attacked |
+| `normal_spell` | is a Normal Spell Card |
+| `holds_a_spell`, `can_swallow` | is a monster equipped with one by Spelleater; is a Dragon of the player's that could be |
+| `can_change_mount` | is a rider another Dragon could be equipped with (Reins) |
+
+| Action | |
+|---|---|
+| `breathe(cards)` | the user picks who breathes on those targets; `$out` is the targets if they did |
+| `burnt_column()` | the user picks one of those monsters; `$out` is the Spell/Trap Cards behind it |
+| `close_zones(cards)`, `close_burnt_zones()` | the zones those cards were in (the monsters `monster_burnt` is about) can't be used until the end of the opponent's next turn |
+| `move_to_another_zone(card)` | the user picks another free Spell & Trap Zone of its controller's for it |
+| `swallow_spell(card)`, `equip_swallowed(card, monster)` | the user picks the Dragon equipped with that Spell Card, or none; it is equipped to that monster |
+| `apply_spell(card)` | the user applies that Normal Spell Card in a GY after this effect: cost, targets and all |
+| `mount_rider()`, `change_mount(card)` | the user picks the Dragon, then who rides it; the Dragon that rider goes to |
+
+| `continuous:` | |
+|---|---|
+| `one_breather_can_attack()`, `rested_breathe_double()`, `can_breathe_after_spell()` | what Second Wind, Held Breath and Aftertaste change about Breath |
+| `opponent_fills_behind_monsters()` | the opponent's Spell/Trap Cards go behind their monsters first (Chimney) |
+| `swallows_opponents_spells()`, `swallowed_counters_from_anywhere()` | what Magpie Feather and Deep Gullet change about Spelleater |
+| `rider_one_level_higher()`, `two_riders()` | what Stirrups and Two-Seat Saddle change about Dragonriders |
+
+How Spelleater applies a Spell Card is in `engine/spelleater.rs` (its script only says when).
+A ridden Dragon is a card of its own with both cards' effects (`core/src/ridden.rs`): compare
+ids with `ridden::same`, or take the Dragon's with `ridden::plain`.
+
 ### Recipes: common sigil shapes
 
 Each is a sigil or curse of the game, whole. Copy the nearest, then look up in

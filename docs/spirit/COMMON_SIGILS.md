@@ -1,12 +1,12 @@
 # Sigils and groups
 
-Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 76 so far
+Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 98 so far
 (`assets/data/spirit/sigils.json`): Dark Magician's first 9, Roll Call, all of
 [Coins and shops](sigils/13_coins_and_shops.md),
 [Normal Monsters](sigils/01_normal_monsters.md),
 [Level 3 or lower monsters](sigils/02_level_3_or_lower.md) and
-[Your Duel Spirit's own card](sigils/11_duel_spirit.md), and most of
-[Warriors](sigils/09_warriors_and_equips.md). Names and numbers may change.
+[Your Duel Spirit's own card](sigils/11_duel_spirit.md) and
+[Dragons](sigils/12_dragons.md), and most of [Warriors](sigils/09_warriors_and_equips.md). Names and numbers may change.
 
 - **Core** (file 00) works in just about any Deck.
 - **Common** (files 01 to 07, 11 and 13) helps any run, whatever its Duel Spirit. It is what a run
@@ -73,10 +73,10 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Dojo** | Warrior monsters against defenders | 12% | Attack what hides | 8 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **D.D. Cannon** (unimplemented) | Banished cards, shuffled back to destroy cards | Any Deck | Keep it loaded | 0 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **Manifest** | Monsters with your Duel Spirit's name | Any Deck | Play your Duel Spirit's card | 11 | [11_duel_spirit](sigils/11_duel_spirit.md) |
-| **Breath** (unimplemented) | Dragon monsters that burn instead of attacking | 5% | Choose between fire and an attack | 9 | [12_dragons](sigils/12_dragons.md) |
-| **Backdraft** (unimplemented) | Dragon monsters, and the Spell/Trap Cards behind what they destroy | 5% | Aim for what is behind the monster | 6 | [12_dragons](sigils/12_dragons.md) |
-| **Dragonriders** (unimplemented) | Focus monsters equipped to Dragon monsters | 5% and your focus | Pair each rider with a mount | 8 | [12_dragons](sigils/12_dragons.md) |
-| **Spelleater** (unimplemented) | Dragon monsters that swallow Spell Cards | 5% | Feed one, then keep it fed | 8 | [12_dragons](sigils/12_dragons.md) |
+| **Breath** | Dragon monsters that burn instead of attacking | 5% | Choose between fire and an attack | 9 | [12_dragons](sigils/12_dragons.md) |
+| **Backdraft** | Dragon monsters, and the Spell/Trap Cards behind what they destroy | 5% | Aim for what is behind the monster | 6 | [12_dragons](sigils/12_dragons.md) |
+| **Dragonriders** | Focus monsters equipped to Dragon monsters | 5% and your focus | Pair each rider with a mount | 8 | [12_dragons](sigils/12_dragons.md) |
+| **Spelleater** | Dragon monsters that swallow Spell Cards | 5% | Feed one, then keep it fed | 8 | [12_dragons](sigils/12_dragons.md) |
 | **Treasury** | Coins and shops | Any Deck | Save or spend | 9 | [13_coins_and_shops](sigils/13_coins_and_shops.md) |
 | **Pot Luck** | The card roulette after a win | Any Deck | Play with the cards you win | 6 | [13_coins_and_shops](sigils/13_coins_and_shops.md) |
 
@@ -148,7 +148,7 @@ later on purpose:
 
 ### Sigils that need a group
 
-**Planned: not in the game yet.** Some sigils only change a group's effect, so they do
+Some sigils only change a group's effect, so they do
 nothing without it: Two-Seat Saddle needs Dragonriders. Their table names that group under
 "Needs".
 

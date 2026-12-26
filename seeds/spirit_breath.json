@@ -1,0 +1,85 @@
+{
+  "name": "Spirit Mode, Breath and Backdraft",
+  "desc": "Breath II and Backdraft II: from the Sigils button (RB) burn a monster with the ATK of your Dragons together, then destroy the Spell/Trap Cards behind it. Scorch Mark closes the zone it was in, Crosswind moves a card behind a monster first, and Second Wind lets one Dragon attack anyway. Try Giant Soldier of Stone: it takes two Dragons.",
+  "mode": "spirit",
+  "character": "dark_magician",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "scorch_mark",
+    "crosswind",
+    "dragons_second_wind",
+    "held_breath",
+    "chimney"
+  ],
+  "deck": [
+    46986414,
+    46986414,
+    "Spear Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Lesser Dragon",
+    "Lesser Dragon",
+    "Curse of Dragon",
+    "Curse of Dragon",
+    "Kaiser Glider",
+    "Kaiser Glider",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    89631139,
+    89631139,
+    "Stamping Destruction",
+    "Stamping Destruction",
+    "Stamping Destruction",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Luster Dragon",
+        "Stamping Destruction"
+      ],
+      "monsters": [
+        "Spear Dragon",
+        "Lesser Dragon",
+        "Masked Dragon"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Giant Soldier of Stone",
+        "Celtic Guardian"
+      ],
+      "spell_traps": [
+        "Mirror Force",
+        "Sakuretsu Armor",
+        "Trap Hole"
+      ]
+    }
+  }
+}

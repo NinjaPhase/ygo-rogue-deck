@@ -286,7 +286,7 @@ pub(super) fn from_hand_or(before: &[Player; 2], after: &[Player; 2], p: PlayerI
 
 /// Whose GY `card`, Special Summoned to `at`, was in.
 pub(super) fn revived(before: &[Player; 2], after: &[Player; 2], at: CardRef, card: CardId) -> Option<PlayerId> {
-    let now = after[at.player].monsters.get(at.idx).and_then(|m| m.as_ref()).filter(|m| m.card == card);
+    let now = after[at.player].monsters.get(at.idx).and_then(|m| m.as_ref()).filter(|m| duel_core::ridden::same(m.card, card));
     match now {
         // That very one.
         Some(m) => [at.player, 1 - at.player].into_iter().find(|&p| before[p].graveyard.cards().iter().any(|c| c.uid == m.uid)),

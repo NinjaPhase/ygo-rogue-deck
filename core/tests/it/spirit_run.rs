@@ -137,7 +137,7 @@ fn sigils_fill_the_slots_then_become_spares() {
     assert_eq!(ranks(&s), [("arcana".into(), 1), ("reflection_mirror".into(), 1), ("hornet_nest".into(), 1)]);
     // Neither is offered again.
     let left = data.obtainable(&run(&s).all_sigils());
-    assert_eq!(left.len(), 72);
+    assert_eq!(left.len(), 94);
     assert!(!left.contains(&"whetstone".to_string()) && !left.contains(&"arcana".to_string()));
 
     let r = s.rogue.as_mut().unwrap();
@@ -237,6 +237,35 @@ fn the_shop_sells_only_sigils_you_lack_and_leans_to_your_groups() {
     let (id, _) = s.buy_offer_sigil(&data, 0).unwrap();
     assert_eq!(run(&s).spares(), [id]);
     s.reroll_shop(&db, &data, 8).unwrap();
+}
+
+/// A sigil that does nothing without its group's effect is rare until that
+/// group is active, then common.
+#[test]
+fn the_shop_rarely_sells_a_sigil_whose_group_isnt_active() {
+    let data = spirit_data();
+    let mut start = started(1);
+    start.rogue.as_mut().unwrap().sigils.clear();
+    let offered = |with: &[&str], seeds: std::ops::Range<u64>| {
+        let mut n = 0u32;
+        for seed in seeds {
+            let mut s = start.clone();
+            gain(&mut s, with);
+            win(&mut s, seed);
+            n += s.shop_offer().unwrap().sigils.iter().filter(|(id, _)| data.sigil(id).unwrap().needs == ["breath"]).count() as u32;
+        }
+        n
+    };
+    // One Breath sigil, or the two that make the group active.
+    let sets: [&[&str]; 2] = [&["gilded_scale"], &["gilded_scale", "smoke_ring"]];
+    let [without, with] = std::thread::scope(|t| {
+        let parts = sets.map(|set| [0, 1, 2, 3].map(|k| {
+            let offered = &offered;
+            t.spawn(move || offered(set, k * 80..(k + 1) * 80))
+        }));
+        parts.map(|p| p.into_iter().map(|p| p.join().unwrap()).sum::<u32>())
+    });
+    assert!(without > 0 && with > without * 5, "{without} {with}");
 }
 
 /// The Duel the run's next one is, and player 0's sigils in it.

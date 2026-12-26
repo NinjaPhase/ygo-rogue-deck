@@ -239,7 +239,7 @@ impl AppView {
             let all: Vec<_> = yours.iter().take(SigilCue::SEAL).chain(theirs.iter().take(SigilCue::ROW)).map(|m| m.icon.clone()).collect();
             r.preload_medals(&all);
         }
-        let shut = battle.duel.players[HUMAN].spell_traps_locked != 0;
+        let shut = battle.duel.narrow_gate();
         battle.fx.roll_call(yours, theirs, sealed, shut);
     }
 

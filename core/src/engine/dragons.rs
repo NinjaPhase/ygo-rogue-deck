@@ -233,6 +233,19 @@ impl Duel {
         [of(true), of(false)]
     }
 
+    /// Every zone of `p`'s that is closed and shown so: Main Monster Zones,
+    /// then Spell & Trap Zones, a bit each (Narrow Gate, and the groups').
+    pub fn shut_zones(&self, p: PlayerId) -> [u8; 2] {
+        let closed = self.closed_zones(p);
+        let gate = self.lasting.sigils.gate;
+        closed.map(|z| z | gate)
+    }
+
+    /// Narrow Gate has closed both players' outer zones.
+    pub fn narrow_gate(&self) -> bool {
+        self.lasting.sigils.gate != 0
+    }
+
     /// The turn of `tp` ends: what it did, and the zones closed till then.
     pub(super) fn dragons_end_turn(&mut self, tp: PlayerId) {
         let turn = self.turn;

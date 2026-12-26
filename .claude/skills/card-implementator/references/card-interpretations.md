@@ -1410,5 +1410,71 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   Equip Card would be destroyed with it. Of several monsters destroyed
   together, one is saved. The Equip Card is sent, not destroyed. A monster
   with no zone to go back to can't be saved. (for review)
+- `breath-is-instead-of-an-attack` - Breath: a monster that attacked this turn
+  can't be used, nor one used that way attack. The monster (at Rank II,
+  monsters) of its player's is chosen as it resolves, until their ATK is
+  enough. At Rank III the targets' DEF is added up. If it can't be reached any
+  more, nothing is destroyed. (for review)
+- `second-wind` - Dragon's Second Wind: attack first or breathe first, one
+  Dragon each turn. (for review)
+- `held-breath-and-smoke-ring` - What a monster did in its controller's last
+  turn is noted as that turn ends, and counts while that player controls it.
+  One Summoned since then didn't rest. (for review)
+- `behind-a-monster` - The Spell & Trap Zone in the same column, both players'
+  (Backdraft, Chimney, Fire Blanket). (user)
+- `backdraft` - Of monsters destroyed together, its player chooses one. At Rank
+  II nothing need be right behind it if something is beside that. At Rank III
+  only the opponent's zones close, those its effect emptied. A Spell Card
+  applied by Spelleater is the group's effect too, for this and Scorch Mark.
+  (for review)
+- `zones-closed-for-a-while` - "Until the end of their next turn": from their
+  own turn, that is the turn after it. (for review)
+- `chimney` - The opponent's Spell and Trap Cards go behind one of their
+  monsters first, if a zone there is free (user), in the usual order from the
+  center out.
+- `crosswind` - The card's zone is chosen as it resolves, by Crosswind's
+  player. The card doesn't leave the field: what it is equipped to or linked
+  with stays. (for review)
+- `spelleater-swallows` - The Spell Card is offered after it resolved, before
+  it goes to the GY, and not if it was negated. No is not a use. It is an Equip
+  Spell Card then, still its owner's. With Magpie Feather the opponent's needs
+  a free Spell & Trap Zone, and is offered only if its own player had no way to
+  equip it. (for review)
+- `spelleater-applies` - The whole Spell Card again: its conditions, then its
+  cost (user), then its targets, as it is put on the chain. The 3 Spell
+  Counters and sending the Equip Card to the GY are costs. It is a Spell
+  effect, not a Spell Card being activated. In its player's turn it is used in
+  the Main Phase as chain link 1, as the Spell Card would be, by a monster that
+  hasn't attacked. (for review)
+- `spelleater-instead-of-the-cost` - Rank III takes the place of the whole cost,
+  not of the conditions, and not where the effect or its targets read what was
+  paid (Metamorphosis). (user)
+- `spelleater-counters` - A Dragon that can't hold Spell Counters by itself does
+  only while equipped with the Spell Card: those left go with it. The Spell
+  Card just equipped gives none for its own activation. (for review)
+- `hiccup` - Costs, conditions and targets as `spelleater-applies` (user), no
+  Spell Counters. The Spell Card is where it went, the GY or banished; back in
+  the hand or Deck it isn't applied. (for review)
+- `midnight-snack` - The Spell Card is equipped, not activated, and doesn't use
+  Spelleater's once per turn. (for review)
+- `dragonriders-who-rides` - The Dragon is picked first, then its rider: a
+  face-up focus monster, not a Token, or at Rank II one in the hand. Levels are
+  as they are then, and aren't checked again. (for review)
+- `dragonriders-gain-effects` - The Dragon has its rider's effects after its own,
+  and "this card" in them is the Dragon (user). Both answer the same event. If
+  its effects are negated, so are those. Not its effects for being Summoned or
+  flipped, nor a Gemini monster's before its Gemini Summon, nor "Gearfried the
+  Iron Knight"'s (user). What was used "once per turn" stays used while that
+  rider stays. In the GY it is only the Dragon. (for review)
+- `dragonriders-riders-are-equip-spells` - A rider is an Equip Spell Card to
+  every card, as a Union Monster is ("Mystical Space Typhoon"). (for review)
+- `dragonriders-dismount` - Rank III: by battle or an effect, whoever's. Its
+  player is asked once the Dragon is gone, only if the monster can be Special
+  Summoned: one that must first be Summoned properly has to have been. With two
+  riders each is asked about. (for review)
+- `reins-and-two-seats` - Reins moves only a rider Dragonriders equipped, and
+  the Dragon it goes to must have a seat for it. With Two-Seat Saddle the second
+  can come in a later turn; the Dragon's Level is compared with both together.
+  (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

@@ -143,6 +143,8 @@ pub(super) struct SigilState {
     pub(super) first_spells: [Option<(u32, Option<Tracked>)>; 2],
     /// The Equip Cards on their way from the field, and who controlled each.
     pub(super) leaving_equips: Vec<(crate::pile::Uid, PlayerId)>,
+    /// The zones Narrow Gate closes now.
+    pub(super) gate: u8,
     /// The Normal Spells that resolved and wait on the field for Spelleater,
     /// and what asks about the last one.
     pub(super) held: Vec<Tracked>,

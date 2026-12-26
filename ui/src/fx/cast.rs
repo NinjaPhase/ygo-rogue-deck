@@ -286,7 +286,7 @@ impl Fx {
     pub(super) fn spent(&mut self, first: usize, events: &[Event], i: usize, before: &[Player; 2], after: &[Player; 2], p: PlayerId, card: CardId, used: &mut Vec<CardRef>) -> Option<Ghost> {
         let is = |e: &Event| matches!(e, Event::Discard { player, card: c } if *player == p && *c == card);
         let link = |e: &&Event| !matches!(e, Event::Activate { .. } | Event::ChainResolving { .. });
-        if let Some(n) = (first..self.queue.len()).rev().find(|&n| matches!(self.queue[n].kind, CueKind::ToGrave(g) if g.card == card && g.at.loc == Location::Hand && g.at.player == p && !g.aloft)).filter(|_| events[..i].iter().rev().take_while(link).any(is)) {
+        if let Some(n) = (first..self.queue.len()).rev().find(|&n| matches!(self.queue[n].kind, CueKind::ToGrave(g) if duel_core::ridden::same(g.card, card) && g.at.loc == Location::Hand && g.at.player == p && !g.aloft)).filter(|_| events[..i].iter().rev().take_while(link).any(is)) {
             let Some(Cue { kind: CueKind::ToGrave(g), .. }) = self.queue.remove(n) else { return None };
             return Some(Ghost { aloft: true, ..g });
         }
@@ -345,7 +345,7 @@ impl Fx {
 
     /// `player`'s `card` negated by `by`'s effect.
     pub(super) fn stamp(&mut self, before: &[Player; 2], after: &[Player; 2], player: PlayerId, card: CardId, by: Option<CardId>) -> Option<Cue> {
-        let link = self.links.iter().rev().find(|l| l.card == card && l.player == player && l.at.is_some());
+        let link = self.links.iter().rev().find(|l| duel_core::ridden::same(l.card, card) && l.player == player && l.at.is_some());
         let n = link.map_or(0, |l| l.n);
         let at = link
             .and_then(|l| l.at)
@@ -358,7 +358,7 @@ impl Fx {
         let sigil = by.and_then(|c| self.medals.get(&c)).cloned();
         let relic = by;
         let by = by.and_then(|c| {
-            let linked = self.links.iter().rev().find(|l| l.card == c && l.n != n).and_then(|l| l.at);
+            let linked = self.links.iter().rev().find(|l| duel_core::ridden::same(l.card, c) && l.n != n).and_then(|l| l.at);
             linked.or_else(|| (0..2).find_map(|q| field_zone_of(&after[q], q, c, &[]).map(|(r, _)| r)))
         });
         // Its medal turns to stone there and then.
@@ -386,7 +386,7 @@ impl Fx {
         for cue in self.queue.iter_mut().rev() {
             if let CueKind::Stamp(s) = &mut cue.kind
                 && s.at == ghost.at
-                && s.card == ghost.card
+                && duel_core::ridden::same(s.card, ghost.card)
             {
                 s.wreck = Some(wreck);
                 cue.dur = s.dur();

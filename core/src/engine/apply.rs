@@ -1047,6 +1047,7 @@ impl Duel {
         }
         // Narrow Gate: the first and the last, both players'.
         let closed: u8 = if (0..2).any(|p| self.has_players_rule(p, crate::script::op::players_rule::OUTER_ZONES_CLOSED)) { 1 | 1 << (MONSTER_ZONES - 1) } else { 0 };
+        self.lasting.sigils.gate = closed;
         for p in 0..2 {
             let [monsters, spell_traps] = self.closed_zones(p);
             self.players[p].locked = locked[p] | closed | monsters;

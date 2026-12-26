@@ -1,7 +1,5 @@
 # Dragon monsters
 
-**Not in the game yet: none of these groups or sigils is implemented.**
-
 Dragons breathe fire instead of attacking, and team up in two ways: your
 Duel Spirit's focus monsters ride them, and Spellcasters feed them Spell Cards.
 
@@ -129,28 +127,28 @@ these until that group has been active in a Duel:
 
 | In game | Sigil | Effect | Tainted | Groups | Rarity | Needs |
 |:-:|---|---|---|---|---|---|
-|  | **Gilded Scale** | Dragon monsters you control gain 200 ATK/DEF. | **Tarnished Scale:** Each time you Summon a Dragon monster, lose 200 LP. | Breath, Spelleater | Common | |
-|  | **Bronze Dragon Whistle** | At the start of the Duel: Add 1 Level 4 or lower Dragon monster from your Deck to your hand. | **Cracked Bronze Whistle:** For the rest of the Duel, the monster added by this effect can only be Set. | Dragonriders, Beanstalk | Rare | |
-|  | **Silver Dragon Whistle** | At the start of the Duel: Add 1 Level 5 or 6 Dragon monster from your Deck to your hand. | **Bent Silver Whistle:** The first time you Summon the monster added by this effect, lose 500 LP. | Dragonriders, Round Table | Rare | |
-|  | **Gold Dragon Whistle** | At the start of the Duel: Add 1 Level 7 or higher Dragon monster from your Deck to your hand. | **Fool's Gold Whistle:** The monster added by this effect cannot attack the turn it is Summoned. | Breath, Manifest | Rare | |
-|  | **Smoke Ring** | Dragon monsters you control that did not attack during your turn cannot be destroyed by battle until your next turn. | **Thin Smoke:** Those monsters lose 300 DEF until your next turn. | Breath, Jack-in-the-Box | Rare | |
-|  | **Warm Nest** | Once per turn, if a Dragon monster you control is destroyed: You can add 1 Dragon monster with a lower Level from your Deck to your hand. | **Cold Nest:** You cannot Normal Summon the added monster this turn or your next turn. | Backdraft, Hornet Nest | Super | |
-|  | **Magpie Feather** | Spelleater's Rank I effect can also equip Normal Spell Cards your opponent activated, after they resolve. | **Plucked Feather:** Each time you equip one of those cards, lose 500 LP. | Spelleater, Reflection Mirror | Super | Spelleater |
-|  | **Held Breath** | If a Dragon monster you control did not attack or use Breath's Rank I effect during your turn, that monster's ATK is doubled for that effect during your next turn. | **Stale Breath:** That monster loses 300 ATK during your opponent's turn. | Breath, Beanstalk | Rare | Breath |
-|  | **Second Wind** | Once per turn, 1 Dragon monster you control can attack during the turn it uses Breath's Rank I effect. | **Short of Breath:** That monster loses 500 ATK until the end of this turn. | Breath, Lone Wolf | Super | Breath |
-|  | **Searchlight** | Once per turn, you can target 1 face-down monster your opponent controls; change that monster to face-up Defense Position. FLIP effects are not activated at this time. | **Broken Searchlight:** FLIP effects are activated. | Breath, Dojo | Rare | |
-|  | **Scorch Mark** | Each time your group's effect destroys a monster, the zone that monster was in cannot be used until the end of your opponent's next turn. | **Soot:** The zone directly across from it on your field cannot be used either. | Breath, Backdraft | Rare | Breath |
-|  | **Chimney** | Monsters your opponent controls with no Spell/Trap Card behind them lose 400 DEF. | **Blocked Chimney:** Monsters your opponent controls with a Spell/Trap Card behind them gain 200 DEF. | Backdraft, Dojo | Common | |
-|  | **Fire Blanket** | If a Dragon monster you control attacks a monster, your opponent cannot activate the Set card behind that monster until the end of the Damage Step. | **Singed Blanket:** This effect applies only once per turn. | Backdraft, Giant Slayers | Rare | |
-|  | **Crosswind** | Once per turn, you can target 1 Spell/Trap Card your opponent controls; move that card to another Spell & Trap Zone of theirs. | **Gust:** Your opponent chooses that zone. | Backdraft, Crossroads | Common | |
-|  | **Stirrups** | Dragonriders' Rank I effect can equip a focus monster whose Level is 1 higher than the Dragon monster's. | **Loose Stirrups:** That Dragon monster cannot attack the turn that focus monster is equipped to it. | Dragonriders, Round Table | Rare | Dragonriders |
-|  | **Reins** | Once per turn, you can target 1 focus monster equipped to a monster you control; equip that card to 1 other Dragon monster you control whose Level is equal to or up to 2 higher than its own. | **Frayed Reins:** The Dragon monster it leaves loses 300 ATK until the end of your opponent's next turn. | Dragonriders, Armory | Common | Dragonriders |
-|  | **Jousting Lance** | If a Dragon monster you control that is equipped with an Equip Card attacks a Defense Position monster, inflict piercing battle damage to your opponent. | **Splintered Lance:** After that attack, change that Dragon monster to Defense Position. | Dragonriders, Dojo | Common | |
-|  | **Two-Seat Saddle** | Dragonriders' Rank I effect can equip up to 2 focus monsters to the same Dragon monster, if its Level is equal to or up to 2 higher than their total Levels. | **Overloaded Saddle:** A Dragon monster equipped with 2 focus monsters cannot attack directly. | Dragonriders, Little Army | Super | Dragonriders |
-|  | **Aftertaste** | A monster that uses Spelleater's Rank I effect can also use Breath's Rank I effect this turn. | **Heartburn:** If it does, lose 500 LP. | Spelleater, Breath | Common | Spelleater, Breath |
-|  | **Midnight Snack** | Once per Duel, if you Summon a Dragon monster: You can equip 1 Normal Spell Card from your hand to that monster by Spelleater's Rank I effect. | **Indigestion:** No Spell Counters are placed on that monster until your next turn. | Spelleater, Manifest | Common | Spelleater |
-|  | **Deep Gullet** | The Spell Counters Spelleater's Rank I effect removes can be from any cards you control and your Duel Spirit. | **Dry Gullet:** That effect removes 1 additional Spell Counter. | Spelleater, Conduit | Rare | Spelleater |
-|  | **Hiccup** | Once per turn, if a monster equipped with a Normal Spell Card leaves the field: You can apply that Spell Card's effect. | **Burp:** Your opponent draws 1 card. | Spelleater, Reflection Mirror | Super | Spelleater |
+| ✅ | **Gilded Scale** | Dragon monsters you control gain 200 ATK/DEF. | **Tarnished Scale:** Each time you Summon a Dragon monster, lose 200 LP. | Breath, Spelleater | Common | |
+| ✅ | **Bronze Dragon Whistle** | At the start of the Duel: Add 1 Level 4 or lower Dragon monster from your Deck to your hand. | **Cracked Bronze Whistle:** For the rest of the Duel, the monster added by this effect can only be Set. | Dragonriders, Beanstalk | Rare | |
+| ✅ | **Silver Dragon Whistle** | At the start of the Duel: Add 1 Level 5 or 6 Dragon monster from your Deck to your hand. | **Bent Silver Whistle:** The first time you Summon the monster added by this effect, lose 500 LP. | Dragonriders, Round Table | Rare | |
+| ✅ | **Gold Dragon Whistle** | At the start of the Duel: Add 1 Level 7 or higher Dragon monster from your Deck to your hand. | **Fool's Gold Whistle:** The monster added by this effect cannot attack the turn it is Summoned. | Breath, Manifest | Rare | |
+| ✅ | **Smoke Ring** | Dragon monsters you control that did not attack during your turn cannot be destroyed by battle until your next turn. | **Thin Smoke:** Those monsters lose 300 DEF until your next turn. | Breath, Jack-in-the-Box | Rare | |
+| ✅ | **Warm Nest** | Once per turn, if a Dragon monster you control is destroyed: You can add 1 Dragon monster with a lower Level from your Deck to your hand. | **Cold Nest:** You cannot Normal Summon the added monster this turn or your next turn. | Backdraft, Hornet Nest | Super | |
+| ✅ | **Magpie Feather** | Spelleater's Rank I effect can also equip Normal Spell Cards your opponent activated, after they resolve. | **Plucked Feather:** Each time you equip one of those cards, lose 500 LP. | Spelleater, Reflection Mirror | Super | Spelleater |
+| ✅ | **Held Breath** | If a Dragon monster you control did not attack or use Breath's Rank I effect during your turn, that monster's ATK is doubled for that effect during your next turn. | **Stale Breath:** That monster loses 300 ATK during your opponent's turn. | Breath, Beanstalk | Rare | Breath |
+| ✅ | **Second Wind** | Once per turn, 1 Dragon monster you control can attack during the turn it uses Breath's Rank I effect. | **Short of Breath:** That monster loses 500 ATK until the end of this turn. | Breath, Lone Wolf | Super | Breath |
+| ✅ | **Searchlight** | Once per turn, you can target 1 face-down monster your opponent controls; change that monster to face-up Defense Position. FLIP effects are not activated at this time. | **Broken Searchlight:** FLIP effects are activated. | Breath, Dojo | Rare | |
+| ✅ | **Scorch Mark** | Each time your group's effect destroys a monster, the zone that monster was in cannot be used until the end of your opponent's next turn. | **Soot:** The zone directly across from it on your field cannot be used either. | Breath, Backdraft | Rare | Breath |
+| ✅ | **Chimney** | Monsters your opponent controls with no Spell/Trap Card behind them lose 400 DEF. | **Blocked Chimney:** Monsters your opponent controls with a Spell/Trap Card behind them gain 200 DEF. | Backdraft, Dojo | Common | |
+| ✅ | **Fire Blanket** | If a Dragon monster you control attacks a monster, your opponent cannot activate the Set card behind that monster until the end of the Damage Step. | **Singed Blanket:** This effect applies only once per turn. | Backdraft, Giant Slayers | Rare | |
+| ✅ | **Crosswind** | Once per turn, you can target 1 Spell/Trap Card your opponent controls; move that card to another Spell & Trap Zone of theirs. | **Gust:** Your opponent chooses that zone. | Backdraft, Crossroads | Common | |
+| ✅ | **Stirrups** | Dragonriders' Rank I effect can equip a focus monster whose Level is 1 higher than the Dragon monster's. | **Loose Stirrups:** That Dragon monster cannot attack the turn that focus monster is equipped to it. | Dragonriders, Round Table | Rare | Dragonriders |
+| ✅ | **Reins** | Once per turn, you can target 1 focus monster equipped to a monster you control; equip that card to 1 other Dragon monster you control whose Level is equal to or up to 2 higher than its own. | **Frayed Reins:** The Dragon monster it leaves loses 300 ATK until the end of your opponent's next turn. | Dragonriders, Armory | Common | Dragonriders |
+| ✅ | **Jousting Lance** | If a Dragon monster you control that is equipped with an Equip Card attacks a Defense Position monster, inflict piercing battle damage to your opponent. | **Splintered Lance:** After that attack, change that Dragon monster to Defense Position. | Dragonriders, Dojo | Common | |
+| ✅ | **Two-Seat Saddle** | Dragonriders' Rank I effect can equip up to 2 focus monsters to the same Dragon monster, if its Level is equal to or up to 2 higher than their total Levels. | **Overloaded Saddle:** A Dragon monster equipped with 2 focus monsters cannot attack directly. | Dragonriders, Little Army | Super | Dragonriders |
+| ✅ | **Aftertaste** | A monster that uses Spelleater's Rank I effect can also use Breath's Rank I effect this turn. | **Heartburn:** If it does, lose 500 LP. | Spelleater, Breath | Common | Spelleater, Breath |
+| ✅ | **Midnight Snack** | Once per Duel, if you Summon a Dragon monster: You can equip 1 Normal Spell Card from your hand to that monster by Spelleater's Rank I effect. | **Indigestion:** No Spell Counters are placed on that monster until your next turn. | Spelleater, Manifest | Common | Spelleater |
+| ✅ | **Deep Gullet** | The Spell Counters Spelleater's Rank I effect removes can be from any cards you control and your Duel Spirit. | **Dry Gullet:** That effect removes 1 additional Spell Counter. | Spelleater, Conduit | Rare | Spelleater |
+| ✅ | **Hiccup** | Once per turn, if a monster equipped with a Normal Spell Card leaves the field: You can apply that Spell Card's effect. | **Burp:** Your opponent draws 1 card. | Spelleater, Reflection Mirror | Super | Spelleater |
 
 **From other files**, all of them useful without the group, so any of these can start it:
 
@@ -163,7 +161,7 @@ these until that group has been active in a Duel:
 | [Glass Funnel](08_spellcasters_and_spells.md#sigils) | Conduit, **Spelleater** | It fills a Dragon that swallowed a Spell Card |
 | [Takeaway Box](00_core.md#sigils) | Swap Meet, **Spelleater** | The same Spell Card once more, then swallow it |
 
-✅ marks those in the game. They join the Dragon group there once it is built.
+✅ marks those in the game.
 
 **The three whistles** find 31, 15 and 21 of the 67 Dragons in the Main Deck. Each finds one that
 fits a different build:
@@ -180,6 +178,13 @@ Bronze and Gold work together: grow the small Dragon, then Tribute it for the bi
 the card, it doesn't negate it. You then use it as if it were yours ("your opponent" is them),
 and it goes to its owner's GY.
 
+**Spell Counters:** a Dragon can hold them only while it is equipped with the Spell Card, so any
+left on it go once it breathes the Spell out. Deep Gullet lets you take them from elsewhere
+first, but not save them.
+
+**Hiccup:** needs no Spell Counters, but the Spell Card's conditions and cost as always. If you
+can't meet them, you aren't asked.
+
 **Chimney:** while you have it, your opponent's Spell and Trap Cards go behind one of their
 monsters by default, if a zone there is free, instead of filling from the center out. That
 way they have some control over which monsters lose DEF.
@@ -195,5 +200,5 @@ way they have some control over which monsters lose DEF.
 
 ## To settle
 
-- **Fiends and Dragons:** a group for the two is left until this file is built.
+- **Fiends and Dragons:** a group for the two still needs an idea.
 - **The numbers** are first guesses, none measured.
