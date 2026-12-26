@@ -8,7 +8,17 @@ use super::types::Picking;
 use super::*;
 use crate::script::op::{event, players_rule, summon_rule};
 
+/// "Gaia The Fierce Knight" and "Curse of Dragon".
+const GAIA: CardId = 6368038;
+const HIS_DRAGON: CardId = 28279543;
+
 impl Duel {
+    /// "Gaia The Fierce Knight" rides "Curse of Dragon" whatever their Levels:
+    /// a secret, that no text in the game tells (rule `gaia-rides-his-dragon`).
+    fn old_friends(&self, dragon: CardRef, rider: CardRef) -> bool {
+        self.holds(dragon, HIS_DRAGON) && self.holds(rider, GAIA) && self.riders_of(dragon).is_empty()
+    }
+
     /// The Rank of `p`'s Dragonriders: 0 while it isn't active.
     fn rider_rank(&self, p: PlayerId) -> u32 {
         (0..self.players[p].sigils.len()).map(|i| CardRef::sigil(p, i)).find(|&r| self.sigil_card(r).is_some_and(|s| s.id == "dragonriders")).map_or(0, |r| self.rank_at(r))
@@ -50,7 +60,7 @@ impl Duel {
     fn riders_fit(&self, p: PlayerId, dragon: CardRef, riders: &[CardRef]) -> bool {
         let mut levels = self.levels_riding(dragon);
         levels.extend(riders.iter().map(|&r| i32::from(self.level_of(r))));
-        !riders.is_empty() && riders.len() <= self.players[p].free_spell_trap_zones() && self.levels_fit(p, dragon, &levels, true)
+        !riders.is_empty() && riders.len() <= self.players[p].free_spell_trap_zones() && (self.levels_fit(p, dragon, &levels, true) || matches!(riders, [r] if self.old_friends(dragon, *r)))
     }
 
     /// The focus monsters `p`'s Dragonriders can equip.
@@ -155,7 +165,7 @@ impl Duel {
         let fits = |&d: &CardRef| {
             let mut levels = self.levels_riding(d);
             levels.push(own);
-            d != host && self.levels_fit(p, d, &levels, false)
+            d != host && (self.levels_fit(p, d, &levels, false) || self.old_friends(d, r))
         };
         self.mounts(p).into_iter().filter(fits).collect()
     }

@@ -16,7 +16,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 
 | Buff | Effect |
 |---|---|
-| **Hatchery** (decided) | At the start of the Duel: Special Summon 1 "Black Dragon's Chick" from your Deck. |
+| **Hatchery** (decided) | At the start of the Duel: Add 1 "Black Dragon's Chick" from your Deck to your hand. |
 | **Last Ember** (proposed) | Once per turn, if a Dragon monster you control is destroyed: You can inflict damage to your opponent equal to half its original ATK. |
 | **Hidden Potential** (proposed) | Each time a "Red-Eyes Black Dragon" you control is destroyed, "Red-Eyes Black Dragon" you Summon for the rest of this Duel gain 500 ATK. |
 
@@ -30,11 +30,12 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 ## How it plays
 
 Give up an attack for sure damage, or attack. With Hatchery, "Red-Eyes Black Dragon" in the opening
-hand is on the field on turn 1. Losing it feeds Last Ember and Hidden Potential.
+hand is on the field in your first turn, for your Normal Summon. Losing it feeds Last Ember and Hidden Potential.
+
+- **Why the hand and not the field** (decided): an opponent who goes first could attack an 800 ATK
+  monster before you act, and LP lost stay lost for the whole run.
 
 ## To settle
 
-- **Hatchery:** the Chick starts on the field (assumed), or in the hand? On the field it can be
-  attacked first when the opponent starts.
 - Hatchery does nothing with no Chick in the Deck. The buff could add one to the Deck.
 - "Red-Eyes Black Metal Dragon" and "Red-Eyes Darkness Dragon" could be its later forms.

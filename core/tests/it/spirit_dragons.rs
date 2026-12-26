@@ -866,6 +866,37 @@ fn reins_moves_a_rider() {
     assert_eq!((atk(&d, 0), atk(&d, 3), d.card_at(mon(0, 0))), (1900, 2800, Some(SPEAR)));
 }
 
+/// The secret pair, Levels 7 and 5: nobody else, and he rides alone.
+#[test]
+fn gaia_rides_curse_of_dragon() {
+    const KNIGHT: CardId = 6368038;
+    const SWIFT: CardId = 16589042;
+    let field = |dragon: CardId, rider: CardId| {
+        let mut d = warriors(&["dragonriders:1", "two_seat_saddle", "reins"], &[]);
+        place(&mut d, 0, 0, dragon, ATT);
+        place(&mut d, 0, 1, rider, ATT);
+        d
+    };
+    assert!(!usable(&field(CURSE, SWIFT), 0));
+    assert!(!usable(&field(SPEAR, KNIGHT), 0));
+    let mut d = field(CURSE, KNIGHT);
+    ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+    assert_eq!((riders(&d), atk(&d, 0)), (vec![KNIGHT], 2000 + 1150));
+    // To another "Curse of Dragon" with Reins.
+    assert!(!usable(&d, 2));
+    place(&mut d, 0, 2, CURSE, ATT);
+    assert!(usable(&d, 2));
+    // Nobody joins him.
+    d.players[0].monsters[2] = None;
+    place(&mut d, 0, 3, CELTIC, ATT);
+    turn_to(&mut d, 1);
+    turn_to(&mut d, 0);
+    assert!(!usable(&d, 0));
+    // No text gives it away.
+    let data = spirit_data();
+    assert!(!data.sigil("dragonriders").unwrap().ranks.iter().any(|t| t.contains("Gaia")));
+}
+
 /// What was used of a rider's effect stays used, whoever else comes.
 #[test]
 fn a_riders_used_effect_stays_used() {

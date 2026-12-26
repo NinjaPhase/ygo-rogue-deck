@@ -1460,6 +1460,10 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `dragonriders-who-rides` - The Dragon is picked first, then its rider: a
   face-up focus monster, not a Token, or at Rank II one in the hand. Levels are
   as they are then, and aren't checked again. (for review)
+- `gaia-rides-his-dragon` - "Gaia The Fierce Knight" can ride "Curse of Dragon"
+  whatever their Levels, alone on it, by Dragonriders and by Reins. A secret: no
+  text in the game says so (user). Not "Swift Gaia the Fierce Knight". (for
+  review)
 - `dragonriders-gain-effects` - The Dragon has its rider's effects after its own,
   and "this card" in them is the Dragon (user). Both answer the same event. If
   its effects are negated, so are those. Not its effects for being Summoned or

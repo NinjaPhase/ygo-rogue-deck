@@ -52,6 +52,8 @@ rider with a mount.
 - **Who rides depends on your Duel Spirit:** Warriors for Command Knight, Spellcasters for Dark
   Magician, Level 3 or lower monsters for Baby Dragon. As Blue-Eyes White Dragon, a small
   Dragon rides a bigger one. Masquerade Ticket lets any monster ride.
+- **A secret:** "Gaia The Fierce Knight" (Level 7) can ride "Curse of Dragon" (Level 5), as on
+  "Gaia the Dragon Champion". No text in the game says so: players find it out.
 - **At most 2 Levels apart**, so small riders ride small Dragons: "Queen's Double" (Level 1,
   attacks directly) can only ride a Level 3 or lower Dragon. Levels are checked only as the
   rider is equipped.
