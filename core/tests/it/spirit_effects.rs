@@ -655,6 +655,122 @@ fn baby_dragons_small_monsters_are_two_tributes_for_a_normal_monster() {
 }
 
 #[test]
+fn fast_learner_is_for_any_monster() {
+    let mut d = spirit(&[DRAGON, "fast_learner"], &[BLUE_EYES, BUSTER]);
+    place(&mut d, 0, 0, FANG, ATT);
+    assert_eq!((tributes_for(&d, BLUE_EYES), tributes_for(&d, BUSTER)), (vec![vec![0]], vec![vec![0]]));
+    // Level 4 ones are still 1 Tribute.
+    place(&mut d, 0, 0, CELTIC, ATT);
+    assert!(tributes_for(&d, BUSTER).is_empty());
+}
+
+const WIZARD: CardId = 71625222; // Time Wizard, L2
+const CHAMPION: CardId = 66889139; // Gaia the Dragon Champion, Fusion L7
+
+/// [`answering`] yes, and in Attack Position.
+fn upright(d: &mut Duel) {
+    answering(d, true);
+    while matches!(d.prompt().kind, PromptKind::ChoosePosition { .. }) {
+        d.apply(Action::ChoosePosition { defense: false }).unwrap();
+        answering(d, true);
+    }
+}
+
+#[test]
+fn a_thousand_years_brings_a_giant_from_anywhere() {
+    // From the hand, the Deck and the Extra Deck, the two on the field or in the hand.
+    for (from, on_field) in [(Location::Hand, true), (Location::Deck, false), (Location::Extra, true), (Location::Extra, false)] {
+        let mut d = spirit(&[DRAGON, "a_thousand_years"], &[WIZARD, SKULL]);
+        assert!(!usable(&d, 1), "no Baby Dragon");
+        if on_field {
+            place(&mut d, 0, 0, BABY, ATT);
+        } else {
+            d.players[0].hand = vec![WIZARD, BABY, SKULL].into();
+        }
+        assert!(!usable(&d, 1), "no Level 7 or higher monster");
+        let giant = if from == Location::Extra { CHAMPION } else { BLUE_EYES };
+        match from {
+            Location::Hand => d.players[0].hand = vec![WIZARD, SKULL, BLUE_EYES].into(),
+            Location::Deck => deck_has(&mut d, &[BLUE_EYES]),
+            _ => d.players[0].extra = vec![CHAMPION].into(),
+        }
+        use_sigil(&mut d, 1);
+        upright(&mut d);
+        assert_eq!(monsters(&d, 0), [giant], "{from:?}");
+        assert!(in_grave(&d, 0, BABY) && in_grave(&d, 0, WIZARD) && d.players[0].hand.contains(&SKULL));
+        d.players[0].hand = vec![BABY, WIZARD, BLUE_EYES].into();
+        next_turn(&mut d, Phase::Main1);
+        next_turn(&mut d, Phase::Main1);
+        assert!(!usable(&d, 1), "once per Duel");
+    }
+    // A full field: only if one of the two leaves it.
+    let mut d = spirit(&[DRAGON, "a_thousand_years"], &[BABY, WIZARD, BLUE_EYES]);
+    (0..5).for_each(|z| place(&mut d, 0, z, FANG, ATT));
+    assert!(!usable(&d, 1));
+    place(&mut d, 0, 2, BABY, ATT);
+    let all = options_at(&d, sigil(1));
+    assert!(!all.is_empty() && all.iter().all(|t| t.contains(&CardRef::monster(0, 2))), "{all:?}");
+    // Not one that can't be Special Summoned so.
+    let mut d = spirit(&[DRAGON, "a_thousand_years"], &[BABY, WIZARD, 5405694]);
+    assert!(!usable(&d, 1), "Black Luster Soldier");
+    d.players[0].hand = vec![BABY, WIZARD].into();
+    assert!(!usable(&d, 1));
+}
+
+#[test]
+fn big_sibling_comes_when_a_small_one_falls() {
+    let fall = |small: CardId, hand: &[CardId]| {
+        let mut d = spirit(&[DRAGON, "big_sibling"], hand);
+        place(&mut d, 0, 0, small, ATT);
+        let source = CardRef::hand(0, 0);
+        d.apply(Action::Activate { source, targets: vec![] }).unwrap();
+        upright(&mut d);
+        monsters(&d, 0)
+    };
+    assert_eq!(fall(FANG, &[DARK_HOLE, BLUE_EYES]), [BLUE_EYES]);
+    assert!(fall(CELTIC, &[DARK_HOLE, BLUE_EYES]).is_empty() && fall(FANG, &[DARK_HOLE, BUSTER, CELTIC]).is_empty());
+    // By battle in the opponent's turn, once.
+    let mut d = spirit(&[DRAGON, "big_sibling"], &[BLUE_EYES, BLUE_EYES]);
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    place(&mut d, 1, 0, SKULL, ATT);
+    place(&mut d, 1, 1, SKULL, ATT);
+    next_turn(&mut d, Phase::Battle);
+    for zone in 0..2 {
+        d.apply(Action::Attack { attacker: zone, target: AttackTarget::Monster(zone) }).unwrap();
+        upright(&mut d);
+    }
+    assert_eq!(monsters(&d, 0), [BLUE_EYES]);
+}
+
+#[test]
+fn baby_steps_saves_the_first_each_turn() {
+    let mut d = spirit(&[DRAGON, "baby_steps"], &[]);
+    d.players[0].lp = 8000;
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 0, 1, CELTIC, ATT);
+    (0..3).for_each(|z| place(&mut d, 1, z, SKULL, ATT));
+    next_turn(&mut d, Phase::Battle);
+    d.players[0].lp = 8000;
+    let hit = |d: &mut Duel, by: usize, zone: usize| {
+        d.apply(Action::Attack { attacker: by, target: AttackTarget::Monster(zone) }).unwrap();
+        answering(d, true);
+    };
+    hit(&mut d, 0, 1);
+    assert_eq!(monsters(&d, 0), [FANG], "not a Level 4 one");
+    let lp = d.players[0].lp;
+    hit(&mut d, 1, 0);
+    assert_eq!((monsters(&d, 0), d.players[0].lp), (vec![FANG], lp - 1300), "the damage is taken");
+    hit(&mut d, 2, 0);
+    assert!(monsters(&d, 0).is_empty(), "once each turn");
+    // Not by a card effect.
+    let mut d = spirit(&[DRAGON, "baby_steps"], &[DARK_HOLE]);
+    place(&mut d, 0, 0, FANG, ATT);
+    cast(&mut d, DARK_HOLE);
+    assert!(monsters(&d, 0).is_empty());
+}
+
+#[test]
 fn baby_dragon_attacks_again_in_a_row_once_per_turn() {
     let mut d = spirit(&[DRAGON], &[]);
     for (z, id) in [(0, FANG), (1, FANG), (2, CELTIC)] {

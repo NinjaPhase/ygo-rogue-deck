@@ -1510,5 +1510,15 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   the Spell Counters are removed all the same. (for review)
 - `loyal-return-fusion` - A Fusion Monster can't be in the hand: it returns to
   the Extra Deck. (for review)
+- `fast-learner` - Counts for a Tribute Set too, as the passive does. One that
+  must be Tribute Summoned with certain monsters still needs those. (for review)
+- `a-thousand-years` - The Level 7 or higher monster isn't Summoned ignoring its
+  conditions: not one only its own way can Special Summon. A Fusion Monster can
+  be, if "Metamorphosis" could, and it isn't a Fusion Summon. (user; which
+  monsters for review)
+- `big-sibling` - By battle or by any effect, in either player's turn. (for
+  review)
+- `baby-steps` - Only the destruction is stopped: the battle damage is still
+  taken. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

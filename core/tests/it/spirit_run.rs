@@ -130,11 +130,17 @@ fn the_four_dragons_and_what_opens_them() {
 /// With no buffs of its own, a Spirit is offered 3 of any Spirit's.
 #[test]
 fn a_spirit_with_no_buffs_of_its_own_still_chooses_from_three() {
-    let data = spirit_data();
+    let mut data = spirit_data();
     let boss = (0..data.rounds()).find(|&r| data.round(r).shadow).unwrap();
+    // Baby Dragon has 4: 2 of them are offered.
+    let mut s = started_as("baby_dragon", 4);
+    (0..=boss).for_each(|round| win(&mut s, u64::from(round)));
+    let own = |id: &String| data.sigil(id).unwrap().spirit.as_deref() == Some("baby_dragon");
+    assert_eq!(run(&s).buff_offer().unwrap().options.iter().filter(|id| own(id)).count(), 2);
+    data.sigils.retain(|x| x.kind != SigilKind::Buff || x.spirit.is_none());
     let mut s = started_as("baby_dragon", 4);
     for round in 0..=boss {
-        win(&mut s, u64::from(round));
+        s.record_rogue_result(true, &Scorecard::flat("Win", 100), &DuelStats::new(4000), &db(), &data, u64::from(round));
     }
     let first = run(&s).buff_offer().unwrap().options.clone();
     assert_eq!(first.len(), 3);

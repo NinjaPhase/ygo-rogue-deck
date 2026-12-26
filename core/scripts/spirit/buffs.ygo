@@ -283,3 +283,51 @@ sigil never_full {
         continuous: [ applied_spell_can_stay(controlled) ];
     }
 }
+
+// Baby Dragon's own.
+
+// Beside the passive's first effect, which is for Normal Monsters.
+sigil fast_learner {
+    effect {
+        label: "Your Duel Spirit's passive effect can be used for the Tribute Summon of any monster instead of only a Normal Monster.";
+        continuous: [ counts_as_two_tributes(face_up & level <= 3 & controlled), double_tribute(monster) ];
+    }
+}
+
+sigil a_thousand_years {
+    effect {
+        label: "Once per Duel, you can send 1 \"Baby Dragon\" and 1 \"Time Wizard\" from your hand and/or field to the GY; Special Summon 1 Level 7 or higher monster from your hand, Deck or Extra Deck.";
+        limit: once_per_duel;
+        cost: [
+            send_to_graveyard(select(name == baby_dragon, 1, $user.hand | $user.monster_zone)),
+            send_to_graveyard(select(name == time_wizard, 1, $user.hand | $user.monster_zone))
+        ];
+        resolve: [
+            special_summon(select(monster & level >= 7 & (summonable | extra_summonable), 1, $user.hand | $user.deck | $user.extra_deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil big_sibling {
+    effect {
+        label: "Once per turn, if a Level 3 or lower monster you control is destroyed: You can Special Summon 1 Level 5 or higher Normal Monster from your hand.";
+        condition: [
+            when(monster_destroyed($user)),
+            count(level <= 3, $event.card) > 0,
+            count(monster & normal & level >= 5 & summonable, $user.hand) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 Level 5 or higher Normal Monster from your hand?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & normal & level >= 5 & summonable, 1, $user.hand)) ];
+    }
+}
+
+sigil baby_steps {
+    effect {
+        label: "The first time each turn a Level 3 or lower monster you control would be destroyed by battle, that monster is not destroyed.";
+        limit: once_per_turn;
+        continuous: [ cannot_be_destroyed_by_battle(face_up & level <= 3 & controlled) ];
+    }
+}

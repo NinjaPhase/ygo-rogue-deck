@@ -12,7 +12,7 @@ Dragons (13, 31, 32, 33) are in the game but locked, shown blacked out; the othe
 | **Focus** | The monsters that focus groups and sigils work for, such as Reflection Mirror, Barrier and Spellbook |
 | **Passive** | Always on |
 | **Starting sigil** | In its first slot as a run begins |
-| **Own buffs** | 4 that only this Spirit is offered (the Dragons have 3). One with none yet is offered 3 of those any Spirit can have |
+| **Own buffs** | 4 that only this Spirit is offered (13, 31, 32 and 33 have 3). One with none yet is offered 3 of those any Spirit can have |
 | **Packs and staples** | What its run starts with, its card among them |
 
 After each of the first two Shadow Duels you choose 1 of 3 buffs: 2 of the Spirit's own,
@@ -24,7 +24,7 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | | Spirit | Focus | Plays around | Designed |
 |---|---|---|---|---|
 | 00 | **[Command Knight](spirits/00_command_knight.md)** | Warrior monsters | Swarm: two Warriors a turn, each stronger | In the game, 4 buffs |
-| 01 | **[Baby Dragon](spirits/01_baby_dragon.md)** | Level 3 or lower monsters | Growth: small monsters now, a giant later | In the game, no own buffs |
+| 01 | **[Baby Dragon](spirits/01_baby_dragon.md)** | Level 3 or lower monsters | Growth: small monsters now, a giant later | In the game, 4 buffs |
 | 02 | **[Dark Magician](spirits/02_dark_magician.md)** | Spellcaster monsters | Control: bank Spell Counters and spend them well | In the game; unlocked by winning a run with Command Knight |
 | 03 | **[Dark Magician Girl](spirits/03_dark_magician_girl.md)** | Spellcaster monsters | Swarm: small Spellcasters avenge each other | Passive and 4 buffs |
 | 04 | **[Relinquished](spirits/04_relinquished.md)** | Spellcaster monsters and Ritual Monsters | Rituals: steal their best monster | Passive and 4 buffs |
