@@ -495,7 +495,7 @@ impl Duel {
         let watchers: Vec<(PlayerId, i32)> = self.deck_viruses.iter().filter(|v| v.0 == player).map(|v| (v.1, v.2)).collect();
         for (owner, atk) in watchers {
             let at = CardRef::hand(player, self.players[player].hand.len().saturating_sub(1));
-            if self.card_at(at) != Some(card) {
+            if !self.holds(at, card) {
                 break;
             }
             ev.push(Event::Looked { viewer: owner, player, loc: Location::Hand, card });

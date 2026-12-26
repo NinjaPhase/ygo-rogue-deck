@@ -784,3 +784,25 @@ sigil hiccup {
         resolve: [ apply_spell($event.card) ];
     }
 }
+
+sigil stirrups {
+    effect {
+        label: "Dragonriders' Rank I effect can equip a focus monster whose Level is 1 higher than the Dragon monster's.";
+        continuous: [ rider_one_level_higher() ];
+    }
+}
+
+sigil reins {
+    effect {
+        label: "Once per turn, you can target 1 focus monster equipped to a monster you control; equip that card to 1 other Dragon monster you control whose Level is equal to or up to 2 higher than its own.";
+        limit: once_per_turn;
+        resolve: [ target(can_change_mount, 1, $user.spell_trap_zone, 1), change_mount($target.1) ];
+    }
+}
+
+sigil two_seat_saddle {
+    effect {
+        label: "Dragonriders' Rank I effect can equip up to 2 focus monsters to the same Dragon monster, if its Level is equal to or up to 2 higher than their total Levels.";
+        continuous: [ two_riders() ];
+    }
+}

@@ -623,3 +623,304 @@ fn hiccup_applies_the_spell_of_a_dragon_that_left() {
     }
     assert!(in_grave(&d, 0, DOOMED));
 }
+
+// ------------------------------------------------------------ Dragonriders
+
+const CURSE: CardId = 28279543; // Curse of Dragon, L5 2000/1500
+const BREAKER: CardId = 71413901; // Breaker the Magical Warrior, L4 1600
+const LIBRARY: CardId = 70791313; // Royal Magical Library, L4 0/2000
+const PIKERU: CardId = 81383947; // White Magician Pikeru, L2 1200/0
+const APPRENTICE: CardId = 9156135; // Apprentice Magician, L2 400/800
+const HAYABUSA: CardId = 21015833; // L3 1000/700, attacks twice
+const EXILED: CardId = 74131780; // Exiled Force, L4: Tribute this card; destroy 1 monster
+const ZALOOG: CardId = 76922029; // Don Zaloog, L4 1400
+const GEARFRIED: CardId = 423705;
+const FISSURE: CardId = 66788016;
+const HEAVY_STORM: CardId = 19613556;
+
+/// [`spirit`], for a Spirit whose focus is Warriors.
+fn warriors(ids: &[&str], hand: &[CardId]) -> Duel {
+    let (mine, groups) = cards(ids);
+    let who = DuelSpirit { races: vec!["warrior".into()], ..dark_magician(groups) };
+    let main = vec![FANG; 40];
+    let cfg = DuelConfig { sigils: [mine, Vec::new()], spirits: [Some(who), None], ..Default::default() };
+    let mut d = Duel::new(db(), [main.clone(), main], cfg).unwrap().0;
+    to_phase(&mut d, Phase::Main1);
+    d.turn = 3;
+    d.players[0].hand = hand.to_vec().into();
+    d.players[1].hand.clear();
+    d
+}
+
+/// Use Dragonriders (sigil `i`): each of `picks` in turn, then Done.
+fn ride(d: &mut Duel, i: usize, picks: &[CardRef]) {
+    use_sigil_to_pick(d, i);
+    for &c in picks {
+        pick(d, c);
+    }
+    if matches!(d.prompt().kind, PromptKind::Pick { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    run(d);
+}
+
+fn use_sigil_to_pick(d: &mut Duel, i: usize) {
+    d.apply(Action::Activate { source: sigil(i), targets: vec![] }).unwrap();
+    run_to_pick(d);
+}
+
+fn riders(d: &Duel) -> Vec<CardId> {
+    d.players[0].spell_traps.iter().flatten().filter(|f| f.rider).map(|f| f.card).collect()
+}
+
+fn atk(d: &Duel, z: usize) -> i32 {
+    d.atk(mon(0, z))
+}
+
+#[test]
+fn a_dragon_gains_its_riders_atk_type_and_effects() {
+    let mut d = spirit(&["dragonriders:1"], &[OOKAZI]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    place(&mut d, 0, 1, SKILLED, ATT);
+    ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+    assert_eq!(riders(&d), [SKILLED]);
+    assert_eq!(atk(&d, 0), 1900 + 950);
+    assert_eq!(d.races_of(mon(0, 0)), ["dragon", "spellcaster"]);
+    assert_eq!(d.db().get(d.card_at(mon(0, 0)).unwrap()).unwrap().name, "Spear Dragon");
+    // Skilled Dark Magician's Spell Counters.
+    cast(&mut d, OOKAZI);
+    assert_eq!(on_monster(&d, 0), 1);
+    assert!(!usable(&d, 0), "once per turn");
+    // The rider gone, so is all it gave.
+    d.players[0].hand = vec![HEAVY_STORM].into();
+    cast(&mut d, HEAVY_STORM);
+    assert!(in_grave(&d, 0, SKILLED));
+    assert_eq!((d.card_at(mon(0, 0)), atk(&d, 0), on_monster(&d, 0)), (Some(SPEAR), 1900, 0));
+    assert_eq!(d.races_of(mon(0, 0)), ["dragon"]);
+}
+
+#[test]
+fn a_rider_is_at_most_two_levels_lower() {
+    let mut d = spirit(&["dragonriders:1"], &[]);
+    place(&mut d, 0, 0, BLUE_EYES, ATT);
+    place(&mut d, 0, 1, SKILLED, ATT);
+    place(&mut d, 0, 2, PIKERU, ATT);
+    assert!(!usable(&d, 0), "Level 8");
+    place(&mut d, 0, 3, CURSE, ATT);
+    use_sigil_to_pick(&mut d, 0);
+    assert_eq!(picks(&d), [CURSE]);
+    pick(&mut d, mon(0, 3));
+    assert_eq!(picks(&d), [SKILLED], "Level 2 is 3 lower");
+    pick(&mut d, mon(0, 1));
+    run(&mut d);
+    // One each, and its focus Dragon breathes and rides as one.
+    next_turn(&mut d);
+    next_turn(&mut d);
+    assert!(!usable(&d, 0));
+}
+
+#[test]
+fn dragonriders_two_mounts_from_the_hand() {
+    let mut d = spirit(&["dragonriders:1"], &[BREAKER]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    assert!(!usable(&d, 0));
+    let mut d = spirit(&["dragonriders:2"], &[BREAKER]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    ride(&mut d, 0, &[mon(0, 0), CardRef::hand(0, 0)]);
+    assert_eq!((riders(&d), atk(&d, 0)), (vec![BREAKER], 1900 + 800));
+    assert!(d.players[0].hand.is_empty());
+}
+
+/// The effects work as the Dragon's own.
+#[test]
+fn the_dragon_uses_its_riders_effects() {
+    // Hayabusa Knight: two attacks.
+    let mut d = warriors(&["dragonriders:1"], &[]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    place(&mut d, 0, 1, HAYABUSA, ATT);
+    ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+    to_battle(&mut d);
+    let lp = d.players[1].lp;
+    attack(&mut d, 0, AttackTarget::Direct);
+    run(&mut d);
+    // Spear Dragon's own effect too: it goes to Defense Position.
+    assert_eq!(d.players[1].lp, lp - 2400);
+    assert_eq!(d.field_card(mon(0, 0)).unwrap().position, Position::FaceUpDefense);
+    // Exiled Force: "this card" is the Dragon.
+    let mut d = warriors(&["dragonriders:1"], &[]);
+    place(&mut d, 0, 0, LUSTER, ATT);
+    place(&mut d, 0, 1, EXILED, ATT);
+    place(&mut d, 1, 0, BLUE_EYES, ATT);
+    ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+    let targets = options_at(&d, mon(0, 0)).into_iter().find(|t| t == &[mon(1, 0)]).unwrap();
+    d.apply(Action::Activate { source: mon(0, 0), targets }).unwrap();
+    run(&mut d);
+    assert!(in_grave(&d, 1, BLUE_EYES) && in_grave(&d, 0, LUSTER) && in_grave(&d, 0, EXILED));
+    // Don Zaloog: battle damage discards a card.
+    let mut d = warriors(&["dragonriders:1"], &[]);
+    d.players[1].hand = vec![FANG].into();
+    place(&mut d, 0, 0, LUSTER, ATT);
+    place(&mut d, 0, 1, ZALOOG, ATT);
+    ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+    to_battle(&mut d);
+    let lp = d.players[1].lp;
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    until_asked(&mut d);
+    let asked = answers(&mut d, &["Discard 1 random card from their hand"]);
+    run(&mut d);
+    assert_eq!((d.players[1].lp, asked.len(), d.players[1].hand.len()), (lp - 2600, 1, 0));
+}
+
+#[test]
+fn gearfried_gives_no_effects() {
+    let mut d = warriors(&["dragonriders:1"], &[]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    place(&mut d, 0, 1, GEARFRIED, ATT);
+    ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+    assert_eq!((riders(&d), atk(&d, 0), d.card_at(mon(0, 0))), (vec![GEARFRIED], 1900 + 900, Some(SPEAR)));
+}
+
+/// Rank III: the rider jumps off a Dragon destroyed by battle or an effect.
+#[test]
+fn dragonriders_three_saves_the_rider() {
+    for (rank, yes) in [(1, true), (3, true), (3, false)] {
+        for by_battle in [false, true] {
+            let mut d = spirit(&[&format!("dragonriders:{rank}")], &[]);
+            place(&mut d, 0, 0, SPEAR, ATT);
+            place(&mut d, 0, 1, BREAKER, ATT);
+            place(&mut d, 1, 0, BLUE_EYES, ATT);
+            ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+            if by_battle {
+                to_battle(&mut d);
+                d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+            } else {
+                next_turn(&mut d);
+                d.players[1].hand = vec![FISSURE].into();
+                d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
+                run_to_pick(&mut d);
+                pick(&mut d, mon(0, 0));
+            }
+            let says = [if yes { "yes" } else { "no" }];
+            let _ = answers(&mut d, if rank == 3 { &says } else { &[] });
+            run(&mut d);
+            let saved = rank == 3 && yes;
+            assert_eq!(monsters(&d, 0) == [BREAKER], saved, "{rank} {yes} {by_battle}");
+            assert_eq!(in_grave(&d, 0, BREAKER), !saved);
+            assert!(in_grave(&d, 0, SPEAR) && d.players[0].spell_traps.iter().all(Option::is_none));
+        }
+    }
+}
+
+#[test]
+fn stirrups_lets_a_higher_level_ride() {
+    for with in [false, true] {
+        let mut d = spirit(if with { &["dragonriders:1", "stirrups"] } else { &["dragonriders:1"] }, &[]);
+        const MASKED: CardId = 39191307; // Masked Dragon, L3
+        place(&mut d, 0, 0, MASKED, ATT);
+        place(&mut d, 0, 1, BREAKER, ATT);
+        assert_eq!(usable(&d, 0), with);
+    }
+}
+
+#[test]
+fn two_seat_saddle_seats_two() {
+    let mut d = spirit(&["dragonriders:1", "two_seat_saddle"], &[]);
+    place(&mut d, 0, 0, CURSE, ATT);
+    place(&mut d, 0, 1, PIKERU, ATT);
+    place(&mut d, 0, 2, APPRENTICE, ATT);
+    use_sigil_to_pick(&mut d, 0);
+    pick(&mut d, mon(0, 0));
+    // Neither alone (Level 2), both together (Level 4).
+    assert_eq!(picks(&d), [PIKERU, APPRENTICE]);
+    assert!(!d.legal_actions().contains(&Action::Pass));
+    pick(&mut d, mon(0, 1));
+    assert_eq!(picks(&d), [APPRENTICE]);
+    assert!(!d.legal_actions().contains(&Action::Pass));
+    pick(&mut d, mon(0, 2));
+    run(&mut d);
+    assert_eq!((riders(&d).len(), atk(&d, 0)), (2, 2000 + 600 + 200));
+    // One gone, the other's effects stay.
+    let at = d.players[0].spell_traps.iter().position(|f| f.as_ref().is_some_and(|f| f.card == PIKERU)).unwrap();
+    d.players[1].hand = vec![5318639].into(); // Mystical Space Typhoon
+    next_turn(&mut d);
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![st(0, at)] }).unwrap();
+    run(&mut d);
+    assert_eq!((riders(&d), atk(&d, 0)), (vec![APPRENTICE], 2200));
+}
+
+#[test]
+fn reins_moves_a_rider() {
+    let mut d = spirit(&["dragonriders:1", "reins"], &[]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    place(&mut d, 0, 1, BREAKER, ATT);
+    ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+    assert!(!usable(&d, 1), "no other Dragon");
+    place(&mut d, 0, 2, BLUE_EYES, ATT);
+    assert!(!usable(&d, 1), "Level 8");
+    place(&mut d, 0, 3, CURSE, ATT);
+    let at = d.players[0].spell_traps.iter().position(Option::is_some).unwrap();
+    aim(&mut d, 1, vec![st(0, at)]);
+    run_to_pick(&mut d);
+    pick(&mut d, mon(0, 3));
+    run(&mut d);
+    assert_eq!((atk(&d, 0), atk(&d, 3), d.card_at(mon(0, 0))), (1900, 2800, Some(SPEAR)));
+}
+
+/// What was used of a rider's effect stays used, whoever else comes.
+#[test]
+fn a_riders_used_effect_stays_used() {
+    const LV4: CardId = SKILLED;
+    let mut d = spirit(&["dragonriders:1", "two_seat_saddle"], &[]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    place(&mut d, 0, 1, LV4, ATT);
+    ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+    let own = d.db().get(SPEAR).unwrap().effects.len();
+    let turn = d.turn;
+    d.players[0].monsters[0].as_mut().unwrap().used_turn = vec![(0, turn), (own as u16, turn), (0xFFFF, turn)];
+    d.players[0].hand = vec![HEAVY_STORM].into();
+    cast(&mut d, HEAVY_STORM);
+    assert_eq!(d.players[0].monsters[0].as_ref().unwrap().used_turn, [(0, turn), (0xFFFF, turn)]);
+}
+
+/// Every monster that could ride gives a Dragon all its effects.
+#[test]
+fn every_riders_effects_can_be_gained() {
+    use duel_core::ridden;
+    let db = db();
+    let mut n = 0;
+    for id in db.ids() {
+        let c = db.get(id).unwrap();
+        let gained = ridden::gained(&db, id);
+        if !c.is_monster() || gained.is_empty() {
+            continue;
+        }
+        for dragon in [SPEAR, BLUE_EYES, 94568601] {
+            let made = ridden::compose(&db, dragon, &[id, SKILLED]);
+            assert!(ridden::is_ridden(made) && ridden::plain(made) == dragon, "{}", c.name);
+            let (of, own) = (db.get(made).unwrap(), db.get(dragon).unwrap());
+            assert_eq!(of.effects.len(), own.effects.len() + gained.len() + ridden::gained(&db, SKILLED).len(), "{}", c.name);
+            // Each is what it was, but for where its code is.
+            for (k, &i) in gained.iter().enumerate() {
+                let (a, b) = (&of.effects[own.effects.len() + k], &c.effects[i]);
+                assert_eq!((a.trigger, a.optional, a.continuous.len()), (b.trigger, b.optional, b.continuous.len()), "{}", c.name);
+            }
+            n += 1;
+        }
+    }
+    assert!(n > 1000);
+}
+
+/// Two of the same rider: each one's effect.
+#[test]
+fn two_riders_both_answer() {
+    const PUPPETEER: CardId = 54098121; // Mysterious Puppeteer, L4: 500 LP each Normal Summon
+    let mut d = warriors(&["dragonriders:1", "two_seat_saddle"], &[FANG]);
+    d.players[0].lp = 8000;
+    place(&mut d, 0, 0, BLUE_EYES, ATT);
+    place(&mut d, 0, 1, PUPPETEER, ATT);
+    place(&mut d, 0, 2, PUPPETEER, ATT);
+    ride(&mut d, 0, &[mon(0, 0), mon(0, 1), mon(0, 2)]);
+    summon(&mut d, FANG);
+    run(&mut d);
+    assert_eq!(d.players[0].lp, 9000);
+}

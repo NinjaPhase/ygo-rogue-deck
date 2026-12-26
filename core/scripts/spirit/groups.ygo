@@ -463,3 +463,22 @@ sigil spelleater {
         resolve: [ ];
     }
 }
+
+// The Dragon and who rides it, the Levels that fit, and what the Dragon
+// gains are the engine's (engine/riders.rs, ridden.rs).
+sigil dragonriders {
+    effect {
+        label: "Once per turn, you can equip 1 focus monster you control to 1 other Dragon monster you control whose Level is equal to or up to 2 higher than its own (max. 1 for each monster).";
+        limit: once_per_turn;
+        condition: [ can_mount() ];
+        resolve: [ mount_rider() ];
+    }
+    effect {
+        label: "If a Dragon monster equipped with a focus monster by the Rank I effect would be destroyed, you can Special Summon that focus monster instead of sending it to the GY.";
+        maintenance: true;
+        condition: [ when(rider_dismounted($user)), rank() >= 3 ];
+        resolve: [
+            if(ask("Special Summon that focus monster instead of sending it to the GY?"), [ special_summon($event.card) ], [ send_to_graveyard($event.card) ])
+        ];
+    }
+}

@@ -374,7 +374,7 @@ impl Duel {
     pub(super) fn link_in_place(&self, l: &Link) -> bool {
         match l.is {
             Some(t) => self.is(l.source, t),
-            None => self.card_at(l.source) == Some(l.card),
+            None => self.holds(l.source, l.card),
         }
     }
 
@@ -485,8 +485,15 @@ impl Duel {
         if matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.unresolved(r) {
             return;
         }
-        let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == trigger)) else { return };
-        self.spawn_effect(player, r, card, effect, trigger_card);
+        let Some(c) = self.card(card) else { return };
+        let mut found: Vec<usize> = (0..c.effects.len()).filter(|&i| c.effects[i].trigger == trigger).collect();
+        // A ridden Dragon's own, and each of its riders'.
+        if !crate::ridden::is_ridden(card) {
+            found.truncate(1);
+        }
+        for effect in found {
+            self.spawn_effect(player, r, card, effect, trigger_card);
+        }
     }
 
     /// [`Self::spawn_trigger_for`] of the card's effect `effect` (Mirage of
@@ -870,7 +877,7 @@ impl Duel {
     /// now (`choosing`, with no Pass).
     fn take_forced(&mut self) -> bool {
         let Some(c) = self.forced.take() else { return false };
-        if self.card_at(c.source) != Some(c.card) || self.field_card(c.source).is_none_or(|f| f.position.is_face_up()) {
+        if !self.holds(c.source, c.card) || self.field_card(c.source).is_none_or(|f| f.position.is_face_up()) {
             return false;
         }
         self.choosing = Some(c);
@@ -1046,7 +1053,7 @@ impl Duel {
     fn take_copied(&mut self) -> bool {
         let Some(c) = self.copied.take() else { return false };
         let Some(source) = c.is.and_then(|t| self.find(t)) else { return false };
-        if self.card_at(source) != Some(c.card) {
+        if !self.holds(source, c.card) {
             return false;
         }
         self.choosing = Some(Pending { source, ..c });
@@ -1306,7 +1313,7 @@ impl Duel {
     /// may negate it (Solemn Judgment) in a window that takes nothing
     /// else, then it succeeds.
     pub(super) fn would_summon(&mut self, r: CardRef, card: CardId, kind: SummonKind) {
-        if self.card_at(r) != Some(card) {
+        if !self.holds(r, card) {
             self.release_summon_triggers();
             return;
         }
@@ -1344,7 +1351,7 @@ impl Duel {
             }
         }
         // Those still there (a summon negated or gone stays out of it).
-        let group: Vec<(CardRef, CardId)> = group.into_iter().filter(|&(r, card)| self.card_at(r) == Some(card)).collect();
+        let group: Vec<(CardRef, CardId)> = group.into_iter().filter(|&(r, card)| self.holds(r, card)).collect();
         let Some(&(first, _)) = group.first() else {
             self.release_summon_triggers();
             return;
@@ -1429,13 +1436,22 @@ impl Duel {
                 let Some(m) = self.field_card(at).filter(|m| m.position.is_face_up()) else { continue };
                 let id = m.card;
                 let on_monster = at.loc == Location::Monster;
-                let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonsterSummoned && (on_monster || e.field_effect))) else { continue };
-                if e.special_summon.is_some_and(|s| s != special) || e.summon_kinds != 0 && e.summon_kinds & bit == 0 {
-                    continue;
+                let Some(c) = self.card(id) else { continue };
+                let watching = c.effects.iter().enumerate().filter(|(_, e)| e.trigger == Trigger::MonsterSummoned && (on_monster || e.field_effect));
+                // A ridden Dragon may have several riders' (Two-Seat Saddle).
+                let most = if crate::ridden::is_ridden(id) { usize::MAX } else { 1 };
+                let mut found = Vec::new();
+                for (k, e) in watching.take(most) {
+                    if e.special_summon.is_some_and(|s| s != special) || e.summon_kinds != 0 && e.summon_kinds & bit == 0 {
+                        continue;
+                    }
+                    let whose = players_for(e.whose, p);
+                    if let Some(&(r, _)) = group.iter().find(|(r, _)| whose.contains(&r.player)) {
+                        found.push((k, r));
+                    }
                 }
-                let whose = players_for(e.whose, p);
-                if let Some(&(r, _)) = group.iter().find(|(r, _)| whose.contains(&r.player)) {
-                    self.spawn_trigger(at, id, Trigger::MonsterSummoned, Some(r));
+                for (k, r) in found {
+                    self.spawn_effect(at.player, at, id, k, Some(r));
                 }
             }
         }

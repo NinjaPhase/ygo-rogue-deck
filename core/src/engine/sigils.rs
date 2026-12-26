@@ -147,6 +147,9 @@ pub(super) struct SigilState {
     /// and what asks about the last one.
     pub(super) held: Vec<Tracked>,
     pub(super) swallowing: Vec<Todo>,
+    /// The monster being taken off the field was destroyed (Dragonriders'
+    /// Rank III).
+    pub(super) mount_destroyed: bool,
     /// Spelleater's effect that applies one is being used.
     pub(super) spitting: Option<super::spelleater::Spitting>,
     /// The group whose effect applies the Spell Card's that is resolving.
@@ -218,7 +221,7 @@ impl Duel {
     /// How the sigil or curse `card` (its id in this Duel) worked when it
     /// last did. `None`: it hasn't.
     pub fn sigil_use(&self, card: CardId) -> Option<SigilUse> {
-        let source = (0..2).find_map(|p| (0..self.players[p].sigils.len()).map(|i| CardRef::sigil(p, i)).find(|&r| self.card_at(r) == Some(card)))?;
+        let source = (0..2).find_map(|p| (0..self.players[p].sigils.len()).map(|i| CardRef::sigil(p, i)).find(|&r| self.holds(r, card)))?;
         let uid = self.tracked(source)?.uid;
         let &(_, last, _) = self.lasting.sigils.uses.iter().rev().find(|u| u.0 == uid)?;
         let effects = &self.card(card)?.effects;
@@ -689,7 +692,7 @@ impl Duel {
 
     fn effect_usable(&mut self, c: Pending) -> bool {
         // The card must still be where it was.
-        if self.card_at(c.source) != Some(c.card) {
+        if !self.holds(c.source, c.card) {
             return false;
         }
         let Some(eff) = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned() else { return false };

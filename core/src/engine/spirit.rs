@@ -74,6 +74,10 @@ impl Duel {
 
     /// The monster at `r` is one of `p`'s Duel Spirit's focus.
     pub(super) fn is_focus(&self, r: CardRef, p: PlayerId) -> bool {
+        // Ridden by one, it is treated as one.
+        if r.player == p && r.loc == Location::Monster && self.field_card(r).is_some_and(|m| !m.riders.is_empty()) {
+            return true;
+        }
         self.spirit(p).is_some_and(|s| {
             let small = |most: u8| (1..=most).contains(&self.level_of(r));
             s.max_level.is_some_and(small) || self.races_of(r).iter().any(|t| s.races.iter().any(|f| f.eq_ignore_ascii_case(t)))
@@ -200,7 +204,7 @@ impl Duel {
         }
         // A Spell Card's effect a group applies is the group's.
         let by = self.lasting.sigils.applying.unwrap_or(by);
-        let at = (0..2).flat_map(|p| (0..self.players[p].sigils.len()).map(move |i| CardRef::sigil(p, i))).find(|&r| self.card_at(r) == Some(by));
+        let at = (0..2).flat_map(|p| (0..self.players[p].sigils.len()).map(move |i| CardRef::sigil(p, i))).find(|&r| self.holds(r, by));
         if let Some(at) = at.filter(|&r| self.rank_at(r) > 0) {
             self.group_burnt(at.player, destroyed);
             for _ in destroyed {

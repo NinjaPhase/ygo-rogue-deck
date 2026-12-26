@@ -347,6 +347,7 @@ impl Duel {
             card_test::FOCUS => self.is_focus(r, env.me),
             card_test::SPIRIT_MONSTER => self.has_spirits_name(r, env.me),
             card_test::WON_FROM_ROULETTE => self.won_from_roulette(r, env.me),
+            card_test::CAN_CHANGE_MOUNT => self.can_change_mount(r, env.me),
             card_test::HOLDS_A_SPELL => self.swallowed_by(r).is_some(),
             card_test::CAN_SWALLOW => self.can_swallow(r, env.me),
             card_test::NORMAL_SPELL => self.card_at(r).is_some_and(|id| self.is_normal_spell(id)),
@@ -699,6 +700,7 @@ impl Duel {
                 Value::Int(of.map_or(0, |g| g.1.iter().filter(|x| Some(x.0) == own).map(|x| x.1).sum()))
             }
             "event_def" => Value::Int(env.news.def),
+            "can_mount" => Value::Int(self.can_mount(env.me) as i32),
             "spelleater_rank" => Value::Int(self.spelleater_rank(env.me) as i32),
             "can_apply_swallowed" => Value::Int(self.spit_timing(env.me) as i32),
             "appliable_spells" => {
@@ -1725,6 +1727,22 @@ impl Duel {
                     }
                 }
             }
+            "mount_rider" => {
+                if !self.mount_rider(ctx, ev) {
+                    st.pc = at;
+                    return false;
+                }
+            }
+            "change_mount" => {
+                let cards = as_cards(st.stack.pop());
+                if let Some(&r) = cards.first()
+                    && !self.change_mount(r, ctx, ev)
+                {
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
+                }
+            }
             "swallow_spell" => {
                 let cards = as_cards(st.stack.pop());
                 if let Some(&r) = cards.first()
@@ -1878,7 +1896,7 @@ impl Duel {
         ev.push(Event::Placed { player: me, card });
         let at = CardRef::spell_trap(me, zone);
         let host = host_is.and_then(|t| self.find(t));
-        if host.is_none_or(|h| self.equip_by_resolution(at, h, false, ev).is_err()) && self.card_at(at) == Some(card) {
+        if host.is_none_or(|h| self.equip_by_resolution(at, h, false, ev).is_err()) && self.holds(at, card) {
             self.send_to_grave(at, ev);
         }
     }

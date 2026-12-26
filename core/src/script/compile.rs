@@ -673,6 +673,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
+    "can_mount", "mount_rider", "change_mount", "rider_dismounted", "rider_one_level_higher", "two_riders",
     "spelleater_rank", "can_apply_swallowed", "appliable_spells", "swallow_spell", "equip_swallowed", "apply_spell", "normal_spell_resolved", "spell_lost_its_dragon", "swallows_opponents_spells", "swallowed_counters_from_anywhere",
     "breathers", "behind_burnt", "breathe", "burnt_column", "close_zones", "close_burnt_zones", "move_to_another_zone", "monster_burnt", "one_breather_can_attack", "rested_breathe_double", "can_breathe_after_spell", "opponent_fills_behind_monsters",
     "coins", "weak_to", "pay_coins", "coins_if_you_win", "banished_from_graveyard",
@@ -1675,6 +1676,7 @@ impl Cx<'_> {
                 Some("$user") if whose == Some(op::who::USER) => (op::event::BANISHED_FROM_GRAVEYARD, whose, 1),
                 _ => return self.err(&ev.pos, "whose GY, and `by = $user` for cards you banish from yours: banished_from_graveyard($user, by = $user)"),
             },
+            ("rider_dismounted", 1) => (op::event::RIDER_DISMOUNTED, whose, 0),
             ("normal_spell_resolved", 1) => (op::event::NORMAL_SPELL_RESOLVED, whose, 0),
             ("spell_lost_its_dragon", 1) => (op::event::SPELL_LOST_ITS_DRAGON, whose, 0),
             ("monster_burnt", 1) => (op::event::MONSTER_BURNT, whose, 0),

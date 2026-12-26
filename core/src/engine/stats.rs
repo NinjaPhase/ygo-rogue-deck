@@ -504,7 +504,9 @@ impl Duel {
             // Cold Blood adds to the monster's own Types only: what replaces
             // them came later.
             let own = self.replaced_race(r).is_none() && self.made_at(r, crate::script::op::everywhere::RACE).is_none();
-            for t in if own { self.field_spell_types(r) } else { Vec::new() } {
+            // A ridden Dragon's riders' too.
+            let riders = self.field_card(r).filter(|_| own).map_or(Vec::new(), |m| m.riders.iter().filter_map(|x| self.card(x.1)?.race.clone()).collect());
+            for t in riders.into_iter().chain(if own { self.field_spell_types(r) } else { Vec::new() }) {
                 if !out.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
                     out.push(t);
                 }

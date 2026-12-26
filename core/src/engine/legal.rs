@@ -738,7 +738,7 @@ impl Duel {
                 return false;
             }
             // On the chain already from this copy (`limit: once_per_chain`).
-            if e.once_per_chain && self.chain.iter().any(|l| l.source == source && l.card == card.id && l.effect == *i) {
+            if e.once_per_chain && self.chain.iter().any(|l| l.source == source && crate::ridden::same(l.card, card.id) && l.effect == *i) {
                 return false;
             }
             // Used this turn by this copy (`limit: once_per_turn`).
@@ -1066,22 +1066,22 @@ impl Duel {
                 (Happening::Damage { player, .. }, event::TOOK_DAMAGE) if whose.contains(&player) => None,
                 (Happening::Damage { player, direct: true }, event::DIRECT_DAMAGE) if whose.contains(&player) => None,
                 (Happening::ToGrave { at, card, from_field, .. }, event::TO_GRAVEYARD)
-                    if whose.contains(&at.player) && (from_field || !eff.from_field) && self.card_at(at) == Some(card) =>
+                    if whose.contains(&at.player) && (from_field || !eff.from_field) && self.holds(at, card) =>
                 {
                     Some(at)
                 }
                 (Happening::ToGrave { at, card, from_field: true, destroyed_by: Some(b) }, event::DESTROYED)
-                    if whose.contains(&at.player) && by.contains(&b) && self.card_at(at) == Some(card) =>
+                    if whose.contains(&at.player) && by.contains(&b) && self.holds(at, card) =>
                 {
                     Some(at)
                 }
                 (Happening::Drew { player, in_draw_phase }, event::DREW) if whose.contains(&player) && !(eff.from_field && in_draw_phase) && !eff.normal_draw_only => None,
-                (Happening::NormalDraw { at, card }, event::DREW) if eff.normal_draw_only && whose.contains(&at.player) && self.card_at(at) == Some(card) => Some(at),
+                (Happening::NormalDraw { at, card }, event::DREW) if eff.normal_draw_only && whose.contains(&at.player) && self.holds(at, card) => Some(at),
                 (Happening::Returned { player, by: b }, event::RETURNED) if whose.contains(&player) && by.contains(&b) => None,
                 (Happening::HandDiscard { player }, event::HAND_DISCARD) if whose.contains(&player) => None,
                 (Happening::CounterNegated { player }, event::COUNTER_NEGATED) if whose.contains(&player) => None,
                 (Happening::BattleDestroyed { at, card, controller }, event::DESTROYED_BY_BATTLE)
-                    if whose.contains(&controller) && self.card_at(at) == Some(card) =>
+                    if whose.contains(&controller) && self.holds(at, card) =>
                 {
                     Some(at)
                 }
@@ -1092,12 +1092,12 @@ impl Duel {
                     if whose.contains(&controller)
                         && !(battle && eff.not_by_battle)
                         && !(damage_step && !eff.damage_step_too)
-                        && self.card_at(at) == Some(card) =>
+                        && self.holds(at, card) =>
                 {
                     Some(at)
                 }
                 (Happening::Set { at, card }, event::SET) | (Happening::Equipped { at, card }, event::EQUIPPED) | (Happening::ToDefense { at, card }, event::MONSTER_TO_DEFENSE)
-                    if whose.contains(&at.player) && self.card_at(at) == Some(card) =>
+                    if whose.contains(&at.player) && self.holds(at, card) =>
                 {
                     Some(at)
                 }

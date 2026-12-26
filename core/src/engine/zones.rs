@@ -137,7 +137,11 @@ impl Duel {
                 let hiccup = self.swallower_leaving(r);
                 let field_races = if face_up { self.races_of(r) } else { Vec::new() };
                 let same_type = face_up && field_races == self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect::<Vec<_>>();
-                let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
+                let mut m = self.players[p].monsters.get_mut(r.idx)?.take()?;
+                // Without its riders, whose effects it had till now.
+                let with_riders = m.card;
+                m.card = crate::ridden::plain(m.card);
+                let destroyed = self.lasting.sigils.mount_destroyed;
                 if same_type {
                     self.leaving_same_type.push(m.card);
                 }
@@ -146,7 +150,7 @@ impl Duel {
                     self.left_races.push((m.card, field_races));
                 }
                 if face_up {
-                    self.left_field_effect(r, m.card, m.tracked());
+                    self.left_field_effect(r, with_riders, m.tracked());
                     if !self.lasting.unsummoned.contains(&m.tracked()) {
                         self.note_banished_leaving(m.card, m.uid);
                     }
@@ -174,6 +178,11 @@ impl Duel {
                     self.lasting.tribute_mats.push((gone, m.tributed.clone()));
                 }
                 for (eq_card, eq) in equips {
+                    self.lasting.sigils.mount_destroyed = destroyed;
+                    if self.dismounts(eq) {
+                        continue;
+                    }
+                    self.lasting.sigils.mount_destroyed = false;
                     // Orb of Yasaka: it follows its monster to the hand.
                     if face_up && eq.player == p && self.card(eq_card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::EquippedReturned)) {
                         self.lost_equips.push((m.uid, eq_card, self.owner_of(eq)));
@@ -218,6 +227,9 @@ impl Duel {
                         self.lasting.sigils.leaving_equips.retain(|&(u, _)| u != s.uid);
                         self.lasting.sigils.leaving_equips.push((s.uid, p));
                     }
+                }
+                if s.rider {
+                    self.sync_riders();
                 }
                 if let Some(m) = s.equipped_to.and_then(|t| self.find(t)) {
                     if s.tie.ends_with && !s.tie.bound_leaves {
@@ -645,7 +657,10 @@ impl Duel {
         };
         // Necklace of Command: its Equip Cards go to the GY with it.
         let equips: Vec<CardId> = if r.loc == Location::Monster { self.equips_of(r).into_iter().map(|(id, _)| id).collect() } else { Vec::new() };
-        let Some((moved, proper)) = self.take(r, ev) else { return false };
+        self.lasting.sigils.mount_destroyed = r.loc == Location::Monster;
+        let taken = self.take(r, ev);
+        self.lasting.sigils.mount_destroyed = false;
+        let Some((moved, proper)) = taken else { return false };
         for id in equips {
             let found = (0..2).find_map(|p| (0..self.players[p].graveyard.len()).rev().find(|&i| self.players[p].graveyard.card(i).is_some_and(|c| c.id == id)).map(|i| (p, i)));
             if let Some((p, i)) = found {
@@ -868,7 +883,7 @@ impl Duel {
         let field = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))).chain([CardRef::field_zone(p)]);
         let up = |r: &CardRef| self.field_card(*r).is_some_and(|f| f.card == card && f.position.is_face_up());
         let grave = |q: PlayerId| self.players[q].graveyard.iter().rposition(|&c| c == card).map(|i| CardRef::grave(q, i));
-        at.filter(|&r| self.card_at(r) == Some(card))
+        at.filter(|&r| self.holds(r, card))
             .or_else(|| field.into_iter().find(up))
             .or_else(|| grave(p))
             .or_else(|| grave(opponent(p)))

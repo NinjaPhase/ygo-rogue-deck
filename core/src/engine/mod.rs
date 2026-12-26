@@ -76,6 +76,7 @@ mod sigils;
 mod spirit;
 mod dragons;
 mod spelleater;
+mod riders;
 pub use dragons::OwnTurn;
 pub use spirit::{PLACES_COUNTERS, TOP_RANK, beats};
 mod sigil_damage;
@@ -1003,7 +1004,7 @@ impl Duel {
         }
         self.chain
             .iter()
-            .any(|l| l.card_activation && l.source == r && l.card == card.id && self.link_effect(l).is_some_and(|e| !e.is_lasting()))
+            .any(|l| l.card_activation && l.source == r && crate::ridden::same(l.card, card.id) && self.link_effect(l).is_some_and(|e| !e.is_lasting()))
     }
 
     /// The picks the effect of the card at `source` asks for when it is

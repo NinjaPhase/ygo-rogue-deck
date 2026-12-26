@@ -497,6 +497,7 @@ impl Duel {
     /// The rules that hold whatever happens: monsters locked in a position
     /// (Dragon Capture Jar) are in it.
     fn check_state(&mut self, ev: &mut Vec<Event>) {
+        self.sync_riders();
         self.became_face_up();
         self.sync_locks();
         self.check_monster_rules(ev);
@@ -683,7 +684,7 @@ impl Duel {
                     // The card must still be where it was; in a GY it may have
                     // moved up when a card before it left (Roc from the Valley
                     // of Haze, discarded as a cost).
-                    if self.card_at(c.source) != Some(c.card) {
+                    if !self.holds(c.source, c.card) {
                         match c.is.and_then(|t| self.find(t)).filter(|r| r.loc == Location::Grave && c.source.loc == Location::Grave && r.player == c.source.player) {
                             Some(r) => c.source = r,
                             None => continue,
@@ -753,13 +754,13 @@ impl Duel {
                     self.resolve_pending(Pending { source, ..p }, &[], false, ev);
                 }
                 Todo::RunLater(l) => {
-                    let source = l.at.filter(|&r| self.card_at(r) == Some(l.card)).unwrap_or_else(|| CardRef::grave(l.owner, self.players[l.owner].graveyard.len().saturating_sub(1)));
+                    let source = l.at.filter(|&r| self.holds(r, l.card)).unwrap_or_else(|| CardRef::grave(l.owner, self.players[l.owner].graveyard.len().saturating_sub(1)));
                     self.resolve_unchained(l.player, source, l.card, l.effect, Trigger::Later, &[], false, ev);
                 }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
                 Todo::DamageEnd { mut destroyed, by, attacker, defender } => {
                     // Dented Shield: an Equip Card goes instead.
-                    let dying: Vec<CardRef> = destroyed.iter().flatten().filter(|&&(r, c)| self.card_at(r) == Some(c)).map(|&(r, _)| r).collect();
+                    let dying: Vec<CardRef> = destroyed.iter().flatten().filter(|&&(r, c)| self.holds(r, c)).map(|&(r, _)| r).collect();
                     if self.shield_battle(&dying) {
                         self.todo.push_front(Todo::DamageEnd { destroyed, by, attacker, defender });
                         continue;
@@ -772,7 +773,7 @@ impl Duel {
                     }
                     // Tiki Soul: its player says first whether their Trap
                     // Monsters are Set instead (rule `tiki-soul`).
-                    let dying: Vec<CardRef> = destroyed.iter().flatten().filter(|&&(r, c)| self.card_at(r) == Some(c)).map(|&(r, _)| r).collect();
+                    let dying: Vec<CardRef> = destroyed.iter().flatten().filter(|&&(r, c)| self.holds(r, c)).map(|&(r, _)| r).collect();
                     let killer = |r: CardRef| (0..2).find(|&k| destroyed[k].is_some_and(|(d, _)| d == r)).and_then(|k| by[k]).map(|(at, _)| at.player);
                     let tiki = dying.iter().find_map(|&r| self.tiki_savable(&[r], killer(r)).map(|(p, soul, _)| (p, soul))).map(|(p, soul)| {
                         let saved: Vec<CardRef> = dying.iter().copied().filter(|&r| self.tiki_savable(&[r], killer(r)).is_some_and(|(q, _, _)| q == p)).collect();
@@ -810,11 +811,11 @@ impl Duel {
                     let banishers = self.live_rules(rule::BANISH_BATTLE_DESTROYED);
                     let bottomers = self.live_rules(rule::BOTTOM_BATTLE_DESTROYED);
                     let banish: [bool; 2] = std::array::from_fn(|k| {
-                        by[k].is_some_and(|(at, killer)| self.card_at(at) == Some(killer) && banishers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)))
+                        by[k].is_some_and(|(at, killer)| self.holds(at, killer) && banishers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)))
                     });
                     // Who destroyed what, wherever each goes (Timeater).
                     let killers: [Option<(Tracked, CardId, PlayerId)>; 2] =
-                        std::array::from_fn(|k| by[k].filter(|&(at, id)| self.card_at(at) == Some(id)).and_then(|(at, id)| Some((self.tracked(at)?, id, self.owner_of(at)))));
+                        std::array::from_fn(|k| by[k].filter(|&(at, id)| self.holds(at, id)).and_then(|(at, id)| Some((self.tracked(at)?, id, self.owner_of(at)))));
                     let mut wins: [Vec<Todo>; 2] = std::array::from_fn(|k| match (destroyed[k], killers[k], by[k]) {
                         (Some((r, _)), Some((killer, _, _)), Some((at, _))) => self.sigils_answering(crate::script::op::event::BATTLE_DESTROYING, at.player, 0, Some(r), News { by: Some(killer), amount: self.original_atk_of(r), ..News::default() }),
                         _ => Vec::new(),
@@ -827,9 +828,10 @@ impl Duel {
                     let mut defeats = Vec::new();
                     self.lasting.dying.clear();
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
-                        if self.card_at(r) != Some(card) {
+                        if !self.holds(r, card) {
                             continue;
                         }
+                        let card = crate::ridden::plain(card);
                         // Relinquished: the monster equipped to it instead.
                         if let Some(eq) = self.battle_substitute(r) {
                             self.destroy(eq, false, ev);
@@ -851,7 +853,7 @@ impl Duel {
                         let owner = self.owner_of(r);
                         // The monster that destroyed it (Insect Queen).
                         if let Some((at, killer)) = by[k]
-                            && self.card_at(at) == Some(killer)
+                            && self.holds(at, killer)
                         {
                             let turn = self.turn;
                             if let Some(f) = self.field_card_mut(at) {
@@ -874,7 +876,7 @@ impl Duel {
                         // Amazoness Trainee: the bottom of its owner's Deck.
                         self.battle_bottom = !banish[k]
                             && self.banisher().is_none()
-                            && by[k].is_some_and(|(at, killer)| self.card_at(at) == Some(killer) && bottomers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)));
+                            && by[k].is_some_and(|(at, killer)| self.holds(at, killer) && bottomers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)));
                         if self.destroy_as(r, true, banish[k], ev) {
                             let at = uid.and_then(|u| self.gone_to(u));
                             self.sigils_trigger_at(heard, at);
@@ -918,7 +920,7 @@ impl Duel {
                         // it (Vampire Baby, Sword Hunter).
                         if self.players[owner].graveyard.last() == Some(&card)
                             && let Some((at, killer)) = by[k]
-                            && self.card_at(at) == Some(killer)
+                            && self.holds(at, killer)
                         {
                             let turn = self.turn;
                             if let Some(f) = self.field_card_mut(at) {
@@ -1149,7 +1151,7 @@ impl Duel {
         let fans = self.rules(rule::DESTROY_FLIP_SUMMONED);
         let doomed: Vec<(CardRef, CardRef)> = group
             .iter()
-            .filter(|&&(r, card)| self.card_at(r) == Some(card))
+            .filter(|&&(r, card)| self.holds(r, card))
             .filter_map(|&(r, _)| fans.iter().find(|&&(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r)).map(|&(at, _)| (r, at)))
             .collect();
         for (r, by) in doomed {

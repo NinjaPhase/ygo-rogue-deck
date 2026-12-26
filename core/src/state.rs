@@ -404,6 +404,13 @@ pub struct FieldCard {
     /// How many times its original ATK was halved (Adhesion Trap Hole).
     #[serde(default)]
     pub orig_halved: u8,
+    /// A focus monster equipped to a Dragon by Dragonriders' effect.
+    #[serde(default)]
+    pub rider: bool,
+    /// Who rides this monster, in the order their effects follow its own in
+    /// `card`, and whether each gives any (`ridden.rs`).
+    #[serde(default)]
+    pub riders: Vec<(Uid, CardId, bool)>,
     /// A Normal Spell Card equipped to a Dragon by Spelleater's effect.
     #[serde(default)]
     pub swallowed: bool,
@@ -639,6 +646,8 @@ impl FieldCard {
             own_standbys: 0,
             orig_halved: 0,
             shrunk: None,
+            rider: false,
+            riders: Vec::new(),
             swallowed: false,
             breathed_turn: None,
             spell_breathed_turn: None,
@@ -648,7 +657,7 @@ impl FieldCard {
 
     /// The card, as it is now.
     pub fn as_card(&self) -> Card {
-        Card { id: self.card, uid: self.uid, life: self.life }
+        Card { id: crate::ridden::plain(self.card), uid: self.uid, life: self.life }
     }
 
     pub fn tracked(&self) -> Tracked {

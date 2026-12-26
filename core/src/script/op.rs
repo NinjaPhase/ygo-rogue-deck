@@ -1148,6 +1148,9 @@ pub mod calls {
         // The Spell/Trap Cards behind the monsters `monster_burnt` is about,
         // at Rank II those beside them too (Backdraft).
         ("behind_burnt", "", 'c'),
+        // Dragonriders' effect can equip a focus monster of the user's to a
+        // Dragon of theirs now.
+        ("can_mount", "", 'b'),
         // The Rank of the user's Spelleater now: 0 while it isn't active.
         ("spelleater_rank", "", 'i'),
         // The user can use Spelleater's effect that applies a Spell Card's
@@ -1579,6 +1582,12 @@ pub mod calls {
         // That Spell/Trap Card goes to another free zone of its controller's:
         // the user says which (Crosswind).
         ("move_to_another_zone", "c", 'n'),
+        // The user picks a Dragon monster of theirs, then the focus monster
+        // (with Two-Seat Saddle, monsters) equipped to it.
+        ("mount_rider", "", 'n'),
+        // The user picks the other Dragon monster that focus monster goes to
+        // (Reins).
+        ("change_mount", "c", 'n'),
         // The user says which of their Dragons is equipped with the Normal
         // Spell Card that just resolved, or none: it goes to the GY.
         ("swallow_spell", "c", 'n'),
@@ -2818,7 +2827,8 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 34] = [
+pub const SIGIL_EVENTS: [u16; 35] = [
+    event::RIDER_DISMOUNTED,
     event::NORMAL_SPELL_RESOLVED,
     event::SPELL_LOST_ITS_DRAGON,
     event::MONSTER_BURNT,
@@ -2977,6 +2987,11 @@ pub mod players_rule {
     /// ... and removes Spell Counters from any of its player's cards and
     /// their Duel Spirit (Deep Gullet).
     pub const COUNTERS_FROM_ANYWHERE: i32 = 43;
+    /// Dragonriders' effect equips a monster 1 Level higher than the Dragon
+    /// too (Stirrups).
+    pub const RIDER_LEVEL_ABOVE: i32 = 44;
+    /// ... and up to 2 monsters to the same one (Two-Seat Saddle).
+    pub const TWO_RIDERS: i32 = 45;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 11] = [
         ("equip_cards_hold_spell_counters", EQUIPS_HOLD_COUNTERS),
@@ -2992,7 +3007,9 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 28] = [
+    pub const PLAIN: [(&str, i32); 30] = [
+        ("rider_one_level_higher", RIDER_LEVEL_ABOVE),
+        ("two_riders", TWO_RIDERS),
         ("swallows_opponents_spells", OPPONENTS_SPELLS_TOO),
         ("swallowed_counters_from_anywhere", COUNTERS_FROM_ANYWHERE),
         ("one_breather_can_attack", ONE_BREATHER_ATTACKS),
@@ -3139,6 +3156,10 @@ pub mod event {
     /// Normal Spell Card of theirs left the field; `$event.card` is that
     /// Spell Card, where it went (Hiccup).
     pub const SPELL_LOST_ITS_DRAGON: u16 = 205;
+    /// A sigil's `rider_dismounted($user)`: the Dragon a focus monster of
+    /// theirs was equipped to is destroyed. `$event.card` is that monster,
+    /// still in its Spell & Trap Zone; it goes to the GY if it stays there.
+    pub const RIDER_DISMOUNTED: u16 = 206;
     /// A sigil's `first_spell_activated(<whose>)`: that player activated
     /// their first Spell Card this turn, `$event.card`.
     pub const FIRST_SPELL_ACTIVATED: u16 = 195;
@@ -3772,6 +3793,9 @@ tests! {
     // In the Spell & Trap Zone behind the monster being attacked (Fire
     // Blanket).
     BEHIND_ATTACKED = "behind_attacked",
+    // A focus monster equipped by Dragonriders' effect that another Dragon of
+    // the player's could be equipped with.
+    CAN_CHANGE_MOUNT = "can_change_mount",
     // A monster equipped with a Normal Spell Card by Spelleater's effect.
     HOLDS_A_SPELL = "holds_a_spell",
     // A face-up Dragon of the player's that could be.
