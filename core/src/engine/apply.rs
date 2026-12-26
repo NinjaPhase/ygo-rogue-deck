@@ -118,6 +118,7 @@ impl Duel {
                 m.position_changed_this_turn = true;
                 m.summoned_turn = Some(turn);
                 m.summoned_normally = Some(turn);
+                m.flip_summoned = Some(turn);
                 let card = m.card;
                 self.players[tp].summoned_this_turn = true;
                 ev.push(Event::FlipSummon { player: tp, card, zone });
@@ -164,6 +165,9 @@ impl Duel {
                     self.resolve_chain(ev);
                 }
             }
+            // Dented Shield: the Equip Card sent instead, or none.
+            Action::Pick { card } if self.lasting.shield.asked.is_some() => self.shield_answered(Some(card), ev),
+            Action::Pass if self.lasting.shield.asked.is_some() => self.shield_answered(None, ev),
             // Last Turn's monster from the Deck.
             Action::Pick { card } if self.last_turn_picking() => self.last_turn_picked(card, ev),
             // Patrician of Darkness: a direct attack, or the monster picked.
@@ -318,6 +322,15 @@ impl Duel {
                 }
                 self.after_activation(ev);
             }
+            Action::Declare { index } if self.lasting.sigils.from_spirit_link.is_some() => {
+                self.lasting.sigils.from_spirit_link = None;
+                if let Some((player, card, _, options, values)) = self.declaring.take() {
+                    let label = options.get(index as usize).cloned().unwrap_or_default();
+                    ev.push(Event::Declared { player, card, label });
+                    self.lasting.sigils.from_spirit = values.get(index as usize).map(|&k| u32::from(k));
+                }
+                self.after_activation(ev);
+            }
             Action::Declare { index } if self.lp_amount_link.is_some() => {
                 self.lp_amount_link = None;
                 if let Some((player, card, _, options, values)) = self.declaring.take() {
@@ -435,7 +448,7 @@ impl Duel {
         self.advance(ev);
         self.check_state(ev);
         // Kotodama destroyed a newcomer: what that starts goes on.
-        while self.rule_destroys(ev) {
+        while self.lasting.shield.waiting.is_empty() && self.rule_destroys(ev) {
             self.flush_spawned();
             self.advance(ev);
             self.check_state(ev);
@@ -568,6 +581,10 @@ impl Duel {
             {
                 return;
             }
+            // Dented Shield, for monsters no effect's `destroy` took.
+            if self.shield_next(super::sigil_shield::ShieldFrom::Open, ev) {
+                return;
+            }
             // Sigils' effects answering an activation go on the chain first.
             if self.lasting.sigils.answering {
                 self.next_answer(ev);
@@ -608,6 +625,10 @@ impl Duel {
                 return;
             }
             let Some(t) = self.todo.pop_front() else {
+                // The Damage Step is over, with all that answered it.
+                if self.chain.is_empty() {
+                    self.lasting.fought_levels = None;
+                }
                 // Last Turn's next step, the duel open.
                 if self.chain.is_empty() && self.attack.is_none() {
                     // Its Battle Phase ended by an effect: back to where it was.
@@ -729,6 +750,18 @@ impl Duel {
                 }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
                 Todo::DamageEnd { mut destroyed, by, attacker, defender } => {
+                    // Dented Shield: an Equip Card goes instead.
+                    let dying: Vec<CardRef> = destroyed.iter().flatten().filter(|&&(r, c)| self.card_at(r) == Some(c)).map(|&(r, _)| r).collect();
+                    if self.shield_battle(&dying) {
+                        self.todo.push_front(Todo::DamageEnd { destroyed, by, attacker, defender });
+                        continue;
+                    }
+                    let saved = self.shield_done();
+                    for d in destroyed.iter_mut() {
+                        if d.is_some_and(|(r, _)| saved.contains(&r)) {
+                            *d = None;
+                        }
+                    }
                     // Tiki Soul: its player says first whether their Trap
                     // Monsters are Set instead (rule `tiki-soul`).
                     let dying: Vec<CardRef> = destroyed.iter().flatten().filter(|&&(r, c)| self.card_at(r) == Some(c)).map(|&(r, _)| r).collect();

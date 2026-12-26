@@ -36,7 +36,7 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | 10 | **[Kuriboh](spirits/10_kuriboh.md)** | Level 3 or lower monsters | Survive with a field of small monsters | Passive and 1 buff |
 | 11 | **[Time Wizard](spirits/11_time_wizard.md)** | All your monsters, after a toss of heads (its passive) | Luck: coin tosses and die rolls | Passive and 1 buff |
 | 12 | **[Silent Swordsman](spirits/12_silent_swordsman.md)** | "LV" monsters | Growth: the Spirit levels up during the run | Passives, no buffs |
-| 13 | **[Blue-Eyes White Dragon](spirits/13_blue_eyes_white_dragon.md)** | Dragon monsters | High-Level monsters; Dragons in the GY | Passive and 1 buff |
+| 13 | **[Blue-Eyes White Dragon](spirits/13_blue_eyes_white_dragon.md)** | Dragon monsters | Breath; riding each other, or swallowing Spell Cards | Passive and 1 buff |
 | 14 | **[Jinzo](spirits/14_jinzo.md)** | Machine monsters | Unions; coin tosses | Passive and 1 buff |
 | 15 | **[Vampire Lord](spirits/15_vampire_lord.md)** | Zombie monsters | Your GY; raising your opponent's dead | Focus only |
 | 16 | **[Summoned Skull](spirits/16_summoned_skull.md)** | Fiend monsters | Tributes; making your opponent discard | Focus only |

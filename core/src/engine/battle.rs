@@ -827,6 +827,7 @@ impl Duel {
             AttackTarget::Monster(z) if fought => d_is.map(|t| (CardRef::monster(op, z), t)),
             _ => None,
         };
+        self.lasting.fought_levels = fought.then(|| self.battle_levels());
         self.spawned.push(Todo::DamageEnd { destroyed, by, attacker, defender });
         self.end_battle_step();
     }
@@ -839,6 +840,20 @@ impl Duel {
                 self.spawn_trigger(at, id, trigger, card);
             }
         }
+    }
+
+    /// The Level of each player's monster in the battle being fought, or, once
+    /// damage is calculated, in the one whose Damage Step isn't over: 0 with
+    /// none, or while it is face-down (Giant Slayers).
+    pub(super) fn battle_levels(&self) -> [u8; 2] {
+        let Some((a, _)) = self.attacking() else { return self.lasting.fought_levels.unwrap_or_default() };
+        let mut levels = [0; 2];
+        for r in [Some(a), self.attack_target_ref()].into_iter().flatten() {
+            if self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+                levels[r.player] = self.level_of(r);
+            }
+        }
+        levels
     }
 
     /// The attack is over.

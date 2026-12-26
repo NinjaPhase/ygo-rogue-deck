@@ -133,6 +133,7 @@ impl Duel {
                 let ended = self.ended_with(r);
                 let def = if face_up { self.def(r) } else { self.base_def(r) };
                 self.sigils_hear_leaving(r);
+                self.counters_leaving(r);
                 let field_races = if face_up { self.races_of(r) } else { Vec::new() };
                 let same_type = face_up && field_races == self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect::<Vec<_>>();
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
@@ -192,6 +193,7 @@ impl Duel {
             }
             Location::SpellTrap | Location::FieldZone => {
                 let ended = self.ended_with(r);
+                self.counters_leaving(r);
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
                 if s.position.is_face_up() {
                     self.left_field_effect(r, s.card, s.tracked());
@@ -590,6 +592,10 @@ impl Duel {
             self.destroy_as(union, false, banish, ev);
             return false;
         }
+        // Dented Shield: its player is asked first.
+        if !battle && self.shield_waits(r, banish) {
+            return false;
+        }
         let set_card = matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.field_card(r).is_some_and(|f| !f.position.is_face_up());
         // A face-down monster too, for `destroyed_while_set` (Sand Moth).
         let face_down_card = set_card || (r.loc == Location::Monster && self.field_card(r).is_some_and(|f| !f.position.is_face_up()));
@@ -625,7 +631,7 @@ impl Duel {
         // What sigils answer, as the monster was on the field.
         let (heard, heard_grave) = if r.loc == Location::Monster {
             use crate::script::op::event;
-            let news = News { batch: self.lasting.batch, amount: self.atk(r).max(0), ..News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k))) };
+            let news = News { batch: self.lasting.batch, amount: self.atk(r).max(0), def: self.def(r).max(0), ..News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k))) };
             self.note_destroyed_names(r);
             let grave = if owner == r.player { self.sigils_answering(event::DESTROYED_TO_GRAVEYARD, r.player, u16::from(!battle), Some(r), news) } else { Vec::new() };
             (self.sigils_answering(event::MONSTER_DESTROYED, r.player, if battle { 1 } else { 2 | u16::from(self.effect_player == Some(opponent(r.player))) << 2 }, Some(r), news), grave)
@@ -1100,7 +1106,11 @@ impl Duel {
             return;
         }
         if owner != r.player && self.move_control(r, owner, None, ev).is_none() && self.card_at(r).is_some() {
+            // It can't stay: nothing goes instead (Dented Shield).
+            let passed = self.tracked(r);
+            self.lasting.shield.passing(passed);
             self.destroy(r, false, ev);
+            self.lasting.shield.passed_by(passed);
         }
     }
 

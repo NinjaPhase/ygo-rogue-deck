@@ -210,6 +210,10 @@ impl Duel {
             self.declaring = Some((me, id, DeclareKind::Option, labels, options.iter().map(|&a| a as u16).collect()));
             return;
         }
+        // Ley Line: how many of them come from the Duel Spirit.
+        if self.ask_spirit_counter_cost(li) {
+            return;
+        }
         // Mega Ton Magical Cannon: which Spell Counters its cost removes.
         if self.ask_counter_cost(li) {
             return;
@@ -716,10 +720,14 @@ impl Duel {
             if self.take_forced() || self.take_copied() {
                 return;
             }
-        } else if self.lasting.rolling.is_none() {
+        } else if !std::mem::take(&mut self.lasting.shield.resuming) && self.lasting.rolling.is_none() {
             ev.push(Event::ChainResolving { links: self.chain.len() });
         }
         loop {
+            // Dented Shield, for what the last link's effect took with it.
+            if self.shield_next(super::sigil_shield::ShieldFrom::Chain, ev) {
+                return;
+            }
             // Ms. Judge, before the opponent's effect resolves.
             if self.judge_top(ev) && self.vm_suspended.is_some() {
                 return;
@@ -1159,6 +1167,7 @@ impl Duel {
             self.use_sigil_rule(rule::SPELL_TRAP_TRIBUTES, CardRef::hand(tp, hand_idx));
         }
         let atks: Vec<i32> = tributes.iter().map(|&z| self.original_atk_of(crate::action::tribute_ref(tp, z))).collect();
+        self.lasting.growth_paid = tributes.iter().filter_map(|&z| self.field_card(crate::action::tribute_ref(tp, z))).flat_map(|m| m.grown_by.iter().copied()).collect();
         for &z in tributes {
             // Its own monster, or the opponent's (Soul Exchange).
             let r = crate::action::tribute_ref(tp, z);
@@ -1245,6 +1254,14 @@ impl Duel {
         if let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.tributes = count as u8;
             m.tributed = mats;
+        }
+        let growth = std::mem::take(&mut self.lasting.growth_paid);
+        if !set
+            && !growth.is_empty()
+            && let Some(is) = self.tracked(CardRef::monster(tp, zone))
+        {
+            self.lasting.tributed_growth.retain(|g| g.0 != is.uid);
+            self.lasting.tributed_growth.push((is.uid, growth));
         }
         // A Tribute Set isn't a Tribute Summon (Great Maju Garzett).
         if !set

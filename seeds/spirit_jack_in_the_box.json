@@ -1,6 +1,6 @@
 {
   "name": "Spirit Mode, Jack-in-the-Box",
-  "desc": "Jack-in-the-Box III: Flip Summon Man-Eater Bug (300 damage, a card, 500 ATK from Spring Coil, a monster from the hand with Popcorn Box), then hide it again with the Sigils button (RB). Set a monster for Sleepover Tent. Your face-down monsters survive Dark Hole.",
+  "desc": "Jack-in-the-Box III: Flip Summon Man-Eater Bug (300 damage, a monster from the hand with Popcorn Box). Return it to the hand with Spring Coil, or keep it, hide it with the Sigils button (RB) and Flip Summon it again this turn. Set a monster and Sleepover brings another from the hand, face-down. Your face-down monsters survive the first Dark Hole each turn (Paper Mask).",
   "mode": "spirit",
   "character": "baby_dragon",
   "seed": 7,
@@ -9,7 +9,7 @@
     "popcorn_box",
     "paper_mask",
     "spring_coil",
-    "sleepover_tent",
+    "sleepover",
     "pillow_fort"
   ],
   "deck": [

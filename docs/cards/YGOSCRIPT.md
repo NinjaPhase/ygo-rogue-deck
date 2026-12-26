@@ -1741,6 +1741,8 @@ Duel without one.
 | `focus` | filter: a monster of the Spirit's focus (Armory) |
 | `spirit_monster` | filter: a monster with the Spirit's name (Manifest) |
 | `spirit_counters($user)` | the Spell Counters on it |
+| `spirit_counters_instead($user)` | how many of the counters a card removes from their field the Spirit can give (Ley Line; 0 without). A card with such a cost adds it: `condition: [ this.spell_counters + spirit_counters_instead($user) >= 3 ];`; the engine asks how many as the cost is paid |
+| `spirit_counter_room($user)` | how many more it can hold now (Conduit) |
 | `add_spirit_counters($user, n)` | places up to `n`, as many as it can hold |
 | `remove_spirit_counters($user, n)` | in a `cost:`; check `spirit_counters($user) >= n` in `condition:` |
 | `rank()` | in a group's script: its Rank now, 1 to 3. One script holds all three: `condition: [ rank() >= 2 ];` |
@@ -1762,6 +1764,8 @@ Two more actions its texts need:
 | Action | |
 |---|---|
 | `boost(cards, atk, def, until = end_of_your_next_turn)` | "until the end of your next turn": used in the opponent's turn, that is the next one (Dominoes) |
+| `grow(cards, n, max)` | face-up monsters gain `n` ATK while they stay face-up, each `max` in all by this sigil (Beanstalk I, Notched Blade) |
+| `flip_summonable_again(cards)` | face-down monsters that were Flip Summoned this turn can be Flip Summoned again this turn (Jack-in-the-Box III) |
 | `set_level_this_turn(cards, n)` | the Level of face-up monsters is `n` until the end of this turn, while they stay face-up on the field (Stepladder) |
 
 Events, for `when(...)`:
@@ -1771,10 +1775,11 @@ Events, for `when(...)`:
 | `first_spell_activated($user)` | the player activates their first Spell Card of the turn |
 | `first_spell_resolved($user)` | that card has resolved (not one that was negated) |
 | `spell_counters_removed($user)` | the player removes 1 or more, from the Spirit or from cards, once each time |
+| `spell_counters_left_field($user)` | a card they controlled left the field with Spell Counters on it; `$event.amount` is how many (Moonlit Basin) |
 | `field_monster_sent_to_graveyard($user)` | a monster they controlled goes from the field to the GY |
 | `equip_card_sent_to_graveyard($user)` | an Equip Card they controlled goes to the GY |
 | `banished_from_graveyard($user)` | a card is banished from their GY, once for each card; with `by = $user`, only by the player themselves (Pawn Ticket) |
-| `set($user)` | the player Set a monster (Tribute Set too), or Special Summoned one face-down; `$event.card` the monster (Sleepover Tent) |
+| `set($user)` | the player Set a monster (Tribute Set too), or Special Summoned one face-down; `$event.card` the monster (Sleepover) |
 | `finished_attack($user)` | the end of the Damage Step of an attack by a monster of theirs, `$event.card`, that is still on the field (Smoke Pellet) |
 | `destroyed_by_group_effect($user)` | a group's effect of theirs destroys a card, once for each card |
 
@@ -1782,10 +1787,15 @@ In `continuous:`:
 
 | Rule | |
 |---|---|
+| `equip_cards_hold_spell_counters(n)` | Equip Cards they control that are on a monster can hold Spell Counters, `n` at most (Inlaid Gem) |
+| `spirit_counters_removed_instead(n)` | where a card they control removes Spell Counters from their field, any of those can come from their Duel Spirit instead, and `n` more (Ley Line) |
 | `spirit_holds_six_counters(cond)` | while `cond`, the Spirit can hold 6 (Arcana II) |
 | `counts_as_two_tributes(filter), double_tribute(filter)` | together, in one `continuous:`: monsters of the first filter can be 2 Tributes for a Tribute Summon or Set of one of the second (Baby Dragon) |
-| `one_counts_as_two_tributes(filter), double_tribute(filter)` | the same, but only 1 of the monsters Tributed for a Summon is 2 Tributes by it (Beanstalk II) |
+| `battle_level($user)` | a number: the Level of that player's monster in the battle being fought, until the end of the Damage Step even if it is destroyed; 0 with none, or face-down (Giant Slayers II) |
+| `tributed_growth()` | a number, with `when(summoned($user, TRIBUTE))`: the ATK the monsters Tributed for it had by `grow` (Beanstalk II) |
+| `event_def()` | a number, with `when(monster_destroyed(...))`: the DEF the monster had as it was destroyed (Hornet Nest III) |
 | `can_attack_twice_in_a_row(filter)` | a monster it holds for that attacked once can attack a second time, before another attacks (Overwhelming Numbers) |
+| `equip_sent_instead(filter)` | if a monster it holds for would be destroyed, by battle or by anything else, its player can send an Equip Card on it to the GY instead (Dented Shield) |
 | `can_attack_again_in_a_row(filter)` | a monster it holds for that attacked can attack once more than it could, before another attacks; with `limit: once_per_turn;`, one of them each turn (Baby Dragon) |
 | `raises_ranks(filter)` | while a face-up card fits, each active group is 1 Rank higher, III at most (True Form) |
 | `passive_removes_fewer(n)` | what `passive_removes_fewer_by()` reads (Quick Recall) |

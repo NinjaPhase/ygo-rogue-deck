@@ -140,6 +140,13 @@ pub struct FieldCard {
     /// returns to the hand).
     #[serde(default)]
     pub flipped_turn: Option<u32>,
+    /// The turn it was last Flip Summoned (Jack-in-the-Box).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flip_summoned: Option<u32>,
+    /// The ATK it gained by `grow` while face-up, by the sigil (Beanstalk,
+    /// Notched Blade): part of `boosts`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grown_by: Vec<(CardId, i32)>,
     /// ATK/DEF that became its original ones while it is face-up
     /// (Twin-Headed Behemoth's 1000).
     #[serde(default)]
@@ -547,6 +554,8 @@ impl FieldCard {
             dealt_damage: None,
             dealt_direct_damage: None,
             flipped_turn: None,
+            flip_summoned: None,
+            grown_by: Vec::new(),
             base_stats: None,
             copied: None,
             traits: Vec::new(),
@@ -638,6 +647,7 @@ impl FieldCard {
         self.orig_halved = 0;
         self.shrunk = None;
         self.boosts.clear();
+        self.grown_by.clear();
         self.defeated = 0;
         self.condemned = None;
         self.dealt_damage = None;

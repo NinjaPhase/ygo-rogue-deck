@@ -39,7 +39,6 @@ const ON_FIELD: &[u16] = &[
     rule::HALF_STAT_LOSS,
     rule::CANNOT_ATTACK,
     rule::TWO_TRIBUTES,
-    rule::ONE_TWO_TRIBUTES,
     rule::ATTACKS_AGAIN,
     rule::ATTACKS_TWICE,
 ];

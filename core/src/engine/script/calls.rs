@@ -456,6 +456,8 @@ impl Duel {
             "first_standby_phase" => Value::Int((self.phase == Phase::Standby && self.turn_player == env.me && self.lasting.sigils.standbys[env.me] == 1) as i32),
             "carried" => Value::Int(env.this.and_then(|t| self.sigil_card(t)).map_or(0, |s| s.carried as i32)),
             "spirit_counters" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.spirit_counters(p) as i32).sum()),
+            "spirit_counter_room" => Value::Int(as_players(st.stack.pop()).iter().filter(|&&p| self.spirit(p).is_some()).map(|&p| self.spirit_counter_room(p) as i32).sum()),
+            "spirit_counters_instead" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.spirit_counters_instead(p) as i32).sum()),
             "coins" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.coins(p) as i32).sum()),
             "weak_to" => {
                 let to = as_cards(st.stack.pop());
@@ -678,6 +680,19 @@ impl Duel {
                 Value::Int(a.min(b))
             }
             "pierced" =>Value::Int(self.lasting.fought.is_some_and(|f| f.in_defense && f.atk > f.def) as i32),
+            "battle_level" => {
+                let ps = as_players(st.stack.pop());
+                let levels = self.battle_levels();
+                Value::Int(ps.iter().map(|&p| levels[p] as i32).max().unwrap_or(0))
+            }
+            "tributed_growth" => {
+                let uid = env.event.and_then(|e| self.tracked(e)).map(|t| t.uid);
+                // By this sigil only (Notched Blade's isn't Beanstalk's).
+                let own = env.this.and_then(|t| self.card_at(t));
+                let of = self.lasting.tributed_growth.iter().rev().find(|g| Some(g.0) == uid);
+                Value::Int(of.map_or(0, |g| g.1.iter().filter(|x| Some(x.0) == own).map(|x| x.1).sum()))
+            }
+            "event_def" => Value::Int(env.news.def),
             "attacker_atk" => Value::Int(self.lasting.fought.map_or(0, |f| f.atk)),
             "defender_def" => Value::Int(self.lasting.fought.map_or(0, |f| f.def)),
             other => return Err(format!("query `{other}`")),
@@ -716,6 +731,7 @@ impl Duel {
             "unaffected_until_opponents_turn_ends" => Some((0, if self.turn_player == me { turn + 1 } else { turn + 2 })),
             "copy_monster" => Some((1, u32::MAX)),
             "set_level_this_turn" => Some((1, turn)),
+            "grow" => Some((2, u32::MAX)),
             "copy_monster_this_turn" | "become_monster_this_turn" => Some((1, turn)),
             _ => None,
         };
@@ -1424,8 +1440,14 @@ impl Duel {
                 }
             }
             "add_spell_counters" | "remove_spell_counters" => {
-                let n = as_int(st.stack.pop()).max(0) as u32;
+                let mut n = as_int(st.stack.pop()).max(0) as u32;
                 let mut removed = 0;
+                // A cost paid with some from the Duel Spirit (Ley Line).
+                if name == "remove_spell_counters" && ctx.paying {
+                    let k = self.lasting.sigils.from_spirit.take().unwrap_or(0).min(n);
+                    n -= k;
+                    removed = self.take_from_spirit(me, k);
+                }
                 for r in as_cards(st.stack.pop()) {
                     if name == "add_spell_counters" {
                         self.add_spell_counters(r, n);
@@ -1628,6 +1650,29 @@ impl Duel {
                     }
                 }
             }
+            "grow" => {
+                let max = as_int(st.stack.pop());
+                let n = as_int(st.stack.pop());
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        let had = m.grown_by.iter().find(|g| g.0 == ctx.card).map_or(0, |g| g.1);
+                        let more = n.min(max - had);
+                        if more > 0 {
+                            m.grown_by.retain(|g| g.0 != ctx.card);
+                            m.grown_by.push((ctx.card, had + more));
+                            m.boosts.push((more, 0, u32::MAX));
+                        }
+                    }
+                }
+            }
+            "flip_summonable_again" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && !m.position.is_face_up() && m.flip_summoned == Some(turn)) {
+                        m.flip_summoned = None;
+                        m.position_changed_this_turn = false;
+                    }
+                }
+            }
             "lower_hand_levels_this_turn" => {
                 let n = as_int(st.stack.pop());
                 for p in as_players(st.stack.pop()) {
@@ -1664,13 +1709,14 @@ impl Duel {
                 }
             }
             "clear_spell_counters" => {
-                let mut removed = 0;
-                for r in as_cards(st.stack.pop()) {
-                    if let Some(f) = self.field_card_mut(r) {
-                        removed += std::mem::take(&mut f.spell_counters);
-                    }
+                let cards = as_cards(st.stack.pop());
+                if let Some((labels, values)) = self.clear_spell_counters(me, &cards, &ctx.declared) {
+                    self.declaring = Some((me, ctx.card, DeclareKind::Option, labels, values));
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
                 }
-                self.counters_removed(me, removed);
+                ctx.declared.clear();
             }
             _ => debug_assert!(false, "act `{name}`"),
         }

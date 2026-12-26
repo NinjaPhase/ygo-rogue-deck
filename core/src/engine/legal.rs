@@ -425,18 +425,16 @@ impl Duel {
             let double = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| {
                 c.continuous().any(|c| matches!(c, Continuous::Rule { kind: rule::DOUBLE_TRIBUTE, pred } if self.script_pred_on(r, *pred, hand)))
             });
-            if double && !self.negated_at(r) || self.sigil_doubles_tribute(rule::TWO_TRIBUTES, r, hand) { 2 } else { 1 }
+            if double && !self.negated_at(r) || self.sigil_doubles_tribute(r, hand) { 2 } else { 1 }
         };
-        // Beanstalk: 1 of those Tributed, if it isn't 2 already.
-        let one = |z: usize| worth(z) == 1 && self.sigil_doubles_tribute(rule::ONE_TWO_TRIBUTES, crate::action::tribute_ref(p, z), hand);
-        let total = |c: &[usize]| c.iter().map(|&z| worth(z)).sum::<usize>() + usize::from(c.iter().any(|&z| one(z)));
-        if !(0..MONSTER_ZONES * 2).any(|z| self.card_at(crate::action::tribute_ref(p, z)).is_some() && (worth(z) == 2 || one(z))) {
+        if !(0..MONSTER_ZONES * 2).any(|z| self.card_at(crate::action::tribute_ref(p, z)).is_some() && worth(z) == 2) {
             return Vec::new();
         }
         (1..n)
             .flat_map(|k| self.tribute_options(p, hand, k))
             .filter(|c| {
-                total(c) >= n && c.iter().all(|&z| total(&c.iter().copied().filter(|&y| y != z).collect::<Vec<_>>()) < n)
+                let total: usize = c.iter().map(|&z| worth(z)).sum();
+                total >= n && c.iter().all(|&z| total - worth(z) < n)
             })
             .collect()
     }

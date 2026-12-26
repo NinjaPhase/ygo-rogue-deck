@@ -52,10 +52,11 @@ sigil ritual_bell {
     }
 }
 
-sigil runed_blade {
+sigil dented_shield {
     effect {
-        label: "Monsters you control that are equipped with an Equip Card gain 300 ATK.";
-        continuous: [ boost(equips > 0 & controlled, 300, 0) ];
+        label: "Once per turn, if a monster you control would be destroyed, you can send 1 Equip Card equipped to that monster to the GY instead.";
+        limit: once_per_turn;
+        continuous: [ equip_sent_instead(equips > 0 & controlled) ];
     }
 }
 
@@ -246,10 +247,10 @@ sigil rift_blade {
 // For as long as it stays face-up on the field.
 sigil notched_blade {
     effect {
-        label: "Each time a Warrior monster you control destroys a monster by battle, that Warrior monster gains 200 ATK.";
+        label: "Each time a Warrior monster you control destroys a monster by battle, that Warrior monster gains 100 ATK (max. 400).";
         maintenance: true;
         condition: [ when(destroys_by_battle($user.monster_zone)), count(race == WARRIOR, $event.by) > 0 ];
-        resolve: [ boost(all(face_up, $event.by), 200, 0, until = face_up) ];
+        resolve: [ grow(all(face_up, $event.by), 100, 400) ];
     }
 }
 
@@ -258,15 +259,6 @@ sigil challenge_letter {
         label: "Once per turn, you can target 1 monster your opponent controls; change that monster to face-up Attack Position.";
         limit: once_per_turn;
         resolve: [ target(monster & defense_position, 1, $opp.monster_zone, 1), change_position(all(defense_position, $target.1), position = attack) ];
-    }
-}
-
-sigil tea_set {
-    effect {
-        label: "Once per turn, during your End Phase, if the only monster you control is a Warrior monster: Draw 1 card.";
-        condition: [ during($user.end_phase), count(monster, $user.monster_zone) == 1, count(face_up & race == WARRIOR, $user.monster_zone) == 1 ];
-        limit: once_per_turn;
-        resolve: [ draw($user, 1) ];
     }
 }
 
@@ -369,8 +361,8 @@ sigil marching_boots {
 
 sigil toy_drum {
     effect {
-        label: "Level 3 or lower monsters you control gain 200 ATK for each Level 3 or lower monster you control.";
-        continuous: [ boost(level <= 3 & controlled, 200, 0, per = count(face_up & level <= 3, $user.monster_zone)) ];
+        label: "Level 3 or lower monsters you control gain 200 ATK for each other Level 3 or lower monster you control.";
+        continuous: [ boost(level <= 3 & controlled, 200, 0, per = count(face_up & level <= 3, $user.monster_zone) - 1) ];
     }
 }
 
@@ -524,29 +516,32 @@ sigil pillow_fort {
     }
 }
 
-sigil sleepover_tent {
+sigil sleepover {
     effect {
-        label: "Each time you Set a monster, gain 300 LP.";
-        maintenance: true;
-        condition: [ when(set($user)) ];
-        resolve: [ gain_lp($user, 300) ];
+        label: "Once per turn, if you Set a monster: You can Special Summon 1 Level 3 or lower monster from your hand in face-down Defense Position.";
+        condition: [ when(set($user)), free_zones($user) > 0, count(monster & level <= 3 & summonable, $user.hand) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Level 3 or lower monster face-down?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.hand), position = set) ];
     }
 }
 
 sigil paper_mask {
     effect {
-        label: "Face-down monsters you control cannot be destroyed by card effects.";
+        label: "The first time each turn that one or more face-down monsters you control would be destroyed by a card effect, they are not destroyed.";
+        limit: once_per_turn;
         continuous: [ cannot_be_destroyed_by_effects(face_down & monster & controlled) ];
     }
 }
 
-// For as long as it stays face-up on the field.
 sigil spring_coil {
     effect {
-        label: "Each time a monster you control is flipped face-up, that monster gains 500 ATK.";
-        maintenance: true;
-        condition: [ when(monster_flipped($user)) ];
-        resolve: [ boost(all(face_up, $event.card), 500, 0, until = face_up) ];
+        label: "If a monster you control is flipped face-up, except during your opponent's Battle Phase: You can return that monster to the hand.";
+        condition: [ when(monster_flipped($user)), !battle_phase($opp), count(face_up & monster, $event.card) > 0 ];
+        optional: true;
+        prompt: "Return the monster to the hand?";
+        resolve: [ return_to_hand(all(face_up & monster, $event.card)) ];
     }
 }
 
@@ -562,8 +557,65 @@ sigil roll_call {
 
 sigil watering_can {
     effect {
-        label: "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains 500 ATK and 300 DEF until the end of your opponent's next turn.";
+        label: "Once per turn, you can target 1 Level 3 or lower monster you control; that monster gains your choice of 500 ATK or 500 DEF until the end of your opponent's next turn.";
         limit: once_per_turn;
-        resolve: [ target(face_up & level <= 3, 1, $user.monster_zone, 1), boost(all(face_up, $target.1), 500, 300, until = end_of_opponents_turn) ];
+        cost: [ choose_effect("Gain 500 ATK", true, "Gain 500 DEF", true) ];
+        resolve: [
+            target(face_up & level <= 3, 1, $user.monster_zone, 1),
+            if(declared() == 0,
+                [ boost(all(face_up, $target.1), 500, 0, until = end_of_opponents_turn) ],
+                [ boost(all(face_up, $target.1), 0, 500, until = end_of_opponents_turn) ])
+        ];
+    }
+}
+
+sigil spare_battery {
+    effect {
+        label: "At the start of the Duel: Place 2 Spell Counters on your Duel Spirit.";
+        condition: [ when(duel_start()) ];
+        resolve: [ add_spirit_counters($user, 2) ];
+    }
+}
+
+sigil candelabra {
+    effect {
+        label: "Monsters you control gain 200 ATK/DEF for each Spell Counter on them.";
+        continuous: [ boost(controlled, 200, 200, per = outer.spell_counters) ];
+    }
+}
+
+sigil inlaid_gem {
+    effect {
+        label: "Each time you activate a Spell Card, place 1 Spell Counter on each Equip Card you control that is equipped to a monster (max. 2).";
+        maintenance: true;
+        condition: [ when(card_activated($user)), count(spell, $event.card) > 0 ];
+        resolve: [ add_spell_counters(all(face_up & controlled, equips_of(all(monster, ($user | $opp).monster_zone))), 1) ];
+    }
+    effect {
+        label: "A monster equipped with that Equip Card gains 100 ATK for each Spell Counter on that card.";
+        continuous: [ equip_cards_hold_spell_counters(2), boost(monster, 100, 0, per = sum(spell_counters, controlled, equips_of(outer))) ];
+    }
+}
+
+sigil moonlit_basin {
+    effect {
+        label: "Each time a card you control with a Spell Counter leaves the field, place the Spell Counters that were on that card on your Duel Spirit.";
+        maintenance: true;
+        condition: [ when(spell_counters_left_field($user)) ];
+        resolve: [ add_spirit_counters($user, $event.amount) ];
+    }
+}
+
+sigil ley_line {
+    effect {
+        label: "Each time a cost or effect of a card you control removes Spell Counters from your field, you can remove any of those Spell Counters from your Duel Spirit instead, plus 1 additional Spell Counter.";
+        continuous: [ spirit_counters_removed_instead(1) ];
+    }
+}
+
+sigil midnight_ink {
+    effect {
+        label: "DARK monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(attribute == DARK & controlled, 200, 200) ];
     }
 }

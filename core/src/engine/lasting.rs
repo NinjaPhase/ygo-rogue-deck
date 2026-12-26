@@ -36,6 +36,8 @@ pub(super) struct TurnRule {
 #[derive(Debug, Clone, Default)]
 pub(super) struct Lasting {
     pub(super) sigils: super::sigils::SigilState,
+    /// Equip Cards sent to the GY instead (Dented Shield).
+    pub(super) shield: super::sigil_shield::Shield,
     /// A player's own hand size limit (Hieroglyph Lithograph).
     pub(super) hand_limit: [Option<usize>; 2],
     pub(super) races: Vec<TurnRace>,
@@ -296,6 +298,11 @@ pub(super) struct Lasting {
     /// the monster summoned (Great Maju Garzett), till it leaves the field
     /// or is turned face-down.
     pub(super) tributed_atk: Vec<(Tracked, Vec<i32>)>,
+    /// The ATK the monsters Tributed for a Tribute Summon had by `grow`, by
+    /// the monster Summoned (Beanstalk).
+    pub(super) tributed_growth: Vec<(crate::pile::Uid, Vec<(CardId, i32)>)>,
+    /// That of the monsters just Tributed, till the monster is placed.
+    pub(super) growth_paid: Vec<(CardId, i32)>,
     /// Which cards' effects already answered what happened at once.
     pub(super) answered: Vec<(Tracked, usize, u32)>,
     /// `picking` is the cards over Spatial Collapse's limit.
@@ -333,6 +340,9 @@ pub(super) struct Lasting {
     pub(super) attacked: Vec<(PlayerId, String)>,
     /// The battle whose damage was last calculated.
     pub(super) fought: Option<Fought>,
+    /// The Levels of the monsters that just battled, by whose they are, from
+    /// damage calculation until the Damage Step is over (`battle_levels`).
+    pub(super) fought_levels: Option<[u8; 2]>,
     /// Who can't activate Spell Cards, and the last turn of it (Sonic
     /// Jammer).
     pub(super) no_spells: Vec<(PlayerId, u32)>,

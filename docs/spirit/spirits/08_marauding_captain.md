@@ -32,5 +32,5 @@ Warriors, [Little Army](../sigils/02_level_3_or_lower.md) for the small ones.
 
 ## To settle
 
-- The passive, Round Table and Little Army all give ATK for a full field. Check the
+- The passive, Round Table and Marching Boots all give ATK for a full field. Check the
   total against round 9's Decks.

@@ -134,10 +134,10 @@ fn sigils_fill_the_slots_then_become_spares() {
     gain(&mut s, &["cracked_orb", "mana_prism", "whetstone"]);
     assert_eq!(run(&s).sigils, ["violet_staff", "cracked_orb", "mana_prism"]);
     assert_eq!(run(&s).spares(), ["whetstone"]);
-    assert_eq!(ranks(&s), [("arcana".into(), 2), ("reflection_mirror".into(), 1), ("spellbook".into(), 0)]);
+    assert_eq!(ranks(&s), [("arcana".into(), 1), ("reflection_mirror".into(), 1), ("hornet_nest".into(), 1)]);
     // Neither is offered again.
     let left = data.obtainable(&run(&s).all_sigils());
-    assert_eq!(left.len(), 67);
+    assert_eq!(left.len(), 72);
     assert!(!left.contains(&"whetstone".to_string()) && !left.contains(&"arcana".to_string()));
 
     let r = s.rogue.as_mut().unwrap();
@@ -267,11 +267,11 @@ fn a_duel_has_the_spirit_its_groups_and_its_buffs() {
         let _ = s.add_to_deck(&db(), id);
     }
     let (d, ids) = next_duel(&mut s, 1);
-    assert_eq!(ids, ["violet_staff", "cracked_orb", "mana_prism", "violet_arcanist", "arcana", "reflection_mirror", "quick_recall"], "no spare");
-    assert_eq!(d.ranks(0), [("arcana".to_string(), 2), ("reflection_mirror".to_string(), 1)]);
+    assert_eq!(ids, ["violet_staff", "cracked_orb", "mana_prism", "violet_arcanist", "arcana", "reflection_mirror", "hornet_nest", "quick_recall"], "no spare");
+    assert_eq!(d.ranks(0), [("arcana".to_string(), 1), ("reflection_mirror".to_string(), 1), ("hornet_nest".to_string(), 1)]);
     assert_eq!(d.spirit(0).unwrap().card, 46986414);
     assert!(d.spirit(1).is_none());
-    assert_eq!(d.spirit_counter_max(0), 6);
+    assert_eq!(d.spirit_counter_max(0), 3);
     assert_eq!(run(&s).slots(&data), 4);
 }
 
@@ -312,14 +312,14 @@ fn an_older_run_is_made_good() {
     assert_eq!(s, fresh, "nothing to make good");
 
     let r = s.rogue.as_mut().unwrap();
-    r.sigils = vec!["roll_call".into(), "runesmiths_hammer".into(), "plain_steel".into()];
+    r.sigils = vec!["roll_call".into(), "runesmiths_hammer".into(), "runed_blade".into(), "tea_set".into(), "plain_steel".into()];
     let own = r.spirit.as_mut().unwrap();
     own.spares = vec!["bookmark".into()];
     own.buffs = vec!["loyal_return".into(), "manifest".into()];
     let coins = s.coins;
     assert_eq!(run(&s).buffs(&data).map(|b| b.id.as_str()).collect::<Vec<_>>(), ["loyal_return"], "a group is no buff");
     s.update_run(&data, 1);
-    assert_eq!((run(&s).sigils.join(" "), run(&s).spares().join(" "), s.coins), ("roll_call plain_steel".into(), "bookmark".into(), coins + 70));
+    assert_eq!((run(&s).sigils.join(" "), run(&s).spares().join(" "), s.coins), ("roll_call plain_steel".into(), "bookmark".into(), coins + 70 + 85 + 80));
     let offer = run(&s).buff_offer().unwrap().options.clone();
     assert!(offer.len() == 3 && !offer.contains(&"loyal_return".into()));
     let once = s.clone();
@@ -542,13 +542,13 @@ fn shop_sigils_are_rare() {
     let options = aff.offerable();
     let mut rng = <rand_chacha::ChaCha8Rng as rand::SeedableRng>::seed_from_u64(1);
     let (mut shop, mut all) = (0, 0);
-    for _ in 0..4000 {
+    for _ in 0..12_000 {
         let got = aff.shop_sample(&options, SHOP_SIGILS, &mut rng, &Default::default(), 1.0, 0);
         all += got.len();
         shop += got.iter().filter(|k| ["loyalty_card", "shop_sign"].contains(&k.as_str())).count();
     }
     let share = shop as f64 / all as f64 * options.len() as f64 / 2.0;
-    println!("{} options; one of the two in {:.1}% of shops; {share:.2} of an even share", options.len(), shop as f64 / 40.0);
+    println!("{} options; one of the two in {:.1}% of shops; {share:.2} of an even share", options.len(), shop as f64 / 120.0);
     assert!((0.05..0.2).contains(&share), "{share}");
 }
 

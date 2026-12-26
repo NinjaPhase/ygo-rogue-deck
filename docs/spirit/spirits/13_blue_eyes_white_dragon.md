@@ -18,8 +18,9 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 
 ## To build on
 
-- **Main idea:** High-Level monsters.
-- **Side idea:** Dragons in the GY.
+- **Main idea:** Breath: give up attacks to destroy monsters, and the cards behind them.
+- **Side ideas:** Dragons riding each other, or swallowing Spell Cards. All of it is in
+  [12_dragons.md](../sigils/12_dragons.md), none of it built.
 
 ## To settle
 

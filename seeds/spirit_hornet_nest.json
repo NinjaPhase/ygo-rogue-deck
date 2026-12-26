@@ -1,6 +1,6 @@
 {
   "name": "Spirit Mode, Hornet Nest",
-  "desc": "Hornet Nest III: attack Summoned Skull with Silver Fang. It takes the killer with it, another small monster comes back from the GY, and Honey Jar, Firecracker and Dominoes answer too. Or use Dark Hole.",
+  "desc": "Hornet Nest III: Tribute small monsters from the Sigils button (RB) for damage equal to their ATK or DEF, whichever is higher: Giant Soldier of Stone is 2000. Or attack Summoned Skull with one: destroyed by battle, it does the same. Honey Jar, Firecracker and Dominoes answer too.",
   "mode": "spirit",
   "character": "baby_dragon",
   "seed": 7,
@@ -65,14 +65,14 @@
       ],
       "monsters": [
         "Silver Fang",
-        "Baby Dragon",
-        "Kuriboh"
+        "Giant Soldier of Stone",
+        "Kuriboh",
+        "Baby Dragon"
       ],
       "grave": [
         "Petit Dragon",
         "Hayabusa Knight",
-        "Time Wizard",
-        "Silver Fang"
+        "Time Wizard"
       ]
     },
     "them": {

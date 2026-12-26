@@ -1680,6 +1680,8 @@ Alphabetical.
   activation resolved, if the card that counts was face-up as that Spell was
   activated: not the Spell it was chained to. So for Legendary Flame Lord. The 4th that way starts its
   effect, and the damage is to that Spell's player. (as EDOPro, for review)
+  The 4th put there by another effect (Conduit) destroys it too, but no
+  Spell Card's player is there to take the damage. (for review)
 - `cursed-seal` - Either player's Spell can be negated. "Your opponent" can't
   activate that name afterwards, whoever's Spell it was. (for review)
 - `spatial-collapse` - Everything on a player's field counts, Tokens and the
@@ -3394,9 +3396,28 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   1 Spell Counter". Rogue Mode's keep the rules above. (user)
 - `spirit-counters` - The Spell Counters on a Duel Spirit. It isn't on the
   field: cards that remove Spell Counters from your field, or count them, don't
-  see its own. It holds 3 at most, 6 while Arcana is Rank II or higher. If that
+  see its own, but for Ley Line (`ley-line`). It holds 3 at most, 6 while Arcana is Rank II or higher. If that
   falls back to 3, those it has over it stay, and none is placed until it has
   fewer than 3. (for review)
+- `moving-spell-counters` - Conduit: the way and the number are chosen as it
+  resolves, only among those that can be. A counter that doesn't fit isn't
+  moved. Moving is removing from one and placing on the other: Mana Prism
+  answers it once. (for review)
+- `ley-line` - Taking any of the counters from your Duel Spirit removes 1 more
+  there, once each time, not for each counter: a cost of 1 takes 2, a cost of
+  3 takes 4. (user) How many come from it is said as the card is activated, for an effect as
+  it resolves. A card can be activated with too few on your field, or none, if
+  your Duel Spirit has the rest and 1 more. The number the card counts (Blast
+  Magician's ATK limit) is without that 1. It is one removal, which Mana Prism
+  answers once. Not for what a sigil or group removes (Conduit), nor for a
+  card that only needs counters on it (Skilled Dark Magician). (for review)
+- `inlaid-gem` - Each Spell Card you activate puts 1 on each Equip Card you
+  control that is on a monster, either player's, as it is activated. An Equip
+  Card being activated isn't on one yet. The ATK is the sigil's: an Equip Card
+  whose effects are negated still holds them and gives it. (for review)
+- `moonlit-basin` - Whatever way the card left, and however many there were, up
+  to what your Duel Spirit can hold. A monster and its Equip Card that leave
+  together each give theirs. Counters removed as a cost first are gone. (for review)
 - `first-spell-of-the-turn` - The first Spell Card its player activates in a
   turn, either player's turn. One whose activation is negated still was the
   first; it never resolves, so Spellbook's Rank II and III miss it. With Arcana
@@ -3461,14 +3482,15 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `on-top-at-the-start` - Of the sigils that work at the start of the Duel, one
   that places a card on top of the Deck (Name Tag) resolves last, so another's
   shuffle (Roll Call) doesn't lose it. (for review)
-- `the-only-monster` - Lone Wolf, Thrown Gauntlet and Tea Set count face-down
+- `the-only-monster` - Lone Wolf and Thrown Gauntlet count face-down
   monsters and Tokens as monsters you control. A face-down Warrior isn't known
   as one. Outnumbered counts them on both sides. (for review)
 - `the-other-knights` - Round Table I counts face-up Warrior and focus monsters
   besides the one that gains ATK, 2 at most. (for review)
 - `notched-blade-lasts` - Notched Blade's ATK stays while that monster is
-  face-up on the field. It gains none if it was destroyed in that battle.
-  (for review)
+  face-up on the field, 400 at most (user). It gains none if it was destroyed
+  in that battle. That total is its own: it doesn't count towards Beanstalk's
+  300, and Beanstalk doesn't pass it on. (for review)
 - `destroyed-as-the-attack-is-declared` - Dojo II destroys the face-down monster
   before it is flipped, so its FLIP effect doesn't activate. The attack then
   has a replay. (for review)
@@ -3497,37 +3519,52 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `judged-as-it-fell` - Tin Soldier looks at the Level the monster had on the
   field as it was destroyed. A Token counts. Without a monster to add, it isn't
   offered and its use is kept. (for review)
-- `small-monsters-on-the-field` - Little Army, Toy Drum, Overwhelming
-  Numbers and the lasting effects like them go by the Level a face-up monster has now, so a
+- `small-monsters-on-the-field` - Toy Drum, Overwhelming Numbers and the
+  lasting effects like them go by the Level a face-up monster has now, so a
   Stepladder's Level 4 takes it out of them. A Token counts. (for review)
-- `small-monster-destroyed` - Hornet Nest goes by the Level the monster had as
-  it was destroyed, a face-down one's printed Level included, whoever destroyed
-  it, you too. Each one destroyed at the same time counts. (for review)
-- `destroying-the-killer` - Hornet Nest II isn't offered when the other monster
-  is gone already (both destroyed), and its use is kept. (for review)
-- `a-different-name-comes-back` - Hornet Nest III: a different name from the
-  monster it answers. Of two monsters destroyed together, one can come back for
-  the other. (for review)
+- `little-army-returns` - Little Army's Ranks are each once per turn, used in
+  your Main Phase, and start a Chain Link. Rank II replaces Rank I; Rank III is
+  one more Special Summon, whatever you control. Face-down monsters count as
+  monsters you control; Ranks I and II work with none, too (Rank I: user).
+  (for review)
+- `hornet-nest-tribute` - Hornet Nest I has no limit per turn; the monster must
+  be face-up. The damage is by its ATK (Rank II: or its DEF, if higher) as it
+  was on the field, gains and losses included. A Token can be Tributed. (for
+  review)
+- `hornet-nest-in-battle` - Rank III, too, goes by the Level, ATK and DEF the
+  monster had as it was destroyed, whichever monster attacked. (for review)
 - `battling-a-big-monster` - Giant Slayers I and Tape Measure hold from the
   attack's declaration to the end of the battle, whichever monster attacks. A
-  face-down monster counts once it is flipped, before damage calculation. Rank
-  II counts a monster destroyed together with yours. (for review)
-- `halved-atk-is-rounded-up` - Giant Slayers III takes off half of the ATK the
-  monster has as it resolves, rounded down. (for review)
+  face-down monster counts once it is flipped, before damage calculation. (for
+  review)
+- `no-traps-against-small-monsters` - Giant Slayers II holds from the attack's
+  declaration to the end of the Damage Step, whichever monster attacks: no
+  Mirror Force, and no Michizure or Time Machine for a monster destroyed in that
+  battle. Trap Cards already face-up keep their effects. While the monster
+  attacked is face-down its Level isn't known, so Traps can still answer the
+  declaration. (for review)
 - `beanstalk-grows` - Beanstalk I works at the start of your Standby Phase, once
-  each, on the face-up monsters there then. The ATK stays while the monster is
-  face-up on the field, even at another Level. (for review)
-- `one-monster-as-two-tributes` - Beanstalk II counts for a Tribute Set too, and
-  only 1 of the monsters Tributed is worth 2 by it. Baby Dragon's passive has no
-  such limit. (for review)
-- `flips-in-spirit-mode` - Jack-in-the-Box, Popcorn Box and Spring Coil answer a
-  Flip Summon, an attack and a card effect alike. For an attack that is after
-  damage calculation, even if the monster is destroyed, so Spring Coil's ATK
-  doesn't change that battle. Popcorn Box answers only a FLIP monster
-  (user). Jack-in-the-Box II can't choose a Token. (for review)
-- `setting-a-monster` - Sleepover Tent answers a Normal Set, a Tribute Set and a
+  each, on the face-up monsters there then: 300 ATK in all for each monster, the
+  user's cap. The ATK stays while the monster is face-up on the field, even at
+  another Level; turned face-down or gone, it starts again. (for review)
+- `growth-is-passed-on` - Beanstalk II gives the Tribute Summoned monster the
+  ATK of every monster Tributed for it, added up, while it is face-up; Rank III
+  twice that. Only Rank I's ATK counts, not Watering Can's. Not for a Tribute
+  Set. (for review)
+- `flips-in-spirit-mode` - Jack-in-the-Box and Popcorn Box answer a Flip Summon,
+  an attack and a card effect alike, but only a FLIP monster (user). For an
+  attack that is after damage calculation, even if the monster is destroyed.
+  Jack-in-the-Box I can't choose a Token. (for review)
+- `spring-coil` - Any monster of yours flipped face-up, except in your
+  opponent's Battle Phase (user), so not one flipped by their attack. No limit
+  per turn; its FLIP effect still resolves. (for review)
+- `flip-summoned-again` - Jack-in-the-Box III is only for a monster Flip
+  Summoned this turn, once, as Rank I is once per turn. One Normal or Special
+  Summoned this turn still can't be Flip Summoned until your next. (for review)
+- `setting-a-monster` - Sleepover answers a Normal Set, a Tribute Set and a
   Special Summon in face-down Defense Position, as "Shadow of Eyes" does. A
-  monster turned face-down on the field isn't Set. (for review)
+  monster turned face-down on the field isn't Set. The monster it Special
+  Summons can't be Flip Summoned that turn. (for review)
 - `twice-in-a-row` - Overwhelming Numbers: 2 attacks in all, the second before
   any other monster attacks. A monster that can attack twice by itself gains
   none. A negated attack still was one; a replay is the same attack. With Baby
@@ -3547,7 +3584,13 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   or it is turned face-down. (for review)
 - `defenders-in-the-fort` - Pillow Fort's DEF is there for a face-down monster as
   soon as an attack flips it. (for review)
-- `paper-mask` - Face-down monsters aren't destroyed by any card effect, your own
-  included. (for review)
+- `paper-mask` - Once per turn (user), your own effects included. All the
+  face-down monsters an effect would destroy at the same time are saved by that
+  one use, as with Harpie Lady Sisters' Nest. (for review)
+- `dented-shield` - Any destruction, by battle or by either player's effect.
+  Nothing is asked if something else already saves the monster, or if the
+  Equip Card would be destroyed with it. Of several monsters destroyed
+  together, one is saved. The Equip Card is sent, not destroyed. A monster
+  with no zone to go back to can't be saved. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

@@ -910,6 +910,11 @@ pub mod calls {
         ("carried", "", 'i'),
         // Spirit Mode: the Spell Counters on their Duel Spirit.
         ("spirit_counters", "p", 'i'),
+        // How many more it can hold now (Conduit).
+        ("spirit_counter_room", "p", 'i'),
+        // How many of the Spell Counters a card of theirs removes from their
+        // field can come from it (Ley Line; 0 without).
+        ("spirit_counters_instead", "p", 'i'),
         // Spirit Mode: the coins they have now (Treasury).
         ("coins", "p", 'i'),
         // In a filter: a monster weak to an Attribute of one of those
@@ -1038,6 +1043,16 @@ pub mod calls {
         // The ATK of the attacker and the DEF of its target, as damage was
         // calculated (Two Thousand Needles).
         ("attacker_atk", "", 'i'),
+        // A sigil's: the Level of their monster in the battle being fought,
+        // until the end of the Damage Step, wherever it is by then; 0 with
+        // none, or while it is face-down (Giant Slayers).
+        ("battle_level", "p", 'i'),
+        // `when(monster_destroyed(...))`: the DEF it had as it was destroyed
+        // (Hornet Nest).
+        ("event_def", "", 'i'),
+        // `when(summoned(..., TRIBUTE))`: the ATK the monsters Tributed for it
+        // had by `grow` (Beanstalk).
+        ("tributed_growth", "", 'i'),
         ("defender_def", "", 'i'),
         // A monster of that name declared an attack this turn while they
         // controlled it, wherever it is now (Burst Stream of Destruction).
@@ -1482,6 +1497,12 @@ pub mod calls {
         // The Level of those cards in the hand or face-up on the field is
         // that number until the end of the turn (Level Conversion Lab).
         ("set_level_this_turn", "ci", 'n'),
+        // `grow(cards, n, max)`: those face-up monsters gain `n` ATK while
+        // they stay face-up, each `max` in all by this (Beanstalk).
+        ("grow", "cii", 'n'),
+        // Those face-down monsters, if they were Flip Summoned this turn, can
+        // be Flip Summoned again (Jack-in-the-Box).
+        ("flip_summonable_again", "c", 'n'),
         // `no_spell_trap_activations_for(players, n)`: those players can't
         // activate Spell or Trap Cards from now to the end of their n-th
         // turn (this turn too, if it is theirs): The Wicked Avatar.
@@ -2090,14 +2111,14 @@ pub mod rule {
     /// for that attacked can attack once more than it could, before any other
     /// monster attacks. With a limit, used by that attack (Baby Dragon).
     pub const ATTACKS_AGAIN: u16 = 270;
-    /// `one_counts_as_two_tributes(<filter>)`: as `counts_as_two_tributes`,
-    /// but only 1 of the monsters Tributed for a Summon is 2 Tributes by it
-    /// (Beanstalk).
-    pub const ONE_TWO_TRIBUTES: u16 = 271;
     /// `can_attack_twice_in_a_row(<filter>)`: a sigil's; a monster it holds
     /// for that attacked once can attack a second time, before any other
     /// monster attacks (Overwhelming Numbers).
-    pub const ATTACKS_TWICE: u16 = 272;
+    pub const ATTACKS_TWICE: u16 = 271;
+    /// `equip_sent_instead(<filter>)`: a sigil's; if a monster it holds for
+    /// would be destroyed, its player can send an Equip Card on it to the GY
+    /// instead (Dented Shield).
+    pub const EQUIP_SENT_INSTEAD: u16 = 272;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2111,7 +2132,7 @@ pub mod rule {
     pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
+    pub const LIMITED: &[&str] = &["equip_sent_instead", "cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2287,8 +2308,8 @@ pub mod rule {
         ("spirit_holds_six_counters", SPIRIT_HOLDS_SIX),
         ("counts_as_two_tributes", TWO_TRIBUTES),
         ("can_attack_again_in_a_row", ATTACKS_AGAIN),
-        ("one_counts_as_two_tributes", ONE_TWO_TRIBUTES),
         ("can_attack_twice_in_a_row", ATTACKS_TWICE),
+        ("equip_sent_instead", EQUIP_SENT_INSTEAD),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2760,11 +2781,12 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 30] = [
+pub const SIGIL_EVENTS: [u16; 31] = [
     event::SET,
     event::FINISHED_ATTACK,
     event::BANISHED_FROM_GRAVEYARD,
     event::SPELL_COUNTERS_REMOVED,
+    event::COUNTERS_LEFT_FIELD,
     event::FIRST_SPELL_ACTIVATED,
     event::FIRST_SPELL_RESOLVED,
     event::FIELD_MONSTER_TO_GRAVEYARD,
@@ -2891,8 +2913,16 @@ pub mod players_rule {
     /// Their Duel Spirit's passive effect can Special Summon from their GY
     /// too (Second Order).
     pub const PASSIVE_REACHES_GRAVEYARD: i32 = 35;
+    /// Equip Cards they control that are equipped to a monster can hold
+    /// Spell Counters, `n` at most (Inlaid Gem).
+    pub const EQUIPS_HOLD_COUNTERS: i32 = 36;
+    /// Where a card they control removes Spell Counters from their field,
+    /// any can come from their Duel Spirit, and `n` more (Ley Line).
+    pub const SPIRIT_COUNTERS_INSTEAD: i32 = 37;
     /// Those written `name(n)`.
-    pub const NAMES: [(&str, i32); 9] = [
+    pub const NAMES: [(&str, i32); 11] = [
+        ("equip_cards_hold_spell_counters", EQUIPS_HOLD_COUNTERS),
+        ("spirit_counters_removed_instead", SPIRIT_COUNTERS_INSTEAD),
         ("passive_removes_fewer", PASSIVE_REMOVES_FEWER),
         ("opening_hands_are", OPENING_HANDS_ARE),
         ("banishes_every", BANISHES_EVERY),
@@ -3026,6 +3056,10 @@ pub mod event {
     /// Counters, from their Duel Spirit or cards on the field;
     /// `$event.amount` is how many at once (Mana Prism).
     pub const SPELL_COUNTERS_REMOVED: u16 = 194;
+    /// A sigil's `spell_counters_left_field(<whose>)`: a card that player
+    /// controlled left the field with Spell Counters on it; `$event.amount`
+    /// is how many (Moonlit Basin).
+    pub const COUNTERS_LEFT_FIELD: u16 = 202;
     /// A sigil's `first_spell_activated(<whose>)`: that player activated
     /// their first Spell Card this turn, `$event.card`.
     pub const FIRST_SPELL_ACTIVATED: u16 = 195;

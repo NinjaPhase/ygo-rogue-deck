@@ -2694,30 +2694,42 @@ impl Duel {
         }
     }
 
-    /// What the cost of the link at `li` removes as its first step
-    /// (`remove_field_spell_counters(players, n)`: Mega Ton Magical Cannon):
-    /// whose field and how many.
-    pub(super) fn counter_cost(&self, li: usize) -> Option<(PlayerId, u32)> {
+    /// The Spell Counters the cost of the link at `li` removes as its first
+    /// step, or the next after a number declared (Blast Magician): whose
+    /// field, how many, and the card if it is from one
+    /// (`remove_spell_counters`, not `remove_field_spell_counters`: Mega Ton
+    /// Magical Cannon).
+    pub(super) fn counter_cost(&self, li: usize) -> Option<(PlayerId, u32, Option<CardRef>)> {
         let link = self.chain.get(li)?;
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
         let start = s.effects[i].activation?;
         let env = Env::of_link(link);
         let mut st = VmState { pc: start as usize, ..Default::default() };
-        let k = crate::script::op::calls::ACTS.iter().position(|c| c.0 == "remove_field_spell_counters")?;
+        let act = |ins: &Instr| crate::script::op::calls::ACTS.get(ins.args[0].int() as usize).map(|c| c.0);
+        let mut declared = self.cost_declared.iter();
         loop {
             match self.vm_step(&s.bytes, &mut st, &env).ok()? {
                 Step::Next => {}
-                Step::Action(ins) if ins.op == Op::Act && ins.args[0].int() as usize == k => {
+                Step::Action(ins) if ins.op == Op::Declare && ins.args[0].int() as u16 == crate::script::op::declare::COUNT => {
+                    let d = i32::from(*declared.next()?);
+                    let mut pos = ins.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    st.stack.pop();
+                    st.stack.push(Value::Int(d));
+                    st.declared = Some(d);
+                }
+                Step::Action(ins) if ins.op == Op::Act && matches!(act(&ins), Some("remove_field_spell_counters" | "remove_spell_counters")) => {
                     let n = match st.stack.last() {
                         Some(Value::Int(n)) => (*n).max(0) as u32,
                         _ => return None,
                     };
-                    let ps = match st.stack.iter().rev().nth(1) {
-                        Some(Value::Players(ps)) => ps.clone(),
-                        _ => return None,
+                    return match st.stack.iter().rev().nth(1) {
+                        Some(Value::Players(ps)) => Some((ps.first().copied().unwrap_or(link.player), n, None)),
+                        Some(Value::Cards(c)) => c.first().map(|&r| (link.player, n, Some(r))),
+                        _ => None,
                     };
-                    return Some((ps.first().copied().unwrap_or(link.player), n));
                 }
                 _ => return None,
             }
@@ -3338,6 +3350,12 @@ impl Duel {
                 // are Set instead (rule `tiki-soul`).
                 let banish = i.args[0].int() as u16 & crate::script::op::DESTROY_BANISH != 0;
                 let to_top = i.args[0].int() as u16 & crate::script::op::DESTROY_TO_DECK_TOP != 0;
+                // Dented Shield: an Equip Card goes instead of its monster.
+                if self.shield_effect(&what, banish, to_top, ctx.link) {
+                    st.stack.push(Value::Cards(what));
+                    st.pc = i.at;
+                    return false;
+                }
                 if !banish && !to_top
                     && let Some((p, soul, saved)) = self.tiki_savable(&what, Some(me))
                 {
@@ -3354,6 +3372,8 @@ impl Duel {
                         }
                     }
                 }
+                let saved = self.shield_done();
+                what.retain(|r| !saved.contains(r));
                 // Fake Trap: destroyed instead of its controller's Traps.
                 if let Some(k) = self.decoys.iter().position(|d| Some(d.link) == ctx.link && self.card_at(d.at) == Some(d.card)) {
                     let d = self.decoys[k];
@@ -3382,6 +3402,7 @@ impl Duel {
                 let (mut piles, field): (Vec<CardRef>, Vec<CardRef>) = what.into_iter().partition(|r| matches!(r.loc, Location::Hand | Location::Deck));
                 piles.sort_by_key(|r| std::cmp::Reverse(r.idx));
                 self.lasting.destroying = field.clone();
+                self.shield_pass(&field);
                 let done: Vec<CardRef> = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| {
                     self.destroy_to_top = to_top;
                     let done = self.destroy_as(r, false, banish, ev);
@@ -3390,6 +3411,7 @@ impl Duel {
                 })
                     .collect();
                 self.lasting.destroying.clear();
+                self.shield_pass(&[]);
                 self.group_destroyed(ctx.card, done.len());
                 st.stack.push(Value::Cards(done));
             }

@@ -27,6 +27,21 @@ It is one effect: used at Rank I, it is used up for the Duel, whatever the Rank 
 | ✅ | **Locket** | Each time a monster with your Duel Spirit's name is sent to your GY, inflict 300 damage to your opponent. | **Empty Locket:** This effect applies only to monsters sent from your field. | Manifest, Reflection Mirror | Common |
 | ✅ | **Welcome Mat** | Each time you Special Summon a monster, that monster gains 300 ATK until the end of this turn. | **Muddy Mat:** That monster loses 300 DEF until the end of your opponent's next turn. | Manifest, Round Table | Common |
 
+**From other files:**
+
+| Sigil | Its groups | Why |
+|---|---|---|
+| ✅ [Ritual Bell](08_spellcasters_and_spells.md#sigils) | Arcana, **Manifest** | For Duel Spirits that are Ritual Monsters |
+| ✅ [Chalk Circle](08_spellcasters_and_spells.md#sigils) | Spellbook, **Manifest** | It finds their Ritual Spell Card |
+| ✅ [Dominoes](02_level_3_or_lower.md#sigils) | Hornet Nest, **Manifest** | A monster falls, and your Duel Spirit's card arrives with 400 more ATK |
+| [Library Card](00_core.md#sigils) | Swap Meet, **Manifest** | It puts your Duel Spirit's card on top |
+| [Egg Timer](00_core.md#sigils) | Swap Meet, **Manifest** | It pays when you Special Summon instead of Normal Summoning |
+| [Gold Dragon Whistle](12_dragons.md#sigils) | Breath, **Manifest** | It finds "Blue-Eyes White Dragon", for that Duel Spirit |
+| [Midnight Snack](12_dragons.md#sigils) | Spelleater, **Manifest** | Your Dragon arrives with a Spell Card swallowed |
+
+**To change in the game:** there, Chalk Circle is still in Lone Wolf instead of Manifest, and
+Dominoes is only in Hornet Nest.
+
 ## What they do together
 
 | Build | Sigils | Ranks | How it plays |

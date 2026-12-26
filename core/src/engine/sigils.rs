@@ -13,6 +13,8 @@ use crate::script::op::{event, players_rule, rule, summon};
 pub struct News {
     pub(super) by: Option<Tracked>,
     pub(super) amount: i32,
+    /// The DEF of the monster destroyed (`amount` is its ATK).
+    pub(super) def: i32,
     /// The step that destroyed the monster (`lasting.batch`): those of one
     /// step were destroyed together.
     pub(super) batch: u32,
@@ -128,6 +130,10 @@ pub(super) struct SigilState {
     name_locks: Vec<(PlayerId, String)>,
     /// The Spell Counters on each player's Duel Spirit.
     pub(super) spirit_counters: [u32; 2],
+    /// Ley Line: the link whose player says how many of the Spell Counters
+    /// its cost removes come from their Duel Spirit, and the answer.
+    pub(super) from_spirit_link: Option<usize>,
+    pub(super) from_spirit: Option<u32>,
     /// The coins each player paid this Duel.
     pub(super) coins_paid: [u32; 2],
     /// The coins sigils give their player if they win the Duel, by the
@@ -533,6 +539,12 @@ impl Duel {
         }
         // Which monster it was (Oblivion Fusion Destruction).
         let found = self.sigils_answering(event::MONSTER_LEFT_FIELD, r.player, 0, Some(r), News::by(self.tracked(r)));
+        self.sigils_hear_left(r, found);
+    }
+
+    /// `found` is heard if the card at `r` has left the field once the step
+    /// is done.
+    pub(super) fn sigils_hear_left(&mut self, r: CardRef, found: Vec<Todo>) {
         if let Some(uid) = self.tracked(r).map(|t| t.uid).filter(|_| !found.is_empty()) {
             self.lasting.sigils.left.push((uid, found));
         }

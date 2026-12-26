@@ -1,6 +1,6 @@
 {
   "name": "Spirit Mode, Little Army and Beanstalk",
-  "desc": "Little Army III and Beanstalk II. Normal Summon Silver Fang to bring Kuriboh from the hand, or a monster from the GY. Tribute 1 small monster for Buster Blader and draw with Growth Chart. Small monsters gain 200 ATK in each of your Standby Phases.",
+  "desc": "Little Army III and Beanstalk II. You control 2 monsters: Special Summon a small one from the GY with Rank II, and one from the hand or GY with Rank III (Sigils button, RB). Toy Drum counts the other small monsters. Watering Can gives 500 ATK or 500 DEF. Small monsters grow by 100 ATK in each of your Standby Phases, up to 300: Tribute them for Buster Blader and it gains what they grew. Growth Chart draws.",
   "mode": "spirit",
   "character": "baby_dragon",
   "seed": 7,
@@ -70,7 +70,8 @@
         "Petit Dragon"
       ],
       "grave": [
-        "Hayabusa Knight"
+        "Hayabusa Knight",
+        "Giant Soldier of Stone"
       ]
     },
     "them": {

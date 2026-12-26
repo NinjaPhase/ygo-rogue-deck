@@ -24,4 +24,3 @@ belongs to both.
 
 - Its own buffs. Until it has some, all 3 offered after a Shadow Duel are ones any Spirit
   can have.
-- Beanstalk's Rank II is the same double Tribute for any monster, but of only 1 of those Tributed.

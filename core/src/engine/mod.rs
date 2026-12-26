@@ -81,6 +81,7 @@ mod sigil_start;
 mod foresee;
 mod sigil_marks;
 mod sigil_uses;
+mod sigil_shield;
 
 #[derive(Debug, Clone)]
 pub struct Duel {

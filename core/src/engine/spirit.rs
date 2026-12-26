@@ -8,7 +8,7 @@ use super::*;
 use crate::script::op::{event, players_rule, rule};
 
 /// The passives and groups with `add_spirit_counters` in their script.
-pub const PLACES_COUNTERS: [&str; 2] = ["violet_arcanist", "arcana"];
+pub const PLACES_COUNTERS: [&str; 5] = ["violet_arcanist", "arcana", "conduit", "spare_battery", "moonlit_basin"];
 
 /// The most Spell Counters a Duel Spirit holds, unless an effect says 6.
 const COUNTERS: u32 = 3;
@@ -50,9 +50,13 @@ impl Duel {
     /// maximum that fell stay (rule `spirit-counters`).
     pub(super) fn add_spirit_counters(&mut self, p: PlayerId, n: u32) {
         if self.spirit(p).is_some() {
-            let room = self.spirit_counter_max(p).saturating_sub(self.spirit_counters(p));
-            self.lasting.sigils.spirit_counters[p] += n.min(room);
+            self.lasting.sigils.spirit_counters[p] += n.min(self.spirit_counter_room(p));
         }
+    }
+
+    /// How many more can be placed on it now.
+    pub(super) fn spirit_counter_room(&self, p: PlayerId) -> u32 {
+        self.spirit_counter_max(p).saturating_sub(self.spirit_counters(p))
     }
 
     pub(super) fn remove_spirit_counters(&mut self, p: PlayerId, n: u32) {
