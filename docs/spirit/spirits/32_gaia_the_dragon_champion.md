@@ -8,7 +8,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 |---|---|
 | **Card** | "Gaia the Dragon Champion" (66889139): Level 7 WIND Dragon, 2600 ATK / 2100 DEF, Fusion Monster ("Gaia The Fierce Knight" + "Curse of Dragon") |
 | **Focus** | Warrior and Dragon monsters |
-| **Unlocked by** | Equipping a Warrior monster to a Dragon monster with Dragonriders. Unlocked at the end of that Duel, won or lost (decided) |
+| **Unlocked by** | Equipping a Warrior monster to a Dragon monster with Dragonriders. Unlocked at the end of that Duel, won or lost (decided). The game says only "???" (decided) |
 | **Passive** | You can send 1 Warrior and 1 Dragon monster you control whose total Levels are 7 or more to the GY; Fusion Summon 1 "Gaia the Dragon Champion" from your Extra Deck. (proposed) |
 
 ## Own buffs

@@ -75,15 +75,17 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 
 - **What unlocks the other Spirits.** Decided so far:
 
-  | Spirit | Unlocked by |
-  |---|---|
-  | **Dark Magician** (in the game) | Winning a run as Command Knight |
-  | **Blue-Eyes White Dragon** | Winning a run as Dark Magician |
-  | **Red-Eyes Black Dragon** | Winning a run as Baby Dragon |
-  | **Gaia the Dragon Champion** | Equipping a Warrior monster to a Dragon monster with Dragonriders |
-  | **Curse of Dragon** | Winning a Duel in which your Dragon swallowed a Spell Card |
+  | Spirit | Unlocked by | While locked, the game says |
+  |---|---|---|
+  | **Dark Magician** (in the game) | Winning a run as Command Knight | How |
+  | **Blue-Eyes White Dragon** | Winning a run as Dark Magician | How |
+  | **Red-Eyes Black Dragon** | Winning a run as Baby Dragon | How |
+  | **Gaia the Dragon Champion** | Equipping a Warrior monster to a Dragon monster with Dragonriders | "???" |
+  | **Curse of Dragon** | Winning a Duel in which your Dragon swallowed a Spell Card | "???" |
 
   The last two need Spirit Mode to note what happens in a Duel. Now it notes only won runs.
+  Players must find out how to unlock those two. The screen after unlocking one says how it was
+  done, so it needs a text of its own: now it repeats the one shown while locked.
 - **Ritual Monsters and [Manifest](sigils/11_duel_spirit.md):** it ignores Summoning conditions so that Relinquished
   and Black Luster Soldier can use it. "Harpie Lady Sisters" and "Great Moth" gain the
   most from that.

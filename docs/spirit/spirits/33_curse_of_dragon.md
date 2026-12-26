@@ -8,7 +8,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 |---|---|
 | **Card** | "Curse of Dragon" (28279543): Level 5 DARK Dragon, 2000 ATK / 1500 DEF, Normal Monster |
 | **Focus** | Dragon monsters |
-| **Unlocked by** | Winning a Duel in which your Dragon swallowed a Spell Card with Spelleater (decided) |
+| **Unlocked by** | Winning a Duel in which your Dragon swallowed a Spell Card with Spelleater (decided). The game says only "???" (decided) |
 | **Passive** | Each time you activate a Normal Spell Card, place 1 Spell Counter on your Duel Spirit. When you Tribute Summon a Dragon monster, you can remove 2 Spell Counters from your Duel Spirit in place of each Tribute. (Spell Counters decided, the effect proposed) |
 
 ## Own buffs
