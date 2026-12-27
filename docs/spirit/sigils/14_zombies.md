@@ -68,7 +68,7 @@ What your Zombies defeat joins them. Pool: 5%. Asks you to: win battles.
 | In game | Sigil | Effect | Tainted | Groups | Rarity |
 |:-:|---|---|---|---|---|
 |  | **Grave Soil** | Monsters you control that were Special Summoned from the GY gain 400 ATK. | **Barren Soil:** Other monsters you control lose 200 ATK. | Graverise, Little Army | Common |
-|  | **Shovel** | Once per turn, you can send 1 Zombie monster from your Deck to the GY. | **Rusty Shovel:** Each time you use this effect, lose 300 LP. | Graverise, Burial Ground | Super |
+|  | **Shovel** | Once per turn, you can discard cards and/or banish cards you control, based on the Level of the monster you will send (4 or lower: 0, 5 or 6: 1, 7 or higher: 2); send 1 Zombie monster from your Deck to the GY. | **Rusty Shovel:** Each time you use this effect, lose 300 LP. | Graverise, Burial Ground | Super |
 |  | **Will-o'-the-Wisp** | Each time a monster is Special Summoned from your GY, inflict 300 damage to your opponent. | **Fading Wisp:** This effect applies only once per turn. | Graverise, Hornet Nest | Common |
 |  | **Unmarked Grave** | Once per turn, if a monster you control would be banished, you can send that monster to the GY instead. | **Shallow Grave:** Each time this effect applies, lose 500 LP. | Graverise, Outbreak | Ultra |
 |  | **Robber's Sack** | Once per Duel, you can Special Summon 1 monster from your opponent's GY to your field. That monster is treated as a Zombie monster. | **Torn Sack:** That monster cannot attack this turn. | Graverise, Outbreak | Super |
@@ -84,6 +84,18 @@ What your Zombies defeat joins them. Pool: 5%. Asks you to: win battles.
 
 Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 
+**Shovel's cost**
+
+| Level of the monster sent | Cost |
+|---|---|
+| **4 or lower** | Free |
+| **5 or 6** | 1 card |
+| **7 or higher** | 2 cards |
+
+- Each card is either discarded from your hand or banished from your field, in any mix.
+- A discarded Zombie isn't lost: it is one more monster in your GY.
+- A monster raised by Graverise can pay. It would be banished when it leaves anyway.
+
 **From other files:**
 
 | Sigil | Its groups | Why |
@@ -96,7 +108,7 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 
 | Build | Sigils | Ranks | How it plays |
 |---|---|---|---|
-| **The night shift** | Shovel, Grave Soil, Will-o'-the-Wisp | Graverise II | Bury a Zombie, raise it with 400 more ATK, and burn for 300, every turn |
+| **The night shift** | Shovel, Grave Soil, Will-o'-the-Wisp | Graverise II | Bury a Level 4 or lower Zombie for free, raise it with 400 more ATK, and burn for 300, every turn |
 | **The old cemetery** | Coffin Nail, Shovel, Funeral Wreath | Burial Ground II | 5 monsters in the GY within a few turns, then every Zombie gains 400 ATK/DEF |
 | **The séance** | Coffin Nail, Spirit Board, Cold Spot | Possession II | Each battle spends a monster: you win it, draw a card, and their monsters weaken |
 | **The plague** | Robber's Sack, Bite Mark, Quarantine Sign | Outbreak II | Take what you defeat and attack with it. Their GY makes your Zombies stronger |
@@ -118,8 +130,10 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
   [Vampire Lord](../spirits/15_vampire_lord.md) your opponent's.)
 - **Build Nightfall with this file?** (Suggested: yes, for the DARK Zombies and
   Jack-o'-Lantern's second group.)
-- **Shovel with Graverise III** can Summon "Despair from the Dark" (2800 ATK) on your first
-  turn. If that is too strong, Shovel could send only Level 4 or lower monsters.
+- **Shovel's cost and Unmarked Grave:** if you banish a monster to pay, can Unmarked Grave
+  send it to the GY instead? (Suggested: no, a cost must be paid as written.)
+- **Shovel's cost and face-down cards:** can a Set card be banished to pay? (Suggested: yes,
+  any card you control.)
 - **Unmarked Grave** lets Graverise raise the same monster every turn. If that is too
   strong, make it once per Duel.
 - **Monsters that can't be Special Summoned** ("Dark Dust Spirit"), or only in their own way
