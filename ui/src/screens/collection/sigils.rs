@@ -1,13 +1,20 @@
-//! The Sigils tab: Spirit Mode's groups, 16 to a page, the chosen one's
+//! The Sigils tab: Spirit Mode's groups in a scrolling list, the chosen one's
 //! sigils over its Ranks, and the sigil highlighted. What hasn't come up in
 //! a run is a black shape and "???".
 
 use super::*;
 use crate::screens::spirit::color_of;
+use crate::widgets::card_detail::scrollbar;
 
 const LIST_W: f32 = 232.0;
 const DETAIL_W: f32 = 318.0;
-const PAGE: usize = 16;
+/// The groups' list: how many show at once, a row with the gap under it, and
+/// how many stay in view past the one the controller is on.
+const SHOWN: usize = 16;
+const ROW: f32 = 36.0;
+const AHEAD: usize = 3;
+/// Room round the rows for the highlight.
+const EDGE: f32 = 7.0;
 const COLS: usize = 4;
 const LINES: usize = 3;
 const TILE_H: f32 = 100.0;
@@ -15,6 +22,29 @@ const GAP: f32 = 8.0;
 
 pub(super) fn groups(data: &RogueData) -> impl Iterator<Item = &SigilDef> {
     data.sigils.iter().filter(|s| s.kind == SigilKind::Group && s.implemented)
+}
+
+/// How far down (px) the list is, from `now`, with the controller on group
+/// `at` of `n`: it moves once fewer than [`AHEAD`] are in view past `at`.
+fn scrolled(now: f32, at: usize, n: usize) -> f32 {
+    let (at, n, shown, ahead) = (at as f32, n as f32, SHOWN as f32, AHEAD as f32);
+    now.max((at + 1.0 + ahead - shown) * ROW).min((at - ahead) * ROW).min((n - shown) * ROW).max(0.0)
+}
+
+/// Keep the group the controller is on in view, the list first moved by `by`
+/// rows.
+fn follow(s: &CollectionState, at: usize, n: usize, by: f32) {
+    let now = -crate::scale::design(s.groups_scroll.offset().y);
+    s.groups_scroll.set_offset(point(px(0.0), px(-scrolled(now + by * ROW, at, n))));
+}
+
+/// The group a page `up` or down the list (`None`: at its end already).
+pub(super) fn page(s: &CollectionState, n: usize, up: bool) -> Option<usize> {
+    let to = if up { s.group.saturating_sub(SHOWN) } else { (s.group + SHOWN).min(n.saturating_sub(1)) };
+    (to != s.group).then(|| {
+        follow(s, to, n, if up { -(SHOWN as f32) } else { SHOWN as f32 });
+        to
+    })
 }
 
 fn of_group<'a>(data: &'a RogueData, group: &str) -> Vec<&'a SigilDef> {
@@ -25,14 +55,31 @@ pub(super) fn body(v: View, cx: &mut Context<AppView>) -> AnyElement {
     let all: Vec<_> = groups(v.spirit).collect();
     let at = v.s.group.min(all.len().saturating_sub(1));
     let Some(&g) = all.get(at) else { return div().into_any_element() };
-    let (page, pages) = (at / PAGE, all.len().div_ceil(PAGE));
-    let rows: Vec<_> = all.iter().enumerate().skip(page * PAGE).take(PAGE).map(|(i, g)| row(v, i, g, i == at, cx)).collect();
-    let list = v_flex()
-        .flex_none()
-        .w(px(LIST_W))
-        .gap(px(4.0))
-        .child(list_head("Groups", theme::cy(), if pages > 1 { format!("{}/{pages}", page + 1) } else { String::new() }).mb(px(6.0)))
-        .children(rows);
+    let rows: Vec<_> = all.iter().enumerate().map(|(i, g)| row(v, i, g, i == at, cx).mb(px(ROW - 32.0))).collect();
+    // The scrolled area is a little bigger than the rows, so the highlight
+    // round one isn't cut off.
+    let list = v_flex().flex_none().w(px(LIST_W)).gap(px(10.0)).child(list_head("Groups", theme::cy(), String::new())).child(
+        div()
+            .relative()
+            .w_full()
+            .h(px(SHOWN as f32 * ROW))
+            .child(
+                div()
+                    .id("col-groups")
+                    .absolute()
+                    .top(px(-EDGE))
+                    .bottom(px(-EDGE))
+                    .left(px(-EDGE))
+                    .right(px(-EDGE))
+                    .p(px(EDGE))
+                    .overflow_y_scroll()
+                    .track_scroll(&v.s.groups_scroll)
+                    .children(rows)
+                    // (Padding at the end isn't scrolled to.)
+                    .child(div().h(px(EDGE))),
+            )
+            .child(div().absolute().top(px(-EDGE)).bottom(px(-EDGE)).right(px(-3.0)).w(px(0.0)).children(scrollbar(&v.s.groups_scroll))),
+    );
     let known = v.profile.knows_group(v.spirit, &g.id);
     let color = if known { color_of(g) } else { theme::c(0x7f9aa3) };
     let sigils = of_group(v.spirit, &g.id);
@@ -87,9 +134,19 @@ fn row(v: View, i: usize, g: &SigilDef, picked: bool, cx: &mut Context<AppView>)
         )
         .children(known.then(|| pips(color, best(v, &g.id))))
         .children(count.map(|c| div().flex_none().w(px(24.0)).flex().justify_end().text_size(px(12.0)).text_color(theme::muted()).child(c)))
-        .when(picked, |d| d.child(div().absolute().inset_0().border_2().border_color(theme::cy())));
-    let target = Target::new(rail_key(i)).group(RAIL).on_focus(move |this, _, _| choose_group(this, i));
-    nav::tile(target, el, cx, Some(Box::new(move |this, _, _| choose_group(this, i))))
+        .children(v.chosen(picked).then(chosen_mark));
+    let n = groups(v.spirit).count();
+    let target = v.in_list(Target::new(rail_key(i)).primary_if(picked).on_focus(move |this, _, _| {
+        choose_group(this, i);
+        if let Some(s) = this.collection() {
+            follow(s, i, n, 0.0);
+        }
+    }));
+    let pick = move |this: &mut AppView, _: &mut Window, cx: &mut Context<AppView>| {
+        choose_group(this, i);
+        enter(this, cx);
+    };
+    nav::tile(target, el, cx, Some(Box::new(pick)))
 }
 
 fn tile(v: View, i: usize, s: &SigilDef, picked: bool, cx: &mut Context<AppView>) -> Stateful<Div> {
@@ -102,7 +159,7 @@ fn tile(v: View, i: usize, s: &SigilDef, picked: bool, cx: &mut Context<AppView>
         .items_center()
         .justify_center()
         .border_1()
-        .border_color(if picked { theme::cy() } else { theme::cya(0.2) })
+        .border_color(if v.chosen(picked) { theme::cy() } else { theme::cya(0.2) })
         .bg(dark_fill())
         .child(art(&v.dirs.sigils, s, 62.0))
         .child(
@@ -121,7 +178,7 @@ fn tile(v: View, i: usize, s: &SigilDef, picked: bool, cx: &mut Context<AppView>
             s.sigil = i;
         }
     };
-    nav::tile(Target::new(tile_key(i)).group(TILES).primary_if(picked).on_focus(look).focus_on_hover(), el, cx, None)
+    nav::tile(v.in_pane(Target::new(tile_key(i)).primary_if(picked).on_focus(look).focus_on_hover()), el, cx, None)
 }
 
 fn ranks(v: View, g: &SigilDef, known: bool, color: Hsla) -> Div {
@@ -189,4 +246,28 @@ fn detail(v: View, s: Option<&SigilDef>) -> Div {
         .child(sect("Groups"))
         .child(v_flex().w_full().flex_none().gap(px(6.0)).children(groups))
         .child(fine(note))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AHEAD, ROW, SHOWN, scrolled};
+
+    #[test]
+    fn the_list_moves_three_from_either_end() {
+        let n = 31;
+        let top = |now: f32, at: usize| scrolled(now * ROW, at, n) / ROW;
+        // Down: still until 3 are left below.
+        let mut now = 0.0;
+        for at in 0..n {
+            now = top(now, at);
+            assert_eq!(now, (at + 1 + AHEAD).saturating_sub(SHOWN).min(n - SHOWN) as f32, "down to {at}");
+        }
+        // Back up: still until 3 are left above.
+        for at in (0..n).rev() {
+            now = top(now, at);
+            assert_eq!(now, at.saturating_sub(AHEAD).min(n - SHOWN) as f32, "up to {at}");
+        }
+        // Fewer than fit never move.
+        assert_eq!(scrolled(0.0, 9, 10), 0.0);
+    }
 }

@@ -37,7 +37,8 @@ names and Spirit Mode's feats are made up.
 
 ## Where the game differs
 
-- LB / RB change tab, and LT / RT the group or set: the other way round here.
+- LB / RB change tab. A goes into the list's entry, shown green, and B back; Y does nothing.
+- The groups are one scrolling list, and LT / RT jump a page.
 - Several achievements earned at once are toasts one under another, not "+1 more".
 - The totals come from the game's data, so they grow with it.
 - A group that reached a Rank is named, even if none of its sigils was seen.

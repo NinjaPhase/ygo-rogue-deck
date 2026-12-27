@@ -7,11 +7,16 @@ the save slot. Its mockup is `docs/design/ui/collection/`.
 | Tab | What it shows |
 |---|---|
 | **Spirits** | Every Duel Spirit in the game: its picture, passive, starting sigil and buffs. A locked one is a black shape with how to unlock it. A buff never offered is "???" |
-| **Sigils** | Spirit Mode's groups, 16 to a page, their sigils, and the best Rank reached. A sigil never seen is a black shape; a group is named once one of its sigils was seen or it reached a Rank |
+| **Sigils** | Spirit Mode's groups in one scrolling list, their sigils, and the best Rank reached. A sigil never seen is a black shape; a group is named once one of its sigils was seen or it reached a Rank |
 | **Achievements** | Spirit Mode's (Spirits, Groups, Feats, Discoveries, Hidden) and Rogue Mode's (Duelists, Feats, Challenge, Sigils), with what each unlocks |
 
-LB / RB (keys Q / W) change tab, LT / RT (1 / 2) the group or set, X the mode, and Y
-moves to a Spirit's buffs.
+Every tab works the same way. At the left is a list (Spirits, groups or sets),
+and the D-pad moves in it only. **A** chooses an entry: it turns green, and the
+D-pad moves in what it holds (buffs, sigils or achievements). **B** goes back to
+the list, and from the list leaves the screen. A click on an entry chooses it.
+
+LB / RB (keys Q / W) change tab, and X the mode. The groups' list scrolls once
+the highlight is 3 from its top or bottom; LT / RT (1 / 2) jump a page.
 
 **NEW** marks an achievement earned and not highlighted yet; the title counts
 them. One earned while playing gets a toast. What a profile had earned before

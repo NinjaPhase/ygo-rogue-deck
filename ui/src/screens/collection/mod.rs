@@ -62,11 +62,14 @@ pub struct CollectionState {
     pub tab: Tab,
     /// The Duel Spirit shown.
     pub spirit: usize,
-    /// The controller is among the buffs (Y), not the Spirits.
-    pub in_buffs: bool,
+    /// An entry of the tab's list is chosen (A) and shown green: the
+    /// controller is in what it holds, and B goes back to the list.
+    pub inside: bool,
     /// The buff described (its place), else the passive.
     pub buff: Option<usize>,
     pub group: usize,
+    /// How far the groups' list is scrolled.
+    pub groups_scroll: ScrollHandle,
     /// The sigil shown, of the group's.
     pub sigil: usize,
     pub set: AchievementSet,
@@ -76,21 +79,19 @@ pub struct CollectionState {
 
 impl Default for CollectionState {
     fn default() -> Self {
-        Self { tab: Tab::Spirits, spirit: 0, in_buffs: false, buff: None, group: 0, sigil: 0, set: AchievementSet::Spirits, at: 0 }
+        Self { tab: Tab::Spirits, spirit: 0, inside: false, buff: None, group: 0, groups_scroll: ScrollHandle::new(), sigil: 0, set: AchievementSet::Spirits, at: 0 }
     }
 }
 
 /// The title menu's entry.
 pub(crate) const ENTRY: &str = "collection";
-/// The lists the controller moves between.
-const TILES: &str = "col-tiles";
-const RAIL: &str = "col-rail";
-const BUFFS: &str = "col-buffs";
 
+/// What a chosen entry holds: a sigil or an achievement.
 fn tile_key(i: usize) -> ElementId {
     ("col-tile", i).into()
 }
 
+/// An entry of a tab's list: a Spirit, a group or a set.
 fn rail_key(i: usize) -> ElementId {
     ("col-rail", i).into()
 }
@@ -145,8 +146,14 @@ impl AppView {
             Some(e) => Screen::Title { error: Some(e) },
             None => Screen::Collection(CollectionState::default()),
         };
-        self.pending_focus = Some(tile_key(0));
+        self.pending_focus = Some(rail_key(0));
         cx.notify();
+    }
+
+    /// Whether the Duel Spirit shown is unlocked.
+    fn spirit_open(&self) -> bool {
+        let Screen::Collection(s) = &self.screen else { return false };
+        self.data_for(Mode::Spirit).is_ok_and(|d| in_game(&d).nth(s.spirit).is_some_and(|c| c.unlocked(&self.profile)))
     }
 
     fn collection(&mut self) -> Option<&mut CollectionState> {
@@ -164,29 +171,48 @@ fn close(this: &mut AppView, cx: &mut Context<AppView>) {
 }
 
 fn set_tab(this: &mut AppView, tab: Tab, cx: &mut Context<AppView>) {
-    let Some(s) = this.collection() else { return };
-    if s.tab == tab {
-        return;
+    if let Some(s) = this.collection()
+        && s.tab != tab
+    {
+        s.tab = tab;
+        to_list(this, cx);
     }
-    s.tab = tab;
-    s.in_buffs = false;
-    s.buff = None;
-    let (at, rail) = match tab {
-        Tab::Spirits => (s.spirit, 0),
-        Tab::Sigils => (s.sigil, s.group),
-        Tab::Achievements => (s.at, set_place(s.set)),
-    };
-    settle(this, tile_key(at), rail, cx);
 }
 
-/// The highlight goes to `tile`; going back to the list at the left finds
-/// row `rail`.
-fn settle(this: &mut AppView, tile: ElementId, rail: usize, cx: &mut Context<AppView>) {
-    let last = &mut cx.global_mut::<PadNav>().group_last;
-    last.insert(RAIL, rail_key(rail));
-    last.insert(TILES, tile.clone());
-    this.pending_focus = Some(tile);
+/// Back to the tab's list, on the entry shown.
+fn to_list(this: &mut AppView, cx: &mut Context<AppView>) {
+    let Some(s) = this.collection() else { return };
+    (s.inside, s.buff) = (false, None);
+    let at = match s.tab {
+        Tab::Spirits => s.spirit,
+        Tab::Sigils => s.group,
+        Tab::Achievements => set_place(s.set),
+    };
+    this.pending_focus = Some(rail_key(at));
     cx.notify();
+}
+
+/// Choose the list's entry shown, and go into what it holds: whether it
+/// holds anything (a locked Spirit doesn't).
+fn enter(this: &mut AppView, cx: &mut Context<AppView>) -> bool {
+    let open = this.spirit_open();
+    let Some(s) = this.collection() else { return false };
+    let to = match s.tab {
+        Tab::Spirits if !open => {
+            s.inside = false;
+            return false;
+        }
+        Tab::Spirits => {
+            s.buff = Some(0);
+            buff_key(0)
+        }
+        Tab::Sigils => tile_key(s.sigil),
+        Tab::Achievements => tile_key(s.at),
+    };
+    s.inside = true;
+    this.pending_focus = Some(to);
+    cx.notify();
+    true
 }
 
 fn sets(mode: Mode) -> &'static [AchievementSet] {
@@ -207,7 +233,7 @@ fn choose_set(this: &mut AppView, set: AchievementSet) {
 
 fn switch_mode(this: &mut AppView, mode: Mode, cx: &mut Context<AppView>) {
     choose_set(this, sets(mode)[0]);
-    settle(this, tile_key(0), 0, cx);
+    to_list(this, cx);
 }
 
 fn choose_group(this: &mut AppView, group: usize) {
@@ -220,7 +246,7 @@ fn choose_group(this: &mut AppView, group: usize) {
 
 fn choose_spirit(this: &mut AppView, i: usize) {
     if let Some(s) = this.collection() {
-        (s.spirit, s.in_buffs, s.buff) = (i, false, None);
+        (s.spirit, s.buff) = (i, None);
     }
 }
 
@@ -235,57 +261,40 @@ fn look_at(this: &mut AppView, i: usize) {
     }
 }
 
-/// In and out of the Spirit's buffs (Y); whether there are any to look at.
-fn toggle_buffs(this: &mut AppView, cx: &mut Context<AppView>) -> bool {
-    let Ok(data) = this.data_for(Mode::Spirit) else { return false };
-    let Screen::Collection(s) = &mut this.screen else { return false };
-    if !in_game(&data).nth(s.spirit).is_some_and(|c| c.unlocked(&this.profile)) {
-        return false;
-    }
-    s.in_buffs = !s.in_buffs;
-    s.buff = s.in_buffs.then_some(0);
-    this.pending_focus = Some(if s.in_buffs { buff_key(0) } else { tile_key(s.spirit) });
-    cx.notify();
-    true
-}
-
 /// Button `b`, on the Collection: whether it is this screen's own.
 pub(crate) fn press(this: &mut AppView, b: PadButton, cx: &mut Context<AppView>) -> bool {
     let groups = this.data_for(Mode::Spirit).map_or(0, |d| sigils::groups(&d).count());
     let Some(s) = this.collection() else { return false };
-    let step = |at: usize, n: usize, back: bool| if back { (at + n - 1) % n.max(1) } else { (at + 1) % n.max(1) };
-    let done = match (b, s.tab) {
-        (PadButton::Lb | PadButton::Rb, tab) => {
-            let at = Tab::ALL.iter().position(|&t| t == tab).unwrap_or(0);
-            set_tab(this, Tab::ALL[step(at, Tab::ALL.len(), b == PadButton::Lb)], cx);
+    let done = match b {
+        PadButton::Lb | PadButton::Rb => {
+            let (at, n) = (Tab::ALL.iter().position(|&t| t == s.tab).unwrap_or(0), Tab::ALL.len());
+            set_tab(this, Tab::ALL[(at + if b == PadButton::Lb { n - 1 } else { 1 }) % n], cx);
             true
         }
-        (PadButton::Lt | PadButton::Rt, Tab::Sigils) if groups > 0 => {
-            let to = step(s.group, groups, b == PadButton::Lt);
-            choose_group(this, to);
-            settle(this, tile_key(0), to, cx);
+        PadButton::A => !s.inside && enter(this, cx),
+        PadButton::B => {
+            if s.inside {
+                to_list(this, cx);
+            } else {
+                close(this, cx);
+            }
             true
         }
-        (PadButton::Lt | PadButton::Rt, Tab::Achievements) => {
-            let all = sets(s.set.mode());
-            let to = step(set_place(s.set), all.len(), b == PadButton::Lt);
-            choose_set(this, all[to]);
-            settle(this, tile_key(0), to, cx);
-            true
-        }
-        (PadButton::X, Tab::Achievements) => {
+        // A page of the groups' list.
+        PadButton::Lt | PadButton::Rt if s.tab == Tab::Sigils && !s.inside => match sigils::page(s, groups, b == PadButton::Lt) {
+            Some(to) => {
+                choose_group(this, to);
+                to_list(this, cx);
+                true
+            }
+            None => false,
+        },
+        PadButton::X if s.tab == Tab::Achievements => {
             let mode = if s.set.mode() == Mode::Spirit { Mode::Rogue } else { Mode::Spirit };
             switch_mode(this, mode, cx);
             true
         }
-        (PadButton::Y, Tab::Spirits) => toggle_buffs(this, cx),
-        (PadButton::B, Tab::Spirits) if s.in_buffs => toggle_buffs(this, cx),
-        (PadButton::B, _) => {
-            close(this, cx);
-            true
-        }
-        (PadButton::X | PadButton::Y | PadButton::Lt | PadButton::Rt | PadButton::Start | PadButton::Select, _) => return true,
-        _ => return false,
+        _ => false,
     };
     if done {
         this.audio.play(Sfx::Button);
@@ -296,16 +305,23 @@ pub(crate) fn press(this: &mut AppView, b: PadButton, cx: &mut Context<AppView>)
 /// The ribbon's controls.
 pub(crate) fn controls(this: &AppView, s: &CollectionState) -> Vec<(PadButton, &'static str)> {
     let mut v = vec![(PadButton::Dpad, "Move")];
-    match s.tab {
-        Tab::Spirits if s.in_buffs => v.push((PadButton::Y, "Back to Spirits")),
-        Tab::Spirits => {
-            let open = this.data_for(Mode::Spirit).is_ok_and(|d| in_game(&d).nth(s.spirit).is_some_and(|c| c.unlocked(&this.profile)));
-            v.extend(open.then_some((PadButton::Y, "Look at buffs")));
-        }
-        Tab::Sigils => v.extend([(PadButton::Lt, ""), (PadButton::Rt, "Group")]),
-        Tab::Achievements => v.extend([(PadButton::Lt, ""), (PadButton::Rt, "Set"), (PadButton::X, "Spirit / Rogue")]),
+    if !s.inside && (s.tab != Tab::Spirits || this.spirit_open()) {
+        v.push((PadButton::A, "Select"));
     }
-    v.push((PadButton::B, "Back"));
+    match s.tab {
+        Tab::Sigils if !s.inside => v.extend([(PadButton::Lt, ""), (PadButton::Rt, "Page")]),
+        Tab::Achievements => v.push((PadButton::X, "Spirit / Rogue")),
+        _ => {}
+    }
+    v.push((
+        PadButton::B,
+        match s.tab {
+            _ if !s.inside => "Back",
+            Tab::Spirits => "Back to Spirits",
+            Tab::Sigils => "Back to Groups",
+            Tab::Achievements => "Back to Sets",
+        },
+    ));
     v
 }
 
@@ -320,10 +336,31 @@ struct View<'a> {
     spirit: &'a RogueData,
     dirs: &'a Paths,
     all: &'a [Achievement],
+    /// The controller is in use, and shows where it is itself.
+    pad: bool,
+}
+
+impl View<'_> {
+    /// Whether the list's entry shown is drawn as chosen (green): not while
+    /// the controller is still on it.
+    fn chosen(&self, shown: bool) -> bool {
+        shown && (self.s.inside || !self.pad)
+    }
+
+    /// `target`, an entry of the list: out of the controller's reach once
+    /// one is chosen.
+    fn in_list(&self, target: Target) -> Target {
+        if self.s.inside { target.mouse_only() } else { target }
+    }
+
+    /// `target`, in what the chosen entry holds.
+    fn in_pane(&self, target: Target) -> Target {
+        if self.s.inside { target } else { target.mouse_only() }
+    }
 }
 
 pub(crate) fn render(s: &CollectionState, profile: &Profile, rogue: &RogueData, spirit: &RogueData, all: &[Achievement], dirs: &Paths, cx: &mut Context<AppView>) -> Div {
-    let v = View { s, profile, rogue, spirit, dirs, all };
+    let v = View { s, profile, rogue, spirit, dirs, all, pad: cx.global::<PadNav>().gamepad() };
     let (have, of, body) = match s.tab {
         Tab::Spirits => {
             let who: Vec<_> = in_game(spirit).collect();

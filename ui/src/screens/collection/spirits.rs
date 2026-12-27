@@ -20,10 +20,10 @@ pub(super) fn body(v: View, who: &[&CharacterDef], cx: &mut Context<AppView>) ->
 
 fn tile(v: View, i: usize, c: &CharacterDef, picked: bool, cx: &mut Context<AppView>) -> Stateful<Div> {
     let (open, won) = (c.unlocked(v.profile), v.profile.spirits_won.contains(&c.id));
-    let edge = if picked { theme::cy() } else if won { gold().opacity(GOLD_EDGE) } else { theme::cya(0.25) };
+    let edge = if won { gold().opacity(GOLD_EDGE) } else { theme::cya(0.25) };
     let mark = if won { Some(("trophy", gold())) } else { (!open).then(|| ("lock", theme::muted())) };
     let el = div()
-        .id(tile_key(i))
+        .id(rail_key(i))
         .relative()
         .size_full()
         .border_1()
@@ -32,11 +32,14 @@ fn tile(v: View, i: usize, c: &CharacterDef, picked: bool, cx: &mut Context<AppV
         .cursor_pointer()
         .child(backdrop(v.dirs))
         .child(div().absolute().inset_0().flex().items_center().justify_center().child(portrait(v.dirs, c, 58.0, 58.0, !open)))
-        .children(mark.map(|(icon, color)| div().absolute().right(px(3.0)).bottom(px(3.0)).text_color(color).child(cy::ico(icon, 15.0))));
-    let target = Target::new(tile_key(i)).group(TILES).primary_if(picked).on_focus(move |this, _, _| choose_spirit(this, i));
-    // Among the buffs, the controller stays there.
-    let target = if v.s.in_buffs { target.mouse_only() } else { target };
-    nav::tile(target, el, cx, Some(Box::new(move |this, _, _| choose_spirit(this, i))))
+        .children(mark.map(|(icon, color)| div().absolute().right(px(3.0)).bottom(px(3.0)).text_color(color).child(cy::ico(icon, 15.0))))
+        .children(v.chosen(picked).then(chosen_mark));
+    let target = v.in_list(Target::new(rail_key(i)).primary_if(picked).on_focus(move |this, _, _| choose_spirit(this, i)));
+    let pick = move |this: &mut AppView, _: &mut Window, cx: &mut Context<AppView>| {
+        choose_spirit(this, i);
+        enter(this, cx);
+    };
+    nav::tile(target, el, cx, Some(Box::new(pick)))
 }
 
 /// The Spirit itself, over its name.
@@ -209,7 +212,6 @@ fn buff(v: View, i: usize, b: &SigilDef, cx: &mut Context<AppView>) -> Stateful<
             s.buff = Some(i);
         }
     };
-    let target = Target::new(buff_key(i)).group(BUFFS).on_focus(look).focus_on_hover();
-    let target = if v.s.in_buffs { target } else { target.mouse_only() };
+    let target = v.in_pane(Target::new(buff_key(i)).primary_if(i == 0).on_focus(look).focus_on_hover());
     nav::tile(target, el, cx, None)
 }

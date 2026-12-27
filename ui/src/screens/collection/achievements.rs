@@ -1,5 +1,5 @@
-//! The Achievements tab: Spirit or Rogue Mode's (X), a set at a time
-//! (LT / RT), and the one highlighted.
+//! The Achievements tab: Spirit or Rogue Mode's (X), the sets, the chosen
+//! one's achievements, and the one highlighted.
 
 use super::*;
 use crate::screens::spirit::portrait;
@@ -38,13 +38,13 @@ pub(super) fn body(v: View, cx: &mut Context<AppView>) -> AnyElement {
         .iter()
         .enumerate()
         .map(|(i, a)| {
-            let picked = i == at;
+            let picked = v.chosen(i == at);
             let el = match a.set {
                 AchievementSet::Spirits => spirit_tile(v, i, a, picked),
                 AchievementSet::Duelists => duelist_tile(v, i, a, picked),
                 _ => medal_tile(v, i, a, picked, list.len() > BIG),
             };
-            let target = Target::new(tile_key(i)).group(TILES).primary_if(picked).on_focus(move |this, _, _| look_at(this, i)).focus_on_hover();
+            let target = v.in_pane(Target::new(tile_key(i)).primary_if(i == at).on_focus(move |this, _, _| look_at(this, i)).focus_on_hover());
             nav::tile(target, el, cx, None).into_any_element()
         })
         .collect();
@@ -135,8 +135,8 @@ fn set_row(v: View, i: usize, set: AchievementSet, cx: &mut Context<AppView>) ->
         .justify_center()
         .gap(px(8.0))
         .border_1()
-        .border_color(if on { theme::cy() } else { theme::cya(0.2) })
-        .bg(if on { theme::cya(0.14) } else { dark_fill() })
+        .border_color(theme::cya(0.2))
+        .bg(dark_fill())
         .cursor_pointer()
         .child(
             h_flex()
@@ -148,9 +148,14 @@ fn set_row(v: View, i: usize, set: AchievementSet, cx: &mut Context<AppView>) ->
                 .child(h_flex().text_size(px(13.0)).child(div().text_color(gold()).child(done.to_string())).child(div().text_color(theme::muted()).child(format!("/{}", list.len())))),
         )
         .child(bar(done, list.len(), true))
+        .children(v.chosen(on).then(chosen_mark))
         .children(news.then(|| new_tag("NEW").absolute().top(px(-10.0)).right(px(-5.0))));
-    let target = Target::new(rail_key(i)).group(RAIL).on_focus(move |this, _, _| choose_set(this, set));
-    nav::tile(target, el, cx, Some(Box::new(move |this, _, _| choose_set(this, set))))
+    let target = v.in_list(Target::new(rail_key(i)).primary_if(on).on_focus(move |this, _, _| choose_set(this, set)));
+    let pick = move |this: &mut AppView, _: &mut Window, cx: &mut Context<AppView>| {
+        choose_set(this, set);
+        enter(this, cx);
+    };
+    nav::tile(target, el, cx, Some(Box::new(pick)))
 }
 
 /// The share earned, as a ring.

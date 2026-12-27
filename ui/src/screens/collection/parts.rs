@@ -78,6 +78,16 @@ pub(super) fn gold() -> Hsla {
     theme::c(theme::GOLD)
 }
 
+/// The chosen entry of a list, everywhere on this screen.
+pub(super) fn green() -> Hsla {
+    theme::c(theme::LIME)
+}
+
+/// Laid over the chosen entry: a green edge and tint.
+pub(super) fn chosen_mark() -> Div {
+    div().absolute().inset(px(-1.0)).border_2().border_color(green()).bg(green().opacity(0.16))
+}
+
 pub(super) fn faint() -> Hsla {
     theme::ca(0xaaebf5, 0.34)
 }
