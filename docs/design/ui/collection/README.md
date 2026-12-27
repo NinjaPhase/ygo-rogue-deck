@@ -2,7 +2,7 @@
 
 Mockups for a **Collection** screen, reached from the title screen: the Duel
 Spirits, Spirit Mode's sigils, and both modes' achievements, across every save
-slot and run. Not built yet. Open `index.html` in a browser (it loads art from
+slot and run. Built: `docs/spirit/COLLECTION.md` is how the game does it. Open `index.html` in a browser (it loads art from
 `assets/img`, a separate download).
 
 - `python shoot.py`: screenshots into `shots/` (needs Playwright; not
@@ -35,7 +35,13 @@ names and Spirit Mode's feats are made up.
 - **NEW**: earned and not yet focused. **Earned mid-game**: a toast; unlock
   screens follow as now.
 
-## To build
+## Where the game differs
+
+- Several achievements earned at once are toasts one under another, not "+1 more".
+- The totals come from the game's data, so they grow with it.
+- A group that reached a Rank is named, even if none of its sigils was seen.
+
+## Notes from before it was built
 
 Already in the profile: `spirits_won`, `character_levels`, `feats`, `seen_sigils`.
 
