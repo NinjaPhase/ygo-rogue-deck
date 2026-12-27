@@ -74,7 +74,7 @@ function rows(a, b) {
 }
 function tile(c) {
   const i = C[c[0]], d = el('div', 'card' + (c[1] > 1 ? ' core' : '') + (i[2] !== 'c' ? ' premium' : '')), img = el('img');
-  d.dataset.r = R[i[2]] || ''; img.loading = 'lazy'; img.alt = i[0]; img.src = '../../assets/img/cards_cropped/' + c[0] + '.jpg';
+  d.dataset.r = R[i[2]] || ''; img.loading = 'lazy'; img.alt = i[0]; img.src = '../../assets/img/cards_cropped/' + i[9] + '.jpg';
   d.append(img, el('div', '', i[0]));
   d.onmouseenter = () => { const t = $('info'); t.textContent = ''; t.append(el('b', '', i[0]), el('p', '', [i[4], i[3], i[1] === 'm' ? 'Level ' + i[5] + ', ' + i[6] + ' ATK' : { s: 'Spell', t: 'Trap' }[i[1]]].filter(Boolean).join(' · ')), el('div', '', i[7])); t.style.display = 'block'; };
   d.onmouseleave = () => $('info').style.display = 'none';

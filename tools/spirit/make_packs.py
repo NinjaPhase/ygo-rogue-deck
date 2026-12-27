@@ -485,7 +485,7 @@ def draft(cards, links, rolls):
         own = [c for c in cards if c.name.lower() != r["name"].lower()]
         h.fill(own, lambda c: fits(c, **rule), r["mix"], first)
 
-    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
+    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
            "fixed": False, "halves": []}
     recipe = {r["id"]: r for r in recipes.SPIRITS}
     for h in halves.values():
@@ -510,6 +510,9 @@ def draft(cards, links, rolls):
             rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "staple": True} for c in ss]
             h.borrowed += ss
         rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "extra": True} for c in extras(h, cards)]
+        for row in rows:
+            if row["id"] in recipes.ART:
+                row["art"] = recipes.ART[row["id"]]
         e = {"id": h.id, "name": h.name, "kind": h.kind}
         if h.themes:
             e["themes"] = h.themes
@@ -563,6 +566,11 @@ def check():
                     bad.append(f"{h['id']}: {f} without {', '.join(sorted(gone))}")
             if "Toon World" not in names and any("toon" in by_id[c["id"]].sub for c in body):
                 bad.append(f"{h['id']}: a Toon without Toon World")
+        for c in h["cards"]:
+            if c.get("art") != recipes.ART.get(c["id"]):
+                bad.append(f"{h['id']}: {c['name']} has the picture {c.get('art')}")
+            elif c.get("art") and not (ROOT / f"assets/img/cards_cropped/{c['id']}_{c['art']}.jpg").exists():
+                bad.append(f"{c['name']}: no picture {c['art']} (python tools/art.py download)")
         homes.update(c["id"] for c in body if c.get("home"))
         cs = [by_id[c["id"]] for c in body if c["id"] in by_id]
         k = Counter(c.kind for c in cs)
@@ -619,7 +627,7 @@ def odds(halves, by_id):
 def page():
     doc = json.loads(OUT.read_text(encoding="utf8"))
     cards, _ = load()
-    info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter)] for c in cards}
+    info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter), f"{c.id}_{recipes.ART[c.id]}" if c.id in recipes.ART else c.id] for c in cards}
     data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), 2 if c.get("plain") else 3 if c.get("staple") else int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0))] for h in doc["halves"]]
     html = (Path(__file__).parent / "packs_page.html").read_text(encoding="utf8")
     j = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")

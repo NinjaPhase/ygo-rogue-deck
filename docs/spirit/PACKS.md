@@ -47,6 +47,10 @@ Up!"; one with a Toon has "Toon World". `check` fails otherwise. The two-Type ha
 Toon and LV rule, as those cards don't live there. Horus belongs to Blue-Eyes (and Curse of
 Dragon), Armed Dragon to Red-Eyes (and Baby Dragon).
 
+**Pictures.** Monster Reborn, Dian Keto the Cure Master and Barrel Dragon have their TCG
+pictures in these packs: `ART` in the recipes, `art` in the data. When the game reads these
+packs, that has to reach the set's `arts`, which is how a print has its own picture.
+
 ## In the shop
 
 | Pack | |

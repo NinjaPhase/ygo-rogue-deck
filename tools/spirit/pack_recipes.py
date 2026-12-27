@@ -58,6 +58,9 @@ ABOUT = {
 AGAINST = {"Dragon Capture Jar", "Exile of the Wicked", "Warrior Elimination", "Eradicating Aerosol", "Acid Rain", "Last Day of Witch", "Eternal Drought", "Fish Depth Charge", "Breath of Light", "Eternal Rest", "Cold Wave", "Non-Spellcasting Area", "Gravedigger Ghoul"}
 # The second picture of a card already here (Arkana's Dark Magician).
 SAME_CARD = {36996508}
+# Cards these packs give with another picture: its art key, the file
+# assets/img/cards_cropped/<id>_<key>.jpg (YGOPRODeck's 83764719, 84257640, 81480461).
+ART = {83764718: "TCG", 84257639: "TCG", 81480460: "TCG"}  # Monster Reborn, Dian Keto, Barrel Dragon
 
 # Archetype halves. `core`: names (or /regex/ on the name) at home here, drawn
 # more often. The rest of the 60 is borrowed: `named` first, then the best
