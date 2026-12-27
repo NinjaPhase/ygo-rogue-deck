@@ -32,6 +32,8 @@ const SKULL_SERVANT: CardId = 32274490;
 const BABY_TAKES: i32 = 1500;
 const SERVANT_FELLS: i32 = 3000;
 const RAISES: u32 = 5;
+/// How often the same Zombie comes back to unlock Pumpking.
+const COMEBACKS: u32 = 3;
 
 impl Duel {
     fn my_rule(&self, kind: u16, r: CardRef) -> bool {
@@ -270,11 +272,24 @@ impl Duel {
         }
     }
 
-    /// `p` Special Summoned a monster from a GY.
-    pub(super) fn note_raised(&mut self, p: PlayerId) {
+    /// `p` Special Summoned `card` from `from`'s GY. It is the same one as
+    /// before by its `uid`: another copy counts on its own.
+    pub(super) fn note_raised(&mut self, p: PlayerId, from: PlayerId, card: Card) {
         self.lasting.sigils.raised[p] += 1;
         if self.lasting.sigils.raised[p] >= RAISES {
             self.deed(p, "raised_five");
+        }
+        if from != p || !self.card(card.id).is_some_and(|c| c.race.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("zombie"))) {
+            return;
+        }
+        let back = &mut self.lasting.sigils.comebacks;
+        let i = back.iter().position(|b| (b.0, b.1) == (p, card.uid)).unwrap_or_else(|| {
+            back.push((p, card.uid, 0));
+            back.len() - 1
+        });
+        back[i].2 += 1;
+        if back[i].2 >= COMEBACKS {
+            self.deed(p, "zombie_rose_thrice");
         }
     }
 

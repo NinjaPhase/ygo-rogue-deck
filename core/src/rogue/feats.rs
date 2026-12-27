@@ -39,6 +39,7 @@ pub const FEATS: &[&str] = &[
     "warrior_rode_dragon",
     "dragon_swallowed_spell",
     "won_by_deck_out",
+    "zombie_rose_thrice",
 ];
 
 /// What a player does in a Duel of a Spirit run that opens a Duel Spirit
@@ -51,6 +52,8 @@ pub const DEEDS: &[(&str, bool)] = &[
     ("dragon_swallowed_spell", true),
     // Vampire Lord: the opponent couldn't draw.
     ("won_by_deck_out", true),
+    // Pumpking the King of Ghosts: won or lost.
+    ("zombie_rose_thrice", false),
 ];
 
 /// Spirit Mode's hidden achievements: what was done in a Duel, won or lost
@@ -64,6 +67,8 @@ pub const HIDDEN: &[(&str, Option<&str>)] = &[
     ("red_eyes_reunion", Some("red_eyes_black_dragon")),
     ("gaia_rode_curse", None),
     ("curse_ate_polymerization", Some("curse_of_dragon")),
+    // Only ever the winner's. It unlocks Vampire Lord, so it is hidden.
+    ("won_by_deck_out", None),
     ("vampire_genesis_summoned", Some("vampire_lord")),
     ("won_with_theirs", Some("vampire_lord")),
     ("vampire_baby_took", Some("vampire_lord")),

@@ -8,7 +8,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 |---|---|
 | **Card** | "Pumpking the King of Ghosts" (29155212): Level 6 DARK Zombie, 1800 ATK / 2000 DEF, Effect Monster |
 | **Focus** | Zombie and Plant monsters |
-| **Unlocked by** | Winning a run as Skull Servant |
+| **Unlocked by** | Special Summoning the same Zombie monster (that very card, not another copy) from your GY 3 times in one Duel, in any run. Unlocked at the end of that Duel, won or lost. The game says only "Once is luck. Twice is stubborn. Three times, and he wants a crown" |
 | **Packs** | 2 BONZ and 2 SAVAGE-WILDS, with 1 "Pumpking the King of Ghosts", 1 "Castle of Dark Illusions" and 1 "Dandylion" |
 | **Passive** | Once per turn, if a Plant monster you control is destroyed or Tributed: You can Special Summon 1 Zombie monster from your GY, whose Level is up to 3 higher than that Plant monster's Level. |
 | **Starting sigil** | Growth Chart: once per turn, if you Tribute Summon a monster, draw 1 card |

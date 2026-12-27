@@ -87,8 +87,8 @@ fn command_knight_and_baby_dragon_are_open() {
 /// A profile with every Spirit unlocked.
 fn all_open() -> Profile {
     let mut p = won_as("command_knight");
-    p.spirits_won.extend(["dark_magician", "baby_dragon", "skull_servant"].map(String::from));
-    p.note_deeds(true, &["warrior_rode_dragon", "dragon_swallowed_spell", "won_by_deck_out"]);
+    p.spirits_won.extend(["dark_magician", "baby_dragon", "red_eyes_black_dragon"].map(String::from));
+    p.note_deeds(true, &["warrior_rode_dragon", "dragon_swallowed_spell", "won_by_deck_out", "zombie_rose_thrice"]);
     p
 }
 
@@ -107,9 +107,9 @@ fn the_four_dragons_and_what_opens_them() {
     assert_eq!((after(true, "warrior_rode_dragon"), after(false, "warrior_rode_dragon")), (vec!["gaia_the_dragon_champion".to_string()], vec!["gaia_the_dragon_champion".to_string()]));
     assert_eq!((after(true, "dragon_swallowed_spell"), after(false, "dragon_swallowed_spell").len()), (vec!["curse_of_dragon".to_string()], 0));
     // The secret ones say how only once it is done.
-    for id in ["gaia_the_dragon_champion", "curse_of_dragon"] {
+    for id in ["gaia_the_dragon_champion", "curse_of_dragon", "vampire_lord", "pumpking_the_king_of_ghosts"] {
         let c = data.character(id).unwrap();
-        assert!(c.unlock.as_deref() == Some("???") && c.how_unlocked().len() > 10);
+        assert!(c.how_to_unlock().unwrap().starts_with('\u{201c}') && Some(c.how_unlocked()) != c.unlock.as_deref());
     }
     let cards: [(&str, &str, &[(CardId, u32)]); 4] = [
         ("blue_eyes_white_dragon", "gold_dragon_whistle", &[(89631139, 3), (23995346, 1)]),
@@ -132,8 +132,17 @@ fn the_three_zombies_and_what_opens_them() {
     let mut data = spirit_data();
     data.gate(&db());
     let open = |p: &Profile| -> Vec<String> { data.characters.iter().filter(|c| c.open(p) && c.unlock.is_some()).map(|c| c.id.clone()).collect() };
-    assert_eq!(open(&won_as("command_knight")), ["dark_magician", "skull_servant"]);
-    assert_eq!(open(&won_as("skull_servant")), ["pumpking_the_king_of_ghosts"]);
+    assert_eq!(open(&won_as("command_knight")), ["dark_magician"]);
+    assert_eq!(open(&won_as("red_eyes_black_dragon")), ["skull_servant"]);
+    assert!(open(&won_as("skull_servant")).is_empty());
+    for won in [true, false] {
+        let mut p = Profile::default();
+        p.note_deeds(won, &["zombie_rose_thrice"]);
+        assert_eq!(open(&p), ["pumpking_the_king_of_ghosts"]);
+    }
+    // Those with a riddle come after all the others.
+    let riddles: Vec<bool> = in_game(&data).map(|c| c.unlocked.is_some()).collect();
+    assert!(riddles.is_sorted() && riddles.contains(&true));
     for (won, opened) in [(true, vec!["vampire_lord".to_string()]), (false, vec![])] {
         let mut p = Profile::default();
         p.note_deeds(won, &["won_by_deck_out"]);
