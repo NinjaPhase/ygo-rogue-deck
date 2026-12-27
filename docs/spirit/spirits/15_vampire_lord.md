@@ -61,8 +61,8 @@ they name.
 | **Drain the Monster** | Each time you destroy a monster your opponent controls by battle or card effect, your opponent sends the top card of their Deck to the GY. |
 | **Rise, My Child** | Once per turn, if a Zombie monster you control inflicts battle damage to your opponent: You can Special Summon 1 monster from your opponent's GY to your field, whose ATK is less than or equal to that damage. |
 
-- **Drain the Man** counts any damage, from any monster or effect: each 300 from Will-o'-the-Wisp
-  sends a card too. It is 1 card each time, however much the damage.
+- **Drain the Man** counts any damage, from any monster or effect: each monster
+  Tributed for Hornet Nest sends a card too. It is 1 card each time, however much the damage.
 - **Drain the Monster** counts each monster: destroy 3 with one effect, and they send 3 cards.
 - **They add up:** a Zombie destroys an Attack Position monster and the damage goes through, and they
   send 3 cards: 1 each for Bite Mark, Drain the Man and Drain the Monster.
