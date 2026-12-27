@@ -42,7 +42,7 @@ Every card has one **home**, so nothing is left out. The other places it appears
 | **Spells** | 5 | Armory, Lay of the Land, Lost Knowledge, Scorched Earth, Sleight of Hand |
 | **Traps** | 4 | Ambush, Veto, Slow Burn, Haunted Ground |
 | **Archetypes and themes** | 20 | Toons, Gravekeeper's, Amazoness, Harpies, Archfiends, LV, other ways to win, Unions, coins and dice, thieves, Rituals and Fusions are homes. The Attributes, Flip, Normal and Effect Monsters only borrow |
-| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. The Spirit's own card isn't in its pack, as it starts with it, except Skull Servant's and Blue-Eyes'. Blue-Eyes starts with 2 copies: its packs hold the third, "Blue-Eyes Ultimate Dragon" and "Polymerization", all three as Secret Rares (`SECRET` in the recipes) |
+| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. Each one's packs hold the Spirit's own card, except Command Knight's, where another copy would be too strong; it can still turn up in another pack (`NOT_OWN` in the recipes). Blue-Eyes starts with 2 copies: its packs hold the third, "Blue-Eyes Ultimate Dragon" and "Polymerization", all three as Secret Rares (`SECRET` in the recipes) |
 
 **Whole sets only.** A half with an LV monster in its 60 has all of its levels and "Level
 Up!"; one with a Toon has "Toon World". `check` fails otherwise. The two-Type halves are left out of the

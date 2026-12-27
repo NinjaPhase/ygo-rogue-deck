@@ -299,7 +299,7 @@ def extras(half, cards):
     have = set(half.cards())
     ok = [c for c in cards if c not in have and not {"fusion", "ritual", "toon", "union"} & set(c.sub) and not re.search(r"Forbidden One|Spirit Message| LV\d+$|Exodia", c.name)]
     if half.kind == "spirit":  # its staples are chosen: no better one by chance
-        ok = [c for c in ok if c.name not in RATING]
+        ok = [c for c in ok if c.name not in RATING and c.name.lower() != half.name.lower()]
     ok.sort(key=lambda c: noise("extra", half.id, c.id, *([half.roll] if half.roll else [])))
     count, premium = (EXTRAS - 2 * STAPLES_EACH, PREMIUM_EXTRAS // 2) if half.kind == "spirit" else (EXTRAS, PREMIUM_EXTRAS)
     return [c for c in ok if c.premium][:premium] + [c for c in ok if not c.premium][: count - premium]
@@ -498,7 +498,7 @@ def draft(cards, links, rolls):
     for r in recipes.ARCHETYPES + [recipes.RITUAL, recipes.FUSION] + recipes.SPIRITS:
         if r in recipes.SPIRITS:
             h = add(Half(r["id"], r["name"], "spirit", r["about"], []))
-            h.core, h.draft = [c for c in named(cards, r["core"], h.id) if not too_good(c.name, r["staples"])][:SIZE], r.get("draft", False)
+            h.core, h.draft = [c for c in named(cards, [r["name"]] * (h.id not in recipes.NOT_OWN) + [n for n in r["core"] if n != r["name"]], h.id) if not too_good(c.name, r["staples"])][:SIZE], r.get("draft", False)
         h = halves[r["id"]]
         first = named(cards, r["named"], h.id) if r.get("named") else []
         if r is recipes.FUSION:  # the materials its Fusion Monsters name
@@ -683,6 +683,8 @@ def check():
         parts = ("pure", "first", "second")[: 2 if h["kind"] == "spirit" else 3]
         if h["id"] not in recipes.COLOR or not all((ROOT / f"assets/img/packs/spirit/{h['id']}_{p}.webp").exists() for p in parts):
             bad.append(f"{h['id']}: no wrapper (make_wrappers.py make {h['id']}, or python tools/art.py download)")
+        if spirit and (h["id"] in recipes.NOT_OWN) == any(c["name"].lower() == h["name"].lower() for c in h["cards"]):
+            bad.append(f"{h['id']}: its own card is {'' if h['id'] in recipes.NOT_OWN else 'not '}in its packs")
         if gone := set(recipes.SECRET.get(h["id"], ())) - {c["name"] for c in body if c["rarity"] == "secret"}:
             bad.append(f"{h['id']}: not there as Secret Rares: {', '.join(sorted(gone))}")
         for c in h["cards"]:
