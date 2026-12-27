@@ -69,11 +69,11 @@ What your Zombies defeat joins them. Pool: 5%. Asks you to: win battles.
 |:-:|---|---|---|---|---|
 |  | **Grave Soil** | Monsters you control that were Special Summoned from the GY gain 200 ATK. | **Barren Soil:** Other monsters you control lose 200 ATK. | Graverise, Little Army | Common |
 |  | **Shovel** | Once per turn, you can discard cards and/or banish cards you control (max. 2 in total); send 1 Zombie monster from your Deck to the GY, based on the number of those cards. ● 0: Level 4 or lower. ● 1: Level 6 or lower. ● 2: Level 7 or higher. | **Rusty Shovel:** Each time you use this effect, lose 300 LP. | Graverise, Burial Ground | Super |
-|  | **Will-o'-the-Wisp** | Once per Duel, if your opponent activates a Trap Card in response to a monster being Special Summoned from your GY, or to an effect that would Special Summon a monster from your GY: You can negate the activation, and if you do, destroy that card. | **Fading Wisp:** If this effect negates an activation, lose 500 LP. | Graverise, Hornet Nest | Rare |
+|  | **Will-o'-the-Wisp** | Twice per Duel, if your opponent activates a Trap Card in response to a monster being Special Summoned from your GY, or to an effect that would Special Summon a monster from your GY: You can negate the activation, and if you do, destroy that card. | **Fading Wisp:** This effect can be used only once per Duel. | Graverise, Burial Ground | Rare |
 |  | **Unmarked Grave** | Once per turn, if a monster you control would be banished, you can send that monster to the GY instead. | **Shallow Grave:** This effect can be used only once per Duel. | Graverise, Outbreak | Ultra |
 |  | **Robber's Sack** | Once per Duel, you can Special Summon 1 monster from your opponent's GY to your field. That monster is treated as a Zombie monster. | **Torn Sack:** That monster cannot attack this turn. | Graverise, Outbreak | Super |
 |  | **Bite Mark** | Each time a focus monster you control inflicts battle damage to your opponent, your opponent sends the top card of their Deck to the GY. | **Faint Mark:** This effect applies only once per turn. | Outbreak, Rift | Common |
-|  | **Quarantine Sign** | Zombie or focus monsters you control gain 100 ATK for each monster in your GY (max. 800). | **Plague Sign:** Monsters your opponent controls gain 100 ATK for each Effect Monster in your opponent's GY. | Outbreak, Burial Ground | Rare |
+|  | **Quarantine Sign** | Zombie or focus monsters you control gain 100 ATK for each monster in your GY (max. 800). | **Plague Sign:** Monsters your opponent controls gain 100 ATK for each Effect Monster in your opponent's GY (max. 400). | Outbreak, Burial Ground | Rare |
 |  | **Coffin Nail** | At the start of the Duel: Send 2 random Zombie monsters from your Deck to the GY. | **Bent Nail:** Send 1 monster instead of 2. | Burial Ground, Possession | Rare |
 |  | **Funeral Procession** | Once per turn, if a Zombie monster you control is sent to the GY: You can send 1 Zombie monster with a different name from your Deck to the GY. | **Thin Procession:** Only Level 4 or lower monsters can be sent. | Burial Ground, Reflection Mirror | Rare |
 |  | **Bandage Roll** | Once per turn, if a Zombie monster you control is flipped face-up: You can add 1 Zombie monster from your GY to your hand. | **Frayed Bandage:** You cannot Summon or Set the monster added by this effect this turn. | Burial Ground, Jack-in-the-Box | Rare |
@@ -86,7 +86,7 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 
 **Bite Mark** is [Vampire Lord](../spirits/15_vampire_lord.md)'s starting sigil.
 
-**Will-o'-the-Wisp** protects 1 raise: it stops a Trap Card activated against the Summon itself, or
+**Will-o'-the-Wisp** protects 2 raises a Duel: it stops a Trap Card activated against the Summon itself, or
 chained to the effect that Summons, such as Graverise. You choose when to use it.
 
 **Shovel's cost**
@@ -110,7 +110,7 @@ chained to the effect that Summons, such as Graverise. You choose when to use it
 
 | Build | Sigils | Ranks | How it plays |
 |---|---|---|---|
-| **The night shift** | Shovel, Grave Soil, Will-o'-the-Wisp | Graverise II | Bury a Level 4 or lower Zombie for free, and raise it with 200 more ATK, every turn. The first Trap Card meant to stop it fails |
+| **The night shift** | Shovel, Grave Soil, Will-o'-the-Wisp | Graverise II, Burial Ground I | Bury a Level 4 or lower Zombie for free, and raise it with 200 more ATK, every turn. The first 2 Trap Cards meant to stop it fail |
 | **The old cemetery** | Coffin Nail, Shovel, Funeral Procession | Burial Ground II | 5 monsters in the GY within a few turns, then every Zombie gains 400 ATK/DEF |
 | **The séance** | Coffin Nail, Spirit Board, Cold Spot | Possession II | Each battle spends a monster: you win it, draw a card, and their monsters weaken |
 | **The plague** | Robber's Sack, Bite Mark, Quarantine Sign | Outbreak II | Take what you defeat and attack with it. Your own GY stays full, so Quarantine Sign keeps its ATK |
@@ -144,11 +144,7 @@ chained to the effect that Summons, such as Graverise. You choose when to use it
 - **Quarantine Sign is now a weaker Black Ribbon**, which gives the same 100 ATK to all your
   monsters, with no maximum, and is only Common. (Suggested: 200 ATK for each monster, max.
   1000. Raising a monster then costs each Zombie 200 ATK.)
-- **Plague Sign has no maximum**, while the sign's own gain stops at 800. Vampire Lord fills the
-  opponent's GY itself, so late in a Duel it could be worse than an empty slot, which a Taint must
-  never be. (Suggested: max. 800 as well.)
-- **Will-o'-the-Wisp's** Taint and new rarity (Rare, was Common) are my proposals. Its second group,
-  Hornet Nest, was for the 300 damage it no longer inflicts. (Suggested: Burial Ground instead.)
+- **Will-o'-the-Wisp's** new rarity (Rare, was Common) is my proposal.
 - **Unmarked Grave** lets Graverise raise the same monster every turn. If that is too
   strong, make it once per Duel.
 - **Monsters that can't be Special Summoned** ("Dark Dust Spirit"), or only in their own way
