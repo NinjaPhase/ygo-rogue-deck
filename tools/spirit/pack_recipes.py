@@ -62,7 +62,7 @@ SAME_CARD = {36996508}
 HOME = {"Breaker the Magical Warrior": "magical_sword"}  # its cover
 # Pack 2 in the shop after a Duel (docs/spirit/PACKS.md, "In the shop").
 SHOP = {
-    "follow": [90, 83, 76, 69, 62, 55, 48, 41],  # % that it follows the Deck, after Duel 1 to 8; else any half
+    "follow": [40, 37, 34, 31, 29, 26, 23, 20],  # about 30%, there but not obvious: % that it follows the Deck, after Duel 1 to 8; else any half
     "power": 3,  # higher: the best-fitting halves come up more
     "most": 35,  # % at most for one half, so a focused Deck still sees others
     "own": 1.5,  # a Deck card in the half's own 60, shared out among the halves that hold it

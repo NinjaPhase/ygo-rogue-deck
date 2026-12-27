@@ -78,7 +78,7 @@ After a Duel you win:
 | Pack | First half |
 |---|---|
 | **1** | Random: any half, other Duel Spirits' too, all as likely |
-| **2** | Follows the Deck you just won with, or is random like pack 1 |
+| **2** | Random like pack 1, but about 30% of the time it follows the Deck you just won with |
 | **3** | Always your Duel Spirit's |
 
 - **Rerolls are random:** all three packs are drawn like pack 1, your own Spirit's no more
@@ -90,7 +90,9 @@ After a Duel you win:
 
 | After Duel | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| **Follows** | 90% | 83% | 76% | 69% | 62% | 55% | 48% | 41% |
+| **Follows** | 40% | 37% | 34% | 31% | 29% | 26% | 23% | 20% |
+
+About 30% over a run: a nudge, there but not obvious. The rest of the time it is random.
 
 When it follows, each half (Duel Spirits' aside) is scored against every card in the Deck:
 

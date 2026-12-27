@@ -1,6 +1,6 @@
 {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `fits` and `shop`: how the shop's second pack follows the Deck. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
 "fixed": false,
-"shop": {"follow": [90, 83, 76, 69, 62, 55, 48, 41], "power": 3, "most": 35, "own": 1.5},
+"shop": {"follow": [40, 37, 34, 31, 29, 26, 23, 20], "power": 3, "most": 35, "own": 1.5},
 "halves": [
 {"id": "toon_kingdom", "name": "Toon Kingdom", "kind": "archetype", "about": "Toons, and Pegasus' tricks", "fits": {"attr:dark": 0.032, "race:spellcaster": 0.079, "toon": 0.974}, "cards": [
   {"id": 65458948, "name": "Toon Mermaid", "rarity": "common", "weight": 2.5, "home": true},
