@@ -38,7 +38,7 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | 12 | **[Silent Swordsman](spirits/12_silent_swordsman.md)** | "LV" monsters | Growth: the Spirit levels up during the run | Passives, no buffs |
 | 13 | **[Blue-Eyes White Dragon](spirits/13_blue_eyes_white_dragon.md)** | Dragon monsters | Power: all 3 copies, and Breath | In the game, 3 buffs; unlocked by winning a run with Dark Magician |
 | 14 | **[Jinzo](spirits/14_jinzo.md)** | Machine monsters | Unions; coin tosses | Passive and 1 buff |
-| 15 | **[Vampire Lord](spirits/15_vampire_lord.md)** | Zombie monsters | Milling: empty your opponent's Deck, and feed on their GY | Draft: passive, starting sigil and 3 buffs |
+| 15 | **[Vampire Lord](spirits/15_vampire_lord.md)** | Zombie monsters | Milling: empty your opponent's Deck, and feed on their GY | Draft: passive, starting sigil and 4 buffs |
 | 16 | **[Summoned Skull](spirits/16_summoned_skull.md)** | Fiend monsters | Tributes; making your opponent discard | Focus only |
 | 17 | **[Harpie Lady Sisters](spirits/17_harpie_lady_sisters.md)** | Winged Beast monsters | Returning Spell/Trap Cards to the hand; open skies: attacking directly | Focus only |
 | 18 | **[Great Moth](spirits/18_great_moth.md)** | Insect monsters | Tokens on your opponent's field; cocoons: growing with time | Focus only |

@@ -72,7 +72,6 @@ What your Zombies defeat joins them. Pool: 5%. Asks you to: win battles.
 |  | **Will-o'-the-Wisp** | Each time a monster is Special Summoned from your GY, inflict 300 damage to your opponent. | **Fading Wisp:** This effect applies only once per turn. | Graverise, Hornet Nest | Common |
 |  | **Unmarked Grave** | Once per turn, if a monster you control would be banished, you can send that monster to the GY instead. | **Shallow Grave:** Each time this effect applies, lose 500 LP. | Graverise, Outbreak | Ultra |
 |  | **Robber's Sack** | Once per Duel, you can Special Summon 1 monster from your opponent's GY to your field. That monster is treated as a Zombie monster. | **Torn Sack:** That monster cannot attack this turn. | Graverise, Outbreak | Super |
-|  | **Drain the Man** | Each time you inflict damage to your opponent, your opponent sends the top card of their Deck to the GY. | **Drained Man:** Each time this effect applies, lose 100 LP. | Outbreak, Burial Ground | Rare |
 |  | **Bite Mark** | Each time a Zombie monster you control inflicts battle damage to your opponent, your opponent sends the top card of their Deck to the GY. | **Faint Mark:** This effect applies only once per turn. | Outbreak, Rift | Common |
 |  | **Quarantine Sign** | Zombie monsters you control gain 100 ATK for each monster in your GY (max. 800). | **Faded Sign:** While there are no monsters in your GY, Zombie monsters you control lose 300 ATK. | Outbreak, Burial Ground | Rare |
 |  | **Coffin Nail** | At the start of the Duel: Send 2 random Zombie monsters from your Deck to the GY. | **Bent Nail:** Send 1 monster instead of 2. | Burial Ground, Possession | Rare |
@@ -85,11 +84,7 @@ What your Zombies defeat joins them. Pool: 5%. Asks you to: win battles.
 
 Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 
-**Drain the Man**
-
-- It is [Vampire Lord](../spirits/15_vampire_lord.md)'s starting sigil.
-- It counts any damage, from any monster or effect: each 300 from Will-o'-the-Wisp sends a card too.
-  It is 1 card each time, however much the damage.
+**Bite Mark** is [Vampire Lord](../spirits/15_vampire_lord.md)'s starting sigil.
 
 **Shovel's cost**
 
@@ -143,11 +138,6 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 - **Funeral Procession** sends a Zombie of any Level for free, while Shovel charges cards for
   Level 5 or higher. (Suggested: keep it so. It needs a Zombie to fall first, and one raised by
   Graverise doesn't count, as it is banished.)
-- **Bite Mark is now a weaker Drain the Man:** both send 1 card, but Bite Mark only for a Zombie's
-  battle damage. They add up, so it is still worth having with it. (Suggested: keep it, as the
-  Common of the two.)
-- **Drain the Man's groups, Taint and rarity** are my proposals. Its Taint can't send your own cards:
-  Vampire Lord's passive would turn that on your opponent.
 - **Quarantine Sign is now a weaker Black Ribbon**, which gives the same 100 ATK to all your
   monsters, with no maximum, and is only Common. (Suggested: 200 ATK for each monster, max.
   1000. Raising a monster then costs each Zombie 200 ATK.)
