@@ -58,6 +58,65 @@ ABOUT = {
 AGAINST = {"Dragon Capture Jar", "Exile of the Wicked", "Warrior Elimination", "Eradicating Aerosol", "Acid Rain", "Last Day of Witch", "Eternal Drought", "Fish Depth Charge", "Breath of Light", "Eternal Rest", "Cold Wave", "Non-Spellcasting Area", "Gravedigger Ghoul"}
 # The second picture of a card already here (Arkana's Dark Magician).
 SAME_CARD = {36996508}
+# Monsters whose home is this two-Type half, whatever their text says.
+HOME = {"Breaker the Magical Warrior": "magical_sword"}  # its cover
+# The card on each half's wrapper: always in its shared 30, so a hybrid that
+# shows it holds it. A Duel Spirit's is the Spirit, which its packs never hold.
+COVER = {
+    "toon_kingdom": "Blue-Eyes Toon Dragon",
+    "necrovalley": "Gravekeeper's Chief",
+    "amazoness": "Amazoness Swords Woman",
+    "hunting_ground": "Cyber Harpie Lady",
+    "chessboard": "Summoned Skull",
+    "level_up": "Silent Swordsman LV5",
+    "another_way_to_win": "Exodia Necross",
+    "assembly_line": "X-Head Cannon",
+    "high_roller": "Time Wizard",
+    "thieves_den": "Don Zaloog",
+    "twilight": "Black Luster Soldier - Envoy of the Beginning",
+    "wildfire": "Thestalos the Firestorm Monarch",
+    "deep_blue": "Mobius the Frost Monarch",
+    "gale": "Raiza the Storm Monarch",
+    "bedrock": "Granmarg the Rock Monarch",
+    "face_down": "Man-Eater Bug",
+    "plain_and_simple": "Gemini Elf",
+    "special_talents": "Jinzo",
+    "moonlit_rite": "Magician of Black Chaos",
+    "melting_pot": "Chimera the Flying Mythical Beast",
+    "magical_sword": "Breaker the Magical Warrior",
+    "armored_undead": "Armored Zombie",
+    "dragon_riders": "Swift Gaia the Fierce Knight",
+    "warpath": "Panther Warrior",
+    "iron_legion": "Perfect Machine King",
+    "holy_crusade": "Guardian Angel Joan",
+    "grave_pact": "Spirit Reaper",
+    "forbidden_arts": "Dark Ruler Ha Des",
+    "infernal_engine": "Cannon Soldier",
+    "fallen_grace": "Airknight Parshath",
+    "savage_nightmare": "Berfomet",
+    "creeping_dread": "La Jinn the Mystical Genie of the Lamp",
+    "dragon_sorcery": "Chaos Emperor Dragon - Envoy of the End",
+    "witchs_garden": "Tytannial, Princess of Camellias",
+    "rune_stones": "Guardian Sphinx",
+    "live_wire": "Zaborg the Thunder Monarch",
+    "magma_core": "Infernal Flame Emperor",
+    "primeval": "Black Tyranno",
+    "deep_forest": "Berserk Gorilla",
+    "fang_and_feather": "Behemoth the King of All Animals",
+    "sky_lords": "Spear Dragon",
+    "sunken_city": "Kairyu-Shin",
+    "ironclads": "Amphibious Bugroth MK-3",
+    "swamp_things": "Great Moth",
+    "armory": "Axe of Despair",
+    "lay_of_the_land": "Mass Driver",
+    "lost_knowledge": "Pot of Greed",
+    "scorched_earth": "Tribute to the Doomed",
+    "sleight_of_hand": "Book of Moon",
+    "ambush": "Magical Hats",
+    "veto": "Horn of Heaven",
+    "slow_burn": "Jar of Greed",
+    "haunted_ground": "Nightmare Wheel",
+}
 # Cards these packs give with another picture: its art key, the file
 # assets/img/cards_cropped/<id>_<key>.jpg (YGOPRODeck's 83764719, 84257640, 81480461).
 ART = {83764718: "TCG", 84257639: "TCG", 81480460: "TCG"}  # Monster Reborn, Dian Keto, Barrel Dragon

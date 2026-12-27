@@ -253,6 +253,7 @@ def share(half, links):
         pick = []
         order = list(groups)
         random.Random(f"share {half.id} {n}" + (f" roll {half.roll}" if half.roll else "")).shuffle(order)
+        order.sort(key=lambda g: all(c.name != recipes.COVER.get(half.id) for c in g))  # the cover first
         for g in order:
             if len(pick) + len(g) <= SHARE:
                 pick += g
@@ -443,6 +444,7 @@ def draft(cards, links, rolls):
                 other = [RACE_WORD.get(x, x) for x in pair if x != t]
                 s = 1.5 * (c.attr in attrs) + 1.5 * min(3, len(set(re.findall(words, c.words))))
                 s += 2 * any(o in c.types for o in other)
+                s += 100 * (recipes.HOME.get(c.name) == h)
                 return s + 3 * min(2, len(links[c.id] & near[h]))
             slots = [h for (h, x), n in sorted(quota.items()) if x == t for _ in range(n)]
             now |= best_match([c for c in monsters if c.race == t], slots, score)
@@ -582,6 +584,9 @@ def check():
                     bad.append(f"{h['id']}: {f} without {', '.join(sorted(gone))}")
             if "Toon World" not in names and any("toon" in by_id[c["id"]].sub for c in body):
                 bad.append(f"{h['id']}: a Toon without Toon World")
+        cover = recipes.COVER.get(h["id"])
+        if h["kind"] != "spirit" and not any(c["name"] == cover and c.get("share") for c in h["cards"]):
+            bad.append(f"{h['id']}: its cover {cover} isn't in its shared cards")
         for c in h["cards"]:
             if c.get("art") != recipes.ART.get(c["id"]):
                 bad.append(f"{h['id']}: {c['name']} has the picture {c.get('art')}")

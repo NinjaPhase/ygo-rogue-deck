@@ -64,6 +64,9 @@ target, give or take a random 12. Later Spirits are harder to win with:
 A card rated 90 or more that is out of a Spirit's reach is kept out of its 60 too, and none of
 its odd ones is a rated card. The second half of a hybrid can still hold any of them.
 
+**Covers.** Each half has a card on its wrapper (`COVER` in the recipes), always one of its
+shared 30, so a hybrid never shows a card it can't give. A Duel Spirit's cover is the Spirit.
+
 **Pictures.** Monster Reborn, Dian Keto the Cure Master and Barrel Dragon have their TCG
 pictures in these packs: `ART` in the recipes, `art` in the data. When the game reads these
 packs, that has to reach the set's `arts`, which is how a print has its own picture.
