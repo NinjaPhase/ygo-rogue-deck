@@ -78,6 +78,7 @@ mod dragons;
 mod spelleater;
 mod riders;
 mod champions;
+mod graves;
 pub use dragons::OwnTurn;
 pub use spirit::{PLACES_COUNTERS, TOP_RANK, beats};
 mod sigil_damage;

@@ -156,6 +156,11 @@ impl Duel {
         f.owner = (owner != me).then_some(owner);
         f.equipped_to = self.tracked(to);
         f.script_equip = [half, 0];
+        // Raised by Graverise: it hasn't left the field.
+        if let Some(i) = self.lasting.banish_leaving.iter().position(|&u| u == moved.uid) {
+            self.lasting.banish_leaving.remove(i);
+            f.banish_leaving = true;
+        }
         (f.rider, f.gemini, f.proper) = (true, gemini, proper);
         self.players[me].spell_traps[zone] = Some(f);
         if warrior {

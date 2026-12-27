@@ -87,6 +87,8 @@ pub struct EffectScript {
     pub coins: u16,
     /// Its resolution reads what its cost did (`Op::CostFeeds`).
     pub cost_feeds: bool,
+    /// What it would Special Summon from a GY (`op::raises`).
+    pub raises: u16,
     /// Its resolution changes a player's LP (a player is its target).
     pub player_target: bool,
     /// It affects 1 player (rule `affects-one-player`): its resolution
@@ -236,6 +238,7 @@ fn read_entry(bytes: &[u8], rogue: bool) -> Result<CardScript, String> {
             (Op::Category, Some(e)) => e.category |= a(0),
             (Op::Coins, Some(e)) => e.coins = a(0),
             (Op::CostFeeds, Some(e)) => e.cost_feeds = true,
+            (Op::Raises, Some(e)) => e.raises = a(0),
             (Op::Lasts, Some(e)) => e.lasts = Some([a(0), a(1)]),
             (Op::Continuous, Some(e)) => {
                 let n = |k: usize| match i.args[k] {

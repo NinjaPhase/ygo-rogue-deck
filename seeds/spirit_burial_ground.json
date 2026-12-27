@@ -1,0 +1,93 @@
+{
+  "name": "Spirit Mode, Burial Ground",
+  "desc": "Burial Ground III: 9 monsters are in your GY, so Zombies and Spellcasters have 400 more ATK/DEF; from 10 card effects can't destroy them. Shovel (RB) sends one more: pay 0, 1 or 2 cards from your hand or field for a higher Level. Flip Summon Skull Servant for Bandage Roll. In your next Standby Phase you can send the top 2 cards of your Deck.",
+  "mode": "spirit",
+  "character": "dark_magician",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "shovel",
+    "quarantine_sign",
+    "funeral_procession",
+    "bandage_roll"
+  ],
+  "deck": [
+    "Skull Servant",
+    "Skull Servant",
+    "Skull Servant",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Royal Keeper",
+    "Royal Keeper",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Spirit Reaper",
+    "Spirit Reaper",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Ryu Kokki",
+    "Ryu Kokki",
+    "Vampire Lord",
+    "Vampire Lord",
+    "Despair from the Dark",
+    "Despair from the Dark",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    46986414,
+    46986414,
+    "Pot of Greed",
+    "Monster Reborn",
+    "Dark Hole",
+    "Heavy Storm",
+    "Book of Life",
+    "Book of Life",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Dark Core",
+    "Call of the Haunted",
+    "Sakuretsu Armor"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Dark Hole",
+        "Pot of Greed",
+        "Book of Life"
+      ],
+      "monsters": [
+        "Clown Zombie",
+        {
+          "card": "Skull Servant",
+          "pos": "set"
+        },
+        "Skilled Dark Magician"
+      ],
+      "grave": [
+        "Clown Zombie",
+        "Clown Zombie",
+        "Master Kyonshee",
+        "Master Kyonshee",
+        "Pyramid Turtle",
+        "Pyramid Turtle",
+        "Pyramid Turtle",
+        "Ryu Kokki",
+        "Vampire Lady"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Celtic Guardian"
+      ]
+    }
+  }
+}

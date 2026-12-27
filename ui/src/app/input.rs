@@ -277,11 +277,8 @@ impl AppView {
         // A target choice just started: to its first card (in the card
         // list if it isn't on the field).
         if let Some(r) = b.focus_request.take() {
-            let key = if off_field(r) {
-                b.card_list().and_then(|(_, cards)| cards.iter().position(|c| c.0 == r)).map(|i| ElementId::from(("pick-card", i)))
-            } else {
-                Some(card_key(r))
-            };
+            let listed = b.card_list().and_then(|(_, cards)| cards.iter().position(|c| c.0 == r)).map(|i| ElementId::from(("pick-card", i)));
+            let key = if off_field(r) { listed } else { listed.or_else(|| Some(card_key(r))) };
             if let Some(key) = key {
                 self.pending_focus = Some(key);
             }

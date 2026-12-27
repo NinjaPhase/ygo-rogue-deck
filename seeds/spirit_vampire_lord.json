@@ -1,0 +1,77 @@
+{
+  "name": "Spirit Mode, Vampire Lord",
+  "desc": "Their GY is yours: Graverise III (Sigils button, RB) raises Blue-Eyes White Dragon from it. Attack with Vampire Lady: Bite Mark and Drain the Man send their top cards, and Rise, My Child asks for 1 monster no stronger than the damage. Shovel makes them send a card for free. Ookazi drains a card too.",
+  "mode": "spirit",
+  "character": "vampire_lord",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "bite_mark",
+    "grave_soil",
+    "shovel",
+    "will_o_the_wisp",
+    "unmarked_grave"
+  ],
+  "buffs": [
+    "drain_the_man",
+    "rise_my_child"
+  ],
+  "deck": [
+    "Skull Servant",
+    "Skull Servant",
+    "Skull Servant",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Ryu Kokki",
+    "Ryu Kokki",
+    "Vampire Lord",
+    "Vampire Lord",
+    "Despair from the Dark",
+    "Despair from the Dark",
+    "Book of Life",
+    "Book of Life",
+    "Pot of Greed",
+    "Dark Hole",
+    "Monster Reborn",
+    "Heavy Storm",
+    "Ookazi",
+    "Fissure",
+    "Sakuretsu Armor",
+    "Call of the Haunted"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Ookazi",
+        "Ryu Kokki",
+        "Dark Hole"
+      ],
+      "monsters": [
+        "Vampire Lady"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Celtic Guardian"
+      ],
+      "grave": [
+        "Blue-Eyes White Dragon",
+        "Skilled Dark Magician",
+        "Celtic Guardian"
+      ]
+    }
+  }
+}

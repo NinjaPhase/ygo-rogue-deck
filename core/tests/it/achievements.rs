@@ -37,10 +37,10 @@ fn each_has_an_id_of_its_own_and_can_be_earned() {
     let count = |s: AchievementSet| list.iter().filter(|a| a.set == s).count();
     let data = spirit_data();
     assert_eq!((count(AchievementSet::Spirits), count(AchievementSet::Groups)), (in_game(&data).count(), data.sigils.iter().filter(|s| s.kind == SigilKind::Group).count()));
-    assert_eq!((count(AchievementSet::SpiritFeats), count(AchievementSet::Hidden)), (9, HIDDEN.len()));
+    assert_eq!((count(AchievementSet::SpiritFeats), count(AchievementSet::Hidden)), (13, HIDDEN.len()));
     // Every feat that unlocks a duelist has one, with that reward.
     for c in rogue_data().characters.iter().filter(|c| c.status == CharacterStatus::Playable && c.unlock_by.is_some()) {
-        assert!(list.iter().any(|a| a.reward.as_ref() == Some(&c.id)), "{}", c.id);
+        assert!(list.iter().any(|a| a.reward.contains(&c.id)), "{}", c.id);
     }
 }
 
@@ -88,6 +88,15 @@ fn spirit_feats() {
     (st.lp_losses, st.own_spirit, st.largest_hit, st.most_groups, st.most_top_groups) = (0, true, 5000, 5, 2);
     assert_eq!(earned(&mid, &duel(true, true, &[], &st)), ["Double Circuit", "Spread Thin", "In Person", "Overkill", "Untouched"]);
     assert_eq!(earned(&mid, &duel(false, true, &[], &st)), ["Double Circuit", "Spread Thin", "Overkill"]);
+    let mut st = DuelStats::new(8000);
+    st.lp_losses = 1;
+    let deeds = ["won_by_deck_out", "raised_five", "deck_refilled"];
+    assert_eq!(earned(&mid, &duel(true, false, &deeds, &st)), ["Out of Cards", "Back to Work", "Second Wind"]);
+    assert_eq!(earned(&mid, &duel(false, false, &deeds, &st)), ["Back to Work"]);
+    st.most_grave_monsters = 19;
+    assert!(earned(&mid, &duel(true, false, &[], &st)).is_empty());
+    st.most_grave_monsters = 20;
+    assert_eq!(earned(&mid, &duel(false, false, &[], &st)), ["Crowded Cemetery"]);
 }
 
 #[test]
@@ -179,7 +188,7 @@ fn it_all_fits_on_its_page() {
         let most = match set {
             AchievementSet::Spirits => 12,
             AchievementSet::Duelists => 36,
-            _ => 24,
+            _ => 28,
         };
         assert!(n <= most, "{set:?}: {n}");
     }
@@ -195,4 +204,16 @@ fn a_ranked_group_is_known() {
     let a = get(&p, "rank:armory");
     assert!(a.earned());
     assert_eq!(a.name, "Armory");
+}
+
+/// One win can unlock two: both are its reward.
+#[test]
+fn an_achievement_rewards_all_it_unlocks() {
+    let of = |id: &str| get(&Profile::default(), &format!("spirit:{id}")).reward;
+    assert_eq!(of("command_knight"), ["dark_magician", "skull_servant"]);
+    assert_eq!(of("skull_servant"), ["pumpking_the_king_of_ghosts"]);
+    assert_eq!(get(&Profile::default(), "sf:won_by_deck_out").reward, ["vampire_lord"]);
+    // Two Spirits' ways to unlock them are secret: no feat gives them away.
+    let told: Vec<_> = all(&Profile::default()).into_iter().flat_map(|a| a.reward).collect();
+    assert!(!told.iter().any(|id| id == "gaia_the_dragon_champion" || id == "curse_of_dragon"));
 }

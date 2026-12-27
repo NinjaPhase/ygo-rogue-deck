@@ -7,7 +7,7 @@ use duel_core::engine::opponent;
 use duel_core::state::MONSTER_ZONES;
 
 use crate::scene::HUMAN;
-use super::{Battle, ListCard, action_subject, activation, off_field, tribute_ref};
+use super::{Battle, ListCard, Menu, MenuItem, action_subject, activation, off_field, tribute_ref};
 
 /// What the human is choosing after picking a command.
 #[derive(Debug, Clone, PartialEq)]
@@ -238,6 +238,7 @@ impl Battle {
                     },
                 ) => vec![CardRef::monster(op, *z)],
                 (SelKind::Activation, Action::Activate { source, .. }) => vec![*source],
+                (SelKind::Activation, Action::NormalSummon { .. }) => super::action_subject(a).into_iter().collect(),
                 _ => vec![],
             };
             for r in refs {
@@ -419,6 +420,18 @@ impl Battle {
                     // "Up to" some number waits for Done.
                     Some(a) if p.options.is_empty() && !self.target_count_varies(&sel) => self.apply(a),
                     _ => self.selection = Some(sel),
+                }
+            }
+            // A monster in the GY to Normal Summon (Skull Servant): how, if
+            // there is more than one way (1 Tribute or 2).
+            SelKind::Activation if sel.candidates.iter().any(|a| matches!(a, Action::NormalSummon { .. })) => {
+                self.selection = None;
+                let mut items: Vec<MenuItem> = self.commands_for(r).into_iter().filter(|i| i.label.starts_with("Summon")).collect();
+                if items.len() == 1 {
+                    self.run(items.remove(0).then);
+                } else if !items.is_empty() {
+                    self.menu = Some(Menu { at: r, items });
+                    self.version += 1;
                 }
             }
             SelKind::Activation => {
@@ -895,8 +908,8 @@ impl Battle {
     /// Each entry: (where it is, the card, whether it can be picked, picked).
     pub fn card_list(&self) -> Option<(String, Vec<ListCard>)> {
         if let Some(sel) = &self.selection {
-            let opts: Vec<CardRef> = self.selection_options(sel).into_iter().filter(|r| off_field(*r)).collect();
-            let picked: Vec<CardRef> = sel.picked.iter().copied().filter(|r| off_field(*r)).collect();
+            let mut opts: Vec<CardRef> = self.selection_options(sel).into_iter().filter(|r| off_field(*r)).collect();
+            let mut picked: Vec<CardRef> = sel.picked.iter().copied().filter(|r| off_field(*r)).collect();
             let mut refs: Vec<CardRef> = if sel.kind == SelKind::Target {
                 // Only the cards of the choice it is on (Polymerization's
                 // Fusion Monster, not its materials), every one of them,
@@ -904,8 +917,14 @@ impl Battle {
                 // 2 picked).
                 self.choice_cards(sel, self.current_choice(sel)).into_iter().filter(|r| off_field(*r)).collect()
             } else {
-                if opts.is_empty() {
+                if opts.is_empty() && picked.is_empty() {
                     return None;
+                }
+                // Tributes from the GY or the field (Family Plot): the list
+                // covers the field, so all of them are in it.
+                if matches!(sel.kind, SelKind::Tributes(_)) {
+                    opts = self.selection_options(sel);
+                    picked = sel.picked.clone();
                 }
                 picked.iter().chain(&opts).copied().collect()
             };

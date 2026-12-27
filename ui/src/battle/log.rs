@@ -256,8 +256,8 @@ impl Battle {
         let p = d.prompt().player;
         let f = Fields { before: &d.players, after: d };
         let hand = |i: usize| -> Seg {
-            match d.players[p].hand.get(i) {
-                Some(&c) => Seg::Card(c),
+            match d.card_at(duel_core::action::summon_ref(p, i)) {
+                Some(c) => Seg::Card(c),
                 None => t("a card"),
             }
         };
@@ -278,6 +278,9 @@ impl Battle {
             Action::EndTurn => vec![t("End the turn")],
             Action::NormalSummon { hand_idx, tributes } => {
                 let mut v = vec![t("Normal Summon "), hand(*hand_idx)];
+                if *hand_idx >= duel_core::action::GRAVE_HAND {
+                    v.push(t(" from the GY"));
+                }
                 v.extend(tributing(tributes));
                 v
             }

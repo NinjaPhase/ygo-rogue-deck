@@ -1,0 +1,36 @@
+{
+  "id": "pumpking_the_king_of_ghosts",
+  "name": "Pumpking the King of Ghosts",
+  "portrait": "pumpking_the_king_of_ghosts.png",
+  "status": "playable",
+  "unlock": "Win a run with Skull Servant",
+  "unlock_by": {
+    "won_as": "skull_servant"
+  },
+  "spirit": {
+    "card": 29155212,
+    "focus": "Zombie and Plant monsters",
+    "races": [
+      "zombie",
+      "plant"
+    ],
+    "passive": "haunted_patch"
+  },
+  "loadouts": [
+    {
+      "name": "Pumpking the King of Ghosts",
+      "packs": [
+        "BONZ",
+        "BONZ",
+        "SAVAGE-WILDS",
+        "SAVAGE-WILDS"
+      ],
+      "staples": [
+        29155212,
+        62121,
+        15341821
+      ],
+      "relic": "growth_chart"
+    }
+  ]
+}

@@ -44,7 +44,9 @@ pub fn describe_actions<'a>(duel: &Duel, actions: impl IntoIterator<Item = &'a A
 pub fn describe_action(duel: &Duel, a: &Action) -> String {
     let p = duel.prompt().player;
     let hand = |i: usize| {
-        duel.players[p].hand.get(i).map(|&id| name(duel, id)).unwrap_or_else(|| format!("hand {i}"))
+        let r = crate::action::summon_ref(p, i);
+        let from = if r.loc == crate::state::Location::Grave { " from the GY" } else { "" };
+        duel.card_at(r).map(|id| name(duel, id) + from).unwrap_or_else(|| format!("hand {i}"))
     };
     let zone = |z: usize| describe_ref(duel, CardRef::monster(p, z));
     let tributes = |t: &[usize]| {

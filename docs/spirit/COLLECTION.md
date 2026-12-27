@@ -54,11 +54,12 @@ the Collection existed is not NEW.
 ## Adding to it
 
 - **A Duel Spirit, group, sigil, buff or duelist** gets its achievement, or adds
-  to a total, from the data alone. More than 24 groups need a second page
+  to a total, from the data alone. More than 28 groups need a second page
   (`it_all_fits_on_its_page` fails then).
 - **A hidden achievement:** `self.deed(player, "name")` in the engine where it
   happens, its row in `HIDDEN`, its name, icon and text in `achievements.rs`, and
   a `deed_*` test with its near misses.
 - **A Spirit feat:** note it in `Profile::note_spirit_duel`, and add its row in
-  `achievements.rs`.
+  `achievements.rs`. One whose count is named as a Spirit's `unlock_by` feat shows
+  that Spirit as its reward (Out of Cards): never add one for a secret unlock.
 - Every icon must be in `cy::glyph` (a test checks).

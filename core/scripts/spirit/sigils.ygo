@@ -182,8 +182,13 @@ sigil bookmark {
     effect {
         label: "Once per turn, you can send 1 Normal Monster from your Deck to the GY.";
         limit: once_per_turn;
-        condition: [ count(monster & normal, $user.deck) > 0 ];
-        resolve: [ send_to_graveyard(select(monster & normal, 1, $user.deck, select = true)), shuffle_deck($user) ];
+        // Vampire Lord: the top card of the opponent's Deck instead.
+        condition: [ !sigils_use_opponents_graveyard() & count(monster & normal, $user.deck) > 0 | sigils_use_opponents_graveyard() & count(card, $opp.deck) > 0 ];
+        resolve: [
+            if(sigils_use_opponents_graveyard(),
+                [ send_to_graveyard(top_of_deck($opp, 1)) ],
+                [ send_to_graveyard(select(monster & normal, 1, $user.deck, select = true)), shuffle_deck($user) ])
+        ];
     }
 }
 
@@ -191,7 +196,7 @@ sigil bedtime_story {
     effect {
         label: "Each time a Normal Monster is sent to your GY, gain 300 LP.";
         maintenance: true;
-        condition: [ when(sent_to_graveyard($user)), count(monster & normal, $event.card) > 0 ];
+        condition: [ when(sent_to_graveyard($user | $opp)), count(monster & normal, $event.card & $user.sigil_graveyard) > 0 ];
         resolve: [ gain_lp($user, 300) ];
     }
 }
@@ -210,7 +215,7 @@ sigil pressed_flower {
 sigil stamp_book {
     effect {
         label: "While there are Normal Monsters with 3 or more different Attributes in your GY, monsters you control gain 400 ATK.";
-        continuous: [ boost(controlled, 400, 0, while = different(attribute, monster & normal, $user.graveyard) >= 3) ];
+        continuous: [ boost(controlled, 400, 0, while = different(attribute, monster & normal, $user.sigil_graveyard) >= 3) ];
     }
 }
 
@@ -461,7 +466,7 @@ sigil burr {
 sigil black_ribbon {
     effect {
         label: "Monsters you control gain 100 ATK for each monster in your GY.";
-        continuous: [ boost(controlled, 100, 0, per = count(monster, $user.graveyard)) ];
+        continuous: [ boost(controlled, 100, 0, per = count(monster, $user.sigil_graveyard)) ];
     }
 }
 
@@ -804,5 +809,163 @@ sigil two_seat_saddle {
     effect {
         label: "Dragonriders' Rank I effect can equip up to 2 focus monsters to the same Dragon monster, if its Level is equal to or up to 2 higher than their total Levels.";
         continuous: [ two_riders() ];
+    }
+}
+
+// Zombies: a GY to raise from, fill, or spend. Every one of them reads
+// `$user.sigil_graveyard` for "your GY": the opponent's, for Vampire Lord.
+
+sigil grave_soil {
+    effect {
+        label: "Monsters you control that were Special Summoned from the GY gain 200 ATK.";
+        continuous: [ boost(came_from_graveyard & controlled, 200, 0) ];
+    }
+}
+
+// What is paid is picked as it is used: only as many cards as leave a Zombie
+// monster to send. `declared()` is how many. A Token can't be banished.
+sigil shovel {
+    effect {
+        label: "Once per turn, you can discard cards and/or banish cards you control (max. 2 in total); send 1 Zombie monster from your Deck to the GY, based on the number of those cards. ● 0: Level 4 or lower. ● 1: Level 6 or lower. ● 2: Level 7 or higher.";
+        limit: once_per_turn;
+        condition: [ !sigils_use_opponents_graveyard() ];
+        cost: [
+            keep(select(!token, 2, $user.hand | $user.field, up_to = true,
+                optional = "Discard or banish cards? 1: send a Level 6 or lower monster. 2: Level 7 or higher. No: Level 4 or lower"), 1),
+            needs(all(monster & race == ZOMBIE & (count($out.1) == 0 & level <= 4 | count($out.1) == 1 & level <= 6 | count($out.1) == 2 & level >= 7), $user.deck)),
+            remember(count($out.1)),
+            discard($out.1 & $user.hand),
+            banish($out.1 & $user.field)
+        ];
+        resolve: [
+            send_to_graveyard(select(monster & race == ZOMBIE & (declared() == 0 & level <= 4 | declared() == 1 & level <= 6 | declared() == 2 & level >= 7), 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+    // Vampire Lord's: the same card whatever is paid, so nothing is asked.
+    effect {
+        label: "Once per turn, you can discard cards and/or banish cards you control (max. 2 in total); send 1 Zombie monster from your Deck to the GY, based on the number of those cards. ● 0: Level 4 or lower. ● 1: Level 6 or lower. ● 2: Level 7 or higher.";
+        prompt: "Your opponent sends the top card of their Deck to the GY";
+        limit: once_per_turn;
+        condition: [ sigils_use_opponents_graveyard(), count(card, $opp.deck) > 0 ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, 1)) ];
+    }
+}
+
+sigil will_o_the_wisp {
+    effect {
+        label: "Once per turn, if your opponent activates a Trap Card in response to a monster being Special Summoned from your GY, or to an effect that would Special Summon a monster from your GY: You can negate the activation, and if you do, destroy that card.";
+        condition: [ when(card_activated($opp)), count(trap & negatable, $event.card) > 0, answers_a_raise() ];
+        optional: true;
+        prompt: "Negate the activation of that Trap Card, and destroy it?";
+        limit: once_per_turn;
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+sigil unmarked_grave {
+    effect {
+        label: "Once per turn, if a monster you control would be banished, you can send that monster to the GY instead.";
+        limit: once_per_turn;
+        continuous: [ sent_to_graveyard_instead_of_banished(monster & controlled) ];
+    }
+}
+
+sigil robbers_sack {
+    effect {
+        label: "Once per Duel, you can Special Summon 1 monster from your opponent's GY to your field. That monster is treated as a Zombie monster.";
+        limit: once_per_duel;
+        condition: [ count(monster & summonable, $opp.graveyard) > 0 ];
+        resolve: [ also_treated_as(special_summon(select(monster & summonable, 1, $opp.graveyard)), ZOMBIE) ];
+    }
+}
+
+sigil bite_mark {
+    effect {
+        label: "Each time a focus monster you control inflicts battle damage to your opponent, your opponent sends the top card of their Deck to the GY.";
+        maintenance: true;
+        condition: [ when(battle_damage($user.monster_zone, $opp)), count(focus, $event.card) > 0, count(card, $opp.deck) > 0 ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, 1)) ];
+    }
+}
+
+sigil quarantine_sign {
+    effect {
+        label: "Zombie or focus monsters you control gain 100 ATK for each monster in your GY (max. 800).";
+        continuous: [ boost((race == ZOMBIE | focus) & controlled, 100, 0, per = count(monster, $user.sigil_graveyard), max = 800) ];
+    }
+}
+
+sigil coffin_nail {
+    effect {
+        label: "At the start of the Duel: Send 2 random Zombie monsters from your Deck to the GY.";
+        condition: [ when(duel_start()), sigils_use_opponents_graveyard() | count(monster & race == ZOMBIE, $user.deck) > 0 ];
+        resolve: [
+            if(sigils_use_opponents_graveyard(),
+                [ send_to_graveyard(top_of_deck($opp, 2)) ],
+                [ send_to_graveyard(random(monster & race == ZOMBIE, 2, $user.deck)), shuffle_deck($user) ])
+        ];
+    }
+}
+
+sigil funeral_procession {
+    effect {
+        label: "Once per turn, if a Zombie monster you control is sent to the GY: You can send 1 Zombie monster with a different name from your Deck to the GY.";
+        condition: [
+            when(field_monster_sent_to_graveyard($user)),
+            count(race == ZOMBIE, $event.card) > 0,
+            !sigils_use_opponents_graveyard() & count(monster & race == ZOMBIE & name != $event.card.name, $user.deck) > 0 | sigils_use_opponents_graveyard() & count(card, $opp.deck) > 0
+        ];
+        optional: true;
+        prompt: "Send 1 Zombie monster with a different name from your Deck to the GY?";
+        limit: once_per_turn;
+        resolve: [
+            if(sigils_use_opponents_graveyard(),
+                [ send_to_graveyard(top_of_deck($opp, 1)) ],
+                [ send_to_graveyard(select(monster & race == ZOMBIE & name != $event.card.name, 1, $user.deck, select = true)), shuffle_deck($user) ])
+        ];
+    }
+}
+
+sigil bandage_roll {
+    effect {
+        label: "Once per turn, if a Zombie monster you control is flipped face-up: You can add 1 Zombie monster from your GY to your hand.";
+        condition: [ when(monster_flipped($user)), count(race == ZOMBIE, $event.card) > 0, count(monster & race == ZOMBIE & addable, $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Add 1 Zombie monster from your GY to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(monster & race == ZOMBIE & addable, 1, $user.graveyard)) ];
+    }
+}
+
+sigil family_plot {
+    effect {
+        label: "You can banish monsters from your GY as Tributes for the Tribute Summon of a Zombie or focus monster.";
+        continuous: [ can_tribute_from_graveyard_for(race == ZOMBIE | focus) ];
+    }
+}
+
+sigil jack_o_lantern {
+    effect {
+        label: "Zombie monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(race == ZOMBIE & controlled, 200, 200) ];
+    }
+}
+
+sigil spirit_board {
+    effect {
+        label: "Once per turn, if a monster is banished from your GY: Draw 1 card.";
+        condition: [ when(banished_from_graveyard($user)), count(monster, $event.card) > 0 ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil cold_spot {
+    effect {
+        label: "Each time a monster is banished from your GY, monsters your opponent controls lose 200 ATK until the end of this turn.";
+        maintenance: true;
+        condition: [ when(banished_from_graveyard($user)), count(monster, $event.card) > 0 ];
+        resolve: [ boost(all(face_up, $opp.monster_zone), -200, 0, until = end_of_turn) ];
     }
 }

@@ -89,12 +89,12 @@ pub fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
     let top_low = able
         .iter()
         .filter(|&&i| v.no_tributes(i))
-        .filter_map(|&i| hand.get(i).copied())
+        .filter_map(|&i| v.summoned(i))
         .filter(|&id| card(id).is_some_and(|c| c.is_monster()))
         .max_by_key(|&id| score(id));
     let mut best: Option<(i32, usize, CardId)> = None;
     for i in able {
-        let Some(&id) = hand.get(i) else { continue };
+        let Some(id) = v.summoned(i) else { continue };
         let Some(c) = card(id) else { continue };
         if !c.is_monster() || v.t.never_summon.contains(&id) {
             continue;

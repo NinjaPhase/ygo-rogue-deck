@@ -151,7 +151,7 @@ sigil old_guard {
 sigil storybook {
     effect {
         label: "Monsters you control gain 100 ATK for each Normal Monster with a different name in your GY (max. 500).";
-        continuous: [ boost(controlled, 100, 0, per = different(name, monster & normal, $user.graveyard), max = 500) ];
+        continuous: [ boost(controlled, 100, 0, per = different(name, monster & normal, $user.sigil_graveyard), max = 500) ];
     }
     effect {
         label: "Once per turn, you can shuffle 3 Normal Monsters from your GY into your Deck; draw 1 card.";
@@ -165,8 +165,8 @@ sigil storybook {
         label: "Once per Duel, you can Special Summon 1 Normal Monster from your GY.";
         prompt: "Special Summon 1 from your GY";
         limit: once_per_duel;
-        condition: [ rank() >= 3, count(monster & normal & summonable, $user.graveyard) > 0 ];
-        resolve: [ special_summon(select(monster & normal & summonable, 1, $user.graveyard)) ];
+        condition: [ rank() >= 3, count(monster & normal & summonable, $user.sigil_graveyard) > 0 ];
+        resolve: [ special_summon(select(monster & normal & summonable, 1, $user.sigil_graveyard)) ];
     }
 }
 
@@ -237,7 +237,7 @@ sigil round_table {
         optional: true;
         prompt: "Special Summon 1 Level 4 or lower Warrior monster from your hand or GY?";
         limit: once_per_turn;
-        resolve: [ special_summon(select(monster & race == WARRIOR & level <= 4 & summonable, 1, $user.hand | $user.graveyard)) ];
+        resolve: [ special_summon(select(monster & race == WARRIOR & level <= 4 & summonable, 1, $user.hand | $user.sigil_graveyard)) ];
     }
 }
 
@@ -294,19 +294,19 @@ sigil little_army {
         label: "Once per turn, if you control 1 or fewer monsters, you can Special Summon 1 Level 3 or lower monster from your GY.";
         limit: once_per_turn;
         condition: [ rank() == 1, count(monster, $user.monster_zone) <= 1, free_zones($user) > 0 ];
-        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.graveyard)) ];
+        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.sigil_graveyard)) ];
     }
     effect {
         label: "Once per turn, if you control 3 or fewer monsters, you can Special Summon 1 Level 3 or lower monster from your GY.";
         limit: once_per_turn;
         condition: [ rank() >= 2, count(monster, $user.monster_zone) <= 3, free_zones($user) > 0 ];
-        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.graveyard)) ];
+        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.sigil_graveyard)) ];
     }
     effect {
         label: "Once per turn, you can Special Summon 1 Level 3 or lower monster from your hand or GY.";
         limit: once_per_turn;
         condition: [ rank() >= 3, free_zones($user) > 0 ];
-        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.hand | $user.graveyard)) ];
+        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.hand | $user.sigil_graveyard)) ];
     }
 }
 
@@ -480,5 +480,93 @@ sigil dragonriders {
         resolve: [
             if(ask("Special Summon that focus monster instead of sending it to the GY?"), [ special_summon($event.card) ], [ send_to_graveyard($event.card) ])
         ];
+    }
+}
+
+// The Zombie groups. "Your GY" is always `$user.sigil_graveyard`.
+
+// The Rank says the highest Level.
+sigil graverise {
+    effect {
+        label: "Once per turn, you can Special Summon 1 Level 4 or lower Zombie or focus monster from your GY, but banish that monster when it leaves the field.";
+        limit: once_per_turn;
+        condition: [ count(monster & (race == ZOMBIE | focus) & (rank() >= 3 | rank() == 2 & level <= 6 | level <= 4) & summonable, $user.sigil_graveyard) > 0 ];
+        resolve: [ banish_when_it_leaves(special_summon(select(monster & (race == ZOMBIE | focus) & (rank() >= 3 | rank() == 2 & level <= 6 | level <= 4) & summonable, 1, $user.sigil_graveyard))) ];
+    }
+}
+
+sigil burial_ground {
+    effect {
+        label: "Once per turn, during your Standby Phase, you can send the top 2 cards of your Deck to the GY.";
+        condition: [ during($user.standby_phase), !sigils_use_opponents_graveyard() & count(card, $user.deck) >= 2 | sigils_use_opponents_graveyard() & count(card, $opp.deck) >= 2 ];
+        optional: true;
+        prompt: "Send the top 2 cards of your Deck to the GY?";
+        limit: once_per_turn;
+        resolve: [ if(sigils_use_opponents_graveyard(), [ send_to_graveyard(top_of_deck($opp, 2)) ], [ send_to_graveyard(top_of_deck($user, 2)) ]) ];
+    }
+    effect {
+        label: "While there are 5 or more monsters in your GY, Zombie and focus monsters you control gain 400 ATK/DEF.";
+        continuous: [ boost((race == ZOMBIE | focus) & rank() >= 2 & controlled, 400, 400, while = count(monster, $user.sigil_graveyard) >= 5) ];
+    }
+    effect {
+        label: "While there are 10 or more monsters in your GY, Zombie and focus monsters you control cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & (race == ZOMBIE | focus) & controlled & rank() >= 3 & count(monster, $user.sigil_graveyard) >= 10) ];
+    }
+}
+
+// `battles` is heard once for each battle: Rank III's needs no limit. The
+// banished monster's ATK is noted before it goes.
+sigil possession {
+    effect {
+        label: "Once per turn, if a Zombie or focus monster you control battles, you can banish 1 monster from your GY; your monster gains ATK equal to half that banished monster's ATK until the end of the Damage Step.";
+        condition: [ when(battles($user)), rank() <= 2, count(race == ZOMBIE | focus, $event.card) > 0 ];
+        optional: true;
+        prompt: "Banish 1 monster from your GY to give your battling monster ATK?";
+        limit: once_per_turn;
+        cost: [ keep(select(monster, 1, $user.sigil_graveyard), 1), remember(sum(original_atk, $out.1)), banish($out.1) ];
+        resolve: [
+            if(rank() >= 2,
+                [ boost(all(face_up, $event.card), declared(), 0, until = damage_calculation) ],
+                [ boost(all(face_up, $event.card), declared() / 2, 0, until = damage_calculation) ])
+        ];
+    }
+    effect {
+        label: "Once per turn, if a Zombie or focus monster you control battles, you can banish 1 monster from your GY; your monster gains ATK equal to half that banished monster's ATK until the end of the Damage Step.";
+        condition: [ when(battles($user)), rank() >= 3, count(race == ZOMBIE | focus, $event.card) > 0 ];
+        optional: true;
+        prompt: "Banish 1 monster from your GY to give your battling monster ATK?";
+        cost: [ keep(select(monster, 1, $user.sigil_graveyard), 1), remember(sum(original_atk, $out.1)), banish($out.1) ];
+        resolve: [ boost(all(face_up, $event.card), declared(), 0, until = damage_calculation) ];
+    }
+}
+
+// One banished, or a Token, never reached the GY: not offered.
+sigil outbreak {
+    effect {
+        label: "Once per turn, if a Zombie or focus monster you control destroys a monster by battle: You can Special Summon that monster from the GY to your field in Defense Position. That monster is treated as a Zombie monster.";
+        condition: [
+            when(destroys_by_battle($user.monster_zone)), rank() <= 2, free_zones($user) > 0,
+            count(race == ZOMBIE | focus, $event.by) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon the destroyed monster to your field?";
+        limit: once_per_turn;
+        cost: [ needs(all(monster & summonable, $event.card & ($user | $opp).graveyard)) ];
+        resolve: [
+            if(rank() >= 2,
+                [ also_treated_as(special_summon($event.card & ($user | $opp).graveyard), ZOMBIE) ],
+                [ also_treated_as(special_summon($event.card & ($user | $opp).graveyard, position = defense), ZOMBIE) ])
+        ];
+    }
+    effect {
+        label: "Once per turn, if a Zombie or focus monster you control destroys a monster by battle: You can Special Summon that monster from the GY to your field in Defense Position. That monster is treated as a Zombie monster.";
+        condition: [
+            when(destroys_by_battle($user.monster_zone)), rank() >= 3, free_zones($user) > 0,
+            count(race == ZOMBIE | focus, $event.by) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon the destroyed monster to your field?";
+        cost: [ needs(all(monster & summonable, $event.card & ($user | $opp).graveyard)) ];
+        resolve: [ also_treated_as(special_summon($event.card & ($user | $opp).graveyard), ZOMBIE) ];
     }
 }

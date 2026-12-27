@@ -150,6 +150,9 @@ impl Profile {
             ("spirit_in_person", d.won && d.stats.own_spirit),
             ("spirit_overkill", d.stats.largest_hit >= 5000),
             ("spirit_untouched", d.won && d.boss && d.stats.lp_losses == 0),
+            ("spirit_back_to_work", d.deeds.contains(&"raised_five")),
+            ("spirit_cemetery", d.stats.most_grave_monsters >= 20),
+            ("spirit_second_wind", d.won && d.deeds.contains(&"deck_refilled")),
         ] {
             if met {
                 self.feats.insert(feat.to_string(), 1);
