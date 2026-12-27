@@ -12,14 +12,14 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Focus** | Zombie monsters |
 | **Passive** | You can Normal Summon Zombie monsters from your GY as if they were in your hand, but banish them when they leave the field. Once per Duel, if there are no cards in your Deck: Shuffle all cards from your GY and all your banished cards into your Deck. |
 
-## Ideas for own buffs
+## Own buffs
 
 | Buff | Effect |
 |---|---|
-| **Crown of Bones** | Monsters you control with your Duel Spirit's name gain 1000 ATK for each monster with your Duel Spirit's name in your GY. |
+| **Crown of Bones** | Monsters you control with your Duel Spirit's name gain 1100 ATK for each monster with your Duel Spirit's name in your GY. |
 
 - Crown of Bones is what "King of the Skull Servants" does, a card this game doesn't have.
-  With 2 in the GY, the third has 2300 ATK.
+  With 2 in the GY, the third has 2500 ATK.
 
 ## How it plays
 

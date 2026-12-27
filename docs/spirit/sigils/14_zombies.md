@@ -125,7 +125,7 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 
 - **Which groups to keep?** (Suggested: all four. If fewer, save Outbreak for Vampire Lord.)
 - **Three Spirits use this file:** [Skull Servant](../spirits/35_skull_servant.md) (your own
-  GY), [Vampire Lord](../spirits/15_vampire_lord.md) (your opponent's LP and GY) and
+  GY), [Vampire Lord](../spirits/15_vampire_lord.md) (your opponent's GY) and
   [Pumpking](../spirits/34_pumpking_the_king_of_ghosts.md) (Zombies and Plants).
 - **Build Nightfall with this file?** (Suggested: yes, for the DARK Zombies and
   Jack-o'-Lantern's second group.)
