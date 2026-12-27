@@ -11,6 +11,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Card** | "Vampire Lord" (53839837): Level 5 DARK Zombie, 2000 ATK / 1500 DEF, Effect Monster |
 | **Focus** | Zombie monsters |
 | **Passive** | During each of your Standby Phases, your opponent sends the top card of their Deck to the GY. Your sigils and groups use your opponent's GY instead of your GY, except to add cards to your hand or Deck, or for monsters with your Duel Spirit's name. If they would send cards from your Deck to the GY, your opponent sends that many cards from the top of their Deck to the GY instead. Monsters in your opponent's GY are also treated as Zombie monsters. |
+| **Starting sigil** | [Drain the Man](../sigils/14_zombies.md#sigils) |
 
 ## The card
 
@@ -56,23 +57,21 @@ they name.
 | Buff | Effect |
 |---|---|
 | **Blood Drain** | Each time a Zombie monster you control inflicts battle damage to your opponent, gain LP equal to half that damage. |
-| **Energy Drain** | Each time you inflict damage to your opponent, your opponent sends the top card of their Deck to the GY. |
-| **One for One** | Each time you destroy a monster your opponent controls by battle or card effect, your opponent sends the top card of their Deck to the GY. |
+| **Drain the Monster** | Each time you destroy a monster your opponent controls by battle or card effect, your opponent sends the top card of their Deck to the GY. |
 | **Rise, My Child** | Once per turn, if a Zombie monster you control inflicts battle damage to your opponent: You can Special Summon 1 monster from your opponent's GY to your field, whose ATK is less than or equal to that damage. |
 
-- **Energy Drain** counts any damage, from any monster or effect: each 300 from Will-o'-the-Wisp
-  sends a card too. It is 1 card each time, however much the damage.
-- **One for One** counts each monster: destroy 3 with one effect, and they send 3 cards.
-- **One attack can set off both:** destroy an Attack Position monster and the damage goes through,
-  and they send 2 cards.
+- **Drain the Monster** counts each monster: destroy 3 with one effect, and they send 3 cards.
+- **With Drain the Man,** one attack can set off both: destroy an Attack Position monster and the
+  damage goes through, and they send 2 cards.
 - **Rise, My Child** is what the milling is for: more cards in their GY, better monsters to raise.
 
 ## How it plays
 
-Hit often rather than hard: many small attacks send more cards than a big one. Take the best
-monster that falls, get stronger for the rest, and win by damage or by an empty Deck.
-[Bite Mark](../sigils/14_zombies.md#sigils) is the sigil to look for. The theme for
-your own GY is [Skull Servant](35_skull_servant.md)'s.
+Drain the Man, your starting sigil, sends a card each time you inflict damage, so hit often rather
+than hard: many small attacks send more cards than a big one. Take the best monster that falls, get
+stronger for the rest, and win by damage or by an empty Deck.
+[Bite Mark](../sigils/14_zombies.md#sigils) sends 1 more for each hit, and makes Outbreak Rank I with
+Drain the Man. The theme for your own GY is [Skull Servant](35_skull_servant.md)'s.
 
 ## How fast their Deck runs out
 
@@ -81,25 +80,19 @@ turn. This assumes that each turn you inflict damage twice and destroy 1 monster
 
 | With | Cards they lose each round, their draw included | Rounds for 35 cards |
 |---|---|---|
-| The passive | 2 | 18 |
-| + Energy Drain and One for One | 5 | 7 |
-| + Bite Mark | 9 | 4 |
-| + Burial Ground I | 11 | 4 |
+| The passive and Drain the Man | 4 | 9 |
+| + Drain the Monster | 5 | 7 |
+| + Bite Mark | 7 | 5 |
+| + Burial Ground I | 9 | 4 |
 
 The card "Vampire Lord" sends 1 more each time it hits.
 
 ## To settle
 
-- **The top card each Standby Phase** is my proposal, not agreed yet. It makes milling what this
-  Spirit does from the start, not only once it has a sigil or buff for it.
-- **Running them out of cards** is a way to win, agreed. With both milling buffs and Bite Mark it
-  takes about 4 rounds, maybe too fast. (Suggested: keep the buffs as they are, and have Bite Mark
-  send 1 card instead of 2 if play-tests agree.)
-- **Its starting sigil.** (Suggested: Quarantine Sign. The passive now fills their GY by itself, so
-  the sign grows from the first turns, and Bite Mark stays something to find.)
-- **Two names are real cards.** "Energy Drain" is a Trap Card in this game, and "One for One" is a
-  later Spell Card that isn't. (Suggested: keep One for One, and rename Energy Drain, for example to
-  "Drain the Living".)
+- **Running them out of cards** is a way to win, agreed. To measure once built.
+- **A 4th own buff,** as Drain the Man is a sigil now. (Suggested: a reward for the milling itself.
+  **Running Dry:** While there are 15 or fewer cards in your opponent's Deck, Zombie monsters you
+  control gain 800 ATK.)
 - **Shovel** sends their top card whatever you pay, so paying is never worth it. (Suggested:
   each card paid sends 1 more, for this Spirit.)
 - **LP last the whole run,** so what Blood Drain gives carries over. As a buff it comes after a
