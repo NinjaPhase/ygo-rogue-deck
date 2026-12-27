@@ -26,6 +26,8 @@
   .shop { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .shop button { padding:12px; text-align:left; } .shop b { display:block; font-size:16px; }
   #info { position:fixed; right:18px; bottom:18px; width:340px; background:#0e1822f5; border:1px solid var(--line); border-radius:6px; padding:12px; display:none; pointer-events:none; }
   .shop .why { display:block; color:var(--dim); margin-top:2px; }
+  .shop button { display:flex; gap:14px; align-items:center; }
+  .wrapper { position:relative; width:110px; height:220px; flex:none; } .wrapper img { position:absolute; inset:0; width:100%; height:100%; }
 </style>
 </head>
 <body>
@@ -45,8 +47,8 @@
   </div>
   <p id="odds" style="margin:8px 0"></p>
   <div class="shop" id="shop"></div>
-  <div style="margin-top:18px"><h2 id="title"></h2><p id="about"></p></div>
-  <div class="bar"><button id="pure">Make it pure</button><button id="swap">Swap halves</button><button id="open">Open one</button></div>
+  <div style="margin-top:18px; display:flex; gap:16px; align-items:flex-end"><div id="cover"></div><div><h2 id="title"></h2><p id="about"></p>
+  <div class="bar"><button id="pure">Make it pure</button><button id="swap">Swap halves</button><button id="open">Open one</button></div></div></div>
   <div id="pack"></div>
 </main>
 <div id="info"></div>
@@ -90,7 +92,7 @@ function section(cls, title, cs) {
 }
 const name = (a, b) => by[a][1] + (b ? ' + ' + by[b][1] : '');
 function show() {
-  list(); $('title').textContent = name(A, B);
+  list(); $('title').textContent = name(A, B); $('cover').replaceChildren(wrapper(A, B));
   $('about').textContent = by[A][3] + (B ? '. With 30 from: ' + by[B][3] : '. Pure');
   $('swap').disabled = !B || by[A][2] === 'spirit'; $('pure').disabled = !B; $('pack').textContent = '';
   const r = rows(A, B);
@@ -143,10 +145,15 @@ function odds() {
   const w = follow(DECKS[$('deck').value]), f = RULE.follow[$('duel').value - 1];
   $('odds').textContent = `Pack 2 follows the Deck ${f}% of the time after Duel ${$('duel').value}. When it does: ` + Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([h, v]) => `${by[h][1]} ${Math.round(v * 100)}%`).join(', ');
 }
+function wrapper(a, b) { // a hybrid is its second half's picture over its first's
+  const w = el('div', 'wrapper');
+  for (const f of b ? [a + '_first', b + '_second'] : [a + '_pure']) { const i = el('img'); i.alt = ''; i.src = '../../assets/img/packs/spirit/' + f + '.webp'; w.append(i); }
+  return w;
+}
 function roll(reroll) {
   odds(); $('shop').textContent = '';
   for (const [a, b, why] of shop($('who').value, DECKS[$('deck').value], reroll ? 0 : +$('duel').value)) {
-    const t = el('button'); t.append(el('b', 'first', by[a][1]), el('span', b ? 'second' : '', b ? '+ ' + by[b][1] : 'Pure'), el('small', 'why', why));
+    const t = el('button'), words = el('div'); t.append(wrapper(a, b), words); words.append(el('b', 'first', by[a][1]), el('span', b ? 'second' : '', b ? '+ ' + by[b][1] : 'Pure'), el('small', 'why', why));
     t.onclick = () => { A = a; B = b; show(); }; $('shop').append(t);
   }
 }

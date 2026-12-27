@@ -67,6 +67,23 @@ its odd ones is a rated card. The second half of a hybrid can still hold any of 
 **Covers.** Each half has a card on its wrapper (`COVER` in the recipes), always one of its
 shared 30, so a hybrid never shows a card it can't give. A Duel Spirit's cover is the Spirit.
 
+### Wrappers
+
+`tools/spirit/make_wrappers.py make` draws them, from each half's colour (`COLOR`) and its
+cover cut out of the card (`assets/img/pack_stars/`). Each half has up to three pictures in
+`assets/img/packs/spirit/`:
+
+| File | |
+|---|---|
+| `<half>_pure.webp` | The whole wrapper, with gold ends |
+| `<half>_first.webp` | Its name and star, with silver ends, for when it comes first |
+| `<half>_second.webp` | The part below the slash, see-through above it. Not for Duel Spirits |
+
+A hybrid is the second's picture laid over the first's, so any two go together. To change a
+cover: change `COVER`, `make_packs.py make`, `make_wrappers.py cut <half>`, look at the cutout,
+`make_wrappers.py make <half>`, then `python tools/art.py upload`. A half with a new name or
+colour only needs the last two.
+
 **Pictures.** Monster Reborn, Dian Keto the Cure Master and Barrel Dragon have their TCG
 pictures in these packs: `ART` in the recipes, `art` in the data. When the game reads these
 packs, that has to reach the set's `arts`, which is how a print has its own picture.
@@ -152,4 +169,3 @@ given by name, and any other change is made there by hand.
 - **Sigils that change rerolls:** none yet. Two that fit: pack 2 still follows your Deck, or
   pack 3 stays your Spirit's.
 - **Starting packs:** which halves each Duel Spirit starts with.
-- **Pack pictures.** One idea: each half has a picture, and a hybrid is cut diagonally between two.

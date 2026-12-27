@@ -675,6 +675,9 @@ def check():
         cover = recipes.COVER.get(h["id"])
         if h["kind"] != "spirit" and not any(c["name"] == cover and c.get("share") for c in h["cards"]):
             bad.append(f"{h['id']}: its cover {cover} isn't in its shared cards")
+        parts = ("pure", "first", "second")[: 2 if h["kind"] == "spirit" else 3]
+        if h["id"] not in recipes.COLOR or not all((ROOT / f"assets/img/packs/spirit/{h['id']}_{p}.webp").exists() for p in parts):
+            bad.append(f"{h['id']}: no wrapper (make_wrappers.py make {h['id']}, or python tools/art.py download)")
         for c in h["cards"]:
             if c.get("art") != recipes.ART.get(c["id"]):
                 bad.append(f"{h['id']}: {c['name']} has the picture {c.get('art')}")
