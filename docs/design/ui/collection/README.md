@@ -27,8 +27,8 @@ names and Spirit Mode's feats are made up.
   12 sigils, and the group's Ranks with the best one reached.
 - **Achievements**: X switches between the modes, LB/RB goes through the sets.
   - Spirit Mode: Spirits (win with each), Groups (Rank III in each), Feats, Discoveries, Hidden.
-  - Hidden: one for each Duel Spirit, done as that Spirit. "???" until earned, then
-    its name and condition. They count in the totals.
+  - Hidden: most are done as one Duel Spirit, The Proper Champion as any. "???"
+    until earned, then its name and condition. They count in the totals.
   - Rogue Mode: Duelists, Feats, Challenge, Sigils.
 - **Rewards**: only the unlocks the game already has.
 - **Rogue Mode's sigils** aren't browsable, only counted.
@@ -44,7 +44,7 @@ Already in the profile: `spirits_won`, `character_levels`, `feats`, `seen_sigils
   taken, Spirit Mode's feats, achievements looked at. These count only from the
   update that adds them.
 - Hidden achievements need new deeds from the engine, like `spirit_deeds`
-  (`core/src/engine/champions.rs`), each checked against the run's Duel Spirit.
+  (`core/src/engine/champions.rs`), each but The Proper Champion checked against the run's Duel Spirit.
   The Proper Champion is the secret pair of `core/src/engine/riders.rs`: Gaia
   rides Curse of Dragon whatever their Levels, with no buff needed. No other text
   in the game may give it away.

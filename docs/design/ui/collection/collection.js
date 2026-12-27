@@ -359,7 +359,7 @@
     ${sec(10, 'Achievements: Spirit Mode, Feats', '', 'All nine are proposals.', cell(screen('sp_feats', 'sf:coins')))}
     ${sec(11, 'Achievements: Spirit Mode, Spirits', '', '', cell(screen('sp_spirits', 'spirit:command_knight'), '12 Spirits fit on the page.'))}
     ${sec(12, 'Achievements: Spirit Mode, Discoveries', '', '', cell(screen('sp_finds', 'f:all')))}
-    ${sec(13, 'Achievements: Spirit Mode, Hidden', '', 'One for each Duel Spirit, done as that Spirit. How many there are is shown, and nothing else.', cell(screen('sp_hidden', 'h:champion'), 'Not earned: "???", with no hint of the Spirit or the cards.'))}
+    ${sec(13, 'Achievements: Spirit Mode, Hidden', '', 'Most are done as one Duel Spirit; The Proper Champion, as any. How many there are is shown, and nothing else.', cell(screen('sp_hidden', 'h:champion'), 'Not earned: "???", with no hint of the Spirit or the cards.'))}
     ${sec(14, 'Achievements: Spirit Mode, Hidden, one earned', '', '', cell(screen('sp_hidden', 'h:thousand'), 'Earned: its name and what you did.'))}
     ${sec(15, 'Achievements: Rogue Mode, Feats', '', 'As before, under the switch.', cell(screen('feats', 'feat:singles_bought')))}
     ${sec(16, 'Achievements: Rogue Mode, Duelists', '', '', cell(screen('duelists', 'duel:joey_wheeler')))}
