@@ -1,0 +1,37 @@
+{
+  "id": "skull_servant",
+  "name": "Skull Servant",
+  "portrait": "skull_servant.png",
+  "status": "playable",
+  "unlock": "Win a run with Command Knight",
+  "unlock_by": {
+    "won_as": "command_knight"
+  },
+  "spirit": {
+    "card": 32274490,
+    "focus": "Zombie monsters",
+    "races": [
+      "zombie"
+    ],
+    "passive": "second_hand"
+  },
+  "loadouts": [
+    {
+      "name": "Skull Servant",
+      "packs": [
+        "BONZ",
+        "BONZ",
+        "ODION",
+        "ODION"
+      ],
+      "staples": [
+        32274490,
+        32274490,
+        32274490,
+        77044671,
+        2204140
+      ],
+      "relic": "coffin_nail"
+    }
+  ]
+}

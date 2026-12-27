@@ -298,6 +298,8 @@ fn button(name: &str) -> Option<PadButton> {
         "select" => PadButton::Select,
         "lb" => PadButton::Lb,
         "rb" => PadButton::Rb,
+        "lt" => PadButton::Lt,
+        "rt" => PadButton::Rt,
         _ => return None,
     })
 }

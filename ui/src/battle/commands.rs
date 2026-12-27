@@ -304,6 +304,16 @@ impl Battle {
                 });
             }
         }
+        // Skull Servant: Normal Summon one as if it were in the hand.
+        if loc == Location::Grave && self.human_to_act() && self.duel.prompt().kind == PromptKind::Idle {
+            let acts: Vec<Action> = self.legal().into_iter().filter(|a| matches!(a, Action::NormalSummon { hand_idx, .. } if *hand_idx >= duel_core::action::GRAVE_HAND)).collect();
+            if !acts.is_empty() {
+                items.push(MenuItem {
+                    label: "Summon".into(),
+                    then: Then::Select(Selection::new("Choose a monster to Normal Summon".into(), SelKind::Activation, acts)),
+                });
+            }
+        }
         if loc == Location::Extra {
             let acts: Vec<Action> = self.sigil_acts().into_iter().filter(|a| self.sigil_in(a, EXTRA_DECK_SIGILS)).collect();
             let mut sources = acts.iter().filter_map(super::action_subject);
@@ -325,6 +335,11 @@ impl Battle {
         let Some(m) = &self.menu else { return };
         let deck = CardRef::new(HUMAN, Location::Deck, 0);
         if m.at.player == HUMAN && matches!(m.at.loc, Location::Extra | Location::Grave | Location::Banished) {
+            // The ways to Summon the one picked in the GY stay.
+            let ways = |i: &&MenuItem| i.label.starts_with("Summon");
+            if m.items.len() > 1 && m.items.iter().all(|i| ways(&i)) && self.commands_for(m.at).iter().filter(ways).map(|i| &i.label).eq(m.items.iter().map(|i| &i.label)) {
+                return;
+            }
             let items = self.pile_menu(m.at.loc);
             if !items.iter().map(|i| &i.label).eq(m.items.iter().map(|i| &i.label)) {
                 self.menu = Some(Menu { at: m.at, items });

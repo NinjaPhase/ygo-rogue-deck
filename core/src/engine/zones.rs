@@ -29,7 +29,7 @@ impl Duel {
         let (source, targets) = self.effect_link.clone().unwrap_or_default();
         // Aegis of the Ocean Dragon Lord: for the rest of the turn.
         let turn_rule = self.turn_rule(rule::EFFECT_DESTROY_PROOF, r);
-        if turn_rule || self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.sealed(r) {
+        if turn_rule || !self.lasting.exposed.contains(&me.uid) && self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.sealed(r) {
             let rules = self.live_rules(rule::EFFECT_DESTROY_PROOF).into_iter().filter(|&(at, pred)| !self.unaffected_by(r, at) && self.script_pred_on(at, pred, r)).map(|x| x.0);
             let by = Self::only_sigil(rules.chain(self.sealed_by(r))).filter(|_| !turn_rule);
             if let Some(by) = by {
@@ -153,6 +153,10 @@ impl Duel {
                     self.left_field_effect(r, with_riders, m.tracked());
                     if !self.lasting.unsummoned.contains(&m.tracked()) {
                         self.note_banished_leaving(m.card, m.uid);
+                        // Graverise.
+                        if m.banish_leaving && !self.lasting.banish_leaving.contains(&m.uid) {
+                            self.lasting.banish_leaving.push(m.uid);
+                        }
                     }
                 }
                 // The Level given to it this turn (Stepladder) was that
@@ -212,6 +216,9 @@ impl Duel {
                 if s.position.is_face_up() {
                     self.left_field_effect(r, s.card, s.tracked());
                     self.note_banished_leaving(s.card, s.uid);
+                    if s.banish_leaving {
+                        self.lasting.banish_leaving.push(s.uid);
+                    }
                 }
                 self.left_atk.push(Left { host: s.equipped_to, level: 0, standbys: s.own_standbys, at: r, card: s.card, atk: 0, def: 0, face_up: s.position.is_face_up(), marked: s.marked });
                 if s.marked {
@@ -314,6 +321,10 @@ impl Duel {
         let from_field = self.leaving_field.iter().position(|&c| c == card).map(|i| self.leaving_field.remove(i)).is_some();
         if self.card(card).is_some_and(|c| c.is_token()) {
             return;
+        }
+        // Unmarked Grave: here after all.
+        if self.lasting.banish_leaving.contains(&moved.uid) && self.grave_instead(owner, moved) {
+            self.stays_unbanished(moved);
         }
         // Banisher of the Light: banished instead.
         if self.banished_leaving(owner, moved) {
@@ -418,6 +429,15 @@ impl Duel {
     /// `moved`, on its way somewhere from the field, is banished instead
     /// (Dark Magician of Chaos): whether it was.
     pub(super) fn banished_leaving(&mut self, owner: PlayerId, moved: Card) -> bool {
+        if !self.lasting.banish_leaving.contains(&moved.uid) {
+            return false;
+        }
+        // Unmarked Grave: to the GY, wherever it was going.
+        if self.grave_instead(owner, moved) {
+            self.send_instead(owner, moved);
+            self.lasting.unmarked.told.push((owner, moved.id));
+            return true;
+        }
         let Some(i) = self.lasting.banish_leaving.iter().position(|&u| u == moved.uid) else { return false };
         self.lasting.banish_leaving.remove(i);
         self.not_to_grave(moved.id);
@@ -519,10 +539,17 @@ impl Duel {
     /// instead: whether it was banished.
     pub(super) fn put_in_banished(&mut self, owner: PlayerId, moved: Card, from: CardRef, by: PlayerId, ev: &mut Vec<Event>) -> bool {
         let card = moved.id;
+        // Unmarked Grave: not when banishing it is a cost.
+        if from.loc == Location::Monster && !self.lasting.sigils.paying && self.grave_instead(owner, moved) {
+            self.send_instead(owner, moved);
+            ev.push(Event::SentToGrave { player: owner, card });
+            return false;
+        }
         self.not_to_grave(card);
         if self.card(card).is_some_and(|c| c.is_token()) {
             return false;
         }
+        self.lasting.banish_leaving.retain(|&u| u != moved.uid);
         self.keep_banished(owner, moved);
         ev.push(Event::Banished { player: from.player, card, by });
         let at = CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1);
@@ -591,6 +618,8 @@ impl Duel {
         if !battle && self.spared_destruction(r, ev) {
             return false;
         }
+        // Unmarked Grave.
+        let banish = banish && !self.chosen_for_grave(r);
         let shuffle = std::mem::take(&mut self.battle_shuffle) && battle && !banish;
         let bottom = std::mem::take(&mut self.battle_bottom) && battle && !banish && !shuffle;
         // Mystic Swordsman LV6: a monster its destroyer doesn't own goes on top
@@ -646,10 +675,15 @@ impl Duel {
             summoned_by: f.summoned_by,
         });
         // What sigils answer, as the monster was on the field.
+        let mut lost = Vec::new();
         let (heard, heard_grave) = if r.loc == Location::Monster {
             use crate::script::op::event;
             let news = News { batch: self.lasting.batch, amount: self.atk(r).max(0), def: self.def(r).max(0), ..News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k))) };
             self.note_destroyed_names(r);
+            if battle {
+                self.note_felled(r);
+            }
+            lost = self.lost_to(r);
             let grave = if owner == r.player { self.sigils_answering(event::DESTROYED_TO_GRAVEYARD, r.player, u16::from(!battle), Some(r), news) } else { Vec::new() };
             (self.sigils_answering(event::MONSTER_DESTROYED, r.player, if battle { 1 } else { 2 | u16::from(self.effect_player == Some(opponent(r.player))) << 2 }, Some(r), news), grave)
         } else {
@@ -809,6 +843,7 @@ impl Duel {
         }
         let now = self.gone_to(moved.uid);
         self.sigils_trigger_at(heard, now);
+        self.sigils_trigger_at(lost, now);
         // Destroyed by anything on the field (Chimera the Flying Mythical
         // Beast): its effect starts in the GY, or where it was banished.
         if is_field(r.loc) {
@@ -846,10 +881,16 @@ impl Duel {
     pub(super) fn tribute_cards(&mut self, from: &[CardRef], ev: &mut Vec<Event>) -> Vec<CardRef> {
         let races: Vec<(CardRef, Vec<String>)> = from.iter().map(|&r| (r, self.races_of(r))).collect();
         let mut done = Vec::new();
+        let mut heard: Vec<(CardRef, Vec<Todo>)> = from.iter().filter(|r| r.loc == Location::Monster).map(|&r| (r, self.lost_to(r))).collect();
         for (r, moved, proper, owner) in self.take_all(from, ev) {
             let card = moved.id;
             self.put_in_grave(owner, moved, proper);
             ev.push(Event::Tribute { player: r.player, card });
+            if let Some(i) = heard.iter().position(|h| h.0 == r) {
+                let at = self.gone_to(moved.uid);
+                let found = heard.swap_remove(i).1;
+                self.sigils_trigger_at(found, at);
+            }
             if self.card(card).is_some_and(|c| c.is_monster()) {
                 let rs = races.iter().find(|(x, _)| *x == r).map(|(_, rs)| rs.clone()).unwrap_or_default();
                 self.discarded_tributed.push((self.turn, r.player, rs));

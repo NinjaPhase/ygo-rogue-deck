@@ -29,7 +29,7 @@ pub fn open_image(path: &Path) -> image::ImageResult<image::DynamicImage> {
     #[cfg(target_family = "wasm")]
     return image::load_from_memory(&duel_core::plat::fs::read(path).map_err(image::ImageError::IoError)?);
     #[cfg(not(target_family = "wasm"))]
-    image::open(path)
+    image::ImageReader::open(path).map_err(image::ImageError::IoError)?.with_guessed_format().map_err(image::ImageError::IoError)?.decode()
 }
 
 /// `image::image_dimensions`.
@@ -40,5 +40,5 @@ pub fn image_size(path: &Path) -> image::ImageResult<(u32, u32)> {
         image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(image::ImageError::IoError)?.into_dimensions()
     }
     #[cfg(not(target_family = "wasm"))]
-    image::image_dimensions(path)
+    image::ImageReader::open(path).map_err(image::ImageError::IoError)?.with_guessed_format().map_err(image::ImageError::IoError)?.into_dimensions()
 }

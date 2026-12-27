@@ -2,12 +2,16 @@
 icon font) in their colour, on a hexagon. The Duel's scene draws sigils from
 pictures, so these are PNGs, kept in assets/img/icons/spirit/ (committed).
 
-    python tools/spirit/make_icons.py
+    python tools/spirit/make_icons.py [id ...]
+
+With ids, only those: name the new ones, as worktrees share the files of the
+others.
 
 Needs Pillow. The glyphs' codepoints are ui/src/widgets/cy.rs's.
 """
 import json
 import re
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -47,15 +51,17 @@ def icon(glyph, color):
     return im.resize((SIZE, SIZE), Image.LANCZOS)
 
 
-def main():
+def main(only):
     OUT.mkdir(parents=True, exist_ok=True)
     cps = codepoints()
     for name in ("groups", "buffs"):
         for s in json.loads((ROOT / f"assets/data/spirit/{name}.json").read_text(encoding="utf-8")):
+            if only and s["id"] not in only:
+                continue
             color = s.get("color") or (OWN if s.get("spirit") else ANY)
             icon(cps[s["glyph"]], color).save(OUT / f"{s['id']}.png", optimize=True)
             print(s["id"])
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

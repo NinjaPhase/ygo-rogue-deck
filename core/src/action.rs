@@ -7,9 +7,17 @@ use crate::state::{CardRef, PlayerId};
 /// `MONSTER_ZONES` on, the opponent's in zone `z - MONSTER_ZONES` (one
 /// they may Tribute as their own: Soul Exchange), or from
 /// `SPELL_TRAP_TRIBUTE` on, their Spell or Trap (Illusionary Tribute), the
-/// last the one in their Field Zone.
+/// last the one in their Field Zone, or from `GRAVE_TRIBUTE` on, the card in
+/// their GY banished as a Tribute (Family Plot), or from
+/// `THEIR_GRAVE_TRIBUTE` on, in the opponent's (the same, for Vampire Lord).
 pub fn tribute_ref(p: PlayerId, z: usize) -> CardRef {
     use crate::state::{MONSTER_ZONES, SPELL_TRAP_ZONES};
+    if let Some(k) = z.checked_sub(THEIR_GRAVE_TRIBUTE) {
+        return CardRef::grave(1 - p, k);
+    }
+    if let Some(k) = z.checked_sub(GRAVE_TRIBUTE) {
+        return CardRef::grave(p, k);
+    }
     if let Some(k) = z.checked_sub(SPELL_TRAP_TRIBUTE) {
         return if k >= SPELL_TRAP_ZONES { CardRef::field_zone(p) } else { CardRef::spell_trap(p, k) };
     }
@@ -18,6 +26,24 @@ pub fn tribute_ref(p: PlayerId, z: usize) -> CardRef {
 
 /// Where a Tribute's number (see [`tribute_ref`]) is a Spell or Trap.
 pub const SPELL_TRAP_TRIBUTE: usize = 2 * crate::state::MONSTER_ZONES;
+
+/// Where it is a card in the GY.
+pub const GRAVE_TRIBUTE: usize = SPELL_TRAP_TRIBUTE + crate::state::SPELL_TRAP_ZONES + 1;
+
+/// Where it is a card in the opponent's GY.
+pub const THEIR_GRAVE_TRIBUTE: usize = GRAVE_TRIBUTE + 1000;
+
+/// Where the `hand_idx` of a Normal Summon is a card in its player's GY,
+/// Summoned as if it were in their hand (Skull Servant's passive).
+pub const GRAVE_HAND: usize = 1000;
+
+/// The card a Normal Summon or Set by `p` plays (see `Action::NormalSummon`).
+pub fn summon_ref(p: PlayerId, hand_idx: usize) -> CardRef {
+    match hand_idx.checked_sub(GRAVE_HAND) {
+        Some(k) => CardRef::grave(p, k),
+        None => CardRef::hand(p, hand_idx),
+    }
+}
 
 /// `action` with its Tributes in the order legal actions list them: any
 /// order is legal, and the first decides the zone the monster goes to.
@@ -47,7 +73,8 @@ pub enum Action {
     /// End the turn (only legal in the End Phase).
     EndTurn,
     /// Normal Summon the card at `hand_idx` in face-up Attack Position,
-    /// tributing the monsters in the given own monster zones.
+    /// tributing the monsters in the given own monster zones. From
+    /// `GRAVE_HAND` on, a card in the GY ([`summon_ref`]).
     NormalSummon { hand_idx: usize, tributes: Vec<usize> },
     /// Normal Set the card at `hand_idx` in face-down Defense Position.
     SetMonster { hand_idx: usize, tributes: Vec<usize> },

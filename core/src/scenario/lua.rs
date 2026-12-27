@@ -376,7 +376,7 @@ fn resolve(duel: &Duel, kind: &str, args: &[Value]) -> Result<Action, String> {
     let p = duel.prompt().player;
     let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Nil);
     let card = |i: usize| card_id(duel.db(), &arg(i));
-    let hand_is = |idx: usize, id: CardId| duel.players[p].hand.get(idx) == Some(&id);
+    let hand_is = |idx: usize, id: CardId| duel.card_at(crate::action::summon_ref(p, idx)) == Some(id);
     let found = |pred: &dyn Fn(&Action) -> bool| legal.iter().find(|a| pred(a)).cloned();
     let tribute_list = |i: usize| -> Result<Option<Vec<usize>>, String> {
         match arg(i) {

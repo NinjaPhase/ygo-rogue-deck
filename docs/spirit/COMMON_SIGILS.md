@@ -1,17 +1,17 @@
 # Sigils and groups
 
-Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 98 so far
+Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 112 so far
 (`assets/data/spirit/sigils.json`): Dark Magician's first 9, Roll Call, all of
 [Coins and shops](sigils/13_coins_and_shops.md),
 [Normal Monsters](sigils/01_normal_monsters.md),
 [Level 3 or lower monsters](sigils/02_level_3_or_lower.md) and
 [Your Duel Spirit's own card](sigils/11_duel_spirit.md) and
-[Dragons](sigils/12_dragons.md), and most of [Warriors](sigils/09_warriors_and_equips.md). Names and numbers may change.
+[Dragons](sigils/12_dragons.md) and [Zombies](sigils/14_zombies.md), and most of [Warriors](sigils/09_warriors_and_equips.md). Names and numbers may change.
 
 - **Core** (file 00) works in just about any Deck.
 - **Common** (files 01 to 07, 11 and 13) helps any run, whatever its Duel Spirit. It is what a run
   finds first.
-- **Theme** (files 08, 09 and 12) is for one kind of Deck, comes later and is stronger.
+- **Theme** (files 08, 09, 12 and 14) is for one kind of Deck, comes later and is stronger.
   Replacing a common pair with a theme pair is a choice to make in the middle of a run.
 
 ## How the text reads
@@ -45,11 +45,11 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Crossroads** (unimplemented) | Where your monsters stand | Any Deck | Choose who faces whom | 5 | [00_core](sigils/00_core.md) |
 | **Old Guard** | Normal Monsters on the field | 45% | Play plain cards | 6 | [01_normal_monsters](sigils/01_normal_monsters.md) |
 | **Storybook** | Normal Monsters in your GY | 45% | Fill the GY with different ones | 8 | [01_normal_monsters](sigils/01_normal_monsters.md) |
-| **Little Army** | Level 3 or lower monsters, many at once | 38% | Fill the field | 11 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Little Army** | Level 3 or lower monsters, many at once | 38% | Fill the field | 12 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Giant Slayers** | Level 3 or lower monsters against big ones | 38% | Attack upwards | 8 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Hornet Nest** | Level 3 or lower monsters that are destroyed | 38% | Let them die | 9 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Beanstalk** | Level 3 or lower monsters that grow, then are Tributed | 38% | Keep them alive | 9 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Jack-in-the-Box** | Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower | 6% (FLIP) | Set them, then flip them | 9 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Beanstalk** | Level 3 or lower monsters that grow, then are Tributed | 38% | Keep them alive | 10 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Jack-in-the-Box** | Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower | 6% (FLIP) | Set them, then flip them | 10 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
 | **Front Line** | Level 4 monsters side by side | 36% | Keep 2 on the field | 6 | [03_level_4](sigils/03_level_4.md) |
 | **Tag Team** | Level 4 monsters attacking in turn | 36% | Attack in the right order | 6 | [03_level_4](sigils/03_level_4.md) |
 | **Twilight** | LIGHT and DARK monsters together | 42% | Mix the two, and fill the GY | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
@@ -64,12 +64,12 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Barrier** | Focus monsters | Any Deck | Protect your focus monsters | 5 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
 | **Arcana** | Spellcaster monsters and Spell Counters | 10% | Activate Spell Cards | 5 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
 | **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 8 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 12 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 13 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
 | **Conduit** | Spell Counters on your Duel Spirit and your cards | Any Deck | Keep a card that can hold them | 10 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
 | **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 10 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **Lone Wolf** | One Warrior monster, alone | 12% | Control only one | 7 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **Round Table** | Many Warrior monsters | 12% | Keep the knights coming | 8 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
-| **Rift** | Banishing what Warrior monsters defeat | 12% | Leave nothing to bring back | 4 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Rift** | Banishing what Warrior monsters defeat | 12% | Leave nothing to bring back | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **Dojo** | Warrior monsters against defenders | 12% | Attack what hides | 8 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **D.D. Cannon** (unimplemented) | Banished cards, shuffled back to destroy cards | Any Deck | Keep it loaded | 0 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
 | **Manifest** | Monsters with your Duel Spirit's name | Any Deck | Play your Duel Spirit's card | 11 | [11_duel_spirit](sigils/11_duel_spirit.md) |
@@ -79,6 +79,10 @@ Pool is the share of the game's scripted Main Deck monsters.
 | **Spelleater** | Dragon monsters that swallow Spell Cards | 5% | Feed one, then keep it fed | 8 | [12_dragons](sigils/12_dragons.md) |
 | **Treasury** | Coins and shops | Any Deck | Save or spend | 9 | [13_coins_and_shops](sigils/13_coins_and_shops.md) |
 | **Pot Luck** | The card roulette after a win | Any Deck | Play with the cards you win | 6 | [13_coins_and_shops](sigils/13_coins_and_shops.md) |
+| **Graverise** | Zombie and focus monsters raised from your GY | 5% and your focus | Choose what to raise each turn | 5 | [14_zombies](sigils/14_zombies.md) |
+| **Burial Ground** | Monsters in your GY | 5% and your focus | Fill your GY, and keep it full | 6 | [14_zombies](sigils/14_zombies.md) |
+| **Possession** | Monsters banished from your GY in battle | 5% and your focus | Spend your GY in battle | 5 | [14_zombies](sigils/14_zombies.md) |
+| **Outbreak** | What your Zombie and focus monsters defeat | 5% and your focus | Win battles | 4 | [14_zombies](sigils/14_zombies.md) |
 
 ## Rarity
 

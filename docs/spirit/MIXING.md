@@ -40,6 +40,10 @@ sigils are in [COMMON_SIGILS.md](COMMON_SIGILS.md).
 | **Monochrome** + **Yugimon Rules** | One Attribute, and Weather Vane makes everything weak to it | Weather Vane, Mood Ring |
 | **Storybook** + **Reflection Mirror** | "Dark Magician" is a Normal Monster and a focus monster: losing one pays twice | Picture Frame |
 | **Daylight** + anything that gains LP | Every small gain is 200 ATK for LIGHT monsters | Prayer Beads, Sunflower |
+| **Burial Ground** + **Graverise** | One fills the GY, the other raises from it | Shovel, Will-o'-the-Wisp |
+| **Graverise** + **Little Army** | Small Zombies come back twice a turn, and hit harder | Grave Soil |
+| **Outbreak** + **Rift** | Battle damage fills their GY for both; Rift can banish the monster you wanted | Bite Mark |
+| **Possession** + **Beanstalk** | The GY pays for a big monster, or for a battle | Family Plot |
 
 ## Against each other
 
@@ -49,6 +53,7 @@ sigils are in [COMMON_SIGILS.md](COMMON_SIGILS.md).
 | **Spectrum** and **Monochrome** | Many Attributes, or one |
 | **Barrier** and **Hornet Nest** or **Reflection Mirror** | Keep monsters alive, or let them die |
 | **Twilight** and **Nightfall** or **Storybook** | Twilight II banishes the GY the others count |
+| **Burial Ground** and **Possession** | One keeps the GY, the other spends it |
 | **Dojo** and Challenge Letter | It puts the defenders you want in Attack Position |
 
 ## From a common group to a theme
@@ -80,6 +85,9 @@ sigils are in [COMMON_SIGILS.md](COMMON_SIGILS.md).
 | **Beanstalk** | Notched Blade | Lone Wolf |
 | **Barrier** | Bubble Wrap | Lone Wolf |
 | **Jack-in-the-Box** | Smoke Pellet | Dojo |
+| **Little Army** | Grave Soil | Graverise |
+| **Beanstalk** | Family Plot | Possession |
+| **Jack-in-the-Box** | Bandage Roll | Burial Ground |
 
 A sigil that fits nothing can still be worth a slot: the
 [wildcards](sigils/10_wildcards.md) change how groups count.

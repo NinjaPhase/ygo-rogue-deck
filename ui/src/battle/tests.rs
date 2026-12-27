@@ -759,12 +759,18 @@ fn a_leading_optional_cost_is_asked_before_the_target() {
 /// [`scripted_battle`] in Main Phase 1, the human with those sigils, both
 /// fields and hands bare.
 fn sigil_battle(ids: &[&str], hand: &[CardId], extra: &[CardId]) -> Battle {
+    spirit_battle(ids, hand, extra, None)
+}
+
+/// [`sigil_battle`], the human playing as a Duel Spirit.
+fn spirit_battle(ids: &[&str], hand: &[CardId], extra: &[CardId], card: Option<CardId>) -> Battle {
     let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
     db.load_scripts_from(format!("{ROOT}/assets/data/cards")).unwrap();
     let data = duel_core::rogue::RogueData::load(format!("{ROOT}/assets/data/rogue")).unwrap();
-    let mine: Vec<_> = ids.iter().map(|id| data.sigil(id).unwrap().duel_card(&db).unwrap()).collect();
+    let spirit = duel_core::rogue::RogueData::load_spirit(format!("{ROOT}/assets/data/rogue"), format!("{ROOT}/assets/data/spirit")).unwrap();
+    let mine: Vec<_> = ids.iter().map(|id| data.sigil(id).or_else(|| spirit.sigil(id)).unwrap().duel_card(&db).unwrap()).collect();
     let decks = [db.random_deck(40, 3, 5), db.random_deck(40, 3, 6)];
-    let cfg = DuelConfig { seed: 5, first_player: HUMAN, sigils: [mine, Vec::new()], ..Default::default() };
+    let cfg = DuelConfig { seed: 5, first_player: HUMAN, sigils: [mine, Vec::new()], spirits: [card.map(|card| DuelSpirit { card, ..Default::default() }), None], ..Default::default() };
     let (duel, events) = Duel::new(db, decks, cfg).unwrap();
     let ai = RuleAgent::load(format!("{ROOT}/assets/data/ai/2004.json")).unwrap();
     let mut b = Battle::new(duel, events, ai, "Opponent".into());
@@ -779,6 +785,58 @@ fn sigil_battle(ids: &[&str], hand: &[CardId], extra: &[CardId]) -> Battle {
     b.duel.players[HUMAN].extra = extra.to_vec().into();
     b.forget_legal();
     b
+}
+
+/// Skull Servant: the GY's menu Summons a Zombie from it, by 1 Tribute or 2
+/// where both can be.
+#[test]
+fn the_gy_menu_normal_summons_from_it() {
+    const SERVANT: CardId = 32274490;
+    const CLOWN: CardId = 92667214;
+    const DESPAIR: CardId = 71200730;
+    let pile = CardRef::grave(HUMAN, 0);
+    let labels = |b: &Battle| b.menu.as_ref().map(|m| m.items.iter().map(|i| i.label.clone()).collect::<Vec<_>>()).unwrap_or_default();
+    let mut b = sigil_battle(&["second_hand"], &[], &[]);
+    b.duel.players[HUMAN].graveyard = vec![DESPAIR, CLOWN].into();
+    b.forget_legal();
+    b.click(Some(pile));
+    assert_eq!(labels(&b), ["Summon", "Check"]);
+    b.choose_menu(0);
+    assert_eq!(listed(&b), [CardRef::grave(HUMAN, 1)], "Despair has no Tributes");
+    b.click(Some(CardRef::grave(HUMAN, 1)));
+    assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().map(|m| m.card).collect::<Vec<_>>(), [CLOWN]);
+
+    // A Skull Servant that is 2 Tributes, or two other monsters.
+    let mut b = sigil_battle(&["second_hand", "humble_beginnings"], &[], &[]);
+    b.duel.players[HUMAN].graveyard = vec![DESPAIR].into();
+    for (z, id) in [(0, CLOWN), (1, CLOWN)] {
+        put(&mut b, HUMAN, z, id);
+    }
+    b.forget_legal();
+    b.click(Some(pile));
+    b.choose_menu(0);
+    b.click(Some(pile));
+    assert_eq!(b.selectable().len(), 2, "{}", b.selection_title());
+    b.click(Some(CardRef::monster(HUMAN, 0)));
+    b.click(Some(CardRef::monster(HUMAN, 1)));
+    assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().map(|m| m.card).collect::<Vec<_>>(), [DESPAIR], "{}", b.selection_title());
+
+    // Both ways: the menu stays until one is chosen.
+    let mut b = spirit_battle(&["second_hand", "humble_beginnings"], &[], &[], Some(SERVANT));
+    b.duel.players[HUMAN].graveyard = vec![CLOWN, DESPAIR].into();
+    for (z, id) in [(0, SERVANT), (1, CLOWN), (2, CLOWN)] {
+        put(&mut b, HUMAN, z, id);
+    }
+    b.forget_legal();
+    b.click(Some(pile));
+    b.choose_menu(0);
+    b.click(Some(CardRef::grave(HUMAN, 1)));
+    b.tick();
+    b.drop_stale_menu();
+    assert_eq!(labels(&b), ["Summon (1 Tribute)", "Summon (2 Tributes)"]);
+    b.choose_menu(0);
+    b.click(Some(CardRef::monster(HUMAN, 0)));
+    assert!(b.duel.players[HUMAN].monsters.iter().flatten().any(|m| m.card == DESPAIR));
 }
 
 /// What the card list offers to pick now.
@@ -954,4 +1012,110 @@ fn sigils_of_one_phase_go_on_the_chain_together_unasked() {
     }
     assert_eq!(b.duel.players[AI_SEAT].lp, 8000 - 400);
     assert_eq!(b.duel.players[HUMAN].hand.len(), 1);
+}
+
+/// Family Plot: the list of the GY covers the field, so the monsters there
+/// that can be Tributed are in it too.
+#[test]
+fn tributes_from_the_gy_and_the_field_are_in_one_list() {
+    const DESPAIR: CardId = 71200730; // Despair from the Dark, zombie L8
+    const SERVANT: CardId = 32274490;
+    const CELTIC: CardId = 91152256;
+    let mut b = sigil_battle(&["family_plot"], &[DESPAIR], &[]);
+    put(&mut b, HUMAN, 1, CELTIC);
+    b.duel.players[HUMAN].graveyard = vec![SERVANT, SERVANT].into();
+    b.forget_legal();
+    b.click(Some(CardRef::hand(HUMAN, 0)));
+    let i = b.menu.as_ref().unwrap().items.iter().position(|i| i.label.contains("Summon")).unwrap();
+    b.choose_menu(i);
+    let (celtic, first) = (CardRef::monster(HUMAN, 1), CardRef::grave(HUMAN, 0));
+    assert_eq!(listed(&b), [celtic, first, CardRef::grave(HUMAN, 1)]);
+    b.click(Some(celtic));
+    // The one picked stays in it, checked.
+    let (_, cards) = b.card_list().unwrap();
+    assert!(cards.iter().any(|c| c.0 == celtic && c.3 && !c.2) && listed(&b).len() == 2);
+    b.click(Some(first));
+    assert!(b.selection.is_none());
+    assert_eq!(b.duel.players[HUMAN].monsters[1].as_ref().map(|m| m.card), Some(DESPAIR));
+    assert_eq!((b.duel.players[HUMAN].banished.to_vec(), b.duel.players[HUMAN].graveyard.to_vec()), (vec![SERVANT], vec![SERVANT, CELTIC]));
+}
+
+/// Shovel: none, 1 or 2 cards pay for it, each choice open until Done.
+#[test]
+fn shovel_is_paid_with_up_to_two_cards() {
+    const SERVANT: CardId = 32274490;
+    const RYU: CardId = 57281778; // Ryu Kokki, zombie L6
+    const DESPAIR: CardId = 71200730; // zombie L8
+    const POT: CardId = 55144522;
+    let start = |yes: bool| {
+        let mut b = sigil_battle(&["shovel"], &[POT, POT, POT], &[]);
+        b.duel.players[HUMAN].deck = vec![SERVANT, RYU, DESPAIR].into();
+        b.forget_legal();
+        assert!(b.open_sigils());
+        b.click(Some(CardRef::sigil(HUMAN, 0)));
+        assert!(b.optional_ask().unwrap().contains("Level 7 or higher"));
+        b.answer_optional(yes);
+        b
+    };
+    let sent = |b: &mut Battle| {
+        for _ in 0..5 {
+            b.tick();
+        }
+        // The only one there is goes at once.
+        match b.pick_grid() {
+            Some(g) => g.cells.iter().map(|c| c.id).collect::<Vec<_>>(),
+            None => b.duel.players[HUMAN].graveyard.iter().copied().filter(|&c| c != POT).collect(),
+        }
+    };
+    assert_eq!(sent(&mut start(false)), [SERVANT]);
+    let mut b = start(true);
+    b.click(Some(CardRef::hand(HUMAN, 0)));
+    assert!(b.can_finish() && b.selection.is_some(), "1, or one more");
+    let mut two = start(true);
+    b.finish();
+    let mut got = sent(&mut b);
+    got.sort_unstable();
+    assert_eq!(got, [SERVANT, RYU]);
+    two.click(Some(CardRef::hand(HUMAN, 0)));
+    two.click(Some(CardRef::hand(HUMAN, 2)));
+    if two.selection.is_some() {
+        two.finish();
+    }
+    assert_eq!(sent(&mut two), [DESPAIR]);
+    assert_eq!(two.duel.players[HUMAN].hand.len(), 1);
+}
+
+/// Unmarked Grave: asked on the field, as Dark Hole resolves; the monster is
+/// picked, or Done lets it be banished.
+#[test]
+fn unmarked_grave_asks_on_the_field() {
+    const SERVANT: CardId = 32274490;
+    const DARK_HOLE: CardId = 53129443;
+    for save in [true, false] {
+        let mut b = sigil_battle(&["unmarked_grave"], &[DARK_HOLE], &[]);
+        put(&mut b, HUMAN, 1, SERVANT);
+        b.duel.players[HUMAN].monsters[1].as_mut().unwrap().banish_leaving = true;
+        b.forget_legal();
+        b.click(Some(CardRef::hand(HUMAN, 0)));
+        b.choose_menu(0);
+        for _ in 0..5 {
+            b.tick();
+        }
+        let at = CardRef::monster(HUMAN, 1);
+        assert!(b.selection_title().contains("would be banished"), "{} {:?}", b.selection_title(), b.duel.prompt());
+        assert_eq!(b.selectable(), vec![at]);
+        assert!(b.card_list().is_none() && b.can_finish(), "on the field, and Done is there");
+        if save {
+            b.click(Some(at));
+        }
+        if b.selection.is_some() {
+            b.finish();
+        }
+        for _ in 0..5 {
+            b.tick();
+        }
+        let p = &b.duel.players[HUMAN];
+        assert!(p.monsters[1].is_none());
+        assert_eq!((p.graveyard.contains(&SERVANT), p.banished.contains(&SERVANT)), (save, !save));
+    }
 }

@@ -540,6 +540,13 @@ impl Duel {
                 }
             }
         }
+        // Possession: a sigil's `battles(<whose>)`, for each of the two.
+        for (k, &r) in fighters.iter().enumerate() {
+            if self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+                let other = fighters.get(1 - k).and_then(|&o| self.tracked(o));
+                self.sigils_hear(crate::script::op::event::BATTLES, r.player, 0, Some(r), News::by(other));
+            }
+        }
         for r in fighters {
             if let Some(c) = self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| m.card) {
                 self.spawn_trigger(r, c, Trigger::DamageCalcStart, None);
@@ -674,6 +681,7 @@ impl Duel {
             self.use_stoppers(outcome.stopped);
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((source, n)) = d {
+                    let over = self.is_over();
                     // Scorching Strikes' never becomes LP.
                     if outcome.burned[to] {
                         let before = self.effect_player.replace(opponent(to));
@@ -693,8 +701,12 @@ impl Duel {
                         self.effect_player = before;
                     }
                     self.lasting.damage_by = None;
+                    if !over && source == a_ref {
+                        self.note_last_attack(source, d_battler.is_none());
+                    }
                     if !as_effect && source.player != to && self.lost_since(to, was) {
                         self.sigils_hear(crate::script::op::event::BATTLE_DAMAGE, to, 0, Some(source), News::amount(n));
+                        self.sigils_hear(crate::script::op::event::INFLICTED_DAMAGE, source.player, 0, Some(source), News::amount(n));
                     }
                     // Relinquished: its controller's battle damage from its
                     // battles is dealt to the opponent too.

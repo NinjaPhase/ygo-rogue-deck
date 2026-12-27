@@ -67,6 +67,10 @@ impl View<'_> {
         let monster = self.card(id).is_some_and(|c| c.is_monster());
         let mut s = if monster { self.monster_value(r) } else { self.t.priority(id) };
         s += self.t.sacrifice.get(&id).copied().unwrap_or(0);
+        // Banished from the GY as a Tribute (Family Plot): it was gone.
+        if r.loc == Location::Grave {
+            return s / 4;
+        }
         if r.loc == Location::Monster && self.face_up(r) {
             s += self.t.sacrifice_face_up.get(&id).copied().unwrap_or(0);
         }

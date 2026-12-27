@@ -168,9 +168,15 @@ pub(super) struct SigilState {
     pub(super) summoned_by_counters: Option<Tracked>,
     /// What sigils counted (`add_to_tally()`), by whose and which.
     pub(super) tallies: Vec<(PlayerId, CardId, i32)>,
-    /// What each player did this Duel that can open a Duel Spirit: a Warrior
-    /// rode a Dragon, a Dragon swallowed a Spell Card.
-    pub(super) deeds: [[bool; 2]; 2],
+    /// What each player did this Duel that can open a Duel Spirit or earns a
+    /// hidden achievement (`Duel::spirit_deeds`), and the "Red-Eyes" they
+    /// Summoned (Black, Black Metal, Darkness).
+    pub(super) deeds: [Vec<&'static str>; 2],
+    pub(super) red_eyes: [[bool; 3]; 2],
+    /// How many monsters each player Special Summoned from a GY, and whether
+    /// Trick or Treat sent them a Monster, a Spell and a Trap Card.
+    pub(super) raised: [u32; 2],
+    pub(super) treats: [[bool; 3]; 2],
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }
@@ -312,6 +318,9 @@ impl Duel {
                 let source = CardRef::sigil(p, i);
                 let Some((id, data)) = self.card_at(source).and_then(|id| Some((id, self.card(id)?))) else { continue };
                 for (effect, e) in data.effects.iter().enumerate() {
+                    // A GY that a sigil uses as its player's (Vampire Lord),
+                    // and by whom.
+                    let (whose, kinds) = if event == event::BANISHED_FROM_GRAVEYARD && self.sigil_graveyard(p) != p { (opponent(whose), kinds ^ 1) } else { (whose, kinds) };
                     if e.trigger != Trigger::Event || e.event != event || !players_for(e.whose, p).contains(&whose) {
                         continue;
                     }
@@ -430,6 +439,9 @@ impl Duel {
         {
             return true;
         }
+        if self.tracked(r).is_some_and(|t| self.lasting.exposed.contains(&t.uid)) {
+            return false;
+        }
         let Some((at, effect)) = self.sigil_rule_at(rule::EFFECT_DESTROY_PROOF, r) else { return false };
         self.lasting.sigils.spared = Some((batch, at, effect));
         self.use_sigil_rule(rule::EFFECT_DESTROY_PROOF, r)
@@ -443,7 +455,7 @@ impl Duel {
             return false;
         }
         let Some(at) = self.sigil_effects(p).find(|(_, c)| matches!(c, Continuous::PlayersRule { kind: players_rule::NORMAL_IN_DEFENSE, .. })).map(|(at, _)| at) else { return false };
-        let (Some(sigil), Some(monster)) = (self.card_at(at), self.card_at(CardRef::hand(p, hand_idx))) else { return false };
+        let (Some(sigil), Some(monster)) = (self.card_at(at), self.card_at(crate::action::summon_ref(p, hand_idx))) else { return false };
         self.lasting.sigils.positioned = Some(a.clone());
         self.choosing_position = Some((p, sigil, monster));
         true

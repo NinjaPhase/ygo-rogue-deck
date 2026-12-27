@@ -38,6 +38,7 @@ pub const FEATS: &[&str] = &[
     // Spirit Mode's (`DEEDS`).
     "warrior_rode_dragon",
     "dragon_swallowed_spell",
+    "won_by_deck_out",
 ];
 
 /// What a player does in a Duel of a Spirit run that opens a Duel Spirit
@@ -48,6 +49,28 @@ pub const DEEDS: &[(&str, bool)] = &[
     ("warrior_rode_dragon", false),
     // Curse of Dragon.
     ("dragon_swallowed_spell", true),
+    // Vampire Lord: the opponent couldn't draw.
+    ("won_by_deck_out", true),
+];
+
+/// Spirit Mode's hidden achievements: what was done in a Duel, won or lost
+/// (`Duel::spirit_deeds`, `DuelStats::magicians`), and the Duel Spirit it
+/// takes (`None`: any). Kept in [`super::Profile::feats`] by the same name.
+pub const HIDDEN: &[(&str, Option<&str>)] = &[
+    ("captain_called_knight", Some("command_knight")),
+    ("thousand_dragon_fused", Some("baby_dragon")),
+    ("magicians_together", Some("dark_magician")),
+    ("toon_dragon_summoned", Some("blue_eyes_white_dragon")),
+    ("red_eyes_reunion", Some("red_eyes_black_dragon")),
+    ("gaia_rode_curse", None),
+    ("curse_ate_polymerization", Some("curse_of_dragon")),
+    ("vampire_genesis_summoned", Some("vampire_lord")),
+    ("won_with_theirs", Some("vampire_lord")),
+    ("vampire_baby_took", Some("vampire_lord")),
+    ("servant_felled_a_giant", Some("skull_servant")),
+    ("servant_overtime", Some("skull_servant")),
+    ("trick_and_treat", Some("pumpking_the_king_of_ghosts")),
+    ("zombies_ate_the_plant", Some("pumpking_the_king_of_ghosts")),
 ];
 
 /// Counts that add up across runs: credited to the profile once each.

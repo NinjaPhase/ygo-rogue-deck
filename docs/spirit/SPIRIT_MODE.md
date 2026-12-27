@@ -4,8 +4,8 @@ A run played as a **Duel Spirit**. It is Rogue Mode's run (nine Duels, its
 opponents, shop, LP, card roulette and Shadow Duel curses) with sigils
 of its own that go in a few **slots**, form **groups**, and **buffs** for the
 Spirit in place of cursed sigils. Command Knight and Baby Dragon can be played;
-Dark Magician, Blue-Eyes White Dragon and Red-Eyes Black Dragon are unlocked by
-winning a run with another Spirit, Gaia the Dragon Champion and Curse of Dragon by
+Dark Magician, Blue-Eyes White Dragon, Red-Eyes Black Dragon, Skull Servant and Pumpking are unlocked by
+winning a run with another Spirit, Gaia the Dragon Champion, Curse of Dragon and Vampire Lord by
 something done in a Duel, which the game doesn't tell.
 
 Its packs are its own too, each made of two halves: [PACKS.md](PACKS.md).
@@ -36,7 +36,9 @@ duelists. So can what is done in a Duel (`DEEDS` in `core/src/rogue/feats.rs`,
 "???" has `unlocked` too, what its unlock screen says. After a won run the screen comes after Finish run (`ui/src/screens/unlock.rs`, with
 `spirit/unlock.rs`); `seeds/spirit_unlock.json` is one attack away from it.
 
-A Spirit run has no Challenge levels, feats, sigil fusions or cursed sigils
+What every run adds up to, and its achievements: [COLLECTION.md](COLLECTION.md).
+
+A Spirit run has no Challenge levels, Rogue feats, sigil fusions or cursed sigils
 ([Tainted sigils](COMMON_SIGILS.md#tainted-sigils) are planned), and unlocks
 nothing of Rogue Mode's. The curses Relic Seal and Relic Mirror
 are left out: what they would do to groups isn't ruled yet.
@@ -54,12 +56,12 @@ are left out: what they would do to groups isn't ruled yet.
 | `core/src/rogue/spoils.rs` | The card roulette; its screen is `ui/src/screens/rogue/spoils.rs` |
 | `ui/src/screens/spirit/` | Its screens. The shop, packs, roulette and Duel are Rogue's |
 | `assets/data/spirit/packs.json` | What Spirit Mode's own packs are made of (`core/src/halves.rs`): [PACKS.md](PACKS.md) |
-| `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color` |
+| `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color`, with the ids of new ones |
 | `tools/spirit/make_pack_image.py` | Bakes the picture of a Spirit's own booster from its cutout, beside those icons |
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |
 | `assets/data/spirit/spirits/` | Each Spirit, in the list's order: `focus` in words, `races` and `max_level` for the engine, `relic` (its starting sigil), `locked` |
 | `assets/img/spirits/` | The Spirits' cutouts (`portrait`). A locked one is blacked out by the game (`ui/src/screens/spirit/cutout.rs`) |
-| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, Round Table, Lone Wolf, Manifest, Little Army, Giant Slayers, Hornet Nest, Jack-in-the-Box, Breath with Backdraft, Dragonriders, Spelleater, and a Duel as Command Knight, Baby Dragon, Blue-Eyes White Dragon, Red-Eyes Black Dragon, Gaia the Dragon Champion and Curse of Dragon |
+| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, Round Table, Lone Wolf, Manifest, Little Army, Giant Slayers, Hornet Nest, Jack-in-the-Box, Breath with Backdraft, Dragonriders, Spelleater, Graverise, Burial Ground, Possession, Outbreak, and a Duel as Command Knight, Baby Dragon, Blue-Eyes White Dragon, Red-Eyes Black Dragon, Gaia the Dragon Champion and Curse of Dragon |
 
 Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 

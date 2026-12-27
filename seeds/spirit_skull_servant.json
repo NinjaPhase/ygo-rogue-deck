@@ -1,0 +1,78 @@
+{
+  "name": "Spirit Mode, Skull Servant",
+  "desc": "Choose your GY, then Summon: Normal Summon a Zombie from it. Skull Servant is 2 Tributes for a Zombie (Humble Beginnings), so Despair from the Dark needs only that one, or 2 other monsters. Skull Servant has 500 more ATK for each Skull Servant in the GY. Skeleton Crew (RB) trades a card for a Spell Card in the GY.",
+  "mode": "spirit",
+  "character": "skull_servant",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "coffin_nail",
+    "grave_soil"
+  ],
+  "buffs": [
+    "skeleton_crew",
+    "humble_beginnings"
+  ],
+  "deck": [
+    "Skull Servant",
+    "Skull Servant",
+    "Skull Servant",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Ryu Kokki",
+    "Ryu Kokki",
+    "Vampire Lord",
+    "Vampire Lord",
+    "Despair from the Dark",
+    "Despair from the Dark",
+    "Book of Life",
+    "Book of Life",
+    "Pot of Greed",
+    "Dark Hole",
+    "Monster Reborn",
+    "Heavy Storm",
+    "Ookazi",
+    "Fissure",
+    "Sakuretsu Armor",
+    "Call of the Haunted"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Fissure",
+        "Clown Zombie"
+      ],
+      "monsters": [
+        "Skull Servant",
+        "Pyramid Turtle",
+        "Clown Zombie"
+      ],
+      "grave": [
+        "Skull Servant",
+        "Skull Servant",
+        "Despair from the Dark",
+        "Ryu Kokki",
+        "Clown Zombie",
+        "Pot of Greed"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Celtic Guardian"
+      ]
+    }
+  }
+}

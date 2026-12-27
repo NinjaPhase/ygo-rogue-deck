@@ -40,12 +40,19 @@ fn summons(a: &Action) -> Option<usize> {
     }
 }
 
+/// What Tributing `z` (`action::tribute_ref`) costs: little from the GY.
+fn tribute_cost(v: &View, z: usize) -> i32 {
+    let r = crate::action::tribute_ref(v.me, z);
+    let n = v.monster_value(r);
+    if r.loc == Location::Grave { n / 4 } else { n }
+}
+
 /// Every Tribute of a Normal Summon or Set is weaker than the monster it is
 /// for. Theirs (Soul Exchange) and one that goes back to them this turn
 /// (Change of Heart) cost us nothing.
 fn worth_tributing(v: &View, a: &Action) -> bool {
     let (Action::NormalSummon { hand_idx, tributes } | Action::SetMonster { hand_idx, tributes }) = a else { return true };
-    let Some(&id) = v.hand().get(*hand_idx) else { return true };
+    let Some(id) = v.summoned(*hand_idx) else { return true };
     let atk = v.played(id).0;
     tributes.iter().map(|&z| crate::action::tribute_ref(v.me, z)).all(|r| {
         r.loc != Location::Monster || r.player != v.me || v.borrowed(r) || v.atk(r).max(v.power(r)) < atk
@@ -161,7 +168,7 @@ pub fn summonable(legal: &[Action]) -> Vec<usize> {
 
 /// Summon (or Set, per `prefers_set`) the card at `hand_idx`.
 pub fn summon_or_set_card(v: &View, legal: &[Action], hand_idx: usize, set: bool, why: String) -> Choice {
-    let cost = |z: usize| v.monster_value(crate::action::tribute_ref(v.me, z));
+    let cost = |z: usize| tribute_cost(v, z);
     let a = if set {
         summon_action(v, legal, hand_idx, true, &cost).or_else(|| summon_action(v, legal, hand_idx, false, &cost))
     } else {
@@ -178,9 +185,8 @@ pub fn effect_summon(v: &View, legal: &[Action]) -> Choice {
     summon_or_set(v, legal).or_else(|| {
         let cost = |a: &Action| match a {
             Action::NormalSummon { hand_idx, tributes } | Action::SetMonster { hand_idx, tributes } => {
-                let hand = v.hand();
-                let power = hand.get(*hand_idx).map_or(0, |&id| v.played(id).0);
-                (tributes.iter().map(|&z| v.monster_value(crate::action::tribute_ref(v.me, z))).sum::<i32>(), -power)
+                let power = v.summoned(*hand_idx).map_or(0, |id| v.played(id).0);
+                (tributes.iter().map(|&z| tribute_cost(v, z)).sum::<i32>(), -power)
             }
             _ => (0, 0),
         };
@@ -194,9 +200,7 @@ pub fn effect_summon(v: &View, legal: &[Action]) -> Choice {
 
 /// Generic decks: the strongest monster `DefaultMonsterSummon` allows.
 fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
-    let hand = v.hand();
-    let mut cands: Vec<(usize, CardId)> =
-        summonable(legal).into_iter().filter_map(|i| hand.get(i).map(|&id| (i, id))).collect();
+    let mut cands: Vec<(usize, CardId)> = summonable(legal).into_iter().filter_map(|i| v.summoned(i).map(|id| (i, id))).collect();
     cands.sort_by_key(|&(i, id)| (-v.played(id).0, i));
     let (i, id) =
         cands.into_iter().find(|&(i, id)| monster_summon_ok(v, legal, i, id))?;

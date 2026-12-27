@@ -1,0 +1,87 @@
+{
+  "name": "Spirit Mode, Pumpking the King of Ghosts",
+  "desc": "Use Plants vs. Zombies (RB) on Lord Poison and Clown Zombie, or Tribute Dandylion for Ryu Kokki: when a Plant falls, a Zombie up to 3 Levels higher can come back from your GY. Trick or Treat sends your top card and does what it says. Dark Hole leaves a Pumpkin Token.",
+  "mode": "spirit",
+  "character": "pumpking_the_king_of_ghosts",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "growth_chart",
+    "grave_soil"
+  ],
+  "buffs": [
+    "plants_vs_zombies",
+    "trick_or_treat",
+    "pumpkin_patch"
+  ],
+  "deck": [
+    "Skull Servant",
+    "Skull Servant",
+    "Skull Servant",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Ryu Kokki",
+    "Ryu Kokki",
+    "Vampire Lord",
+    "Vampire Lord",
+    "Despair from the Dark",
+    "Despair from the Dark",
+    "Book of Life",
+    "Book of Life",
+    "Pot of Greed",
+    "Dark Hole",
+    "Monster Reborn",
+    "Heavy Storm",
+    "Ookazi",
+    "Fissure",
+    "Sakuretsu Armor",
+    "Call of the Haunted",
+    "Dandylion",
+    "Dandylion",
+    "Lord Poison",
+    "Lord Poison",
+    "Lord Poison",
+    "Botanical Girl",
+    "Botanical Girl",
+    "Pumpking the King of Ghosts",
+    "Pumpking the King of Ghosts",
+    "Castle of Dark Illusions",
+    "Castle of Dark Illusions"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Ryu Kokki",
+        "Dark Hole"
+      ],
+      "monsters": [
+        "Dandylion",
+        "Lord Poison",
+        "Clown Zombie"
+      ],
+      "grave": [
+        "Pumpking the King of Ghosts",
+        "Vampire Lady",
+        "Skull Servant"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Celtic Guardian"
+      ]
+    }
+  }
+}

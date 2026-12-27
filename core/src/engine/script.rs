@@ -613,7 +613,9 @@ impl Duel {
             }
             Op::Zone => {
                 let Value::Players(ps) = pop(st)? else { return Err("`zone` of something not a player".into()) };
-                st.stack.push(Value::Zones(ps.into_iter().map(|p| (p, arg(0) as u16)).collect()));
+                let zone = arg(0) as u16;
+                let at = |p| if zone == crate::script::op::SIGIL_GRAVEYARD_ZONE { (self.sigil_graveyard(p), GRAVE_ZONE) } else { (p, zone) };
+                st.stack.push(Value::Zones(ps.into_iter().map(at).collect()));
             }
             // Spirit Elimination: a GY becomes the user's Monster Zone.
             Op::SwapGraveField => {
@@ -1503,7 +1505,8 @@ impl Duel {
                             }
                             // Left out, with picks to come after it.
                             let after = if may_skip { picks_after(&s.bytes, st.pc) } else { 0 };
-                            let left_out = after > 0
+                            let none_last = after == 0 && may_skip && !bind && env.skipping && picks.len() <= used;
+                            let left_out = none_last || after > 0
                                 && if bind {
                                     picks.len().saturating_sub(used) <= after
                                 } else {
@@ -2449,12 +2452,19 @@ impl Duel {
         let mut out = Vec::new();
         let mut pos = start as usize;
         let mut last = 1;
+        // The number before it, and whether `last` was pushed just now: for a
+        // pick that may be left out, that is `true`, not how many (Shovel).
+        let (mut before, mut just_pushed) = (1, false);
         // An optional target's question (`optional = "..."`).
         let mut ask = String::new();
         while let Ok(ins) = decode(&s.bytes, &mut pos) {
+            if ins.op == Op::Select && just_pushed && ins.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0 {
+                last = before;
+            }
+            just_pushed = ins.op == Op::PushInt || just_pushed && ins.op == Op::TargetAsk;
             match ins.op {
                 Op::Ret => break,
-                Op::PushInt => last = ins.args[0].int(),
+                Op::PushInt => (before, last) = (last, ins.args[0].int()),
                 // Skull Lair: any of a set of counts (`levels_of`).
                 Op::LevelsOf => last = -1,
                 // A cost's pick, made as it activates (the cards to discard).
@@ -2950,7 +2960,17 @@ impl Duel {
                 Step::Next => {}
                 Step::Ret(_) => break,
                 Step::Action(i) => {
-                    if !self.vm_action(&s.bytes, i, &mut st, ctx, ev) {
+                    // Unmarked Grave: asked before a monster is banished.
+                    let asks = self.grave_asks(super::graves::GraveFrom::Effect, true, |d| {
+                        d.vm_action(&s.bytes, i.clone(), &mut st.clone(), &mut ctx.clone(), &mut Vec::new());
+                    });
+                    if asks {
+                        st.pc = i.at;
+                    }
+                    let muted = self.lasting.unmarked.mute(true);
+                    let goes_on = !asks && self.vm_action(&s.bytes, i, &mut st, ctx, ev);
+                    self.lasting.unmarked.mute(muted);
+                    if !goes_on {
                         self.effect_player = before;
                         self.effect_link = before_link;
                         self.lasting.effect_card = before_card;
@@ -3183,7 +3203,12 @@ impl Duel {
         // A Union Monster that was an Equip Card.
         let union_used = self.field_card(r).filter(|_| r.loc == Location::SpellTrap).and_then(|f| f.union_used);
         let owner = self.owner_of(r);
+        // Dismounted, it is still a monster that leaving banishes.
+        let banish_leaving = self.field_card(r).is_some_and(|f| f.banish_leaving);
         let (moved, proper) = self.take(r, ev)?;
+        if banish_leaving {
+            self.lasting.banish_leaving.retain(|&u| u != moved.uid);
+        }
         let card = moved.id;
         if let Some(i) = self.foreign.iter().position(|&(c, _)| c == moved.uid) {
             self.foreign.remove(i);
@@ -3197,8 +3222,11 @@ impl Duel {
         // From a GY (Card of Safe Return): whose, and whether a chain still
         // has links to resolve after this one (its "when" misses then).
         if r.loc == Location::Grave {
+            self.note_raised(p);
             self.from_grave.push((moved.uid, r.player, !self.chain.is_empty()));
         }
+        // Vampire Lord: a Zombie from there stays one.
+        let zombie = if r.loc == Location::Grave && r.player != p && self.grave_is_zombie(r.player) { crate::effects::RACES.iter().position(|&x| x == "zombie").map(|i| i as u8) } else { None };
         // Embodiment of Apophis: a monster, still a Trap Card.
         let trap_monster = self.trap_monster_next.take().filter(|_| self.card(card).is_some_and(|c| c.kind == CardKind::Trap));
         if let Some(m) = self.players[p].monsters[zone].as_mut() {
@@ -3206,6 +3234,9 @@ impl Duel {
             m.union_used = union_used;
             m.special = true;
             m.revived = r.loc == Location::Grave;
+            m.also_race = zombie;
+            m.raised_by = (r.loc == Location::Grave && r.player != p).then_some(p);
+            m.banish_leaving = banish_leaving;
             m.summoned_by = Some(by);
             m.proper = proper || fusion || procedure || free;
             // Another player's card (Parasite Paracide drawn by the
@@ -3441,6 +3472,9 @@ impl Duel {
                 let (mut piles, field): (Vec<CardRef>, Vec<CardRef>) = what.into_iter().partition(|r| matches!(r.loc, Location::Hand | Location::Deck));
                 piles.sort_by_key(|r| std::cmp::Reverse(r.idx));
                 self.lasting.destroying = field.clone();
+                // They go together: what the first ones change (a GY that
+                // fills up, Burial Ground) protects none of the others.
+                self.lasting.exposed = field.iter().filter(|&&r| field.len() > 1 && !self.rule_on(rule::EFFECT_DESTROY_PROOF, r) && !self.sigil_rule(rule::EFFECT_DESTROY_PROOF, r)).filter_map(|&r| self.tracked(r)).map(|t| t.uid).collect();
                 self.shield_pass(&field);
                 let done: Vec<CardRef> = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| {
                     self.destroy_to_top = to_top;
@@ -3450,6 +3484,7 @@ impl Duel {
                 })
                     .collect();
                 self.lasting.destroying.clear();
+                self.lasting.exposed.clear();
                 self.shield_pass(&[]);
                 self.group_destroyed(ctx.card, &done);
                 st.stack.push(Value::Cards(done));
@@ -3458,6 +3493,7 @@ impl Duel {
                 let mut done = Vec::new();
                 for (r, moved, proper, owner) in self.take_all(&cards(pop()), ev) {
                     let card = moved.id;
+                    self.note_treat(me, ctx.card, card);
                     self.put_in_grave(owner, moved, proper);
                     ev.push(if r.loc == Location::Hand { Event::Discard { player: r.player, card } } else { Event::SentToGrave { player: r.player, card } });
                     if r.loc == Location::Hand {
@@ -4518,6 +4554,9 @@ impl Duel {
                     return false;
                 }
                 let yes = ctx.answers.remove(0);
+                if yes && self.sigil_name(ctx.card) == Some("plants_vs_zombies") {
+                    self.deed(me, "zombies_ate_the_plant");
+                }
                 st.stack.push(Value::Int(yes as i32));
             }
             // Till the end of the turn (Rush Recklessly).
@@ -5272,8 +5311,23 @@ impl Duel {
                         done.push(CardRef::field_zone(me));
                         continue;
                     }
+                    // A monster (Haunted Castle): Set, not Special Summoned.
+                    if let Some(card) = self.card_at(r).filter(|&id| self.card(id).is_some_and(|c| c.is_monster())) {
+                        if self.players[me].free_monster_zone().is_some() && !self.no_monster_sets(me) && !self.cannot_place(me, card, self.no_sets(), &[])
+                            && let Some((moved, _)) = self.take(r, ev)
+                        {
+                            let up = self.no_sets();
+                            let zone = self.place_monster(me, moved, if up { Position::FaceUpDefense } else { Position::FaceDownDefense }).expect("a free zone");
+                            let at = CardRef::monster(me, zone);
+                            ev.push(Event::Summon { player: me, card, zone, set: true });
+                            self.happenings.push(Happening::Set { at, card });
+                            self.sigils_hear(crate::script::op::event::SET, me, 0, Some(at), super::sigils::News::default());
+                            done.push(at);
+                        }
+                        continue;
+                    }
                     let (Some(zone), Some(card)) = (self.players[me].free_spell_trap_zone(), self.card_at(r)) else { continue };
-                    if self.card(card).is_none_or(|c| c.is_monster() || c.subtypes.contains(&Subtype::Field)) {
+                    if self.card(card).is_none_or(|c| c.subtypes.contains(&Subtype::Field)) {
                         continue;
                     }
                     let Some((moved, _)) = self.take(r, ev) else { continue };

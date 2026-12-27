@@ -107,3 +107,56 @@ sigil spell_fed_wings {
         continuous: [ spirit_counters_for_tributes(monster & race == DRAGON) ];
     }
 }
+
+// Vampire Lord's. What the sigils and groups do with it is in their own
+// scripts (`$user.sigil_graveyard`, `sigils_use_opponents_graveyard()`).
+sigil feeding_ground {
+    effect {
+        label: "During each of your Standby Phases, your opponent sends the top card of their Deck to the GY.";
+        maintenance: true;
+        condition: [ during($user.standby_phase), count(card, $opp.deck) > 0 ];
+        limit: once_per_turn;
+        resolve: [ send_to_graveyard(top_of_deck($opp, 1)) ];
+    }
+    effect {
+        label: "Your sigils and groups use your opponent's GY instead of your GY, except to add cards to your hand or Deck, or for monsters with your Duel Spirit's name. If they would send cards from your Deck to the GY, your opponent sends that many cards from the top of their Deck to the GY instead.";
+        continuous: [ passive_uses_opponents_graveyard() ];
+    }
+    effect {
+        label: "Monsters in your opponent's GY, and those you Special Summon from there, are also treated as Zombie monsters.";
+        continuous: [ opponents_graveyard_is_zombie() ];
+    }
+}
+
+// Skull Servant's. Crown of Bones adds the rest of its 1100.
+sigil second_hand {
+    effect {
+        label: "You can Normal Summon Zombie monsters from your GY as if they were in your hand, but banish them when they leave the field.";
+        continuous: [ can_normal_summon_from_graveyard(monster & race == ZOMBIE) ];
+    }
+    effect {
+        label: "Monsters you control with your Duel Spirit's name gain 500 ATK for each monster with your Duel Spirit's name in your GY.";
+        continuous: [ boost(spirit_monster & controlled, 500, 0, per = count(spirit_monster, $user.graveyard)) ];
+    }
+    effect {
+        label: "Once per Duel, if you would draw a card while there are no cards in your Deck, first shuffle all cards from your GY and all your banished cards into your Deck.";
+        limit: once_per_duel;
+        continuous: [ refills_empty_deck(card) ];
+    }
+}
+
+// Pumpking the King of Ghosts'. The amount is the Level the Plant had.
+sigil haunted_patch {
+    effect {
+        label: "Once per turn, if a Plant monster you control is destroyed or Tributed: You can Special Summon 1 Zombie monster from your GY, whose Level is up to 3 higher than that Plant monster's Level.";
+        condition: [
+            when(destroyed_or_tributed($user)),
+            count(race == PLANT, $event.card) > 0,
+            count(monster & race == ZOMBIE & level <= $event.amount + 3 & summonable, $user.graveyard) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 Zombie monster from your GY?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == ZOMBIE & level <= $event.amount + 3 & summonable, 1, $user.graveyard)) ];
+    }
+}

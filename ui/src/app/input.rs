@@ -187,6 +187,8 @@ impl AppView {
             "escape" => PadEvent::Press(PadButton::Select),
             "q" => PadEvent::Press(PadButton::Lb),
             "w" => PadEvent::Press(PadButton::Rb),
+            "1" => PadEvent::Press(PadButton::Lt),
+            "2" => PadEvent::Press(PadButton::Rt),
             _ => return,
         };
         gamepad::log!("key {:?} -> {pad:?}", k.key);
@@ -275,11 +277,8 @@ impl AppView {
         // A target choice just started: to its first card (in the card
         // list if it isn't on the field).
         if let Some(r) = b.focus_request.take() {
-            let key = if off_field(r) {
-                b.card_list().and_then(|(_, cards)| cards.iter().position(|c| c.0 == r)).map(|i| ElementId::from(("pick-card", i)))
-            } else {
-                Some(card_key(r))
-            };
+            let listed = b.card_list().and_then(|(_, cards)| cards.iter().position(|c| c.0 == r)).map(|i| ElementId::from(("pick-card", i)));
+            let key = if off_field(r) { listed } else { listed.or_else(|| Some(card_key(r))) };
             if let Some(key) = key {
                 self.pending_focus = Some(key);
             }
@@ -482,6 +481,7 @@ impl AppView {
             }
             // Spirit Mode's screens' own buttons.
             PadEvent::Press(b) if screens::spirit::press(self, b, cx) => {}
+            PadEvent::Press(b) if screens::collection::press(self, b, cx) => {}
             // Opening packs: A held speeds the reveal up.
             PadEvent::Press(PadButton::A) if screens::pack_open::press_a(self) => {}
             PadEvent::Press(PadButton::A) => {
@@ -761,7 +761,7 @@ impl AppView {
                     o.skip();
                 }
             }
-            PadEvent::Press(PadButton::Dpad | PadButton::Select)
+            PadEvent::Press(PadButton::Dpad | PadButton::Select | PadButton::Lt | PadButton::Rt)
             | PadEvent::Scroll(_)
             | PadEvent::Connected { .. }
             | PadEvent::Disconnected { .. } => {}
@@ -915,6 +915,8 @@ impl AppView {
             }
             Screen::Update(_)
             | Screen::Title { .. }
+            // (Its B is its own: `screens::collection::press`.)
+            | Screen::Collection(_)
             | Screen::Hub { .. }
             | Screen::Rogue(_)
             | Screen::Versus(_)

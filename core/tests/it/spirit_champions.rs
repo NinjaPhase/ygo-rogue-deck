@@ -533,3 +533,135 @@ fn what_opens_gaia_and_the_curse() {
     cast_onto(&mut d, OOKAZI, Some(0));
     assert_eq!(d.spirit_deeds(0), ["dragon_swallowed_spell"]);
 }
+
+// ----------------------------------------------------- Hidden achievements
+
+const CAPTAIN: CardId = 2460565;
+const KNIGHT_CARD: CardId = 10375182; // Command Knight, L4
+const POLY: CardId = 24094653;
+const THOUSAND: CardId = 41462083;
+const TOON_DRAGON: CardId = 53183600;
+const TOON_WORLD: CardId = 15259703;
+const METAL: CardId = 64335804;
+const METALMORPH: CardId = 68540058;
+const DARKNESS: CardId = 96561011;
+const REBORN: CardId = 83764718;
+const MAGICIAN_GIRL: CardId = 38033121;
+
+/// Activate the card in player 0's hand with the first targets it can have.
+fn play_card(d: &mut Duel, id: CardId) {
+    let source = hand_ref(d, 0, id);
+    let targets = options_at(d, source).into_iter().next().expect("it can be used");
+    d.apply(Action::Activate { source, targets }).unwrap();
+    run(d);
+}
+
+#[test]
+fn deed_captain_calls_command_knight() {
+    let mut d = spirit(&[], &[CAPTAIN, KNIGHT_CARD]);
+    summon(&mut d, CAPTAIN);
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&KNIGHT_CARD));
+    assert_eq!((d.spirit_deeds(0), d.spirit_deeds(1).len()), (vec!["captain_called_knight"], 0));
+    // Not another monster, nor Command Knight Summoned otherwise.
+    let mut d = spirit(&[], &[CAPTAIN, CELTIC]);
+    summon(&mut d, CAPTAIN);
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&CELTIC) && d.spirit_deeds(0).is_empty());
+    let mut d = spirit(&[], &[KNIGHT_CARD]);
+    place(&mut d, 0, 0, CAPTAIN, ATT);
+    summon(&mut d, KNIGHT_CARD);
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&KNIGHT_CARD) && d.spirit_deeds(0).is_empty());
+}
+
+#[test]
+fn deed_thousand_dragon_is_fused() {
+    let mut d = spirit(&[], &[POLY, BABY, WIZARD]);
+    d.players[0].extra = vec![THOUSAND].into();
+    play_card(&mut d, POLY);
+    assert_eq!((monsters(&d, 0), d.spirit_deeds(0)), (vec![THOUSAND], vec!["thousand_dragon_fused"]));
+    // A Thousand Years sends the same two and only Special Summons it.
+    let mut d = spirit(&[DRAGON, "a_thousand_years"], &[BABY, WIZARD]);
+    d.players[0].extra = vec![THOUSAND].into();
+    use_sigil(&mut d, 1);
+    upright(&mut d);
+    assert_eq!((monsters(&d, 0), d.spirit_deeds(0).len()), (vec![THOUSAND], 0));
+}
+
+#[test]
+fn deed_toon_dragon_and_the_magicians() {
+    let mut d = spirit(&[], &[TOON_WORLD, TOON_DRAGON]);
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    play_card(&mut d, TOON_WORLD);
+    assert!(d.spirit_deeds(0).is_empty());
+    play_card(&mut d, TOON_DRAGON);
+    assert_eq!((monsters(&d, 0), d.spirit_deeds(0)), (vec![TOON_DRAGON], vec!["toon_dragon_summoned"]));
+    // At the same time, face-up, on one side.
+    let mut st = duel_core::rogue::DuelStats::new(8000);
+    let mut d = spirit(&["arcana:2"], &[]);
+    place(&mut d, 0, 0, DM, ATT);
+    place(&mut d, 1, 0, MAGICIAN_GIRL, ATT);
+    st.observe(&d, 0);
+    assert!(!st.magicians && st.own_spirit);
+    place(&mut d, 0, 1, MAGICIAN_GIRL, SET);
+    st.observe(&d, 0);
+    assert!(!st.magicians);
+    place(&mut d, 0, 1, MAGICIAN_GIRL, ATT);
+    st.observe(&d, 0);
+    d.players[0].monsters[0] = None;
+    st.observe(&d, 0);
+    assert!(st.magicians && !st.own_spirit, "the one stays, the other is as last seen");
+    assert_eq!((st.group_ranks.get("arcana"), st.most_groups, st.most_top_groups), (Some(&2), 1, 0));
+}
+
+#[test]
+fn deed_red_eyes_family_reunion() {
+    let mut d = spirit(&[], &[RED_EYES, DARKNESS, REBORN]);
+    place(&mut d, 0, 0, FANG, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    summon(&mut d, RED_EYES);
+    run(&mut d);
+    play_card(&mut d, DARKNESS);
+    assert_eq!(monsters(&d, 0), [DARKNESS]);
+    d.players[0].graveyard = vec![RED_EYES].into();
+    play_card(&mut d, REBORN);
+    assert!(monsters(&d, 0).contains(&RED_EYES) && d.spirit_deeds(0).is_empty(), "two of the three");
+    let z = zone_of(&d, 0, RED_EYES);
+    equip(&mut d, 0, 0, METALMORPH, mon(0, z));
+    deck_has(&mut d, &[METAL]);
+    let a = d.legal_actions().into_iter().find(|a| matches!(a, Action::Activate { source, .. } if d.card_at(*source) == Some(METAL))).expect("from the Deck");
+    d.apply(a).unwrap();
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&METAL));
+    assert_eq!(d.spirit_deeds(0), ["red_eyes_reunion"]);
+}
+
+#[test]
+fn deed_gaia_rides_and_the_curse_eats() {
+    // Another Warrior on Curse of Dragon, then Gaia on another Dragon: no.
+    let ridden = |mount: CardId, rider: CardId| {
+        let mut d = warriors(&["dragonriders:1"], &[]);
+        place(&mut d, 0, 0, mount, ATT);
+        place(&mut d, 0, 1, rider, ATT);
+        ride(&mut d, 0, &[mon(0, 0), mon(0, 1)]);
+        d.spirit_deeds(0)
+    };
+    assert_eq!(ridden(CURSE, GAIA), ["warrior_rode_dragon", "gaia_rode_curse"]);
+    assert_eq!(ridden(CURSE, CELTIC), ["warrior_rode_dragon"]);
+    assert_eq!(ridden(BLUE_EYES, GAIA), ["warrior_rode_dragon"]);
+    let eaten = |host: CardId| {
+        let mut d = spirit(&["spelleater:1"], &[POLY, BABY, WIZARD]);
+        d.players[0].extra = vec![THOUSAND].into();
+        place(&mut d, 0, 0, host, ATT);
+        let source = hand_ref(&d, 0, POLY);
+        let targets = options_at(&d, source).remove(0);
+        d.apply(Action::Activate { source, targets }).unwrap();
+        run_to_pick(&mut d);
+        d.apply(Action::Pick { card: mon(0, 0) }).unwrap();
+        run(&mut d);
+        d.spirit_deeds(0).contains(&"curse_ate_polymerization")
+    };
+    assert!(eaten(CURSE) && !eaten(SPEAR));
+}
