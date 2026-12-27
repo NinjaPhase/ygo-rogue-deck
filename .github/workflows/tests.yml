@@ -31,10 +31,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Windows' runners are slow, so two share the tests, about half the
+          # time each: those with one of these words in their name, and those
+          # without. Keep both lists of words the same, or tests are missed.
+          #
           # Without a GPU, Windows takes minutes to draw the scenarios (Linux
           # half of one): they are drawn on Linux only. Their rules are
           # checked on both (`every_scenario_holds`).
-          - { name: Windows, os: windows-latest, skip: --skip every_scenario_runs_on_the_duel_screen }
+          - { name: Windows 1, os: windows-latest, tests: sigil offer_weights }
+          - { name: Windows 2, os: windows-latest, tests: --skip sigil --skip offer_weights --skip every_scenario_runs_on_the_duel_screen }
           - { name: Linux, os: ubuntu-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -57,7 +62,7 @@ jobs:
         run: cargo test --workspace --locked --no-run
       - name: Test
         shell: bash
-        run: cargo test --workspace --locked --no-fail-fast -- ${{ matrix.skip }}
+        run: cargo test --workspace --locked --no-fail-fast -- ${{ matrix.tests }}
 
   web:
     name: Browser version compiles
