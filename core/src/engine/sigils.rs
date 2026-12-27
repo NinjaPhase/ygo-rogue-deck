@@ -173,6 +173,10 @@ pub(super) struct SigilState {
     /// Summoned (Black, Black Metal, Darkness).
     pub(super) deeds: [Vec<&'static str>; 2],
     pub(super) red_eyes: [[bool; 3]; 2],
+    /// How many monsters each player Special Summoned from a GY, and whether
+    /// Trick or Treat sent them a Monster, a Spell and a Trap Card.
+    pub(super) raised: [u32; 2],
+    pub(super) treats: [[bool; 3]; 2],
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }

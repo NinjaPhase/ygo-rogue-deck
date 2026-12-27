@@ -680,6 +680,9 @@ impl Duel {
             use crate::script::op::event;
             let news = News { batch: self.lasting.batch, amount: self.atk(r).max(0), def: self.def(r).max(0), ..News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k))) };
             self.note_destroyed_names(r);
+            if battle {
+                self.note_felled(r);
+            }
             lost = self.lost_to(r);
             let grave = if owner == r.player { self.sigils_answering(event::DESTROYED_TO_GRAVEYARD, r.player, u16::from(!battle), Some(r), news) } else { Vec::new() };
             (self.sigils_answering(event::MONSTER_DESTROYED, r.player, if battle { 1 } else { 2 | u16::from(self.effect_player == Some(opponent(r.player))) << 2 }, Some(r), news), grave)

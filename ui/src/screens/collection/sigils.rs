@@ -133,7 +133,7 @@ fn row(v: View, i: usize, g: &SigilDef, picked: bool, cx: &mut Context<AppView>)
                 .child(if known { g.name.clone() } else { "???".into() }),
         )
         .children(known.then(|| pips(color, best(v, &g.id))))
-        .children(count.map(|c| div().flex_none().w(px(24.0)).flex().justify_end().text_size(px(12.0)).text_color(theme::muted()).child(c)))
+        .children(count.map(|c| div().flex_none().w(px(34.0)).flex().justify_end().text_size(px(12.0)).text_color(theme::muted()).child(c)))
         .children(v.chosen(picked).then(chosen_mark));
     let n = groups(v.spirit).count();
     let target = v.in_list(Target::new(rail_key(i)).primary_if(picked).on_focus(move |this, _, _| {

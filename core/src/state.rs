@@ -455,6 +455,12 @@ pub struct FieldCard {
     /// place in `effects::RACES` (`also_treated_as`: Outbreak).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub also_race: Option<u8>,
+    /// Who Special Summoned it from their opponent's GY, and who Normal
+    /// Summoned it from their own (hidden achievements).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raised_by: Option<PlayerId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clocked_in: Option<PlayerId>,
     /// Its DEF for the rest of that turn (Micro Ray).
     #[serde(default)]
     pub turn_def: Option<(i32, u32)>,
@@ -649,6 +655,8 @@ impl FieldCard {
             revived: false,
             banish_leaving: false,
             also_race: None,
+            raised_by: None,
+            clocked_in: None,
             turn_def: None,
             switched: Vec::new(),
             union: 0,

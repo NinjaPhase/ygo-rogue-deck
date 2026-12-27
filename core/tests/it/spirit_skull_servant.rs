@@ -191,3 +191,53 @@ fn humble_beginnings_is_two_tributes_for_a_zombie() {
     let ways: Vec<Action> = d.legal_actions().into_iter().filter(|a| matches!(a, Action::NormalSummon { .. })).collect();
     assert_eq!(ways, [Action::NormalSummon { hand_idx: 0, tributes: vec![0] }, Action::NormalSummon { hand_idx: GRAVE_HAND, tributes: vec![0] }]);
 }
+
+// ----------------------------------------------------- Hidden achievements
+
+#[test]
+fn deed_a_servant_fells_a_giant() {
+    // Skull Servant against 3000, against 2400, and another monster.
+    for (mine, theirs, want) in [(SERVANT, BLUE_EYES, true), (SERVANT, RYU, false), (CLOWN, BLUE_EYES, false)] {
+        let mut d = servant(&[], &[]);
+        place(&mut d, 0, 0, mine, ATT);
+        d.players[0].monsters[0].as_mut().unwrap().base_stats = Some([4000, 0]);
+        place(&mut d, 1, 0, theirs, ATT);
+        to_battle(&mut d);
+        super::attack(&mut d, 0, AttackTarget::Monster(0));
+        assert!(monsters(&d, 1).is_empty());
+        assert_eq!(d.spirit_deeds(0), if want { vec!["servant_felled_a_giant"] } else { vec![] }, "{mine} {theirs}");
+    }
+}
+
+#[test]
+fn deed_a_servant_from_the_gy_wins() {
+    for (from_gy, id, want) in [(true, SERVANT, true), (false, SERVANT, false), (true, CLOWN, false)] {
+        let mut d = servant(&[SECOND], &[]);
+        if from_gy {
+            fill(&mut d, &[id]);
+            rise(&mut d, 0, &[]);
+        } else {
+            place(&mut d, 0, 2, id, ATT);
+        }
+        let z = zone_of(&d, 0, id);
+        to_battle(&mut d);
+        d.players[1].lp = 100;
+        super::attack(&mut d, z, AttackTarget::Direct);
+        assert!(d.is_over());
+        assert_eq!(d.spirit_deeds(0), if want { vec!["servant_overtime"] } else { vec![] }, "{from_gy} {id}");
+    }
+}
+
+#[test]
+fn deed_the_deck_is_refilled() {
+    let mut d = servant(&[SECOND], &[POT]);
+    fill(&mut d, &[CLOWN, RYU]);
+    d.players[0].deck = vec![FANG, FANG].into();
+    cast(&mut d, POT);
+    assert!(d.spirit_deeds(0).is_empty());
+    let mut d = servant(&[SECOND], &[POT]);
+    fill(&mut d, &[CLOWN, RYU]);
+    d.players[0].deck = vec![FANG].into();
+    cast(&mut d, POT);
+    assert_eq!(d.spirit_deeds(0), ["deck_refilled"]);
+}

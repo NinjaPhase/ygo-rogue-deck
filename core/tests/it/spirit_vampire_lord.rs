@@ -279,3 +279,91 @@ fn rise_my_child_raises_one_no_stronger_than_the_damage() {
     playing_out(&mut d, true);
     assert_eq!(grave(&d, 1), 3, "once per turn");
 }
+
+// ----------------------------------------------------- Hidden achievements
+
+const GENESIS: CardId = 22056710;
+const VAMPIRE_BABY: CardId = 56387350; // zombie L3 700/1000
+
+#[test]
+fn deed_vampire_genesis_is_summoned() {
+    let mut d = lord(&[], &[GENESIS]);
+    place(&mut d, 0, 0, LORD, ATT);
+    assert!(d.spirit_deeds(0).is_empty());
+    let a = d.legal_actions().into_iter().find(|a| matches!(a, Action::Activate { source, .. } if d.card_at(*source) == Some(GENESIS))).expect("from the hand");
+    d.apply(a).unwrap();
+    run(&mut d);
+    assert_eq!((monsters(&d, 0), d.spirit_deeds(0)), (vec![GENESIS], vec!["vampire_genesis_summoned"]));
+}
+
+/// The last LP go to a direct attack by a monster from their GY.
+#[test]
+fn deed_won_with_one_of_theirs() {
+    // From their GY, from yours, and against a monster.
+    for (theirs, direct, want) in [(true, true, true), (false, true, false), (true, false, false)] {
+        let ids: &[&str] = if theirs { &[FEEDS, "graverise:1"] } else { &["graverise:1"] };
+        let mut d = lord(ids, &[]);
+        fill(&mut d, usize::from(theirs), &[if theirs { FANG } else { CLOWN }]);
+        use_sigil(&mut d, ids.len() - 1);
+        run(&mut d);
+        let raised = monsters(&d, 0)[0];
+        let z = zone_of(&d, 0, raised);
+        if !direct {
+            place(&mut d, 1, 0, CLOWN, ATT);
+            d.players[1].monsters[0].as_mut().unwrap().base_stats = Some([300, 200]);
+        }
+        to_battle(&mut d);
+        d.players[1].lp = 100;
+        assert!(d.spirit_deeds(0).is_empty());
+        super::attack(&mut d, z, if direct { AttackTarget::Direct } else { AttackTarget::Monster(0) });
+        assert!(d.is_over());
+        assert_eq!(d.spirit_deeds(0).contains(&"won_with_theirs"), want, "{theirs} {direct}");
+    }
+    // Without winning, it doesn't count.
+    let mut d = lord(&[FEEDS, "graverise:1"], &[]);
+    fill(&mut d, 1, &[FANG]);
+    use_sigil(&mut d, 1);
+    run(&mut d);
+    let z = zone_of(&d, 0, FANG);
+    to_battle(&mut d);
+    super::attack(&mut d, z, AttackTarget::Direct);
+    assert!(!d.is_over() && d.spirit_deeds(0).is_empty());
+}
+
+#[test]
+fn deed_vampire_baby_takes_a_big_one() {
+    // 1550 original ATK, 1200, and a yes or no.
+    for (id, yes, want) in [(LADY, true, true), (FANG, true, false), (LADY, false, false)] {
+        let mut d = lord(&[], &[]);
+        place(&mut d, 0, 0, VAMPIRE_BABY, ATT);
+        d.players[0].monsters[0].as_mut().unwrap().base_stats = Some([3000, 1000]);
+        place(&mut d, 1, 0, id, ATT);
+        to_battle(&mut d);
+        d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+        playing_out(&mut d, yes);
+        d.apply(Action::NextPhase).unwrap();
+        if !yes {
+            d.apply(Action::Pass).unwrap();
+        }
+        playing_out(&mut d, yes);
+        assert_eq!(monsters(&d, 0).contains(&id), yes, "{id}");
+        assert_eq!(d.spirit_deeds(0), if want { vec!["vampire_baby_took"] } else { vec![] }, "{id} {yes}");
+    }
+}
+
+#[test]
+fn deed_five_monsters_are_raised() {
+    let mut d = lord(&["graverise:3"], &[]);
+    for n in 0..5 {
+        assert!(d.spirit_deeds(0).is_empty(), "{n}");
+        fill(&mut d, 0, &[CLOWN]);
+        d.players[0].monsters = Default::default();
+        use_sigil(&mut d, 0);
+        run(&mut d);
+        if n < 4 {
+            next_turn(&mut d, Phase::Main1);
+            next_turn(&mut d, Phase::Main1);
+        }
+    }
+    assert_eq!((d.spirit_deeds(0), d.spirit_deeds(1).len()), (vec!["raised_five"], 0));
+}

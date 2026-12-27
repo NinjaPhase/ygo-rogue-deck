@@ -143,6 +143,8 @@ pub struct DuelStats {
     pub saved_by: Vec<String>,
     /// Monsters in the player's GY, as last seen (Golden Grave).
     pub grave_monsters: u32,
+    /// The most there were at once.
+    pub most_grave_monsters: u32,
     /// The player's Ritual Summons this duel (Ritual Scar).
     pub rituals: u32,
     /// Coins the player paid during the duel, as last seen (Treasury).
@@ -518,6 +520,7 @@ impl DuelStats {
             self.own_spirit = duel.controls_own_spirit(me);
         }
         self.grave_monsters = duel.players[me].graveyard.iter().filter(|&&id| duel.card(id).is_some_and(|c| c.is_monster())).count() as u32;
+        self.most_grave_monsters = self.most_grave_monsters.max(self.grave_monsters);
     }
 
     pub fn cards_set(&self) -> u32 {

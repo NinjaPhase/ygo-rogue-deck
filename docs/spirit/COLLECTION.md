@@ -60,5 +60,6 @@ the Collection existed is not NEW.
   happens, its row in `HIDDEN`, its name, icon and text in `achievements.rs`, and
   a `deed_*` test with its near misses.
 - **A Spirit feat:** note it in `Profile::note_spirit_duel`, and add its row in
-  `achievements.rs`.
+  `achievements.rs`. One whose count is named as a Spirit's `unlock_by` feat shows
+  that Spirit as its reward (Out of Cards): never add one for a secret unlock.
 - Every icon must be in `cy::glyph` (a test checks).

@@ -64,6 +64,13 @@ pub const HIDDEN: &[(&str, Option<&str>)] = &[
     ("red_eyes_reunion", Some("red_eyes_black_dragon")),
     ("gaia_rode_curse", None),
     ("curse_ate_polymerization", Some("curse_of_dragon")),
+    ("vampire_genesis_summoned", Some("vampire_lord")),
+    ("won_with_theirs", Some("vampire_lord")),
+    ("vampire_baby_took", Some("vampire_lord")),
+    ("servant_felled_a_giant", Some("skull_servant")),
+    ("servant_overtime", Some("skull_servant")),
+    ("trick_and_treat", Some("pumpking_the_king_of_ghosts")),
+    ("zombies_ate_the_plant", Some("pumpking_the_king_of_ghosts")),
 ];
 
 /// Counts that add up across runs: credited to the profile once each.

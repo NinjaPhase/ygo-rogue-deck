@@ -186,3 +186,35 @@ fn haunted_castle_is_set_as_the_duel_starts() {
         }
     }
 }
+
+// ----------------------------------------------------- Hidden achievements
+
+#[test]
+fn deed_trick_or_treat_sends_all_three() {
+    let mut d = king(&["trick_or_treat"], &[]);
+    place(&mut d, 0, 0, FANG, ATT);
+    for (n, id) in [SKILLED, FANG, POT, TRAP_HOLE].into_iter().enumerate() {
+        assert!(d.spirit_deeds(0).is_empty(), "{n}: two Monsters are one of the three");
+        top(&mut d, id);
+        use_sigil(&mut d, 0);
+        playing_out(&mut d, false);
+        if n < 3 {
+            next_turn(&mut d, Phase::Main1);
+            next_turn(&mut d, Phase::Main1);
+        }
+    }
+    assert_eq!((d.spirit_deeds(0), d.spirit_deeds(1).len()), (vec!["trick_and_treat"], 0));
+}
+
+#[test]
+fn deed_the_plant_is_chosen() {
+    // Equal, with either answer; and the Plant simply weaker.
+    for (zombie, yes, want) in [(SERVANT, true, true), (SERVANT, false, false), (LADY, true, false)] {
+        let mut d = king(&["plants_vs_zombies"], &[]);
+        place(&mut d, 0, 0, DANDYLION, ATT);
+        place(&mut d, 0, 1, zombie, ATT);
+        use_sigil(&mut d, 0);
+        playing_out(&mut d, yes);
+        assert_eq!(d.spirit_deeds(0), if want { vec!["zombies_ate_the_plant"] } else { vec![] }, "{zombie} {yes}");
+    }
+}

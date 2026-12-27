@@ -313,6 +313,7 @@ impl Duel {
         let Some((at, effect)) = self.own_sigil_rule(p, rule::REFILLS_DECK, None) else { return };
         let Some(card) = self.card_at(at) else { return };
         self.count_use(p, at, card, effect);
+        self.deed(p, "deck_refilled");
         ev.push(Event::SigilApplied { player: p, card });
         let grave = (0..self.players[p].graveyard.len()).map(|i| CardRef::grave(p, i));
         let all: Vec<CardRef> = grave.chain((0..self.players[p].banished.len()).map(|i| CardRef::new(p, Location::Banished, i))).collect();

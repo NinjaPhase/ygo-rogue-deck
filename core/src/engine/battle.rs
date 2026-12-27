@@ -681,6 +681,7 @@ impl Duel {
             self.use_stoppers(outcome.stopped);
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((source, n)) = d {
+                    let over = self.is_over();
                     // Scorching Strikes' never becomes LP.
                     if outcome.burned[to] {
                         let before = self.effect_player.replace(opponent(to));
@@ -700,6 +701,9 @@ impl Duel {
                         self.effect_player = before;
                     }
                     self.lasting.damage_by = None;
+                    if !over && source == a_ref {
+                        self.note_last_attack(source, d_battler.is_none());
+                    }
                     if !as_effect && source.player != to && self.lost_since(to, was) {
                         self.sigils_hear(crate::script::op::event::BATTLE_DAMAGE, to, 0, Some(source), News::amount(n));
                         self.sigils_hear(crate::script::op::event::INFLICTED_DAMAGE, source.player, 0, Some(source), News::amount(n));

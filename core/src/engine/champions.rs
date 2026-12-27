@@ -23,6 +23,15 @@ const POLYMERIZATION: CardId = 24094653;
 const CURSE_OF_DRAGON: CardId = 28279543;
 /// "Red-Eyes Black Dragon", its Black Metal form and its Darkness form.
 const RED_EYES: [CardId; 3] = [74677422, 64335804, 96561011];
+const VAMPIRE_GENESIS: CardId = 22056710;
+const VAMPIRE_BABY: CardId = 56387350;
+const SKULL_SERVANT: CardId = 32274490;
+
+/// The original ATK of what "Vampire Baby" takes, and of what "Skull Servant"
+/// destroys, at least; and the monsters raised for Back to Work.
+const BABY_TAKES: i32 = 1500;
+const SERVANT_FELLS: i32 = 3000;
+const RAISES: u32 = 5;
 
 impl Duel {
     fn my_rule(&self, kind: u16, r: CardRef) -> bool {
@@ -243,6 +252,13 @@ impl Duel {
             if self.is_card(r, THOUSAND_DRAGON) && self.fused_from(r, &[BABY_DRAGON, TIME_WIZARD]) {
                 self.deed(p, "thousand_dragon_fused");
             }
+            // It comes only by banishing "Vampire Lord".
+            if self.is_card(r, VAMPIRE_GENESIS) {
+                self.deed(p, "vampire_genesis_summoned");
+            }
+            if by.is_some_and(|b| self.name_key(b) == self.name_key(VAMPIRE_BABY)) && self.original_atk_of(r) >= BABY_TAKES {
+                self.deed(p, "vampire_baby_took");
+            }
             for (i, id) in RED_EYES.into_iter().enumerate() {
                 if self.is_card(r, id) {
                     self.lasting.sigils.red_eyes[p][i] = true;
@@ -251,6 +267,59 @@ impl Duel {
             if self.lasting.sigils.red_eyes[p] == [true; 3] {
                 self.deed(p, "red_eyes_reunion");
             }
+        }
+    }
+
+    /// `p` Special Summoned a monster from a GY.
+    pub(super) fn note_raised(&mut self, p: PlayerId) {
+        self.lasting.sigils.raised[p] += 1;
+        if self.lasting.sigils.raised[p] >= RAISES {
+            self.deed(p, "raised_five");
+        }
+    }
+
+    /// `p`'s card `by` sent `card` to the GY.
+    pub(super) fn note_treat(&mut self, p: PlayerId, by: CardId, card: CardId) {
+        if self.sigil_name(by) != Some("trick_or_treat") {
+            return;
+        }
+        let Some(kind) = self.card(card).map(|c| c.kind) else { return };
+        let i = match kind {
+            CardKind::Monster => 0,
+            CardKind::Spell => 1,
+            CardKind::Trap => 2,
+            _ => return,
+        };
+        self.lasting.sigils.treats[p][i] = true;
+        if self.lasting.sigils.treats[p] == [true; 3] {
+            self.deed(p, "trick_and_treat");
+        }
+    }
+
+    /// The monster at `r` is destroyed by battle now.
+    pub(super) fn note_felled(&mut self, r: CardRef) {
+        if let Some(by) = self.battle_killer
+            && by.player != r.player
+            && self.is_card(by, SKULL_SERVANT)
+            && self.original_atk_of(r) >= SERVANT_FELLS
+        {
+            self.deed(by.player, "servant_felled_a_giant");
+        }
+    }
+
+    /// The attacking monster at `by` just inflicted battle damage, with a
+    /// direct attack or not: did it win the Duel?
+    pub(super) fn note_last_attack(&mut self, by: CardRef, direct: bool) {
+        let p = by.player;
+        if !matches!(self.result, Some(DuelResult::Win { winner, .. }) if winner == p) {
+            return;
+        }
+        let Some((raised, clocked)) = self.field_card(by).map(|m| (m.raised_by, m.clocked_in)) else { return };
+        if direct && raised == Some(p) {
+            self.deed(p, "won_with_theirs");
+        }
+        if clocked == Some(p) && self.is_card(by, SKULL_SERVANT) {
+            self.deed(p, "servant_overtime");
         }
     }
 

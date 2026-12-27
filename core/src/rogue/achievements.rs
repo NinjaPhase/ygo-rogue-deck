@@ -99,6 +99,10 @@ const SPIRIT_FEATS: &[(&str, &str, &str, u32, &str)] = &[
     ("spirit_in_person", "In Person", "person", 1, "Win a Duel while you control a monster with your Duel Spirit's name"),
     ("spirit_overkill", "Overkill", "bolt", 1, "Inflict 5000 or more damage at once"),
     ("spirit_untouched", "Untouched", "shield", 1, "Win a Shadow Duel without losing LP"),
+    ("won_by_deck_out", "Out of Cards", "style", 1, "Win a Duel because your opponent cannot draw a card"),
+    ("spirit_back_to_work", "Back to Work", "replay", 1, "Special Summon 5 monsters from a GY in the same Duel"),
+    ("spirit_cemetery", "Crowded Cemetery", "deceased", 1, "Have 20 monsters in your GY at the same time"),
+    ("spirit_second_wind", "Second Wind", "refresh", 1, "Win a Duel after Skull Servant's passive shuffled cards into your empty Deck"),
     ("spirit_max_coins", "Hoarder's Luck", "monetization_on", 300, "Hold 300 coins at once"),
 ];
 
@@ -116,6 +120,13 @@ const HIDDEN_NAMES: &[(&str, &str, &str, &str)] = &[
     ),
     ("gaia_rode_curse", "The Proper Champion", "crown", "Equip \"Gaia The Fierce Knight\" to \"Curse of Dragon\""),
     ("curse_ate_polymerization", "Gaia the Rejected Knight", "heart_broken", "Equip \"Polymerization\" to \"Curse of Dragon\""),
+    ("vampire_genesis_summoned", "Grandfather Clause", "crown", "Banish \"Vampire Lord\" to Summon \"Vampire Genesis\""),
+    ("won_with_theirs", "That Was Yours?", "back_hand", "Win a Duel by attacking directly with a monster you Special Summoned from your opponent's GY"),
+    ("vampire_baby_took", "Baby's First Word Was \"Mine\"", "favorite", "Take a monster with 1500 or more original ATK with the effect of \"Vampire Baby\""),
+    ("servant_felled_a_giant", "Employee of the Month", "workspace_premium", "Destroy a monster with 3000 or more original ATK by battle with \"Skull Servant\""),
+    ("servant_overtime", "Overtime", "schedule", "Win a Duel by attacking with a \"Skull Servant\" you Normal Summoned from the GY"),
+    ("trick_and_treat", "Trick and Treat", "category", "Send a Monster, a Spell and a Trap Card to the GY with Trick or Treat in the same Duel"),
+    ("zombies_ate_the_plant", "The Zombies Ate Your Brains", "skull", "With Plants vs. Zombies, choose the Plant monster to be destroyed when their ATK is equal"),
 ];
 
 /// Rogue Mode's feats, as [`SPIRIT_FEATS`], in the unlocks' words.
@@ -229,7 +240,9 @@ fn spirit_mode(p: &Profile, data: &RogueData) -> Vec<Achievement> {
         let a = Achievement::new(Groups, format!("rank:{}", g.id), name, icon, text, p.spirit_ranks.get(&g.id).copied().unwrap_or(0), TOP_RANK);
         out.push(Achievement { about: Some(g.id.clone()), ..a });
     }
-    out.extend(feats(p, SpiritFeats, "sf", SPIRIT_FEATS));
+    for (a, f) in feats(p, SpiritFeats, "sf", SPIRIT_FEATS).into_iter().zip(SPIRIT_FEATS) {
+        out.push(Achievement { reward: opens(data, |r| matches!(r, UnlockRule::Feat { metric, .. } if metric == f.0)), ..a });
+    }
     let sigils = real_sigils(data).count() as u32;
     let seen = real_sigils(data).filter(|s| p.has_seen(&s.id)).count() as u32;
     let groups: Vec<_> = of_kind(data, SigilKind::Group).collect();

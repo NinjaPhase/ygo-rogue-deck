@@ -3222,6 +3222,7 @@ impl Duel {
         // From a GY (Card of Safe Return): whose, and whether a chain still
         // has links to resolve after this one (its "when" misses then).
         if r.loc == Location::Grave {
+            self.note_raised(p);
             self.from_grave.push((moved.uid, r.player, !self.chain.is_empty()));
         }
         // Vampire Lord: a Zombie from there stays one.
@@ -3234,6 +3235,7 @@ impl Duel {
             m.special = true;
             m.revived = r.loc == Location::Grave;
             m.also_race = zombie;
+            m.raised_by = (r.loc == Location::Grave && r.player != p).then_some(p);
             m.banish_leaving = banish_leaving;
             m.summoned_by = Some(by);
             m.proper = proper || fusion || procedure || free;
@@ -3491,6 +3493,7 @@ impl Duel {
                 let mut done = Vec::new();
                 for (r, moved, proper, owner) in self.take_all(&cards(pop()), ev) {
                     let card = moved.id;
+                    self.note_treat(me, ctx.card, card);
                     self.put_in_grave(owner, moved, proper);
                     ev.push(if r.loc == Location::Hand { Event::Discard { player: r.player, card } } else { Event::SentToGrave { player: r.player, card } });
                     if r.loc == Location::Hand {
@@ -4551,6 +4554,9 @@ impl Duel {
                     return false;
                 }
                 let yes = ctx.answers.remove(0);
+                if yes && self.sigil_name(ctx.card) == Some("plants_vs_zombies") {
+                    self.deed(me, "zombies_ate_the_plant");
+                }
                 st.stack.push(Value::Int(yes as i32));
             }
             // Till the end of the turn (Rush Recklessly).

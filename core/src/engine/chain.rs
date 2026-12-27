@@ -1278,6 +1278,7 @@ impl Duel {
         let Some(zone) = self.place_monster_in(tp, moved, position, onto) else { return };
         if from_grave && let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.banish_leaving = true;
+            m.clocked_in = (!set).then_some(tp);
         }
         if untributed && let Some(t) = self.tracked(CardRef::monster(tp, zone)) {
             self.lasting.untributed_summons.push(t);
