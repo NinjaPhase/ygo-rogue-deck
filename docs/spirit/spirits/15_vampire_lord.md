@@ -63,10 +63,9 @@ your own GY is [Skull Servant](35_skull_servant.md)'s.
 
 ## To settle
 
-- **Running them out of cards:** Burial Ground, Shovel, Funeral Procession and Bite Mark send up
-  to 6 a turn, and they draw 1. A Deck of 40 lasts about 5 turns, and an empty one loses the
-  Duel. (Suggested: allow it, but measure it. If too strong, stop when they have 10 cards
-  left.)
+- **Running them out of cards** is a way to win, agreed. Burial Ground, Shovel, Funeral
+  Procession and Bite Mark send up to 6 a turn, and they draw 1, so a Deck of 40 lasts about 5
+  turns. To measure once built.
 - **Before the first group,** the passive changes little. Its starting sigil has to use the GY.
   (Suggested: Bite Mark fills it from the first hit, but Quarantine Sign shows the passive
   off better.)

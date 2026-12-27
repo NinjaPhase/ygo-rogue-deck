@@ -57,7 +57,7 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | 31 | **[Red-Eyes Black Dragon](spirits/31_red_eyes_black_dragon.md)** | Dragon monsters | Potential: hatched early, and angrier each time it falls | In the game, 3 buffs; unlocked by winning a run with Baby Dragon |
 | 32 | **[Gaia the Dragon Champion](spirits/32_gaia_the_dragon_champion.md)** | Warrior and Dragon monsters | Dragonriders: a rider and his mount | In the game, 3 buffs; how to unlock it is a secret |
 | 33 | **[Curse of Dragon](spirits/33_curse_of_dragon.md)** | Dragon monsters | Spelleater: Spell Counters Summon Dragons | In the game, 3 buffs; how to unlock it is a secret |
-| 34 | **[Pumpking the King of Ghosts](spirits/34_pumpking_the_king_of_ghosts.md)** | Zombie and Plant monsters | Zombies and Plants together | Draft: ideas only |
+| 34 | **[Pumpking the King of Ghosts](spirits/34_pumpking_the_king_of_ghosts.md)** | Zombie and Plant monsters | Plants that fall bring back Zombies | Draft: passive and buff ideas |
 | 35 | **[Skull Servant](spirits/35_skull_servant.md)** | Zombie monsters | Your GY as a second hand | Draft: passive and a buff idea |
 
 ## Buffs any Spirit can have
