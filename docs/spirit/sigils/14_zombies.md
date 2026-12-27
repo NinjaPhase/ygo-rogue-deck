@@ -124,8 +124,9 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 ## To settle
 
 - **Which groups to keep?** (Suggested: all four. If fewer, save Outbreak for Vampire Lord.)
-- **Which Spirit gets what?** (Suggested: "Pumpking the King of Ghosts" your own GY,
-  [Vampire Lord](../spirits/15_vampire_lord.md) your opponent's.)
+- **Three Spirits use this file:** [Skull Servant](../spirits/35_skull_servant.md) (your own
+  GY), [Vampire Lord](../spirits/15_vampire_lord.md) (your opponent's LP and GY) and
+  [Pumpking](../spirits/34_pumpking_the_king_of_ghosts.md) (Zombies and Plants).
 - **Build Nightfall with this file?** (Suggested: yes, for the DARK Zombies and
   Jack-o'-Lantern's second group.)
 - **Shovel's cost and Unmarked Grave:** if you banish a monster to pay, can Unmarked Grave
@@ -147,7 +148,7 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
   (Suggested: no, it lost that when it left the field.)
 - **Outbreak** with Tokens and monsters that don't reach the GY: nothing to take.
 - **Sending the top cards** can run you out of cards: a Deck can be as small as 20.
-  [Pumpking](../spirits/34_pumpking_the_king_of_ghosts.md)'s passive shuffles everything back
+  [Skull Servant](../spirits/35_skull_servant.md)'s passive shuffles everything back
   once per Duel. For any other Spirit it stays a risk, so Rank I of Burial Ground is your choice
   each turn.
 - **The numbers** are first guesses, none measured.

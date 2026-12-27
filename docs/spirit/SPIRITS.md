@@ -38,7 +38,7 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | 12 | **[Silent Swordsman](spirits/12_silent_swordsman.md)** | "LV" monsters | Growth: the Spirit levels up during the run | Passives, no buffs |
 | 13 | **[Blue-Eyes White Dragon](spirits/13_blue_eyes_white_dragon.md)** | Dragon monsters | Power: all 3 copies, and Breath | In the game, 3 buffs; unlocked by winning a run with Dark Magician |
 | 14 | **[Jinzo](spirits/14_jinzo.md)** | Machine monsters | Unions; coin tosses | Passive and 1 buff |
-| 15 | **[Vampire Lord](spirits/15_vampire_lord.md)** | Zombie monsters | Your GY; raising your opponent's dead | Focus only |
+| 15 | **[Vampire Lord](spirits/15_vampire_lord.md)** | Zombie monsters | Draining your opponent's LP and GY | Draft: passive only |
 | 16 | **[Summoned Skull](spirits/16_summoned_skull.md)** | Fiend monsters | Tributes; making your opponent discard | Focus only |
 | 17 | **[Harpie Lady Sisters](spirits/17_harpie_lady_sisters.md)** | Winged Beast monsters | Returning Spell/Trap Cards to the hand; open skies: attacking directly | Focus only |
 | 18 | **[Great Moth](spirits/18_great_moth.md)** | Insect monsters | Tokens on your opponent's field; cocoons: growing with time | Focus only |
@@ -57,7 +57,8 @@ and 1 of the buffs any Spirit can have. How effects are worded is in
 | 31 | **[Red-Eyes Black Dragon](spirits/31_red_eyes_black_dragon.md)** | Dragon monsters | Potential: hatched early, and angrier each time it falls | In the game, 3 buffs; unlocked by winning a run with Baby Dragon |
 | 32 | **[Gaia the Dragon Champion](spirits/32_gaia_the_dragon_champion.md)** | Warrior and Dragon monsters | Dragonriders: a rider and his mount | In the game, 3 buffs; how to unlock it is a secret |
 | 33 | **[Curse of Dragon](spirits/33_curse_of_dragon.md)** | Dragon monsters | Spelleater: Spell Counters Summon Dragons | In the game, 3 buffs; how to unlock it is a secret |
-| 34 | **[Pumpking the King of Ghosts](spirits/34_pumpking_the_king_of_ghosts.md)** | Zombie monsters | Filling your GY, then shuffling it all back | Draft: passive only |
+| 34 | **[Pumpking the King of Ghosts](spirits/34_pumpking_the_king_of_ghosts.md)** | Zombie and Plant monsters | Trading Zombies for Plants, and back | Draft: passive and buff ideas |
+| 35 | **[Skull Servant](spirits/35_skull_servant.md)** | Zombie monsters | Your GY as a second hand | Draft: passive and a buff idea |
 
 ## Buffs any Spirit can have
 
