@@ -39,6 +39,9 @@ pub(super) struct Lasting {
     /// Equip Cards sent to the GY instead (Dented Shield).
     pub(super) shield: super::sigil_shield::Shield,
     pub(super) unmarked: super::graves::Unmarked,
+    /// The cards an effect destroys together that nothing protected as it
+    /// began.
+    pub(super) exposed: Vec<crate::pile::Uid>,
     /// A player's own hand size limit (Hieroglyph Lithograph).
     pub(super) hand_limit: [Option<usize>; 2],
     pub(super) races: Vec<TurnRace>,

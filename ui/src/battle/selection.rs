@@ -895,8 +895,8 @@ impl Battle {
     /// Each entry: (where it is, the card, whether it can be picked, picked).
     pub fn card_list(&self) -> Option<(String, Vec<ListCard>)> {
         if let Some(sel) = &self.selection {
-            let opts: Vec<CardRef> = self.selection_options(sel).into_iter().filter(|r| off_field(*r)).collect();
-            let picked: Vec<CardRef> = sel.picked.iter().copied().filter(|r| off_field(*r)).collect();
+            let mut opts: Vec<CardRef> = self.selection_options(sel).into_iter().filter(|r| off_field(*r)).collect();
+            let mut picked: Vec<CardRef> = sel.picked.iter().copied().filter(|r| off_field(*r)).collect();
             let mut refs: Vec<CardRef> = if sel.kind == SelKind::Target {
                 // Only the cards of the choice it is on (Polymerization's
                 // Fusion Monster, not its materials), every one of them,
@@ -904,8 +904,14 @@ impl Battle {
                 // 2 picked).
                 self.choice_cards(sel, self.current_choice(sel)).into_iter().filter(|r| off_field(*r)).collect()
             } else {
-                if opts.is_empty() {
+                if opts.is_empty() && picked.is_empty() {
                     return None;
+                }
+                // Tributes from the GY or the field (Family Plot): the list
+                // covers the field, so all of them are in it.
+                if matches!(sel.kind, SelKind::Tributes(_)) {
+                    opts = self.selection_options(sel);
+                    picked = sel.picked.clone();
                 }
                 picked.iter().chain(&opts).copied().collect()
             };

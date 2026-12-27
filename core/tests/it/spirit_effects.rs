@@ -3285,3 +3285,6 @@ fn labels_are_the_text() {
 
 #[path = "spirit_dragons.rs"]
 mod dragons;
+
+#[path = "spirit_zombies.rs"]
+mod zombies;

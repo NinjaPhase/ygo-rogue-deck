@@ -3458,6 +3458,9 @@ impl Duel {
                 let (mut piles, field): (Vec<CardRef>, Vec<CardRef>) = what.into_iter().partition(|r| matches!(r.loc, Location::Hand | Location::Deck));
                 piles.sort_by_key(|r| std::cmp::Reverse(r.idx));
                 self.lasting.destroying = field.clone();
+                // They go together: what the first ones change (a GY that
+                // fills up, Burial Ground) protects none of the others.
+                self.lasting.exposed = field.iter().filter(|&&r| field.len() > 1 && !self.rule_on(rule::EFFECT_DESTROY_PROOF, r) && !self.sigil_rule(rule::EFFECT_DESTROY_PROOF, r)).filter_map(|&r| self.tracked(r)).map(|t| t.uid).collect();
                 self.shield_pass(&field);
                 let done: Vec<CardRef> = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| {
                     self.destroy_to_top = to_top;
@@ -3467,6 +3470,7 @@ impl Duel {
                 })
                     .collect();
                 self.lasting.destroying.clear();
+                self.lasting.exposed.clear();
                 self.shield_pass(&[]);
                 self.group_destroyed(ctx.card, &done);
                 st.stack.push(Value::Cards(done));

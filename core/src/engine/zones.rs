@@ -29,7 +29,7 @@ impl Duel {
         let (source, targets) = self.effect_link.clone().unwrap_or_default();
         // Aegis of the Ocean Dragon Lord: for the rest of the turn.
         let turn_rule = self.turn_rule(rule::EFFECT_DESTROY_PROOF, r);
-        if turn_rule || self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.sealed(r) {
+        if turn_rule || !self.lasting.exposed.contains(&me.uid) && self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.sealed(r) {
             let rules = self.live_rules(rule::EFFECT_DESTROY_PROOF).into_iter().filter(|&(at, pred)| !self.unaffected_by(r, at) && self.script_pred_on(at, pred, r)).map(|x| x.0);
             let by = Self::only_sigil(rules.chain(self.sealed_by(r))).filter(|_| !turn_rule);
             if let Some(by) = by {

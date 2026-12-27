@@ -485,7 +485,7 @@ sigil dragonriders {
 
 // The Zombie groups. "Your GY" is always `$user.graveyard`.
 
-// One effect for each Rank: what it finds must be known as it is used.
+// The Rank says the highest Level.
 sigil graverise {
     effect {
         label: "Once per turn, you can Special Summon 1 Level 4 or lower Zombie or focus monster from your GY, but banish that monster when it leaves the field.";
@@ -514,7 +514,8 @@ sigil burial_ground {
     }
 }
 
-// `battles` is heard once for each battle: Rank III's needs no limit.
+// `battles` is heard once for each battle: Rank III's needs no limit. The
+// banished monster's ATK is noted before it goes.
 sigil possession {
     effect {
         label: "Once per turn, if a Zombie or focus monster you control battles, you can banish 1 monster from your GY; your monster gains ATK equal to half that banished monster's ATK until the end of the Damage Step.";
@@ -522,33 +523,35 @@ sigil possession {
         optional: true;
         prompt: "Banish 1 monster from your GY to give your battling monster ATK?";
         limit: once_per_turn;
-        cost: [ banish(select(monster, 1, $user.graveyard), 1) ];
+        cost: [ keep(select(monster, 1, $user.graveyard), 1), remember(sum(original_atk, $out.1)), banish($out.1) ];
         resolve: [
             if(rank() >= 2,
-                [ boost(all(face_up, $event.card), sum(original_atk, $out.1), 0, until = damage_calculation) ],
-                [ boost(all(face_up, $event.card), sum(original_atk, $out.1) / 2, 0, until = damage_calculation) ])
+                [ boost(all(face_up, $event.card), declared(), 0, until = damage_calculation) ],
+                [ boost(all(face_up, $event.card), declared() / 2, 0, until = damage_calculation) ])
         ];
     }
     effect {
-        label: "The Rank I effect can be used once per battle instead of once per turn.";
+        label: "Once per turn, if a Zombie or focus monster you control battles, you can banish 1 monster from your GY; your monster gains ATK equal to half that banished monster's ATK until the end of the Damage Step.";
         condition: [ when(battles($user)), rank() >= 3, count(race == ZOMBIE | focus, $event.card) > 0 ];
         optional: true;
         prompt: "Banish 1 monster from your GY to give your battling monster ATK?";
-        cost: [ banish(select(monster, 1, $user.graveyard), 1) ];
-        resolve: [ boost(all(face_up, $event.card), sum(original_atk, $out.1), 0, until = damage_calculation) ];
+        cost: [ keep(select(monster, 1, $user.graveyard), 1), remember(sum(original_atk, $out.1)), banish($out.1) ];
+        resolve: [ boost(all(face_up, $event.card), declared(), 0, until = damage_calculation) ];
     }
 }
 
+// One banished, or a Token, never reached the GY: not offered.
 sigil outbreak {
     effect {
         label: "Once per turn, if a Zombie or focus monster you control destroys a monster by battle: You can Special Summon that monster from the GY to your field in Defense Position. That monster is treated as a Zombie monster.";
         condition: [
             when(destroys_by_battle($user.monster_zone)), rank() <= 2, free_zones($user) > 0,
-            count(race == ZOMBIE | focus, $event.by) > 0, count(monster & summonable, $event.card & ($user | $opp).graveyard) > 0
+            count(race == ZOMBIE | focus, $event.by) > 0
         ];
         optional: true;
         prompt: "Special Summon the destroyed monster to your field?";
         limit: once_per_turn;
+        cost: [ needs(all(monster & summonable, $event.card & ($user | $opp).graveyard)) ];
         resolve: [
             if(rank() >= 2,
                 [ also_treated_as(special_summon($event.card & ($user | $opp).graveyard), ZOMBIE) ],
@@ -556,13 +559,14 @@ sigil outbreak {
         ];
     }
     effect {
-        label: "The Rank I effect can be used any number of times per turn instead of once per turn.";
+        label: "Once per turn, if a Zombie or focus monster you control destroys a monster by battle: You can Special Summon that monster from the GY to your field in Defense Position. That monster is treated as a Zombie monster.";
         condition: [
             when(destroys_by_battle($user.monster_zone)), rank() >= 3, free_zones($user) > 0,
-            count(race == ZOMBIE | focus, $event.by) > 0, count(monster & summonable, $event.card & ($user | $opp).graveyard) > 0
+            count(race == ZOMBIE | focus, $event.by) > 0
         ];
         optional: true;
         prompt: "Special Summon the destroyed monster to your field?";
+        cost: [ needs(all(monster & summonable, $event.card & ($user | $opp).graveyard)) ];
         resolve: [ also_treated_as(special_summon($event.card & ($user | $opp).graveyard), ZOMBIE) ];
     }
 }

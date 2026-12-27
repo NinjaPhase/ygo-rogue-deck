@@ -430,6 +430,9 @@ impl Duel {
         {
             return true;
         }
+        if self.tracked(r).is_some_and(|t| self.lasting.exposed.contains(&t.uid)) {
+            return false;
+        }
         let Some((at, effect)) = self.sigil_rule_at(rule::EFFECT_DESTROY_PROOF, r) else { return false };
         self.lasting.sigils.spared = Some((batch, at, effect));
         self.use_sigil_rule(rule::EFFECT_DESTROY_PROOF, r)
