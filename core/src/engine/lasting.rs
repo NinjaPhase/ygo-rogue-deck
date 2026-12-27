@@ -39,6 +39,9 @@ pub(super) struct Lasting {
     /// Equip Cards sent to the GY instead (Dented Shield).
     pub(super) shield: super::sigil_shield::Shield,
     pub(super) unmarked: super::graves::Unmarked,
+    /// The monster a Normal Summon under way took from the GY (Skull
+    /// Servant): banished when it leaves the field.
+    pub(super) summoned_from_grave: Option<crate::pile::Uid>,
     /// The cards an effect destroys together that nothing protected as it
     /// began.
     pub(super) exposed: Vec<crate::pile::Uid>,
@@ -706,6 +709,9 @@ impl Duel {
     /// of Nightmare), but not from a card of their own name.
     pub(super) fn effect_damage_taken(&mut self, p: PlayerId, n: i32) {
         self.sigils_hear(crate::script::op::event::EFFECT_DAMAGE, p, u16::from(self.effect_player == Some(opponent(p))) | u16::from(!self.damage_echo_resolving()) << 1, None, News::amount(n));
+        if self.effect_player == Some(opponent(p)) {
+            self.sigils_hear(crate::script::op::event::INFLICTED_DAMAGE, opponent(p), 0, None, News::amount(n));
+        }
         // Dark Room of Nightmare and Damage Echo would answer each other
         // forever (rule `damage-echo-and-scorched-hourglass`).
         if self.damage_echo_resolving() {

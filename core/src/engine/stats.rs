@@ -514,6 +514,10 @@ impl Duel {
                 }
             }
         }
+        // Vampire Lord: the monsters in the opponent's GY.
+        if r.loc == Location::Grave && !out.is_empty() && self.grave_is_zombie(r.player) && !out.iter().any(|x| x.eq_ignore_ascii_case("zombie")) {
+            out.push("zombie".into());
+        }
         out
     }
 

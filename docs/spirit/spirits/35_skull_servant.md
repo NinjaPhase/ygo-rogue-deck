@@ -1,7 +1,5 @@
 # Skull Servant
 
-**Draft, being refined: not in the game yet.**
-
 The weakest Zombie of all, with the whole GY behind it.
 
 The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
@@ -10,6 +8,8 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 |---|---|
 | **Card** | "Skull Servant" (32274490): Level 1 DARK Zombie, 300 ATK / 200 DEF, Normal Monster |
 | **Focus** | Zombie monsters |
+| **Unlocked by** | Winning a run as Command Knight |
+| **Packs** | 2 BONZ and 2 ODION, with 3 "Skull Servant", 1 "Pyramid Turtle" and 1 "Book of Life" |
 | **Passive** | You can Normal Summon Zombie monsters from your GY as if they were in your hand, but banish them when they leave the field. Monsters you control with your Duel Spirit's name gain 500 ATK for each monster with your Duel Spirit's name in your GY. Once per Duel, if you would draw a card while there are no cards in your Deck, first shuffle all cards from your GY and all your banished cards into your Deck. |
 | **Starting sigil** | [Coffin Nail](../sigils/14_zombies.md#sigils) |
 
@@ -41,8 +41,9 @@ group of [Zombie monsters](../sigils/14_zombies.md) fits, Burial Ground most of 
 
 ## To settle
 
-- **Skeleton Crew:** where the Spell Card comes from, the GY (as written) or the Deck.
-- Its packs, staples and how it is unlocked.
+- **Beneath Notice with two Skull Servants:** each is the other's "another Zombie monster", so if
+  you control nothing else, your opponent's monsters cannot attack at all.
+- **The numbers** are first guesses, none measured.
 
 **Agreed:** the refill waits until you would draw from an empty Deck, so you can use a full GY for
 one last turn. Unmarked Grave can send a raised monster back to the GY each turn.

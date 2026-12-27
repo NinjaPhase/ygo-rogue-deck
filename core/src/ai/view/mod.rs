@@ -136,7 +136,13 @@ impl<'a> View<'a> {
 
     /// The monster in our hand at `i` is Normal Summoned with no Tributes.
     pub fn no_tributes(&self, i: usize) -> bool {
-        self.duel.needs_no_tributes(CardRef::hand(self.me, i))
+        self.duel.needs_no_tributes(crate::action::summon_ref(self.me, i))
+    }
+
+    /// The monster a Normal Summon or Set with this `hand_idx` plays: in our
+    /// hand, or our GY (Skull Servant).
+    pub fn summoned(&self, hand_idx: usize) -> Option<CardId> {
+        self.duel.card_at(crate::action::summon_ref(self.me, hand_idx))
     }
 
     /// Its Level in our hand now.

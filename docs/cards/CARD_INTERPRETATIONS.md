@@ -3735,5 +3735,38 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   zone, one must come from the player's field. (for review)
 - `bite-mark-focus` - Focus monsters only: a Zombie counts only when Zombies are
   the Duel Spirit's focus. (for review)
+- `feeds-on-the-opponent` - Vampire Lord: "your GY" in the text of a sigil or
+  group is the opponent's; for its player's cards, buffs and Duel Spirit's name
+  it stays theirs. Spirit Board, Cold Spot and Pawn Ticket hear cards leave the
+  opponent's GY. Family Plot banishes from there. A Zombie raised from there
+  stays one while on the field. (for review)
+- `feeds-on-shovel` - With Vampire Lord, Shovel sends the opponent's top card
+  whatever is paid, so no payment is asked for. (for review)
+- `drains-count-each` - Drain the Man answers each time damage is inflicted, by
+  battle or effect, once however much it is. Drain the Monster counts each
+  monster, also those destroyed together. Neither starts a chain. (for review)
+- `summon-from-the-gy-as-from-the-hand` - Skull Servant: it is the turn's Normal
+  Summon and needs its Tributes. No Set. What helps a monster in the hand
+  (Family Plot, 2 Tributes) helps it too. Not while the GY is locked. It is
+  banished wherever it would go. (for review)
+- `empty-deck-refill` - Skull Servant: each card drawn on its own, so a draw of 2
+  with 1 card left draws it, refills, then draws. A Spell Card still resolving
+  isn't in the GY yet. Fusion Monsters go to the Extra Deck. With nothing to
+  shuffle in, it isn't used and the Duel is lost. (for review)
+- `beneath-notice-another` - "Another" is any Zombie besides the monster itself:
+  two Skull Servants hide each other. With every monster hidden there is no
+  direct attack. (for review)
+- `skeleton-crew-needs-a-spell` - A Spell Card must be in the GY before the
+  discard; the one discarded can then be added too. (for review)
+- `plant-destroyed-or-tributed` - Pumpking: Tokens and Plants Tributed for a cost
+  count too. The Level is the one it had on the field. The Zombie comes after a
+  Tribute Summon is done. (for review)
+- `plants-vs-zombies` - Both must be face-up as it resolves; the original ATK of
+  the destroyed one counts. Equal: its player chooses. (user)
+- `trick-or-treat-questions` - Its player is asked before the Special Summon and
+  before the change of position; the ATK changes always apply. A Set monster is
+  turned face-up. (for review)
+- `haunted-castle-is-a-set` - The Castle is Set from the Deck: no Summon, and it
+  can't be flipped that turn. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

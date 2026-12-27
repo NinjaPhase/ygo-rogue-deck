@@ -55,6 +55,8 @@ pub(super) fn body(v: View, cx: &mut Context<AppView>) -> AnyElement {
             tiles.extend(v.rogue.characters.iter().filter(|c| !in_game(v.rogue).any(|x| x.id == c.id)).map(|c| soon(v, c).into_any_element()));
             grid(tiles, 6, 88.0, 8.0)
         }
+        // The groups: 7 lines.
+        _ if list.len() > 24 => grid(tiles, 4, 73.0, 8.0),
         _ if list.len() > BIG => grid(tiles, 4, 87.0, 8.0),
         _ => grid(tiles, 3, 100.0, 10.0),
     };

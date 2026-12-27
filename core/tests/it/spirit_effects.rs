@@ -63,6 +63,30 @@ fn rich_duel(ids: &[&str], deck: &[CardId], coins: u32, won: &[CardId]) -> Duel 
     Duel::new(db(), [main.clone(), main], cfg).unwrap().0
 }
 
+/// The start of a Duel player 0 plays as another Duel Spirit, player 0's Deck
+/// `mine` besides FANG and player 1's all FANG.
+fn duel_as(card: CardId, races: &[&str], ids: &[&str], mine: &[CardId]) -> Duel {
+    let (list, groups) = cards(ids);
+    let mut main = vec![FANG; 40 - mine.len()];
+    main.extend(mine);
+    let who = DuelSpirit { card, races: races.iter().map(|r| r.to_string()).collect(), groups, ..Default::default() };
+    let cfg = DuelConfig { sigils: [list, Vec::new()], spirits: [Some(who), None], ..Default::default() };
+    Duel::new(db(), [main, vec![FANG; 40]], cfg).unwrap().0
+}
+
+/// [`duel_as`] in Main Phase 1 of turn 3, holding `hand`, both GYs empty.
+fn mid_duel_as(card: CardId, races: &[&str], ids: &[&str], hand: &[CardId]) -> Duel {
+    let mut d = duel_as(card, races, ids, &[]);
+    to_phase(&mut d, Phase::Main1);
+    d.turn = 3;
+    d.players[0].hand = hand.to_vec().into();
+    d.players[1].hand.clear();
+    for p in &mut d.players {
+        p.graveyard.clear();
+    }
+    d
+}
+
 /// Player 0's Main Phase 1 in turn 3, holding `hand`.
 fn spirit(ids: &[&str], hand: &[CardId]) -> Duel {
     rich(ids, hand, 0, &[])
@@ -102,6 +126,16 @@ fn choose(d: &mut Duel, second: bool) {
     let all = d.legal_actions();
     assert_eq!(all.len(), 2, "{:?} {all:?}", d.prompt());
     d.apply(all[usize::from(second)].clone()).unwrap();
+}
+
+/// [`answering`], what is Summoned in Attack Position.
+fn playing_out(d: &mut Duel, yes: bool) -> Vec<Event> {
+    let mut ev = answering(d, yes);
+    while let PromptKind::ChoosePosition { .. } = d.prompt().kind {
+        ev.extend(d.apply(Action::ChoosePosition { defense: false }).unwrap());
+        ev.extend(answering(d, yes));
+    }
+    ev
 }
 
 /// Everything resolves; each question is answered `yes`, each pick takes
@@ -3288,3 +3322,12 @@ mod dragons;
 
 #[path = "spirit_zombies.rs"]
 mod zombies;
+
+#[path = "spirit_vampire_lord.rs"]
+mod vampire_lord;
+
+#[path = "spirit_skull_servant.rs"]
+mod skull_servant;
+
+#[path = "spirit_pumpking.rs"]
+mod pumpking;

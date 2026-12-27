@@ -18,6 +18,12 @@ const SOUL_RELEASE: CardId = 5758500;
 const DD_LADY: CardId = 7572887; // D.D. Warrior Lady L4 1500/1600
 const LIGHT_BANISHER: CardId = 61528025; // Banisher of the Light
 
+const LORD: CardId = 53839837; // Vampire Lord
+const PUMPKING: CardId = 29155212;
+const CASTLE: CardId = 62121; // Castle of Dark Illusions
+const DANDYLION: CardId = 15341821;
+const POISON: CardId = 40320754; // Lord Poison
+
 fn mon(p: usize, z: usize) -> CardRef {
     CardRef::monster(p, z)
 }
@@ -678,7 +684,7 @@ fn zombie_duels_play_to_the_end() {
     ];
     let ranks = ["graverise:1", "graverise:3", "burial_ground:3", "possession:1", "possession:3", "outbreak:1", "outbreak:3"];
     let agent = RuleAgent::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/ai/2004.json")).unwrap();
-    let duels: u64 = std::env::var("ZOMBIE_DUELS").ok().and_then(|n| n.parse().ok()).unwrap_or(12);
+    let duels: u64 = std::env::var("ZOMBIE_DUELS").ok().and_then(|n| n.parse().ok()).unwrap_or(24);
     std::thread::scope(|t| {
         for part in 0..6 {
             let agent = agent.clone();
@@ -689,11 +695,22 @@ fn zombie_duels_play_to_the_end() {
                     ids.sort_unstable();
                     ids.dedup_by_key(|id| id.split(':').next().unwrap());
                     ids.extend(sigils.choose_multiple(&mut rng, 5));
+                    // As each Zombie Spirit in turn, with its passive and buffs.
+                    let (card, races, own): (CardId, &[&str], &[&str]) = [
+                        (DM, &["spellcaster"][..], &[][..]),
+                        (LORD, &["zombie"], &["feeding_ground", "blood_drain", "drain_the_man", "drain_the_monster", "rise_my_child"]),
+                        (SERVANT, &["zombie"], &["second_hand", "crown_of_bones", "skeleton_crew", "beneath_notice", "humble_beginnings"]),
+                        (PUMPKING, &["zombie", "plant"], &["haunted_patch", "plants_vs_zombies", "pumpkin_patch", "trick_or_treat", "haunted_castle"]),
+                    ][(seed / 6) as usize % 4];
+                    ids.extend(own);
                     let (mine, groups) = cards(&ids);
                     let three = [SERVANT, CLOWN, KYONSHEE, RYU, DESPAIR, SKILLED, DARK_CORE, TORRENTIAL, EVACUATION, JAR, DD_LADY];
                     let mut deck: Vec<CardId> = three.iter().flat_map(|&c| [c; 3]).collect();
                     deck.extend([DM, DARK_HOLE, CROSSOUT, BOOK_OF_MOON, SOUL_RELEASE, POT, LIGHT_BANISHER]);
-                    let cfg = DuelConfig { seed, sigils: [mine, Vec::new()], spirits: [Some(dark_magician(groups)), None], ..Default::default() };
+                    if card == PUMPKING {
+                        deck.splice(15..24, [DANDYLION, DANDYLION, DANDYLION, POISON, POISON, POISON, CASTLE, PUMPKING, PUMPKING]);
+                    }
+                    let cfg = DuelConfig { seed, sigils: [mine, Vec::new()], spirits: [Some(DuelSpirit { card, races: races.iter().map(|r| r.to_string()).collect(), groups, ..Default::default() }), None], ..Default::default() };
                     let mut d = Duel::new(db(), [deck.clone(), deck], cfg).unwrap().0;
                     let (mut a, mut b) = (agent.clone(), agent.clone());
                     let mut seats: [&mut dyn Agent; 2] = [&mut a, &mut b];

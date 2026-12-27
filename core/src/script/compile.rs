@@ -682,6 +682,7 @@ pub const FUNCTIONS: &[&str] = &[
     "tally", "add_to_tally", "destroyed_in_defense", "fusions_by", "fusion_summon_one_of", "dragon_and_rider", "can_tribute_one_less", "spirit_counters_for_tributes", "can_breathe_from_hand", "rider_sent_instead", "applied_spell_can_stay",
     "spelleater_rank", "can_apply_swallowed", "appliable_spells", "swallow_spell", "equip_swallowed", "apply_spell", "normal_spell_resolved", "spell_lost_its_dragon", "swallows_opponents_spells", "swallowed_counters_from_anywhere",
     "breathers", "behind_burnt", "breathe", "burnt_column", "close_zones", "close_burnt_zones", "move_to_another_zone", "monster_burnt", "one_breather_can_attack", "rested_breathe_double", "can_breathe_after_spell", "opponent_fills_behind_monsters",
+    "inflicted_damage", "destroyed_or_tributed", "can_normal_summon_from_graveyard", "refills_empty_deck", "passive_uses_opponents_graveyard", "opponents_graveyard_is_zombie", "sigils_use_opponents_graveyard",
     "sent_to_graveyard_instead_of_banished", "can_tribute_from_graveyard_for", "battles", "answers_a_raise", "banish_when_it_leaves", "also_treated_as",
     "coins", "weak_to", "pay_coins", "coins_if_you_win", "banished_from_graveyard",
     "spirit_counter_room", "spirit_counters_instead", "equip_cards_hold_spell_counters", "spirit_counters_removed_instead", "spell_counters_left_field",
@@ -1148,6 +1149,7 @@ fn raises(eff: &EffectDef) -> u16 {
                 ExprKind::Var(v) if v == "out" => slots.get(f).map_or(0, |s| from(s, slots)),
                 // `who`'s numbers are `USER` and `OPP`.
                 _ if f == "graveyard" => who_mask(b).unwrap_or(0),
+                _ if f == "sigil_graveyard" => SIGILS,
                 _ => from(b, slots),
             },
             ExprKind::Call(f, args) => {
@@ -1725,6 +1727,8 @@ impl Cx<'_> {
             ("spell_counters_left_field", 1) => (op::event::COUNTERS_LEFT_FIELD, whose, 0),
             ("finished_attack", 1) => (op::event::FINISHED_ATTACK, whose, 0),
             ("battles", 1) => (op::event::BATTLES, whose, 0),
+            ("inflicted_damage", 1) => (op::event::INFLICTED_DAMAGE, whose, 0),
+            ("destroyed_or_tributed", 1) => (op::event::DESTROYED_OR_TRIBUTED, whose, 0),
             ("first_spell_activated", 1) => (op::event::FIRST_SPELL_ACTIVATED, whose, 0),
             ("first_spell_resolved", 1) => (op::event::FIRST_SPELL_RESOLVED, whose, 0),
             ("field_monster_sent_to_graveyard", 1) => (op::event::FIELD_MONSTER_TO_GRAVEYARD, whose, 0),
@@ -1765,6 +1769,8 @@ impl Cx<'_> {
             ("monster_destroyed", 2) => match named(1, "by").and_then(word).as_deref() {
                 Some("battle") => (op::event::MONSTER_DESTROYED, whose, 1),
                 Some("effect") => (op::event::MONSTER_DESTROYED, whose, 2),
+                // By battle, or by its controller's opponent's effect.
+                Some("$user") if whose == Some(op::who::OPP) => (op::event::MONSTER_DESTROYED, whose, 1 | 4),
                 _ => return self.err(&ev.pos, "`monster_destroyed` takes whose monster, and `by = battle` or `by = effect`: monster_destroyed($user, by = battle)"),
             },
             ("monster_destroyed", 3) => match (named(1, "by").and_then(word).as_deref(), named(2, "together").and_then(word).as_deref()) {
@@ -4307,6 +4313,14 @@ impl Cx<'_> {
                     }
                 }
                 match self.expr(base, pred)? {
+                    Ty::Players if self.rogue && f == "sigil_graveyard" => {
+                        self.op(Op::Zone);
+                        put_smart(&mut self.out, op::SIGIL_GRAVEYARD_ZONE);
+                        if self.banishing {
+                            self.op(Op::SwapGraveField);
+                        }
+                        Ok(Ty::Zones)
+                    }
                     Ty::Players => {
                         let Some(k) = op::ZONES.iter().position(|z| z == f) else {
                             return self.err(&e.pos, format!("a player has no `{f}` (zones: {})", op::ZONES.join(", ")));

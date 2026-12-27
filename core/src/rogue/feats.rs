@@ -38,6 +38,7 @@ pub const FEATS: &[&str] = &[
     // Spirit Mode's (`DEEDS`).
     "warrior_rode_dragon",
     "dragon_swallowed_spell",
+    "won_by_deck_out",
 ];
 
 /// What a player does in a Duel of a Spirit run that opens a Duel Spirit
@@ -48,6 +49,8 @@ pub const DEEDS: &[(&str, bool)] = &[
     ("warrior_rode_dragon", false),
     // Curse of Dragon.
     ("dragon_swallowed_spell", true),
+    // Vampire Lord: the opponent couldn't draw.
+    ("won_by_deck_out", true),
 ];
 
 /// Spirit Mode's hidden achievements: what was done in a Duel, won or lost

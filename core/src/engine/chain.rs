@@ -1170,6 +1170,13 @@ impl Duel {
     /// `player` Normal Summons (or Sets) the monster in their hand at
     /// `hand_idx`, Tributing the monsters in `tributes` (zones).
     pub(super) fn normal_summon(&mut self, tp: PlayerId, hand_idx: usize, tributes: &[usize], set: bool, counts: bool, ev: &mut Vec<Event>) {
+        // From the GY, as if it were in the hand (Skull Servant).
+        if hand_idx >= crate::action::GRAVE_HAND {
+            if let Some((hand_idx, tributes)) = self.grave_to_hand(tp, hand_idx - crate::action::GRAVE_HAND, tributes, ev) {
+                self.normal_summon(tp, hand_idx, &tributes, set, counts, ev);
+            }
+            return;
+        }
         self.lasting.batch += 1;
         let by_spirit = if set { None } else { self.spirit_summon(tp, hand_idx, tributes) };
         let needed = self.tributes_for(CardRef::hand(tp, hand_idx));
@@ -1267,7 +1274,11 @@ impl Duel {
         };
         // Onto the first Tribute's zone (one of its own: Soul Exchange's is
         // the opponent's).
+        let from_grave = self.lasting.summoned_from_grave.take().is_some_and(|u| u == moved.uid);
         let Some(zone) = self.place_monster_in(tp, moved, position, onto) else { return };
+        if from_grave && let Some(m) = self.players[tp].monsters[zone].as_mut() {
+            m.banish_leaving = true;
+        }
         if untributed && let Some(t) = self.tracked(CardRef::monster(tp, zone)) {
             self.lasting.untributed_summons.push(t);
         }

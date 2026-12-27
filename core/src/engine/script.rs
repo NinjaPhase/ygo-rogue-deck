@@ -613,7 +613,9 @@ impl Duel {
             }
             Op::Zone => {
                 let Value::Players(ps) = pop(st)? else { return Err("`zone` of something not a player".into()) };
-                st.stack.push(Value::Zones(ps.into_iter().map(|p| (p, arg(0) as u16)).collect()));
+                let zone = arg(0) as u16;
+                let at = |p| if zone == crate::script::op::SIGIL_GRAVEYARD_ZONE { (self.sigil_graveyard(p), GRAVE_ZONE) } else { (p, zone) };
+                st.stack.push(Value::Zones(ps.into_iter().map(at).collect()));
             }
             // Spirit Elimination: a GY becomes the user's Monster Zone.
             Op::SwapGraveField => {
@@ -3222,6 +3224,8 @@ impl Duel {
         if r.loc == Location::Grave {
             self.from_grave.push((moved.uid, r.player, !self.chain.is_empty()));
         }
+        // Vampire Lord: a Zombie from there stays one.
+        let zombie = if r.loc == Location::Grave && r.player != p && self.grave_is_zombie(r.player) { crate::effects::RACES.iter().position(|&x| x == "zombie").map(|i| i as u8) } else { None };
         // Embodiment of Apophis: a monster, still a Trap Card.
         let trap_monster = self.trap_monster_next.take().filter(|_| self.card(card).is_some_and(|c| c.kind == CardKind::Trap));
         if let Some(m) = self.players[p].monsters[zone].as_mut() {
@@ -3229,6 +3233,7 @@ impl Duel {
             m.union_used = union_used;
             m.special = true;
             m.revived = r.loc == Location::Grave;
+            m.also_race = zombie;
             m.banish_leaving = banish_leaving;
             m.summoned_by = Some(by);
             m.proper = proper || fusion || procedure || free;
@@ -5300,8 +5305,23 @@ impl Duel {
                         done.push(CardRef::field_zone(me));
                         continue;
                     }
+                    // A monster (Haunted Castle): Set, not Special Summoned.
+                    if let Some(card) = self.card_at(r).filter(|&id| self.card(id).is_some_and(|c| c.is_monster())) {
+                        if self.players[me].free_monster_zone().is_some() && !self.no_monster_sets(me) && !self.cannot_place(me, card, self.no_sets(), &[])
+                            && let Some((moved, _)) = self.take(r, ev)
+                        {
+                            let up = self.no_sets();
+                            let zone = self.place_monster(me, moved, if up { Position::FaceUpDefense } else { Position::FaceDownDefense }).expect("a free zone");
+                            let at = CardRef::monster(me, zone);
+                            ev.push(Event::Summon { player: me, card, zone, set: true });
+                            self.happenings.push(Happening::Set { at, card });
+                            self.sigils_hear(crate::script::op::event::SET, me, 0, Some(at), super::sigils::News::default());
+                            done.push(at);
+                        }
+                        continue;
+                    }
                     let (Some(zone), Some(card)) = (self.players[me].free_spell_trap_zone(), self.card_at(r)) else { continue };
-                    if self.card(card).is_none_or(|c| c.is_monster() || c.subtypes.contains(&Subtype::Field)) {
+                    if self.card(card).is_none_or(|c| c.subtypes.contains(&Subtype::Field)) {
                         continue;
                     }
                     let Some((moved, _)) = self.take(r, ev) else { continue };

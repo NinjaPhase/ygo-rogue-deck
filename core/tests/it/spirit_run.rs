@@ -87,8 +87,8 @@ fn command_knight_and_baby_dragon_are_open() {
 /// A profile with every Spirit unlocked.
 fn all_open() -> Profile {
     let mut p = won_as("command_knight");
-    p.spirits_won.extend(["dark_magician", "baby_dragon"].map(String::from));
-    p.note_deeds(true, &["warrior_rode_dragon", "dragon_swallowed_spell"]);
+    p.spirits_won.extend(["dark_magician", "baby_dragon", "skull_servant"].map(String::from));
+    p.note_deeds(true, &["warrior_rode_dragon", "dragon_swallowed_spell", "won_by_deck_out"]);
     p
 }
 
@@ -125,6 +125,34 @@ fn the_four_dragons_and_what_opens_them() {
         }
         assert_eq!(data.sigils.iter().filter(|b| b.spirit.as_deref() == Some(who) && b.kind == SigilKind::Buff).count(), 3, "{who}");
     }
+}
+
+#[test]
+fn the_three_zombies_and_what_opens_them() {
+    let mut data = spirit_data();
+    data.gate(&db());
+    let open = |p: &Profile| -> Vec<String> { data.characters.iter().filter(|c| c.open(p) && c.unlock.is_some()).map(|c| c.id.clone()).collect() };
+    assert_eq!(open(&won_as("command_knight")), ["dark_magician", "skull_servant"]);
+    assert_eq!(open(&won_as("skull_servant")), ["pumpking_the_king_of_ghosts"]);
+    for (won, opened) in [(true, vec!["vampire_lord".to_string()]), (false, vec![])] {
+        let mut p = Profile::default();
+        p.note_deeds(won, &["won_by_deck_out"]);
+        assert_eq!(open(&p), opened);
+    }
+    let cards: [(&str, &str, &[(CardId, u32)]); 3] = [
+        ("vampire_lord", "bite_mark", &[(53839837, 1), (77044671, 1), (26495087, 1)]),
+        ("skull_servant", "coffin_nail", &[(32274490, 3), (77044671, 1), (2204140, 1)]),
+        ("pumpking_the_king_of_ghosts", "growth_chart", &[(29155212, 1), (62121, 1), (15341821, 1)]),
+    ];
+    for (who, sigil, cards) in cards {
+        for seed in 0..3 {
+            let s = started_as(who, seed);
+            assert_eq!(run(&s).sigils, [sigil]);
+            assert!(cards.iter().all(|&(id, n)| s.owned(id) as u32 >= n), "{who}");
+        }
+        assert_eq!(data.sigils.iter().filter(|b| b.spirit.as_deref() == Some(who) && b.kind == SigilKind::Buff).count(), 4, "{who}");
+    }
+    assert_eq!(data.character("pumpking_the_king_of_ghosts").unwrap().spirit.as_ref().unwrap().races, ["zombie", "plant"]);
 }
 
 /// With no buffs of its own, a Spirit is offered 3 of any Spirit's.
@@ -166,7 +194,7 @@ fn dark_magician_opens_with_a_run_won_as_command_knight() {
     assert!(s.clone().choose_character_at(&data, &won, "dark_magician", 0, 0, 0).is_ok());
     assert!(data.runs_open());
     assert!(data.sigils.iter().all(|s| s.implemented));
-    assert_eq!(data.characters.iter().filter(|c| c.playable()).count(), 7);
+    assert_eq!(data.characters.iter().filter(|c| c.playable()).count(), 10);
     let s = started(3);
     for id in [46986414, 73752131, 2314238] {
         assert!(s.owned(id) > 0);
@@ -435,14 +463,14 @@ fn whole_runs_play_to_the_end() {
     use rand::seq::SliceRandom;
     use rand::{Rng, SeedableRng};
     let agent = RuleAgent::load(format!("{ROOT}/assets/data/ai/2004.json")).unwrap();
-    let runs: u64 = std::env::var("SPIRIT_RUNS").ok().and_then(|n| n.parse().ok()).unwrap_or(4);
+    let runs: u64 = std::env::var("SPIRIT_RUNS").ok().and_then(|n| n.parse().ok()).unwrap_or(6);
     std::thread::scope(|t| {
         for seed in 0..runs {
             let agent = agent.clone();
             t.spawn(move || {
                 let (db, data) = (db(), spirit_data());
                 let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
-                let mut s = started_as(["command_knight", "baby_dragon", "dark_magician"][seed as usize % 3], seed);
+                let mut s = started_as(["vampire_lord", "skull_servant", "pumpking_the_king_of_ghosts", "command_knight", "baby_dragon", "dark_magician"][seed as usize % 6], seed);
                 for round in 0..data.rounds() {
                     // Some new sigils, the Deck of all that fits, other slots.
                     let mut left = data.obtainable(&run(&s).all_sigils());

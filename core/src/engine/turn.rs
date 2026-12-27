@@ -451,6 +451,9 @@ impl Duel {
         if self.draw_barred(player) {
             return;
         }
+        if self.players[player].deck.is_empty() {
+            self.refill_deck(player, ev);
+        }
         match self.players[player].deck.pop() {
             Some(moved) => {
                 let card = moved.id;
@@ -483,7 +486,10 @@ impl Duel {
                 self.drew(player);
                 self.watched_draw(player, card, ev);
             }
-            None => self.finish(DuelResult::Win { winner: opponent(player), reason: WinReason::DeckOut }, ev),
+            None => {
+                self.deed(opponent(player), "won_by_deck_out");
+                self.finish(DuelResult::Win { winner: opponent(player), reason: WinReason::DeckOut }, ev)
+            }
         }
     }
 

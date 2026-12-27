@@ -1256,7 +1256,7 @@ fn action_subject(a: &Action) -> Option<CardRef> {
     Some(match a {
         Action::NormalSummon { hand_idx, .. }
         | Action::SetMonster { hand_idx, .. }
-        | Action::SetSpellTrap { hand_idx } => CardRef::hand(HUMAN, *hand_idx),
+        | Action::SetSpellTrap { hand_idx } => duel_core::action::summon_ref(HUMAN, *hand_idx),
         Action::FlipSummon { zone } | Action::ChangePosition { zone } => CardRef::monster(HUMAN, *zone),
         Action::Attack { attacker, .. } => CardRef::monster(HUMAN, *attacker),
         Action::Activate { source, .. } => *source,

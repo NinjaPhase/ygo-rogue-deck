@@ -884,6 +884,8 @@ pub mod raises {
     pub const TARGET: u16 = 4;
     pub const EVENT: u16 = 8;
     pub const THIS: u16 = 16;
+    /// In the GY its user's sigils use (`$user.sigil_graveyard`).
+    pub const SIGILS: u16 = 32;
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,
@@ -945,6 +947,9 @@ pub mod calls {
         // Their Duel Spirit's passive can Special Summon from their GY too
         // (Second Order).
         ("passive_can_use_graveyard", "", 'b'),
+        // Their sigils and groups use the opponent's GY and Deck (Vampire
+        // Lord).
+        ("sigils_use_opponents_graveyard", "", 'b'),
         // In a filter: an Equip Spell that fits one of those monsters; a
         // monster one of those Equip Spells fits (Armory).
         ("equips_one_of", "cc", 'b'),
@@ -2246,9 +2251,17 @@ pub mod rule {
     /// Summon (not the Set) of a monster in the hand it holds for, monsters
     /// in its player's GY can be banished as Tributes (Family Plot).
     pub const GRAVE_TRIBUTES: u16 = 279;
+    /// `can_normal_summon_from_graveyard(<filter>)`: a sigil's; its player can
+    /// Normal Summon the monsters in their GY it holds for as if they were in
+    /// their hand, but leaving the field banishes them (Skull Servant).
+    pub const NORMAL_FROM_GRAVE: u16 = 280;
+    /// `refills_empty_deck(true)`: a sigil's; if its player would draw with no
+    /// cards in their Deck, their GY and banished cards are shuffled into it
+    /// first (Skull Servant).
+    pub const REFILLS_DECK: u16 = 281;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["equip_sent_instead", "sent_to_graveyard_instead_of_banished", "applied_spell_can_stay", "cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
+    pub const LIMITED: &[&str] = &["equip_sent_instead", "refills_empty_deck", "sent_to_graveyard_instead_of_banished", "applied_spell_can_stay", "cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2419,6 +2432,8 @@ pub mod rule {
         ("atk_def_losses_halved", HALF_STAT_LOSS),
         ("can_tribute_spell_traps_for", SPELL_TRAP_TRIBUTES),
         ("can_tribute_from_graveyard_for", GRAVE_TRIBUTES),
+        ("can_normal_summon_from_graveyard", NORMAL_FROM_GRAVE),
+        ("refills_empty_deck", REFILLS_DECK),
         ("returns_to_hand_after_resolving", BACK_AFTER_RESOLVING),
         ("summons_gadgets_instead", SUMMONED_NOT_ADDED),
         ("raises_ranks", RAISES_RANKS),
@@ -2901,10 +2916,15 @@ pub const TOKENS_TO_OPPONENT: u16 = 0x200;
 /// monsters, and the opponent's they may Tribute as their own (Soul
 /// Exchange). Past `ZONES`.
 pub const TRIBUTABLE_ZONE: u16 = 8;
+/// `$user.sigil_graveyard`: the GY their sigils and groups use for "your
+/// GY": theirs, or their opponent's (Vampire Lord's passive).
+pub const SIGIL_GRAVEYARD_ZONE: u16 = 9;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 36] = [
+pub const SIGIL_EVENTS: [u16; 38] = [
+    event::INFLICTED_DAMAGE,
+    event::DESTROYED_OR_TRIBUTED,
     event::RIDER_DISMOUNTED,
     event::NORMAL_SPELL_RESOLVED,
     event::SPELL_LOST_ITS_DRAGON,
@@ -3076,6 +3096,14 @@ pub mod players_rule {
     /// Spelleater's effect equips up to 2 Spell Cards to the same monster
     /// (Second Stomach).
     pub const TWO_SWALLOWED: i32 = 47;
+    /// Their sigils and groups use the opponent's GY for "your GY", and send
+    /// the top cards of the opponent's Deck instead of cards of theirs
+    /// (Vampire Lord). Read by `$user.sigil_graveyard`,
+    /// `sigils_use_opponents_graveyard()` and the engine.
+    pub const FEEDS_ON_OPPONENT: i32 = 48;
+    /// Monsters in the opponent's GY, and those they Special Summon from
+    /// there, are also Zombie monsters (Vampire Lord).
+    pub const THEIR_GRAVE_IS_ZOMBIE: i32 = 49;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 11] = [
         ("equip_cards_hold_spell_counters", EQUIPS_HOLD_COUNTERS),
@@ -3091,7 +3119,9 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 32] = [
+    pub const PLAIN: [(&str, i32); 34] = [
+        ("passive_uses_opponents_graveyard", FEEDS_ON_OPPONENT),
+        ("opponents_graveyard_is_zombie", THEIR_GRAVE_IS_ZOMBIE),
         ("strong_warriors_ride_any", WARRIORS_RIDE_ANY),
         ("two_swallowed_spells", TWO_SWALLOWED),
         ("rider_one_level_higher", RIDER_LEVEL_ABOVE),
@@ -3274,6 +3304,14 @@ pub mod event {
     /// attack on them directly too; `$event.by` is the monster it battles
     /// (Possession).
     pub const BATTLES: u16 = 207;
+    /// A sigil's `inflicted_damage(<whose>)`: that player inflicted damage to
+    /// their opponent, by battle or by an effect; `$event.amount` is how much
+    /// (Drain the Man).
+    pub const INFLICTED_DAMAGE: u16 = 208;
+    /// A sigil's `destroyed_or_tributed(<whose>)`: a monster that player
+    /// controlled was destroyed or Tributed, Tokens too; `$event.amount` is
+    /// the Level it had (Pumpking the King of Ghosts).
+    pub const DESTROYED_OR_TRIBUTED: u16 = 209;
     /// A sigil's `duel_start()`: the first turn's Draw Phase starts, the
     /// opening hands dealt. Each sigil hears it for its own player.
     pub const DUEL_START: u16 = 84;

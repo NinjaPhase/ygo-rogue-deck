@@ -478,6 +478,7 @@ impl Duel {
             "total_ranks" => Value::Int(as_players(st.stack.pop()).iter().flat_map(|&p| self.ranks(p)).map(|(_, n)| n as i32).sum()),
             "passive_removes_fewer_by" => Value::Int(self.passive_removes_fewer(env.me)),
             "passive_can_use_graveyard" => Value::Int(self.has_players_rule(env.me, crate::script::op::players_rule::PASSIVE_REACHES_GRAVEYARD) as i32),
+            "sigils_use_opponents_graveyard" => Value::Int(self.sigil_graveyard(env.me) as i32 ^ env.me as i32),
             "equips_one_of" => {
                 let hosts = as_cards(st.stack.pop());
                 let it = as_cards(st.stack.pop());

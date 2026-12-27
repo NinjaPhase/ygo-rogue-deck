@@ -58,7 +58,7 @@ impl Duel {
     /// has it attack or change position.
     fn uses_prohibited(&self, p: PlayerId, a: &Action) -> bool {
         match a {
-            Action::NormalSummon { hand_idx, .. } | Action::SetMonster { hand_idx, .. } | Action::SetSpellTrap { hand_idx } => self.prohibited_at(CardRef::hand(p, *hand_idx)),
+            Action::NormalSummon { hand_idx, .. } | Action::SetMonster { hand_idx, .. } | Action::SetSpellTrap { hand_idx } => self.prohibited_at(crate::action::summon_ref(p, *hand_idx)),
             Action::FlipSummon { zone } | Action::ChangePosition { zone } => self.prohibited_at(CardRef::monster(p, *zone)),
             Action::Attack { attacker, .. } => self.prohibited_at(CardRef::monster(p, *attacker)),
             Action::Activate { source, .. } => self.prohibited_at(*source),
@@ -210,8 +210,8 @@ impl Duel {
                     // Court Audience: one of the Knights too, a Normal
                     // Summon and not a Set. Legion the Fiend Jester: one
                     // more, a Tribute Summon.
-                    let court = |i: usize| self.sigil_rule(rule::ADDITIONAL_NORMAL_SUMMON, CardRef::hand(tp, i));
-                    if self.extra_summon_open(tp) || (0..me.hand.len()).any(court) {
+                    let court = |i: usize| self.sigil_rule(rule::ADDITIONAL_NORMAL_SUMMON, crate::action::summon_ref(tp, i));
+                    if self.extra_summon_open(tp) || (0..me.hand.len()).any(court) || self.summonable_graves(tp).into_iter().any(|i| court(crate::action::GRAVE_HAND + i)) {
                         let mut more = Vec::new();
                         self.summon_actions(tp, &mut more);
                         more.retain(|a| matches!(a, Action::NormalSummon { hand_idx, tributes } if court(*hand_idx) || self.extra_summon_fits(tp, *hand_idx, tributes)));
@@ -324,6 +324,12 @@ impl Duel {
                 });
             }
         }
+        // Skull Servant: those in the GY too.
+        self.grave_summons(p, out, |d, hand_idx, out| {
+            d.plain_summons(p, hand_idx, out);
+            let more = d.spirit_summons(p, hand_idx, out);
+            out.extend(more.into_iter().map(|(a, _)| a));
+        });
     }
 
     /// The Normal Summons and Sets of the monster in `p`'s hand at `only`,
@@ -846,7 +852,14 @@ impl Duel {
         if self.players[p].normal_summoned_this_turn || self.normal_summons_banned(p) || self.no_tribute_summons(p) || self.players[p].free_monster_zone().is_none() {
             return;
         }
-        for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {
+        self.untributed_from_hand(p, n, 0, out);
+        self.grave_summons(p, out, |d, hand_idx, out| d.untributed_from_hand(p, n, hand_idx, out));
+    }
+
+    /// [`Self::untributed_summon_actions`], from the card at `from` in the
+    /// hand on.
+    fn untributed_from_hand(&self, p: PlayerId, n: usize, from: usize, out: &mut Vec<Action>) {
+        for (hand_idx, &id) in self.players[p].hand.iter().enumerate().skip(from) {
             let Some(card) = self.card(id) else { continue };
             if !card.is_monster() || !card.can_normal_summon() || self.special_only(id) {
                 continue;
@@ -875,7 +888,7 @@ impl Duel {
     pub(super) fn extra_summon_fits(&self, p: PlayerId, hand_idx: usize, tributes: &[usize]) -> bool {
         !tributes.is_empty()
             && self.extra_summon_open(p)
-            && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, pred)| at.player == p && self.script_pred_on(at, pred, CardRef::hand(p, hand_idx)))
+            && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, pred)| at.player == p && self.script_pred_on(at, pred, crate::action::summon_ref(p, hand_idx)))
     }
 
     /// The effect borrows a Normal Trap's from the GY (Trap of Darkness).

@@ -7,7 +7,7 @@ use duel_core::engine::opponent;
 use duel_core::state::MONSTER_ZONES;
 
 use crate::scene::HUMAN;
-use super::{Battle, ListCard, action_subject, activation, off_field, tribute_ref};
+use super::{Battle, ListCard, Menu, MenuItem, action_subject, activation, off_field, tribute_ref};
 
 /// What the human is choosing after picking a command.
 #[derive(Debug, Clone, PartialEq)]
@@ -238,6 +238,7 @@ impl Battle {
                     },
                 ) => vec![CardRef::monster(op, *z)],
                 (SelKind::Activation, Action::Activate { source, .. }) => vec![*source],
+                (SelKind::Activation, Action::NormalSummon { .. }) => super::action_subject(a).into_iter().collect(),
                 _ => vec![],
             };
             for r in refs {
@@ -419,6 +420,18 @@ impl Battle {
                     // "Up to" some number waits for Done.
                     Some(a) if p.options.is_empty() && !self.target_count_varies(&sel) => self.apply(a),
                     _ => self.selection = Some(sel),
+                }
+            }
+            // A monster in the GY to Normal Summon (Skull Servant): how, if
+            // there is more than one way (1 Tribute or 2).
+            SelKind::Activation if sel.candidates.iter().any(|a| matches!(a, Action::NormalSummon { .. })) => {
+                self.selection = None;
+                let mut items: Vec<MenuItem> = self.commands_for(r).into_iter().filter(|i| i.label.starts_with("Summon")).collect();
+                if items.len() == 1 {
+                    self.run(items.remove(0).then);
+                } else if !items.is_empty() {
+                    self.menu = Some(Menu { at: r, items });
+                    self.version += 1;
                 }
             }
             SelKind::Activation => {

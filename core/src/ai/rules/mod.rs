@@ -230,11 +230,10 @@ fn cond_why(duel: &Duel, me: PlayerId, c: Cond, a: &Action) -> String {
 
 /// The card an action is "about" (summoned monster, attacker, activated card).
 fn subject(duel: &Duel, me: PlayerId, a: &Action) -> Option<CardId> {
-    let p = &duel.players[me];
     match a {
         Action::NormalSummon { hand_idx, .. }
         | Action::SetMonster { hand_idx, .. }
-        | Action::SetSpellTrap { hand_idx } => p.hand.get(*hand_idx).copied(),
+        | Action::SetSpellTrap { hand_idx } => duel.card_at(crate::action::summon_ref(me, *hand_idx)),
         Action::FlipSummon { zone } | Action::ChangePosition { zone } => {
             duel.card_at(CardRef::monster(me, *zone))
         }

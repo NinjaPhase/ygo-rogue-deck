@@ -182,8 +182,13 @@ sigil bookmark {
     effect {
         label: "Once per turn, you can send 1 Normal Monster from your Deck to the GY.";
         limit: once_per_turn;
-        condition: [ count(monster & normal, $user.deck) > 0 ];
-        resolve: [ send_to_graveyard(select(monster & normal, 1, $user.deck, select = true)), shuffle_deck($user) ];
+        // Vampire Lord: the top card of the opponent's Deck instead.
+        condition: [ !sigils_use_opponents_graveyard() & count(monster & normal, $user.deck) > 0 | sigils_use_opponents_graveyard() & count(card, $opp.deck) > 0 ];
+        resolve: [
+            if(sigils_use_opponents_graveyard(),
+                [ send_to_graveyard(top_of_deck($opp, 1)) ],
+                [ send_to_graveyard(select(monster & normal, 1, $user.deck, select = true)), shuffle_deck($user) ])
+        ];
     }
 }
 
@@ -191,7 +196,7 @@ sigil bedtime_story {
     effect {
         label: "Each time a Normal Monster is sent to your GY, gain 300 LP.";
         maintenance: true;
-        condition: [ when(sent_to_graveyard($user)), count(monster & normal, $event.card) > 0 ];
+        condition: [ when(sent_to_graveyard($user | $opp)), count(monster & normal, $event.card & $user.sigil_graveyard) > 0 ];
         resolve: [ gain_lp($user, 300) ];
     }
 }
@@ -210,7 +215,7 @@ sigil pressed_flower {
 sigil stamp_book {
     effect {
         label: "While there are Normal Monsters with 3 or more different Attributes in your GY, monsters you control gain 400 ATK.";
-        continuous: [ boost(controlled, 400, 0, while = different(attribute, monster & normal, $user.graveyard) >= 3) ];
+        continuous: [ boost(controlled, 400, 0, while = different(attribute, monster & normal, $user.sigil_graveyard) >= 3) ];
     }
 }
 
@@ -461,7 +466,7 @@ sigil burr {
 sigil black_ribbon {
     effect {
         label: "Monsters you control gain 100 ATK for each monster in your GY.";
-        continuous: [ boost(controlled, 100, 0, per = count(monster, $user.graveyard)) ];
+        continuous: [ boost(controlled, 100, 0, per = count(monster, $user.sigil_graveyard)) ];
     }
 }
 
@@ -808,7 +813,7 @@ sigil two_seat_saddle {
 }
 
 // Zombies: a GY to raise from, fill, or spend. Every one of them reads
-// `$user.graveyard` for "your GY".
+// `$user.sigil_graveyard` for "your GY": the opponent's, for Vampire Lord.
 
 sigil grave_soil {
     effect {
@@ -823,6 +828,7 @@ sigil shovel {
     effect {
         label: "Once per turn, you can discard cards and/or banish cards you control (max. 2 in total); send 1 Zombie monster from your Deck to the GY, based on the number of those cards. ● 0: Level 4 or lower. ● 1: Level 6 or lower. ● 2: Level 7 or higher.";
         limit: once_per_turn;
+        condition: [ !sigils_use_opponents_graveyard() ];
         cost: [
             keep(select(!token, 2, $user.hand | $user.field, up_to = true,
                 optional = "Discard or banish cards? 1: send a Level 6 or lower monster. 2: Level 7 or higher. No: Level 4 or lower"), 1),
@@ -835,6 +841,14 @@ sigil shovel {
             send_to_graveyard(select(monster & race == ZOMBIE & (declared() == 0 & level <= 4 | declared() == 1 & level <= 6 | declared() == 2 & level >= 7), 1, $user.deck, select = true)),
             shuffle_deck($user)
         ];
+    }
+    // Vampire Lord's: the same card whatever is paid, so nothing is asked.
+    effect {
+        label: "Once per turn, you can discard cards and/or banish cards you control (max. 2 in total); send 1 Zombie monster from your Deck to the GY, based on the number of those cards. ● 0: Level 4 or lower. ● 1: Level 6 or lower. ● 2: Level 7 or higher.";
+        prompt: "Your opponent sends the top card of their Deck to the GY";
+        limit: once_per_turn;
+        condition: [ sigils_use_opponents_graveyard(), count(card, $opp.deck) > 0 ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, 1)) ];
     }
 }
 
@@ -878,15 +892,19 @@ sigil bite_mark {
 sigil quarantine_sign {
     effect {
         label: "Zombie or focus monsters you control gain 100 ATK for each monster in your GY (max. 800).";
-        continuous: [ boost((race == ZOMBIE | focus) & controlled, 100, 0, per = count(monster, $user.graveyard), max = 800) ];
+        continuous: [ boost((race == ZOMBIE | focus) & controlled, 100, 0, per = count(monster, $user.sigil_graveyard), max = 800) ];
     }
 }
 
 sigil coffin_nail {
     effect {
         label: "At the start of the Duel: Send 2 random Zombie monsters from your Deck to the GY.";
-        condition: [ when(duel_start()), count(monster & race == ZOMBIE, $user.deck) > 0 ];
-        resolve: [ send_to_graveyard(random(monster & race == ZOMBIE, 2, $user.deck)), shuffle_deck($user) ];
+        condition: [ when(duel_start()), sigils_use_opponents_graveyard() | count(monster & race == ZOMBIE, $user.deck) > 0 ];
+        resolve: [
+            if(sigils_use_opponents_graveyard(),
+                [ send_to_graveyard(top_of_deck($opp, 2)) ],
+                [ send_to_graveyard(random(monster & race == ZOMBIE, 2, $user.deck)), shuffle_deck($user) ])
+        ];
     }
 }
 
@@ -896,12 +914,16 @@ sigil funeral_procession {
         condition: [
             when(field_monster_sent_to_graveyard($user)),
             count(race == ZOMBIE, $event.card) > 0,
-            count(monster & race == ZOMBIE & name != $event.card.name, $user.deck) > 0
+            !sigils_use_opponents_graveyard() & count(monster & race == ZOMBIE & name != $event.card.name, $user.deck) > 0 | sigils_use_opponents_graveyard() & count(card, $opp.deck) > 0
         ];
         optional: true;
         prompt: "Send 1 Zombie monster with a different name from your Deck to the GY?";
         limit: once_per_turn;
-        resolve: [ send_to_graveyard(select(monster & race == ZOMBIE & name != $event.card.name, 1, $user.deck, select = true)), shuffle_deck($user) ];
+        resolve: [
+            if(sigils_use_opponents_graveyard(),
+                [ send_to_graveyard(top_of_deck($opp, 1)) ],
+                [ send_to_graveyard(select(monster & race == ZOMBIE & name != $event.card.name, 1, $user.deck, select = true)), shuffle_deck($user) ])
+        ];
     }
 }
 

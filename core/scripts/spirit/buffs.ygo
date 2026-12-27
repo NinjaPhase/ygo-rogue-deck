@@ -331,3 +331,151 @@ sigil baby_steps {
         continuous: [ cannot_be_destroyed_by_battle(face_up & level <= 3 & controlled) ];
     }
 }
+
+// Vampire Lord's own.
+
+sigil blood_drain {
+    effect {
+        label: "Each time a Zombie monster you control inflicts battle damage to your opponent, gain LP equal to half that damage.";
+        maintenance: true;
+        condition: [ when(battle_damage($user.monster_zone, $opp)), count(race == ZOMBIE, $event.card) > 0 ];
+        resolve: [ gain_lp($user, $event.amount / 2) ];
+    }
+}
+
+sigil drain_the_man {
+    effect {
+        label: "Each time you inflict damage to your opponent, your opponent sends the top card of their Deck to the GY.";
+        maintenance: true;
+        condition: [ when(inflicted_damage($user)), count(card, $opp.deck) > 0 ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, 1)) ];
+    }
+}
+
+sigil drain_the_monster {
+    effect {
+        label: "Each time you destroy a monster your opponent controls by battle or card effect, your opponent sends the top card of their Deck to the GY.";
+        maintenance: true;
+        condition: [ when(monster_destroyed($opp, by = $user)), count(card, $opp.deck) > 0 ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, 1)) ];
+    }
+}
+
+sigil rise_my_child {
+    effect {
+        label: "Once per turn, if a Zombie monster you control inflicts battle damage to your opponent: You can Special Summon 1 monster from your opponent's GY to your field, whose ATK is less than or equal to that damage.";
+        condition: [
+            when(battle_damage($user.monster_zone, $opp)),
+            count(race == ZOMBIE, $event.card) > 0,
+            count(monster & atk <= $event.amount & summonable, $opp.graveyard) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 monster from your opponent's GY to your field?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & atk <= $event.amount & summonable, 1, $opp.graveyard)) ];
+    }
+}
+
+// Skull Servant's own.
+
+// Beside the passive's 500.
+sigil crown_of_bones {
+    effect {
+        label: "The ATK your Duel Spirit's passive effect gives for each monster with your Duel Spirit's name in your GY becomes 1100.";
+        continuous: [ boost(spirit_monster & controlled, 600, 0, per = count(spirit_monster, $user.graveyard)) ];
+    }
+}
+
+sigil skeleton_crew {
+    effect {
+        label: "Once per turn, you can discard 1 card; add 1 Spell Card from your GY to your hand.";
+        limit: once_per_turn;
+        condition: [ count(spell & addable, $user.graveyard) > 0 ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ add_to_hand(select(spell & addable, 1, $user.graveyard)) ];
+    }
+}
+
+// "Another": besides the monster itself, if that is a Zombie.
+sigil beneath_notice {
+    effect {
+        label: "While you control another Zombie monster, your opponent's monsters cannot target monsters with your Duel Spirit's name for attacks.";
+        continuous: [ opponent_cannot_attack(face_up & spirit_monster & controlled & (count(face_up & race == ZOMBIE, $user.monster_zone) >= 2 | race != ZOMBIE & count(face_up & race == ZOMBIE, $user.monster_zone) >= 1)) ];
+    }
+}
+
+sigil humble_beginnings {
+    effect {
+        label: "Monsters you control with your Duel Spirit's name can be treated as 2 Tributes each for the Tribute Summon of a Zombie monster.";
+        continuous: [ counts_as_two_tributes(face_up & spirit_monster & controlled), double_tribute(monster & race == ZOMBIE) ];
+    }
+}
+
+// Pumpking the King of Ghosts' own.
+
+sigil plants_vs_zombies {
+    effect {
+        label: "Once per turn, you can target 1 Plant monster and 1 Zombie monster you control; destroy the one with less ATK, and if you do, the other gains ATK equal to the destroyed monster's original ATK until the end of this turn.";
+        limit: once_per_turn;
+        resolve: [
+            target(face_up & race == PLANT, 1, $user.monster_zone, 1),
+            target(face_up & race == ZOMBIE, 1, $user.monster_zone, 2),
+            count(face_up, $target.1) == 1,
+            count(face_up, $target.2) == 1,
+            // Slot 3 is destroyed, 4 gains. Equal: the player says which.
+            if(sum(atk, $target.1) == sum(atk, $target.2),
+                [ if(ask("Their ATK is equal. Destroy the Plant monster? No: destroy the Zombie monster"),
+                    [ keep($target.1, 3), keep($target.2, 4) ],
+                    [ keep($target.2, 3), keep($target.1, 4) ]) ],
+                [ if(sum(atk, $target.1) < sum(atk, $target.2),
+                    [ keep($target.1, 3), keep($target.2, 4) ],
+                    [ keep($target.2, 3), keep($target.1, 4) ]) ]),
+            destroy($out.3, 5),
+            count(card, $out.5) == 1,
+            boost(all(face_up, $out.4), sum(original_atk, $out.5), 0, until = end_of_turn)
+        ];
+    }
+}
+
+sigil pumpkin_patch {
+    effect {
+        label: "Once per turn, if a Zombie monster you control is destroyed: Special Summon 1 \"Pumpkin Token\" (Plant/Level 1/ATK 0/DEF 0). It gains 100 DEF for each Zombie monster in your GY.";
+        condition: [ when(monster_destroyed($user)), count(race == ZOMBIE, $event.card) > 0 ];
+        limit: once_per_turn;
+        resolve: [ summon_tokens(pumpkin_token, 1, position = defense) ];
+    }
+    effect {
+        label: "It gains 100 DEF for each Zombie monster in your GY.";
+        continuous: [ boost(name == pumpkin_token & controlled, 0, 100, per = count(monster & race == ZOMBIE, $user.graveyard)) ];
+    }
+}
+
+sigil trick_or_treat {
+    effect {
+        label: "Once per turn, you can send the top card of your Deck to the GY, then apply this effect based on that card. ● Zombie or Plant monster: You can Special Summon it from the GY. ● Other monster: 1 monster you control gains 200 ATK until the end of this turn. ● Spell Card: Monsters your opponent controls lose 200 ATK until the end of this turn. ● Trap Card: You can change the battle position of 1 monster your opponent controls.";
+        limit: once_per_turn;
+        condition: [ count(card, $user.deck) > 0 ];
+        resolve: [
+            send_to_graveyard(top_of_deck($user, 1), 1),
+            if(count(monster & (race == ZOMBIE | race == PLANT), $out.1) > 0, [
+                if(count(monster & summonable, $out.1 & $user.graveyard) > 0, [
+                    if(ask("Special Summon that monster from the GY?"), [ special_summon($out.1 & $user.graveyard) ])
+                ])
+            ], [
+                if(count(monster, $out.1) > 0, [ boost(select(face_up, 1, $user.monster_zone), 200, 0, until = end_of_turn) ]),
+                if(count(spell, $out.1) > 0, [ boost(all(face_up, $opp.monster_zone), -200, 0, until = end_of_turn) ]),
+                if(count(trap, $out.1) > 0 & count(monster, $opp.monster_zone) > 0, [
+                    if(ask("Change the battle position of 1 monster your opponent controls?"), [ change_position(select(monster, 1, $opp.monster_zone), position = other) ])
+                ])
+            ])
+        ];
+    }
+}
+
+sigil haunted_castle {
+    effect {
+        label: "At the start of the Duel: Set 1 \"Castle of Dark Illusions\" from your Deck.";
+        condition: [ when(duel_start()), count(name == castle_of_dark_illusions, $user.deck) > 0, free_zones($user) > 0 ];
+        resolve: [ set_card(random(name == castle_of_dark_illusions, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}

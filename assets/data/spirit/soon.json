@@ -10,7 +10,6 @@
   {"id": "time_wizard", "name": "Time Wizard", "portrait": "", "spirit": {"card": 71625222, "focus": "High Roller"}},
   {"id": "silent_swordsman", "name": "Silent Swordsman", "portrait": "", "spirit": {"card": 1995985, "focus": "RPG Expert"}},
   {"id": "jinzo", "name": "Jinzo", "portrait": "", "spirit": {"card": 77585513, "focus": "Machine"}},
-  {"id": "vampire_lord", "name": "Vampire Lord", "portrait": "", "spirit": {"card": 53839837, "focus": "Zombie"}},
   {"id": "summoned_skull", "name": "Summoned Skull", "portrait": "", "spirit": {"card": 70781052, "focus": "Fiend"}},
   {"id": "harpie_lady_sisters", "name": "Harpie Lady Sisters", "portrait": "", "spirit": {"card": 12206212, "focus": "Winged Beast"}},
   {"id": "great_moth", "name": "Great Moth", "portrait": "", "spirit": {"card": 14141448, "focus": "Insect"}},

@@ -1282,6 +1282,23 @@ curse frailty {
   Material and search sees it. Choosing "Toon" makes them pass `toon` too.
   In a test, set `SigilCard::choice` (`core/tests/it/sigils_traits.rs`), and
   `SigilCard::carried` for `carried()` (`core/tests/it/sigils_luck.rs`).
+- **Whose GY a sigil means:** write `$user.sigil_graveyard` for "your GY" in
+  Spirit Mode's sigils and groups, not `$user.graveyard`: it is the opponent's
+  for a player with `passive_uses_opponents_graveyard()` (Vampire Lord). Keep
+  `$user.graveyard` for what adds to the hand or Deck, and for `spirit_monster`.
+  One that sends cards from the Deck asks `sigils_use_opponents_graveyard()` and
+  sends `top_of_deck($opp, n)` then. `opponents_graveyard_is_zombie()`: the
+  monsters there, and those Summoned from there, are Zombies too.
+- **`can_normal_summon_from_graveyard(<filter>)`** (Skull Servant): those
+  monsters can be Normal Summoned as if they were in the hand; leaving the field
+  banishes them. In a test, `hand_idx` is `action::GRAVE_HAND` + its place.
+- **`refills_empty_deck(card)`**, with a `limit:`: the GY and banished cards are
+  shuffled into an empty Deck before a draw (Skull Servant).
+- **`when(inflicted_damage($user))`**: damage they inflicted, by battle or effect
+  (Drain the Man). **`when(destroyed_or_tributed($user))`**: a monster they
+  controlled, Tokens too; `$event.amount` is its Level (Pumpking).
+  **`when(monster_destroyed($opp, by = $user))`**: by battle or their effect.
+- **`set_card(<monster>)`** Sets a monster from the Deck (Haunted Castle).
 - **Lasting rules used a number of times:** `limit:` with `continuous:`, in an
   effect of its own ("Once per turn, a Defense Position monster you control
   cannot be destroyed by battle": Gaia Plate). It holds until it is used up,

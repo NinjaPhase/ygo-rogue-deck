@@ -702,6 +702,7 @@ impl Duel {
                     self.lasting.damage_by = None;
                     if !as_effect && source.player != to && self.lost_since(to, was) {
                         self.sigils_hear(crate::script::op::event::BATTLE_DAMAGE, to, 0, Some(source), News::amount(n));
+                        self.sigils_hear(crate::script::op::event::INFLICTED_DAMAGE, source.player, 0, Some(source), News::amount(n));
                     }
                     // Relinquished: its controller's battle damage from its
                     // battles is dealt to the opponent too.

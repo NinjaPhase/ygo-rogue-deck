@@ -759,13 +759,18 @@ fn a_leading_optional_cost_is_asked_before_the_target() {
 /// [`scripted_battle`] in Main Phase 1, the human with those sigils, both
 /// fields and hands bare.
 fn sigil_battle(ids: &[&str], hand: &[CardId], extra: &[CardId]) -> Battle {
+    spirit_battle(ids, hand, extra, None)
+}
+
+/// [`sigil_battle`], the human playing as a Duel Spirit.
+fn spirit_battle(ids: &[&str], hand: &[CardId], extra: &[CardId], card: Option<CardId>) -> Battle {
     let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
     db.load_scripts_from(format!("{ROOT}/assets/data/cards")).unwrap();
     let data = duel_core::rogue::RogueData::load(format!("{ROOT}/assets/data/rogue")).unwrap();
     let spirit = duel_core::rogue::RogueData::load_spirit(format!("{ROOT}/assets/data/rogue"), format!("{ROOT}/assets/data/spirit")).unwrap();
     let mine: Vec<_> = ids.iter().map(|id| data.sigil(id).or_else(|| spirit.sigil(id)).unwrap().duel_card(&db).unwrap()).collect();
     let decks = [db.random_deck(40, 3, 5), db.random_deck(40, 3, 6)];
-    let cfg = DuelConfig { seed: 5, first_player: HUMAN, sigils: [mine, Vec::new()], ..Default::default() };
+    let cfg = DuelConfig { seed: 5, first_player: HUMAN, sigils: [mine, Vec::new()], spirits: [card.map(|card| DuelSpirit { card, ..Default::default() }), None], ..Default::default() };
     let (duel, events) = Duel::new(db, decks, cfg).unwrap();
     let ai = RuleAgent::load(format!("{ROOT}/assets/data/ai/2004.json")).unwrap();
     let mut b = Battle::new(duel, events, ai, "Opponent".into());
@@ -780,6 +785,58 @@ fn sigil_battle(ids: &[&str], hand: &[CardId], extra: &[CardId]) -> Battle {
     b.duel.players[HUMAN].extra = extra.to_vec().into();
     b.forget_legal();
     b
+}
+
+/// Skull Servant: the GY's menu Summons a Zombie from it, by 1 Tribute or 2
+/// where both can be.
+#[test]
+fn the_gy_menu_normal_summons_from_it() {
+    const SERVANT: CardId = 32274490;
+    const CLOWN: CardId = 92667214;
+    const DESPAIR: CardId = 71200730;
+    let pile = CardRef::grave(HUMAN, 0);
+    let labels = |b: &Battle| b.menu.as_ref().map(|m| m.items.iter().map(|i| i.label.clone()).collect::<Vec<_>>()).unwrap_or_default();
+    let mut b = sigil_battle(&["second_hand"], &[], &[]);
+    b.duel.players[HUMAN].graveyard = vec![DESPAIR, CLOWN].into();
+    b.forget_legal();
+    b.click(Some(pile));
+    assert_eq!(labels(&b), ["Summon", "Check"]);
+    b.choose_menu(0);
+    assert_eq!(listed(&b), [CardRef::grave(HUMAN, 1)], "Despair has no Tributes");
+    b.click(Some(CardRef::grave(HUMAN, 1)));
+    assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().map(|m| m.card).collect::<Vec<_>>(), [CLOWN]);
+
+    // A Skull Servant that is 2 Tributes, or two other monsters.
+    let mut b = sigil_battle(&["second_hand", "humble_beginnings"], &[], &[]);
+    b.duel.players[HUMAN].graveyard = vec![DESPAIR].into();
+    for (z, id) in [(0, CLOWN), (1, CLOWN)] {
+        put(&mut b, HUMAN, z, id);
+    }
+    b.forget_legal();
+    b.click(Some(pile));
+    b.choose_menu(0);
+    b.click(Some(pile));
+    assert_eq!(b.selectable().len(), 2, "{}", b.selection_title());
+    b.click(Some(CardRef::monster(HUMAN, 0)));
+    b.click(Some(CardRef::monster(HUMAN, 1)));
+    assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().map(|m| m.card).collect::<Vec<_>>(), [DESPAIR], "{}", b.selection_title());
+
+    // Both ways: the menu stays until one is chosen.
+    let mut b = spirit_battle(&["second_hand", "humble_beginnings"], &[], &[], Some(SERVANT));
+    b.duel.players[HUMAN].graveyard = vec![CLOWN, DESPAIR].into();
+    for (z, id) in [(0, SERVANT), (1, CLOWN), (2, CLOWN)] {
+        put(&mut b, HUMAN, z, id);
+    }
+    b.forget_legal();
+    b.click(Some(pile));
+    b.choose_menu(0);
+    b.click(Some(CardRef::grave(HUMAN, 1)));
+    b.tick();
+    b.drop_stale_menu();
+    assert_eq!(labels(&b), ["Summon (1 Tribute)", "Summon (2 Tributes)"]);
+    b.choose_menu(0);
+    b.click(Some(CardRef::monster(HUMAN, 0)));
+    assert!(b.duel.players[HUMAN].monsters.iter().flatten().any(|m| m.card == DESPAIR));
 }
 
 /// What the card list offers to pick now.

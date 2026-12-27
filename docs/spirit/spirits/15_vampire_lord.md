@@ -1,7 +1,5 @@
 # Vampire Lord
 
-**Draft, being refined: not in the game yet.**
-
 A vampire: drain your opponent's Deck card by card, and feed on what falls into their GY.
 
 The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
@@ -10,7 +8,9 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 |---|---|
 | **Card** | "Vampire Lord" (53839837): Level 5 DARK Zombie, 2000 ATK / 1500 DEF, Effect Monster |
 | **Focus** | Zombie monsters |
-| **Passive** | During each of your Standby Phases, your opponent sends the top card of their Deck to the GY. Your sigils and groups use your opponent's GY instead of your GY, except to add cards to your hand or Deck, or for monsters with your Duel Spirit's name. If they would send cards from your Deck to the GY, your opponent sends that many cards from the top of their Deck to the GY instead. Monsters in your opponent's GY are also treated as Zombie monsters. |
+| **Unlocked by** | Winning a Duel because your opponent cannot draw a card |
+| **Packs** | 2 BONZ and 2 NIGHTMARE-LEGION, with 1 "Vampire Lord", 1 "Pyramid Turtle" and 1 "Vampire Lady" |
+| **Passive** | During each of your Standby Phases, your opponent sends the top card of their Deck to the GY. Your sigils and groups use your opponent's GY instead of your GY, except to add cards to your hand or Deck, or for monsters with your Duel Spirit's name. If they would send cards from your Deck to the GY, your opponent sends that many cards from the top of their Deck to the GY instead. Monsters in your opponent's GY, and those you Special Summon from there, are also treated as Zombie monsters. |
 | **Starting sigil** | [Bite Mark](../sigils/14_zombies.md#sigils) |
 
 ## The card
@@ -31,9 +31,9 @@ they name.
 
 | Kind of effect | With Vampire Lord | Which |
 |---|---|---|
-| **Raises from your GY** | Raises from theirs, to your field | Graverise, Little Army, Storybook III, Nightfall III, Round Table III |
-| **Counts your GY** | Counts theirs | Burial Ground II and III, Quarantine Sign, Black Ribbon, Storybook I, Stamp Book, Nightfall I |
-| **Banishes from your GY** | Banishes from theirs | Possession, Family Plot, Twilight II |
+| **Raises from your GY** | Raises from theirs, to your field | Graverise, Little Army, Storybook III, Round Table III |
+| **Counts your GY** | Counts theirs | Burial Ground II and III, Quarantine Sign, Black Ribbon, Storybook I, Stamp Book |
+| **Banishes from your GY** | Banishes from theirs | Possession, Family Plot |
 | **Watches your GY** | Watches theirs | Will-o'-the-Wisp, Spirit Board, Cold Spot, Pawn Ticket, Bedtime Story |
 | **Sends cards from your Deck** | They send the top cards of their Deck | Burial Ground I, Shovel, Coffin Nail, Funeral Procession, Bookmark |
 
@@ -92,10 +92,10 @@ The card "Vampire Lord" sends 1 more each time it hits.
 
 ## To settle
 
-- **Running them out of cards** is a way to win, agreed. To measure once built.
-- **Shovel** sends their top card whatever you pay, so paying is never worth it. (Suggested:
-  each card paid sends 1 more, for this Spirit.)
+- **Running them out of cards** is a way to win, agreed. Not measured yet.
+- **Shovel** sends their top card whatever you pay, so in the game it asks for nothing: once per
+  turn, they send 1 card. Kept as it is for now.
 - **LP last the whole run,** so what Blood Drain gives carries over. As a buff it comes after a
   Shadow Duel at the earliest.
 - **A new sigil or group** about the GY has to be put in one of the rows above.
-- Its packs, staples and how it is unlocked.
+- **Nightfall and Twilight** aren't built: they too will use your opponent's GY.

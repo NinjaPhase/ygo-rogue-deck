@@ -179,7 +179,7 @@ fn it_all_fits_on_its_page() {
         let most = match set {
             AchievementSet::Spirits => 12,
             AchievementSet::Duelists => 36,
-            _ => 24,
+            _ => 28,
         };
         assert!(n <= most, "{set:?}: {n}");
     }

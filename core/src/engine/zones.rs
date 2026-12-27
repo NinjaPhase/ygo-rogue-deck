@@ -675,10 +675,12 @@ impl Duel {
             summoned_by: f.summoned_by,
         });
         // What sigils answer, as the monster was on the field.
+        let mut lost = Vec::new();
         let (heard, heard_grave) = if r.loc == Location::Monster {
             use crate::script::op::event;
             let news = News { batch: self.lasting.batch, amount: self.atk(r).max(0), def: self.def(r).max(0), ..News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k))) };
             self.note_destroyed_names(r);
+            lost = self.lost_to(r);
             let grave = if owner == r.player { self.sigils_answering(event::DESTROYED_TO_GRAVEYARD, r.player, u16::from(!battle), Some(r), news) } else { Vec::new() };
             (self.sigils_answering(event::MONSTER_DESTROYED, r.player, if battle { 1 } else { 2 | u16::from(self.effect_player == Some(opponent(r.player))) << 2 }, Some(r), news), grave)
         } else {
@@ -838,6 +840,7 @@ impl Duel {
         }
         let now = self.gone_to(moved.uid);
         self.sigils_trigger_at(heard, now);
+        self.sigils_trigger_at(lost, now);
         // Destroyed by anything on the field (Chimera the Flying Mythical
         // Beast): its effect starts in the GY, or where it was banished.
         if is_field(r.loc) {
@@ -875,10 +878,16 @@ impl Duel {
     pub(super) fn tribute_cards(&mut self, from: &[CardRef], ev: &mut Vec<Event>) -> Vec<CardRef> {
         let races: Vec<(CardRef, Vec<String>)> = from.iter().map(|&r| (r, self.races_of(r))).collect();
         let mut done = Vec::new();
+        let mut heard: Vec<(CardRef, Vec<Todo>)> = from.iter().filter(|r| r.loc == Location::Monster).map(|&r| (r, self.lost_to(r))).collect();
         for (r, moved, proper, owner) in self.take_all(from, ev) {
             let card = moved.id;
             self.put_in_grave(owner, moved, proper);
             ev.push(Event::Tribute { player: r.player, card });
+            if let Some(i) = heard.iter().position(|h| h.0 == r) {
+                let at = self.gone_to(moved.uid);
+                let found = heard.swap_remove(i).1;
+                self.sigils_trigger_at(found, at);
+            }
             if self.card(card).is_some_and(|c| c.is_monster()) {
                 let rs = races.iter().find(|(x, _)| *x == r).map(|(_, rs)| rs.clone()).unwrap_or_default();
                 self.discarded_tributed.push((self.turn, r.player, rs));

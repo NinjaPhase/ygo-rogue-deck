@@ -85,7 +85,8 @@ impl Duel {
     /// How a Normal Summon with these Tributes is one of
     /// [`Self::spirit_summons`]: the Spell Counters it removes.
     pub(super) fn spirit_summon(&self, p: PlayerId, hand_idx: usize, tributes: &[usize]) -> Option<u32> {
-        if self.players[p].sigils.is_empty() {
+        // From the GY, its actions say nothing of counters.
+        if self.players[p].sigils.is_empty() || hand_idx >= crate::action::GRAVE_HAND {
             return None;
         }
         let action = crate::action::with_sorted_tributes(&Action::NormalSummon { hand_idx, tributes: tributes.to_vec() });

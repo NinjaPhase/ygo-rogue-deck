@@ -1,7 +1,5 @@
 # Pumpking the King of Ghosts
 
-**Draft, being refined: not in the game yet.**
-
 A pumpkin and a ghost: every Plant that falls lets a Zombie out.
 
 The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
@@ -10,6 +8,8 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 |---|---|
 | **Card** | "Pumpking the King of Ghosts" (29155212): Level 6 DARK Zombie, 1800 ATK / 2000 DEF, Effect Monster |
 | **Focus** | Zombie and Plant monsters |
+| **Unlocked by** | Winning a run as Skull Servant |
+| **Packs** | 2 BONZ and 2 SAVAGE-WILDS, with 1 "Pumpking the King of Ghosts", 1 "Castle of Dark Illusions" and 1 "Dandylion" |
 | **Passive** | Once per turn, if a Plant monster you control is destroyed or Tributed: You can Special Summon 1 Zombie monster from your GY, whose Level is up to 3 higher than that Plant monster's Level. |
 | **Starting sigil** | Growth Chart: once per turn, if you Tribute Summon a monster, draw 1 card |
 
@@ -51,13 +51,13 @@ Plants give them a way back.
 
 ## To settle
 
-- **Plants vs. Zombies with equal ATK:** (suggested: you choose which is destroyed).
+- **Plants vs. Zombies with equal ATK:** you choose which is destroyed (agreed).
 - **"Destroyed or Tributed"** and not "sent to the GY", because Tokens never go to the GY.
-  (Suggested: keep it so, as Tokens are half the fun.)
+  In the game it is so, as Tokens are half the fun.
 - **Once per turn** counts each player's turn: once in yours and once in your opponent's.
 - **The name "Plants vs. Zombies"** is another game's. (Suggested: call it "Lawn Dispute" in a
   public release.)
 - **Sigils for Plants:** effects of the [Zombie sigils](../sigils/14_zombies.md) that say "focus
   monster" include Plants for this Spirit; those that say only "Zombie" don't. Plants could get
   a file of their own, with [Dandylion](23_dandylion.md)'s ideas.
-- Its packs, staples and how it is unlocked.
+- **The numbers** are first guesses, none measured.
