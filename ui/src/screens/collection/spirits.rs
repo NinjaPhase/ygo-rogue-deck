@@ -159,7 +159,7 @@ fn detail(v: View, c: &CharacterDef, cx: &mut Context<AppView>) -> Div {
                 .child(div().flex_1())
                 .child(div().text_size(px(12.0)).text_color(theme::muted()).child(note)),
         )
-        .child(div().w_full().text_size(px(13.5)).line_height(px(19.0)).child(text));
+        .child(div().w_full().flex_1().min_h_0().pr(px(4.0)).child(scrolling("col-info", text, theme::fg(), &v.s.text)));
     let relic = c.loadouts.first().and_then(|l| v.spirit.sigil(&l.relic)).map(|s| {
         let chips = s.groups.iter().filter(|g| v.profile.knows_group(v.spirit, g)).filter_map(|g| v.spirit.sigil(g)).map(|g| {
             let color = color_of(g);
@@ -209,7 +209,10 @@ fn buff(v: View, i: usize, b: &SigilDef, cx: &mut Context<AppView>) -> Stateful<
         .children(v.profile.buffs_taken.contains(&b.id).then(|| cy::ico("check", 16.0).text_color(gold())));
     let look = move |this: &mut AppView, _: &mut Window, _: &mut Context<AppView>| {
         if let Some(s) = this.collection() {
-            s.buff = Some(i);
+            if s.buff != Some(i) {
+                s.buff = Some(i);
+                s.rewind();
+            }
         }
     };
     let target = v.in_pane(Target::new(buff_key(i)).primary_if(i == 0).on_focus(look).focus_on_hover());

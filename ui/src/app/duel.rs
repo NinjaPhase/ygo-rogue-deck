@@ -31,11 +31,19 @@ const AI_MAX_COPIES: usize = 3;
 /// full tilt.
 const STICK_SCROLL: f32 = 6.0;
 
+/// Scroll `handle` by the right stick's lean `v`.
+fn lean(handle: &ScrollHandle, v: f32) {
+    let max = handle.max_offset().y.max(px(0.0));
+    let off = handle.offset();
+    let y = (off.y + px(v * STICK_SCROLL)).clamp(-max, px(0.0));
+    handle.set_offset(point(off.x, y));
+}
+
 impl AppView {
     /// The right stick's lean `v` (up is positive): scrolls the win
     /// modal's scorecard, the duel's sigil drawer (while open) or card info
     /// text, the trunk's card text (the open card detail's, if any), the
-    /// shop's text or the run-over screen's sigils.
+    /// shop's text, the Collection's or the run-over screen's sigils.
     pub(crate) fn scroll_reward(&mut self, v: f32) {
         let handle = match &self.screen {
             Screen::Trunk(t) => t.zoom.as_ref().map_or(&t.desc_scroll, |z| &z.text_scroll),
@@ -51,12 +59,14 @@ impl AppView {
             Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => &r.pack.text,
             Screen::Shop(s) if s.pack_view.is_some() => &s.pack.text,
             Screen::Rogue(r) if r.in_shop => &r.shop_text,
+            // Both of the details' boxes: seldom is more than one too long.
+            Screen::Collection(s) => {
+                lean(&s.notes, v);
+                &s.text
+            }
             _ => return,
         };
-        let max = handle.max_offset().y.max(px(0.0));
-        let off = handle.offset();
-        let y = (off.y + px(v * STICK_SCROLL)).clamp(-max, px(0.0));
-        handle.set_offset(point(off.x, y));
+        lean(handle, v);
     }
 
     /// Count the finished duel in the save, once.

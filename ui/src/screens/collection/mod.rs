@@ -70,6 +70,9 @@ pub struct CollectionState {
     pub group: usize,
     /// How far the groups' list is scrolled.
     pub groups_scroll: ScrollHandle,
+    /// How far the details' text, and the notes under it, are scrolled.
+    pub text: ScrollHandle,
+    pub notes: ScrollHandle,
     /// The sigil shown, of the group's.
     pub sigil: usize,
     pub set: AchievementSet,
@@ -79,7 +82,16 @@ pub struct CollectionState {
 
 impl Default for CollectionState {
     fn default() -> Self {
-        Self { tab: Tab::Spirits, spirit: 0, inside: false, buff: None, group: 0, groups_scroll: ScrollHandle::new(), sigil: 0, set: AchievementSet::Spirits, at: 0 }
+        Self { tab: Tab::Spirits, spirit: 0, inside: false, buff: None, group: 0, groups_scroll: ScrollHandle::new(), text: ScrollHandle::new(), notes: ScrollHandle::new(), sigil: 0, set: AchievementSet::Spirits, at: 0 }
+    }
+}
+
+impl CollectionState {
+    /// Something else is shown: its text is read from the top.
+    fn rewind(&self) {
+        for s in [&self.text, &self.notes] {
+            s.set_offset(Point::default());
+        }
     }
 }
 
@@ -183,6 +195,7 @@ fn set_tab(this: &mut AppView, tab: Tab, cx: &mut Context<AppView>) {
 fn to_list(this: &mut AppView, cx: &mut Context<AppView>) {
     let Some(s) = this.collection() else { return };
     (s.inside, s.buff) = (false, None);
+    s.rewind();
     let at = match s.tab {
         Tab::Spirits => s.spirit,
         Tab::Sigils => s.group,
@@ -204,6 +217,7 @@ fn enter(this: &mut AppView, cx: &mut Context<AppView>) -> bool {
         }
         Tab::Spirits => {
             s.buff = Some(0);
+            s.rewind();
             buff_key(0)
         }
         Tab::Sigils => tile_key(s.sigil),
@@ -228,6 +242,7 @@ fn choose_set(this: &mut AppView, set: AchievementSet) {
         && s.set != set
     {
         (s.set, s.at) = (set, 0);
+        s.rewind();
     }
 }
 
@@ -241,19 +256,24 @@ fn choose_group(this: &mut AppView, group: usize) {
         && s.group != group
     {
         (s.group, s.sigil) = (group, 0);
+        s.rewind();
     }
 }
 
 fn choose_spirit(this: &mut AppView, i: usize) {
     if let Some(s) = this.collection() {
         (s.spirit, s.buff) = (i, None);
+        s.rewind();
     }
 }
 
 /// Achievement `i` of the set is highlighted: no longer NEW.
 fn look_at(this: &mut AppView, i: usize) {
     let Some(s) = this.collection() else { return };
-    s.at = i;
+    if s.at != i {
+        s.at = i;
+        s.rewind();
+    }
     let set = s.set;
     let Some(a) = this.achievements().into_iter().filter(|a| a.set == set).nth(i) else { return };
     if this.profile.look_at(&a) {

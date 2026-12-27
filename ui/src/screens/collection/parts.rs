@@ -53,6 +53,45 @@ pub(super) fn body_text(text: String, color: Hsla) -> Div {
         .child(text)
 }
 
+/// `text` in a box `h` high whatever its length, so nothing below it moves:
+/// a longer one scrolls (the right stick, the wheel), with a scrollbar.
+pub(super) fn text_box(id: &'static str, text: String, color: Hsla, h: f32, scroll: &ScrollHandle) -> Div {
+    div()
+        .w_full()
+        .flex_none()
+        .h(px(h))
+        .pl(px(12.0))
+        .pr(px(14.0))
+        .py(px(9.0))
+        .border_1()
+        .border_color(theme::cya(0.22))
+        .bg(theme::ca(0x020a10, 0.5))
+        .child(scrolling(id, text, color, scroll))
+}
+
+/// [`text_box`]'s text, filling its parent.
+pub(super) fn scrolling(id: &'static str, text: String, color: Hsla, scroll: &ScrollHandle) -> Div {
+    div()
+        .relative()
+        .size_full()
+        .min_h_0()
+        .child(div().id(id).size_full().overflow_y_scroll().track_scroll(scroll).text_size(px(13.5)).line_height(px(LINE)).text_color(color).child(text))
+        .children(crate::widgets::card_detail::scrollbar(scroll))
+}
+
+const LINE: f32 = 19.0;
+
+/// A [`text_box`]'s height to show `n` lines.
+pub(super) fn lines(n: usize) -> f32 {
+    n as f32 * LINE + 20.0
+}
+
+/// A name on one line `w` wide: smaller when it is long.
+pub(super) fn name_line(text: &str, w: f32) -> Div {
+    let size = (w / (0.79 * text.chars().count().max(1) as f32)).min(19.0);
+    name(text, size).w_full().flex_none().h(px(23.0)).line_height(px(23.0)).whitespace_nowrap()
+}
+
 pub(super) fn fine(text: String) -> Div {
     div().w_full().flex_none().text_size(px(12.0)).line_height(px(17.5)).text_color(theme::muted()).child(text)
 }

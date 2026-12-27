@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::screens::spirit::portrait;
-use duel_core::rogue::{CHALLENGE_LEVELS, CHALLENGE_TOP, LOADOUT_II_LEVEL};
+use duel_core::rogue::CHALLENGE_TOP;
 
 const RAIL_W: f32 = 212.0;
 const DETAIL_W: f32 = 318.0;
@@ -325,6 +325,9 @@ fn soon(v: View, c: &CharacterDef) -> Div {
 
 // ---- the one highlighted
 
+/// The details. Each part has one height and one place throughout a set, so
+/// nothing moves from one achievement to the next: only the last parts can be
+/// missing, and long texts scroll.
 fn detail(v: View, a: &Achievement) -> Div {
     let status = match state(a) {
         Medal::Earned => pill("check", "Earned", gold()),
@@ -332,33 +335,41 @@ fn detail(v: View, a: &Achievement) -> Div {
         Medal::UnderWay => pill("trending_up", "In progress", theme::cy()),
         Medal::Locked => pill("lock", "Not yet", theme::muted()),
     };
-    let text = body_text(format!("{}.", a.text), theme::c(theme::LIME));
-    let reward = person(v, a, &a.reward).map(|c| reward(v, c));
+    let text = text_box("col-text", format!("{}.", a.text), theme::c(theme::LIME), lines(3), &v.s.text);
+    let gives = v.all.iter().any(|x| x.set == a.set && x.reward.is_some());
+    let reward = gives.then(|| reward(v, person(v, a, &a.reward)));
     let about = person(v, a, &a.about).filter(|_| matches!(a.set, AchievementSet::Spirits | AchievementSet::Duelists));
     let pane = pane(DETAIL_W);
     let Some(c) = about else {
-        let head = h_flex().w_full().flex_none().gap(px(14.0)).items_center().child(medal(mark(a), state(a), false, 84.0)).child(
-            v_flex().flex_1().min_w_0().gap(px(6.0)).items_start().child(name(&a.name, 18.0)).child(status),
+        let head = h_flex().w_full().flex_none().h(px(84.0)).gap(px(14.0)).items_center().child(medal(mark(a), state(a), false, 84.0)).child(
+            v_flex().flex_1().min_w_0().gap(px(6.0)).items_start().child(name(&a.name, 16.0)).child(status),
         );
-        let progress = (!a.veiled).then(|| {
-            let big = |t: String, c: Hsla| cy::bold(30.0).text_color(c).child(t);
-            let count = if !a.earned() {
-                h_flex().gap(px(6.0)).items_baseline().child(big(a.have.to_string(), theme::cy())).child(div().font_family(theme::DISPLAY).text_size(px(15.0)).text_color(theme::muted()).child(format!("/ {}", a.need)))
-            } else {
-                h_flex().child(big(if a.need > 1 { format!("{}/{}", a.need, a.need) } else { "DONE".into() }, gold()))
-            };
-            v_flex().w_full().flex_none().gap(px(8.0)).child(sect("Progress")).child(count).children((!a.earned()).then(|| bar(a.have as usize, a.need as usize, false)))
-        });
-        return pane.child(head).child(text).children(progress).children(note(v, a).map(fine)).children(mosaic(a)).children(reward);
+        let big = |t: String, c: Hsla| cy::bold(30.0).text_color(c).child(t);
+        let count = if a.veiled {
+            h_flex().child(big("???".into(), faint()))
+        } else if a.earned() {
+            h_flex().child(big(if a.need > 1 { format!("{}/{}", a.need, a.need) } else { "DONE".into() }, gold()))
+        } else {
+            h_flex().gap(px(8.0)).child(big(a.have.to_string(), theme::cy())).child(div().font_family(theme::DISPLAY).text_size(px(15.0)).text_color(theme::muted()).child(format!("/ {}", a.need)))
+        };
+        let progress = v_flex()
+            .w_full()
+            .flex_none()
+            .gap(px(8.0))
+            .child(sect("Progress"))
+            .child(count.h(px(38.0)).items_center())
+            .child(bar(a.have as usize, a.need as usize, a.earned()));
+        let notes = note(v, a).map(|t| under("Details", text_box("col-notes", t, theme::muted(), lines(4), &v.s.notes)));
+        return pane.child(head).child(text).child(progress).children(reward).children(notes).children(mosaic(a));
     };
     let open = c.unlocked(v.profile);
-    let shown = if open { c.name.as_str() } else { "???" };
-    if a.set == AchievementSet::Spirits {
-        let picture = div().w_full().flex_none().h(px(150.0)).flex().items_center().justify_center().border_1().border_color(theme::cya(0.25)).bg(theme::cya(0.06)).child(portrait(v.dirs, c, 260.0, 134.0, !open));
-        return pane.child(picture).child(v_flex().gap(px(6.0)).items_start().child(name(shown, 19.0)).child(status)).child(text).children(reward);
-    }
-    let best = v.profile.highest(&c.id);
-    let next = best.map_or(0, |b| b + 1);
+    let spirit = a.set == AchievementSet::Spirits;
+    let who = if spirit {
+        div().absolute().right(px(6.0)).top_0().bottom_0().flex().items_center().child(portrait(v.dirs, c, 170.0, 138.0, !open))
+    } else {
+        div().absolute().right(px(6.0)).top_0().w(px(170.0)).h_full().child(duelist(v.dirs, c, 170.0, !open, a.earned()))
+    };
+    let shade = linear_gradient(0.0, linear_color_stop(theme::ca(theme::BG, 0.85), 0.0), linear_color_stop(theme::ca(theme::BG, 0.0), 1.0));
     let picture = div()
         .relative()
         .w_full()
@@ -368,8 +379,25 @@ fn detail(v: View, a: &Achievement) -> Div {
         .border_1()
         .border_color(if a.earned() { gold().opacity(0.5) } else { theme::cya(0.25) })
         .child(backdrop(v.dirs))
-        .child(div().absolute().right(px(6.0)).top_0().w(px(170.0)).h_full().child(duelist(v.dirs, c, 170.0, !open, a.earned())))
-        .child(v_flex().absolute().left(px(12.0)).right(px(12.0)).bottom(px(10.0)).gap(px(6.0)).items_start().child(name(&c.name, 19.0)).child(status.bg(theme::ca(theme::BG, 0.7))));
+        .child(who)
+        .child(div().absolute().left_0().right_0().bottom_0().h(px(84.0)).bg(shade))
+        .child(
+            v_flex()
+                .absolute()
+                .left(px(12.0))
+                .right(px(12.0))
+                .bottom(px(10.0))
+                .gap(px(5.0))
+                .items_start()
+                .child(name_line(if spirit && !open { "???" } else { &c.name }, DETAIL_W - 54.0))
+                .child(status.bg(theme::ca(theme::BG, 0.7))),
+        );
+    let pane = pane.child(picture).child(text);
+    if spirit {
+        return pane.children(reward);
+    }
+    let best = v.profile.highest(&c.id);
+    let next = best.map_or(0, |b| b + 1);
     let levels = h_flex().w_full().flex_none().gap(px(5.0)).children((0..=CHALLENGE_TOP).map(|l| {
         let color = if best.is_some_and(|b| l <= b) { gold() } else if l == next { theme::cy() } else { faint() };
         v_flex()
@@ -384,15 +412,14 @@ fn detail(v: View, a: &Achievement) -> Div {
             .child(div().text_size(px(13.0)).line_height(px(15.0)).font_weight(FontWeight::BOLD).child(l.to_string()))
             .child(div().text_size(px(8.0)).line_height(px(10.0)).child("LV"))
     }));
-    let mut words = vec![best.map_or("Not won yet.".to_string(), |b| format!("Best: Lv. {b}."))];
-    if c.loadouts.len() > 1 {
-        words.push(if best.is_some_and(|b| b >= LOADOUT_II_LEVEL) { "Loadout II is open.".into() } else { format!("Loadout II opens at Lv. {LOADOUT_II_LEVEL}.") });
-    }
-    if let Some(level) = CHALLENGE_LEVELS.get(next as usize).filter(|_| next > 0) {
-        words.push(format!("Next, Lv. {next}: {}.", level.trim_end_matches('.')));
-    }
-    let how = (!open).then(|| c.unlock.clone()).flatten().map(|u| fine(format!("To unlock: {}.", u.trim_end_matches('.'))));
-    pane.child(picture).child(text).children(how).child(sect("Challenge levels won")).child(levels).child(fine(words.join(" "))).children(reward)
+    let how = c.unlock.as_ref().map_or("Unlocked from the start.".to_string(), |u| format!("{}.", u.trim_end_matches('.')));
+    let how = text_box("col-notes", how, if open { theme::c(theme::LIME) } else { theme::fg() }, lines(3), &v.s.notes);
+    pane.child(under("Challenge levels won", levels)).children(reward).child(under(if open { "How it was unlocked" } else { "How to unlock" }, how))
+}
+
+/// A part of the details under its heading.
+fn under(text: &str, part: Div) -> Div {
+    v_flex().w_full().flex_none().gap(px(12.0)).child(sect(text)).child(part)
 }
 
 /// What a count is of, where its text doesn't say.
@@ -421,8 +448,8 @@ fn note(v: View, a: &Achievement) -> Option<String> {
 fn mosaic(a: &Achievement) -> Option<Div> {
     let counts = a.set == AchievementSet::Sigils || (a.set == AchievementSet::Discoveries && a.id.ends_with("sigils"));
     let (have, need) = (a.have as usize, a.need as usize);
-    const COLS: usize = 26;
-    const STEP: f32 = 11.0;
+    const COLS: usize = 29;
+    const STEP: f32 = 10.0;
     counts.then(|| {
         div().w_full().flex_none().h(px(need.div_ceil(COLS) as f32 * STEP)).child(
             canvas(
@@ -430,7 +457,7 @@ fn mosaic(a: &Achievement) -> Option<Div> {
                 move |b, _, window, _| {
                     for i in 0..need {
                         let at = point(b.origin.x + px((i % COLS) as f32 * STEP), b.origin.y + px((i / COLS) as f32 * STEP));
-                        window.paint_quad(fill(Bounds::new(at, size(px(8.0), px(8.0))), if i < have { theme::cy() } else { theme::ca(0xaaebf5, 0.12) }));
+                        window.paint_quad(fill(Bounds::new(at, size(px(7.0), px(7.0))), if i < have { theme::cy() } else { theme::ca(0xaaebf5, 0.12) }));
                     }
                 },
             )
@@ -439,7 +466,13 @@ fn mosaic(a: &Achievement) -> Option<Div> {
     })
 }
 
-fn reward(v: View, c: &CharacterDef) -> Div {
+/// Who it unlocks, or that it unlocks no one: as high either way.
+fn reward(v: View, c: Option<&CharacterDef>) -> Div {
+    const H: f32 = 76.0;
+    let Some(c) = c else {
+        let none = h_flex().w_full().h(px(H)).items_center().justify_center().border_1().border_dashed().border_color(theme::cya(0.18)).text_size(px(13.0)).text_color(faint()).child("Unlocks nothing");
+        return under("Reward", none);
+    };
     let (open, spirit) = (c.unlocked(v.profile), c.spirit.is_some());
     let picture = div().relative().flex_none().size(px(58.0)).overflow_hidden().border_1().border_color(theme::cya(0.35)).child(backdrop(v.dirs)).child(if spirit {
         div().absolute().inset_0().child(portrait(v.dirs, c, 56.0, 56.0, !open)).into_any_element()
@@ -449,6 +482,7 @@ fn reward(v: View, c: &CharacterDef) -> Div {
     let kind = format!("{} {}", if open { "Unlocked" } else { "Unlocks" }, if spirit { "Spirit" } else { "duelist" });
     let row = h_flex()
         .w_full()
+        .h(px(H))
         .p(px(8.0))
         .gap(px(12.0))
         .items_center()
@@ -465,5 +499,5 @@ fn reward(v: View, c: &CharacterDef) -> Div {
                 .child(div().font_family(theme::BODY).font_weight(FontWeight::BOLD).text_size(px(16.0)).text_color(if open { gold() } else { theme::fg() }).child(if open { c.name.clone() } else { "???".into() })),
         )
         .child(cy::ico(if open { "check" } else { "lock" }, 22.0).text_color(if open { gold() } else { faint() }));
-    v_flex().w_full().flex_none().gap(px(12.0)).child(sect("Reward")).child(row)
+    under("Reward", row)
 }

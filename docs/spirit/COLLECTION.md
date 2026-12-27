@@ -15,6 +15,10 @@ and the D-pad moves in it only. **A** chooses an entry: it turns green, and the
 D-pad moves in what it holds (buffs, sigils or achievements). **B** goes back to
 the list, and from the list leaves the screen. A click on an entry chooses it.
 
+The details at the right never move from one entry to the next: each part has a
+fixed height, and a text too long for its box scrolls (the right stick, the
+wheel).
+
 LB / RB (keys Q / W) change tab, and X the mode. The groups' list scrolls once
 the highlight is 3 from its top or bottom; LT / RT (1 / 2) jump a page.
 

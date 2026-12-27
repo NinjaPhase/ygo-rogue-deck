@@ -175,7 +175,10 @@ fn tile(v: View, i: usize, s: &SigilDef, picked: bool, cx: &mut Context<AppView>
         );
     let look = move |this: &mut AppView, _: &mut Window, _: &mut Context<AppView>| {
         if let Some(s) = this.collection() {
-            s.sigil = i;
+            if s.sigil != i {
+                s.sigil = i;
+                s.rewind();
+            }
         }
     };
     nav::tile(v.in_pane(Target::new(tile_key(i)).primary_if(picked).on_focus(look).focus_on_hover()), el, cx, None)
@@ -216,12 +219,28 @@ fn detail(v: View, s: Option<&SigilDef>) -> Div {
     let pane = pane(DETAIL_W);
     let Some(s) = s else { return pane };
     let picture = div().w_full().flex_none().h(px(150.0)).flex().items_center().justify_center().border_1().border_color(theme::cya(0.25)).bg(theme::cya(0.06)).child(art(&v.dirs.sigils, s, 138.0));
-    if !seen(&s.id) {
-        return pane
-            .child(picture)
-            .child(name("???", 19.0))
-            .child(body_text("Not seen yet.".into(), theme::muted()))
-            .child(fine("A sigil is shown here once its picture has come up in a run: in a shop, as a reward, or in a slot.".into()));
+    // The same places for every sigil, seen or not.
+    let known = seen(&s.id);
+    let value = if known {
+        h_flex().gap(px(5.0)).items_center().text_color(gold()).child(cy::ico("monetization_on", 18.0)).child(cy::num(s.price.to_string(), 17.0))
+    } else {
+        div().font_family(theme::DISPLAY).font_weight(FontWeight::BOLD).text_size(px(15.0)).text_color(faint()).child("???")
+    };
+    let cost = h_flex()
+        .w_full()
+        .flex_none()
+        .h(px(22.0))
+        .gap(px(10.0))
+        .items_center()
+        .child(div().font_family(theme::DISPLAY).text_color(theme::muted()).child(cy::spaced("COST", 11.0, 0.16)))
+        .child(value);
+    let (title, text, color) = if known { (s.name.as_str(), s.text(), theme::c(theme::LIME)) } else { ("???", "Not seen yet.".into(), theme::muted()) };
+    let pane = pane
+        .child(picture)
+        .child(v_flex().w_full().flex_none().gap(px(4.0)).child(name_line(title, DETAIL_W - 28.0)).child(cost))
+        .child(text_box("col-text", text, color, lines(6), &v.s.text));
+    if !known {
+        return pane;
     }
     let groups = s.groups.iter().filter_map(|g| v.spirit.sigil(g)).map(|g| {
         let color = color_of(g);
@@ -239,13 +258,9 @@ fn detail(v: View, s: Option<&SigilDef>) -> Div {
             .child(pips(color, best(v, &g.id)))
     });
     let starts = in_game(v.spirit).find(|c| c.unlocked(v.profile) && c.loadouts.first().is_some_and(|l| l.relic == s.id));
-    let note = format!("Usual price {} coins.{}", s.price, starts.map(|c| format!(" {} starts with it.", c.name)).unwrap_or_default());
-    pane.child(picture)
-        .child(name(&s.name, 19.0))
-        .child(body_text(s.text(), theme::c(theme::LIME)))
-        .child(sect("Groups"))
+    pane.child(sect("Groups"))
         .child(v_flex().w_full().flex_none().gap(px(6.0)).children(groups))
-        .child(fine(note))
+        .children(starts.map(|c| fine(format!("{} starts with it.", c.name))))
 }
 
 #[cfg(test)]
