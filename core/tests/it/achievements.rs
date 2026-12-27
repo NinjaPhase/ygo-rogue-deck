@@ -149,3 +149,51 @@ fn each_mode_counts_its_own_sigils() {
     assert_eq!(get(&p, "sigils:all").have, 0, "no id is in both");
     println!("rogue sigils {} fusions {} cursed {}", get(&p, "sigils:all").need, get(&p, "sigils:fusions").need, get(&p, "sigils:cursed").need);
 }
+
+/// The card database cuts what doesn't work from the data once it is loaded:
+/// the totals mustn't change with it (the title counts before that).
+#[test]
+fn the_totals_are_the_same_with_the_cards_loaded() {
+    let mut cards = duel_core::CardDb::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards/cards.db")).unwrap();
+    cards.load_custom_packs(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards/packs")).unwrap();
+    cards.gate();
+    let (mut rogue, mut spirit) = (rogue_data(), spirit_data());
+    rogue.gate(&cards);
+    spirit.gate(&cards);
+    assert_eq!(all(&Profile::default()), achievements(&Profile::default(), &rogue, &spirit));
+}
+
+/// What the Collection has room for: 12 sigils a group, 24 tiles a page of
+/// achievements, 12 Duel Spirits and 36 duelists.
+#[test]
+fn it_all_fits_on_its_page() {
+    let (data, list) = (spirit_data(), all(&Profile::default()));
+    for s in real_sigils(&data) {
+        assert!(!s.groups.is_empty(), "{} would be on no page", s.id);
+    }
+    for g in data.sigils.iter().filter(|s| s.kind == SigilKind::Group) {
+        let n = real_sigils(&data).filter(|s| s.groups.contains(&g.id)).count();
+        assert!((1..=12).contains(&n), "{}: {n}", g.id);
+    }
+    for set in AchievementSet::SPIRIT.into_iter().chain(AchievementSet::ROGUE) {
+        let n = list.iter().filter(|a| a.set == set).count();
+        let most = match set {
+            AchievementSet::Spirits => 12,
+            AchievementSet::Duelists => 36,
+            _ => 24,
+        };
+        assert!(n <= most, "{set:?}: {n}");
+    }
+}
+
+/// A group that reached a Rank is named, whether or not one of its sigils'
+/// pictures was ever drawn.
+#[test]
+fn a_ranked_group_is_known() {
+    let mut p = Profile::default();
+    assert_eq!(get(&p, "rank:armory").name, "???");
+    p.spirit_ranks.insert("armory".into(), 3);
+    let a = get(&p, "rank:armory");
+    assert!(a.earned());
+    assert_eq!(a.name, "Armory");
+}

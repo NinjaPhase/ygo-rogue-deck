@@ -153,9 +153,10 @@ pub fn in_game(data: &RogueData) -> impl Iterator<Item = &CharacterDef> {
 }
 
 impl Profile {
-    /// Whether a group is known: one of its sigils has been seen.
+    /// Whether a group is known: one of its sigils has been seen, or it has
+    /// reached a Rank.
     pub fn knows_group(&self, data: &RogueData, group: &str) -> bool {
-        real_sigils(data).any(|s| s.groups.iter().any(|g| g == group) && self.has_seen(&s.id))
+        self.spirit_ranks.get(group).is_some_and(|&r| r > 0) || real_sigils(data).any(|s| s.groups.iter().any(|g| g == group) && self.has_seen(&s.id))
     }
 
     /// A profile from before the Collection: what it has earned is no news.
