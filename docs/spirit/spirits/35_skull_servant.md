@@ -11,12 +11,16 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Card** | "Skull Servant" (32274490): Level 1 DARK Zombie, 300 ATK / 200 DEF, Normal Monster |
 | **Focus** | Zombie monsters |
 | **Passive** | You can Normal Summon Zombie monsters from your GY as if they were in your hand, but banish them when they leave the field. Once per Duel, if there are no cards in your Deck: Shuffle all cards from your GY and all your banished cards into your Deck. |
+| **Starting sigil** | [Coffin Nail](../sigils/14_zombies.md#sigils) |
 
 ## Own buffs
 
 | Buff | Effect |
 |---|---|
 | **Crown of Bones** | Monsters you control with your Duel Spirit's name gain 1100 ATK for each monster with your Duel Spirit's name in your GY. |
+| **Skeleton Crew** | Once per turn, you can discard 1 card; add 1 Spell Card from your GY to your hand. |
+| **Beneath Notice** | While you control another Zombie monster, your opponent's monsters cannot target monsters with your Duel Spirit's name for attacks. |
+| **Humble Beginnings** | Monsters you control with your Duel Spirit's name can be treated as 2 Tributes each for the Tribute Summon of a Zombie monster. |
 
 - Crown of Bones is what "King of the Skull Servants" does, a card this game doesn't have.
   With 2 in the GY, the third has 2500 ATK.
@@ -37,6 +41,11 @@ group of [Zombie monsters](../sigils/14_zombies.md) fits, Burial Ground most of 
 
 ## To settle
 
+- **Skeleton Crew:** where the Spell Card comes from, the GY (as written) or the Deck.
+- **500 ATK in the passive** (suggested: he gains 500 ATK for each monster with his name in your GY,
+  and Crown of Bones makes it 1100).
+- **Unmarked Grave** can send a monster raised by the passive back to the GY every turn: fine, or
+  to be limited?
 - **The Normal Summon from the GY** is my proposal, not agreed yet.
 - **When does the refill happen?** As written, as soon as your Deck is empty, even if you want
   a full GY for one last turn. If you must draw 2 cards with 1 left, you lose first.
@@ -44,5 +53,5 @@ group of [Zombie monsters](../sigils/14_zombies.md) fits, Burial Ground most of 
   first shuffle all cards from your GY and all your banished cards into your Deck.")
 - **300 ATK:** buffs and groups about your Duel Spirit's card, such as Manifest, are worth
   little until Crown of Bones. It could be part of the passive instead, with a smaller number.
-- Its other own buffs, starting sigil, packs, staples and how it is unlocked. (Suggested: the
+- Its packs, staples and how it is unlocked. (Suggested: the
   first Zombie Spirit to unlock, as it is the simplest.)
