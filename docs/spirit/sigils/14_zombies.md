@@ -68,7 +68,7 @@ What your Zombies defeat joins them. Pool: 5%. Asks you to: win battles.
 | In game | Sigil | Effect | Tainted | Groups | Rarity |
 |:-:|---|---|---|---|---|
 |  | **Grave Soil** | Monsters you control that were Special Summoned from the GY gain 400 ATK. | **Barren Soil:** Other monsters you control lose 200 ATK. | Graverise, Little Army | Common |
-|  | **Shovel** | Once per turn, you can discard cards and/or banish cards you control, based on the Level of the monster you will send (4 or lower: 0, 5 or 6: 1, 7 or higher: 2); send 1 Zombie monster from your Deck to the GY. | **Rusty Shovel:** Each time you use this effect, lose 300 LP. | Graverise, Burial Ground | Super |
+|  | **Shovel** | Once per turn, you can discard cards and/or banish cards you control (max. 2 in total); send 1 Zombie monster from your Deck to the GY, based on the number of those cards. ● 0: Level 4 or lower. ● 1: Level 6 or lower. ● 2: Any Level. | **Rusty Shovel:** Each time you use this effect, lose 300 LP. | Graverise, Burial Ground | Super |
 |  | **Will-o'-the-Wisp** | Each time a monster is Special Summoned from your GY, inflict 300 damage to your opponent. | **Fading Wisp:** This effect applies only once per turn. | Graverise, Hornet Nest | Common |
 |  | **Unmarked Grave** | Once per turn, if a monster you control would be banished, you can send that monster to the GY instead. | **Shallow Grave:** Each time this effect applies, lose 500 LP. | Graverise, Outbreak | Ultra |
 |  | **Robber's Sack** | Once per Duel, you can Special Summon 1 monster from your opponent's GY to your field. That monster is treated as a Zombie monster. | **Torn Sack:** That monster cannot attack this turn. | Graverise, Outbreak | Super |
@@ -86,13 +86,10 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 
 **Shovel's cost**
 
-| Level of the monster sent | Cost |
-|---|---|
-| **4 or lower** | Free |
-| **5 or 6** | 1 card |
-| **7 or higher** | 2 cards |
-
-- Each card is either discarded from your hand or banished from your field, in any mix.
+- 1 discarded and 1 banished make 2.
+- You pay first, and choose the monster as the effect resolves.
+- The wording follows "Myutant M-05": "banish 1 card from your hand or face-up field; Special
+  Summon 1 monster from your hand or Deck, based on the banished card. ● Monster: ...".
 - A discarded Zombie isn't lost: it is one more monster in your GY.
 - A monster raised by Graverise can pay. It would be banished when it leaves anyway.
 
