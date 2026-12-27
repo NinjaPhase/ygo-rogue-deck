@@ -188,7 +188,7 @@
   const rail = cur => {
     const m = modeOf(cur), [cats, all] = MODES[m];
     return `<div class="rail">
-    <div class="switch">${key('X', 'x')}<div class="${m === 'spirit' ? 'on' : ''}">Spirit</div><div class="${m === 'rogue' ? 'on' : ''}">Rogue</div></div>
+    <div class="switch"><div class="${m === 'spirit' ? 'on' : ''}">Spirit</div>${key('X', 'x')}<div class="${m === 'rogue' ? 'on' : ''}">Rogue</div></div>
     <div class="ring plate">${ring(nDone(all), all.length)}<div class="t"><b>${nDone(all)}/${all.length}</b><span>${m} Mode</span></div></div>
     <div class="cats">${cats.map(([c, n, i]) => {
       const l = all.filter(a => a.cat === c), d = nDone(l), fresh = l.some(isNew);
