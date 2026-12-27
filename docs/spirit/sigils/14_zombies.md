@@ -146,6 +146,8 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
   (Suggested: yes.) Does Beanstalk II count what a banished monster had gained?
   (Suggested: no, it lost that when it left the field.)
 - **Outbreak** with Tokens and monsters that don't reach the GY: nothing to take.
-- **Sending the top cards** can run you out of cards in a long Duel. Rank I of Burial Ground
-  is your choice each turn for that reason.
+- **Sending the top cards** can run you out of cards: a Deck can be as small as 20.
+  [Pumpking](../spirits/34_pumpking_the_king_of_ghosts.md)'s passive shuffles everything back
+  once per Duel. For any other Spirit it stays a risk, so Rank I of Burial Ground is your choice
+  each turn.
 - **The numbers** are first guesses, none measured.
