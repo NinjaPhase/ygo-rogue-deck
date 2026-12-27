@@ -770,7 +770,7 @@ def starting(cards):
         kit = s["loadouts"][0]
         second = recipes.START[s["id"]]
         starts.append({"id": s["id"], "name": s["name"], "races": [recipes.RACE_AS.get(r, r) for r in s["spirit"].get("races", [])], "staples": kit["staples"], "today": kit["packs"],
-                       "packs": [[s["id"], ""]] * 2 + [[second, ""]] * 2})
+                       "packs": [[s["id"], ""], [s["id"], "?"], [second, "?"], [second, "?"]]})
         for code in kit["packs"]:
             own = ROOT / f"assets/data/cards/packs/{code}.json"
             if code in sets:

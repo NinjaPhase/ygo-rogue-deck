@@ -170,5 +170,6 @@ given by name, and any other change is made there by hand.
 - **Hybrids with a Duel Spirit second:** possible on the page, never rolled in a shop.
 - **Sigils that change rerolls:** none yet. Two that fit: pack 2 still follows your Deck, or
   pack 3 stays your Spirit's.
-- **Starting packs:** which halves each Duel Spirit starts with. Suggested: two pure packs of
-  its own and two of another half (`START` in the recipes).
+- **Starting packs:** being tried: two packs of the Duel Spirit's own and two of a half that
+  suits it (`START` in the recipes). The first is pure; the other three each have a random second
+  half (never a Duel Spirit's, none twice), new ones each run.

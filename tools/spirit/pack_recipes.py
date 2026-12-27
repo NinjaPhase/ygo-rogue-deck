@@ -58,8 +58,9 @@ ABOUT = {
 AGAINST = {"Dragon Capture Jar", "Exile of the Wicked", "Warrior Elimination", "Eradicating Aerosol", "Acid Rain", "Last Day of Witch", "Eternal Drought", "Fish Depth Charge", "Breath of Light", "Eternal Rest", "Cold Wave", "Non-Spellcasting Area", "Gravedigger Ghoul"}
 # The second picture of a card already here (Arkana's Dark Magician).
 SAME_CARD = {36996508}
-# The four packs a Duel Spirit starts a run with, suggested: two of its own and
-# two of these, all pure. To try others: docs/spirit/starting_packs.html.
+# A Duel Spirit starts a run with two packs of its own and two of these. The
+# first is pure; the other three each have a random second half. To try
+# others: docs/spirit/starting_packs.html.
 START = {
     "command_knight": "warpath",
     "baby_dragon": "high_roller",

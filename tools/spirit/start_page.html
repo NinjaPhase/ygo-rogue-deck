@@ -32,7 +32,7 @@
   <div class="who" id="who"></div>
   <h2>The four packs</h2>
   <div id="slots"></div>
-  <div class="bar"><button class="main" id="open">Open them</button><button id="reset">Suggested</button><button id="today">Today's</button></div>
+  <div class="bar"><button class="main" id="open">Open them</button><button id="reset">Suggested</button><button id="pure">All pure</button><button id="today">Today's</button></div>
   <h2>Over 1,000 starts</h2>
   <table id="stats"></table>
   <h2>Seen most often</h2>
@@ -48,7 +48,13 @@
 const $ = id => document.getElementById(id), by = Object.fromEntries(H.map(h => [h[0], h])), R = { r: 'R', s: 'SR', u: 'UR', x: 'ScR' };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 let who = START[0], slots = [];
-// A pack is [first half, second or ''] or ['set:CODE', '']. Its cards: [id, rarity, weight].
+// A pack is [first half, second or ''] or ['set:CODE', '']. A second half '?' is a random one,
+// another each time, none twice in a start. A pack's cards: [id, rarity, weight].
+const OTHER = H.filter(h => h[2] !== 'spirit').map(h => h[0]), rand = a => a[Math.random() * a.length | 0];
+function settle(packs) {
+  const used = new Set(packs.map(p => p[1]));
+  return packs.map(p => { if (p[1] !== '?') return p; const b = rand(OTHER.filter(h => h !== p[0] && !used.has(h))); used.add(b); return [p[0], b]; });
+}
 function cardsOf([a, b]) {
   if (a.startsWith('set:')) return SETS[a.slice(4)].cards;
   const first = by[a][4], have = new Set(first.map(c => c[0]));
@@ -77,9 +83,9 @@ const MEASURES = [
   ["Of the Spirit's Types", ids => who.races.length ? ids.filter(i => who.races.includes(C[i][3])).length : NaN], ["In the Spirit's 60", ids => ids.filter(i => who.body.has(i)).length], ['Strong staples (75+)', ids => ids.filter(i => GOOD[i] >= 75).length], ['Rare or better', (ids, p) => p.flat().filter(c => c[1] !== 'c').length],
 ];
 function many(packs, n = 1000) {
-  const ps = packs.map(prepare), sum = MEASURES.map(() => 0), seen = {};
+  const kept = {}, ready = p => kept[p] ??= prepare(p), sum = MEASURES.map(() => 0), seen = {};
   for (let k = 0; k < n; k++) {
-    const got = ps.map(openPack), ids = [...who.staples, ...got.flat().map(c => c[0])];
+    const got = settle(packs).map(p => openPack(ready(p))), ids = [...who.staples, ...got.flat().map(c => c[0])];
     MEASURES.forEach((m, i) => sum[i] += m[1](ids, got)); for (const i of new Set(got.flat().map(c => c[0]))) seen[i] = (seen[i] || 0) + 1;
   }
   return { mean: sum.map(s => s / n), often: Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([i, k]) => `${C[i][0]} ${Math.round(k / n * 100)}%`) };
@@ -97,8 +103,8 @@ function tile([id, r]) {
   return d;
 }
 function open4() {
-  const got = slots.map(p => openPack(prepare(p))), ids = [...who.staples, ...got.flat().map(c => c[0])], box = $('packs'); box.replaceChildren();
-  got.forEach((cs, k) => { const r = el('div', 'row'), g = el('div', 'cards'); g.append(...cs.map(tile)); r.append(wrapper(slots[k]), g); box.append(r); });
+  const packs = settle(slots), got = packs.map(p => openPack(prepare(p))), ids = [...who.staples, ...got.flat().map(c => c[0])], box = $('packs'); box.replaceChildren();
+  got.forEach((cs, k) => { const r = el('div', 'row'), g = el('div', 'cards'); g.append(...cs.map(tile)); r.append(wrapper(packs[k]), g); box.append(r); });
   const r = el('div', 'row'), g = el('div', 'cards'), l = el('div', '', 'Always'); l.style.cssText = 'width:70px;color:var(--dim)'; g.append(...who.staples.map(i => tile([i, C[i][2]]))); r.append(l, g); box.append(r);
   $('sum').textContent = `This start, ${ids.length} cards: ` + MEASURES.map(m => [m[0], Math.round(m[1](ids, got))]).filter(m => !isNaN(m[1])).map(m => m.join(' ')).join(' · ');
 }
@@ -114,7 +120,7 @@ function show() {
     const r = el('div', 'slot'), a = el('select'), b = el('select'), opt = (s, v, t) => { const o = el('option', '', t); o.value = v; s.append(o); };
     a.setAttribute('aria-label', `Pack ${k + 1}`); b.setAttribute('aria-label', `Pack ${k + 1}, second half`);
     for (const h of H) opt(a, h[0], h[1]); for (const c in SETS) opt(a, 'set:' + c, SETS[c].name);
-    opt(b, '', 'Pure'); for (const h of H) if (h[2] !== 'spirit' && h[0] !== p[0]) opt(b, h[0], '+ ' + h[1]);
+    opt(b, '', 'Pure'); opt(b, '?', '+ Random'); for (const h of H) if (h[2] !== 'spirit' && h[0] !== p[0]) opt(b, h[0], '+ ' + h[1]);
     a.value = p[0]; b.value = p[1]; b.disabled = p[0].startsWith('set:');
     a.onchange = () => { slots[k] = [a.value, a.value.startsWith('set:') || a.value === p[1] ? '' : p[1]]; show(); }; b.onchange = () => { slots[k] = [p[0], b.value]; show(); };
     r.append(el('span', '', String(k + 1)), a, b); return r;
@@ -124,7 +130,7 @@ function show() {
 const suggested = () => slots = who.packs.map(p => [...p]);
 function pick(s) { who = s; suggested(); show(); }
 for (const s of START) s.body = new Set(by[s.id][4].filter(c => !c[4]).map(c => c[0]));
-$('open').onclick = open4; $('reset').onclick = () => { suggested(); show(); }; $('today').onclick = () => { slots = who.today.map(c => ['set:' + c, '']); show(); };
+$('open').onclick = open4; $('reset').onclick = () => { suggested(); show(); }; $('pure').onclick = () => { slots = who.packs.map(p => [p[0], '']); show(); }; $('today').onclick = () => { slots = who.today.map(c => ['set:' + c, '']); show(); };
 pick(START[0]);
 </script>
 </body>
