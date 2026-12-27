@@ -31,6 +31,7 @@ SIZE, SHARE, EXTRAS = 60, 30, 20
 PREMIUM_EXTRAS = 6
 PLAIN, PLAIN_HIGH = 20, 4  # a Duel Spirit's Normal Monsters; those of Level 5 or 6
 STAPLES_EACH = 5  # staple Spells, and as many Traps, in place of a Duel Spirit's odd ones
+WOBBLE = 12  # how far from a Spirit's target a staple's rating is drawn
 PLAIN_ATK = 1600  # at most, at Level 4 or lower: they thin the pack, not lead it
 CORE_WEIGHT = 2.5  # an archetype's own cards against the rest of the half
 RARITIES = ["common", "short_print", "rare", "super", "ultra", "secret"]
@@ -264,12 +265,25 @@ def share(half, links):
     return best[1]
 
 
-def staples(half, cards):
-    """STAPLES_EACH Spells and as many Traps any Deck wants, new to the half."""
-    have, out = set(half.cards()), []
-    for kind, names in recipes.STAPLES.items():
-        new = [c for c in named(cards, names, "staples") if c not in have]
-        out += sorted(new, key=lambda c: noise("staple", half.id, c.id))[:STAPLES_EACH]
+RATING = {n: v for names in recipes.STAPLES.values() for n, v in names.items()}
+
+
+def too_good(name, target):
+    """A top staple out of a Spirit's reach (see recipes.TOP)."""
+    return RATING.get(name, 0) >= recipes.TOP and RATING[name] > target + WOBBLE
+
+
+def staples(half, cards, target):
+    """STAPLES_EACH Spells and as many Traps, new to the half: for each, a
+    rating is drawn, `target` give or take WOBBLE, and the nearest is taken."""
+    have, out = {c.name for c in half.cards()}, []
+    for kind, rated in recipes.STAPLES.items():
+        left = [c for c in named(cards, rated, "staples") if c.name not in have and rated[c.name] <= target + WOBBLE]
+        for n in range(STAPLES_EACH):
+            aim = target + WOBBLE * (2 * noise("staple", half.id, kind, n, *([half.roll] if half.roll else [])) - 1)
+            c = min(left, key=lambda c: (abs(rated[c.name] - aim), c.id))
+            left.remove(c)
+            out.append(c)
     return out
 
 
@@ -278,6 +292,8 @@ def extras(half, cards):
     dead without another card. PREMIUM_EXTRAS of them are premium."""
     have = set(half.cards())
     ok = [c for c in cards if c not in have and not {"fusion", "ritual", "toon", "union"} & set(c.sub) and not re.search(r"Forbidden One|Spirit Message| LV\d+$|Exodia", c.name)]
+    if half.kind == "spirit":  # its staples are chosen: no better one by chance
+        ok = [c for c in ok if c.name not in RATING]
     ok.sort(key=lambda c: noise("extra", half.id, c.id, *([half.roll] if half.roll else [])))
     count, premium = (EXTRAS - 2 * STAPLES_EACH, PREMIUM_EXTRAS // 2) if half.kind == "spirit" else (EXTRAS, PREMIUM_EXTRAS)
     return [c for c in ok if c.premium][:premium] + [c for c in ok if not c.premium][: count - premium]
@@ -475,14 +491,14 @@ def draft(cards, links, rolls):
     for r in recipes.ARCHETYPES + [recipes.RITUAL, recipes.FUSION] + recipes.SPIRITS:
         if r in recipes.SPIRITS:
             h = add(Half(r["id"], r["name"], "spirit", r["about"], []))
-            h.core, h.draft = named(cards, r["core"], h.id)[:SIZE], r.get("draft", False)
+            h.core, h.draft = [c for c in named(cards, r["core"], h.id) if not too_good(c.name, r["staples"])][:SIZE], r.get("draft", False)
         h = halves[r["id"]]
         first = named(cards, r["named"], h.id) if r.get("named") else []
         if r is recipes.FUSION:  # the materials its Fusion Monsters name
             mats = Counter(i for c in h.core if c.extra_deck for i in links[c.id])
             first = sorted((c for c in cards if c.id in mats and c.monster and not c.extra_deck), key=lambda c: (-mats[c.id], c.id))
         rule = {k: r[k] for k in ("races", "attrs", "words", "max_level", "normal", "effect") if k in r}
-        own = [c for c in cards if c.name.lower() != r["name"].lower()]
+        own = [c for c in cards if c.name.lower() != r["name"].lower() and not ("staples" in r and too_good(c.name, r["staples"]))]
         h.fill(own, lambda c: fits(c, **rule), r["mix"], first)
 
     doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
@@ -506,7 +522,7 @@ def draft(cards, links, rolls):
             ps = plain(h, cards, **r.get("plain", {k: r[k] for k in ("races", "attrs") if k in r}))
             rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "plain": True} for c in ps]
             h.borrowed += ps  # no odd one is one of these
-            ss = staples(h, cards)
+            ss = staples(h, cards, r["staples"])
             rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "staple": True} for c in ss]
             h.borrowed += ss
         rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "extra": True} for c in extras(h, cards)]
@@ -577,9 +593,18 @@ def check():
         low = [c.atk for c in cs if c.starter] or [0]
         print(f"{h['name']:32}{h['kind']:10}{k['monster']:4}{k['spell']:4}{k['trap']:4}{sum(c.premium for c in cs):9}{sum(c.starter for c in cs):9}{sum(bool(c.get('home')) for c in body):5}{sum(low) / len(low):9.0f}")
     bad += [f"{by_id[i].name}: {homes[i]} homes" for i in by_id if homes[i] != 1]
+    print("\nstaples: target, mean and range of the ratings")
+    for r in sorted(recipes.SPIRITS, key=lambda r: -r["staples"]):
+        h = next(h for h in doc["halves"] if h["id"] == r["id"])
+        got = sorted(((RATING[c["name"]], c["name"]) for c in h["cards"] if c.get("staple")), reverse=True)
+        mean = sum(v for v, _ in got) / len(got)
+        print(f"  {r['name']:30}{r['staples']:4}{mean:6.0f}  {got[-1][0]}-{got[0][0]}  {', '.join(n for _, n in got)}")
+        if abs(mean - r["staples"]) > WOBBLE / 2:
+            bad.append(f"{h['id']}: staples rate {mean:.0f}, not about {r['staples']}")
+        bad += [f"{h['id']}: {c['name']} is too good for it" for c in h["cards"] if too_good(c["name"], r["staples"])]
+    odds(doc["halves"], by_id)
     for b in bad:
         print("BAD", b)
-    odds(doc["halves"], by_id)
     print(f"{len(doc['halves'])} halves, {len(by_id)} cards, {len(bad)} problems")
     sys.exit(bool(bad))
 
