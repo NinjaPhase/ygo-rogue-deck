@@ -168,10 +168,13 @@
     return `<div class="med ${s === 'locked' && a.need > 1 ? '' : s} ${isNew(a) ? 'new' : ''} ${extra}">${inner}</div>`;
   };
   const rewardMini = a => a.reward ? `<div class="rw ${unlocked(a.reward[0]) ? '' : 'lock'}">${pimg(a.reward[2])}</div>` : '';
+  // A hidden achievement not earned yet gives nothing away.
+  const veil = a => a.hidden && !done(a) ? { ...a, name: '???', icon: 'help', desc: 'A hidden achievement. It is shown once you earn it', veiled: true } : a;
   const tile = (a, focus) => {
     const s = state(a), fresh = isNew(a);
     const ft = done(a)
       ? `<span class="ok">${ico('check')}EARNED</span>`
+      : a.veiled ? '<span class="hid">HIDDEN</span>'
       : a.need > 1 ? `${bar(a.have, a.need)}<span class="v">${a.have}/${a.need}</span>` : `${bar(0, 1)}<span class="v">0/1</span>`;
     return `<div class="ach ${s} ${fresh ? 'new' : ''} ${focus ? 'focus' : ''}">
       ${fresh ? '<span class="newtag">NEW</span>' : ''}${med(a)}
@@ -200,6 +203,7 @@
   const status = a => {
     const s = state(a);
     if (s === 'earned') return `<span class="st earned">${ico('check')}Earned</span>`;
+    if (a.veiled) return `<span class="st locked">${ico('lock')}Hidden</span>`;
     if (s === 'prog') return `<span class="st prog">${ico('trending_up')}In progress</span>`;
     return `<span class="st locked">${ico('lock')}Not yet</span>`;
   };
@@ -245,7 +249,7 @@
     return `<div class="det plate">
       <div class="top">${med(a)}<div><div class="nm">${a.name}</div>${status(a)}</div></div>
       <div class="tbox">${a.desc.replace(/\.$/, '')}.</div>
-      <div class="sect">Progress</div>${progress(a)}${extra}
+      ${a.veiled ? '' : `<div class="sect">Progress</div>${progress(a)}`}${extra}
       ${rewardBox(a.reward)}</div>`;
   }
 
@@ -260,7 +264,7 @@
 
   const spiritTile = (a, focus) => `<div class="spa ${state(a)} ${focus ? 'focus' : ''}">${SP.cut(a.spirit)}<div class="n">${a.name}${ico(done(a) ? 'trophy' : SP.open(a.spirit) ? 'lock_open' : 'lock')}</div></div>`;
   function screen(cat, focusId) {
-    const [cats, all] = MODES[modeOf(cat)], list = all.filter(a => a.cat === cat), name = cats.find(c => c[0] === cat)[1];
+    const [cats, all] = MODES[modeOf(cat)], list = all.filter(a => a.cat === cat).map(veil), name = cats.find(c => c[0] === cat)[1];
     const on = a => a.id === focusId;
     const grid = cat === 'duelists'
       ? `<div class="ports">${DUELISTS.map(d => portraitTile(d, `duel:${d[0]}` === focusId)).join('')}</div>`
@@ -268,7 +272,7 @@
       : `<div class="tiles ${list.length > 15 ? 'four' : ''}">${list.map(a => tile(a, on(a))).join('')}</div>`;
     return frame({
       tab: 'ach', sub: `<b>${nDone(ACH) + nDone(SP.ACH)}</b> of ${ACH.length + SP.ACH.length} achievements`,
-      body: `${rail(cat)}<div class="grid"><div class="gh"><span class="label">${name}</span><span class="pg">${nDone(list)} of ${list.length} earned</span></div>${grid}</div>${detail(all.find(on))}`,
+      body: `${rail(cat)}<div class="grid"><div class="gh"><span class="label">${name}</span><span class="pg">${nDone(list)} of ${list.length} earned</span></div>${grid}</div>${detail(list.find(on))}`,
       ctl: [['✥', 'Move'], ['LB', ''], ['RB', 'Set'], ['X', 'Spirit / Rogue']],
     });
   }
@@ -331,7 +335,7 @@
   // ------------------------------------------------------------------ the board
   const sec = (n, t, where, lede, body) => `<section class="sec" id="s${n}"><h2><span class="n">${String(n).padStart(2, '0')}</span>${t}<span class="where">${where}</span></h2>${lede ? `<p class="lede">${lede}</p>` : ''}${body}</section>`;
   const cell = (html, cap) => `<div class="cell">${html}${cap ? `<div class="cap">${cap}</div>` : ''}</div>`;
-  const spRows = SP.ACH.filter(a => a.cat === 'sp_feats' || a.cat === 'sp_finds').map(a => `<tr class="new"><td class="dim">${SP.CATS.find(c => c[0] === a.cat)[1]}</td><td>${a.name}</td><td class="dim">${a.desc}</td></tr>`).join('');
+  const spRows = SP.ACH.filter(a => ['sp_feats', 'sp_finds', 'sp_hidden'].includes(a.cat)).map(a => `<tr class="new"><td class="dim">${SP.CATS.find(c => c[0] === a.cat)[1]}</td><td>${a.name}</td><td class="dim">${a.desc}</td></tr>`).join('');
   document.getElementById('board').innerHTML = `
     <div class="board-head"><h1>Collection</h1><span class="kicker">mockup board · with Spirit Mode · 1280×800, no scrolling</span></div>
     ${sec(0, 'The rules', 'docs/design/ui/collection', '', `<div class="rules"><ol>
@@ -355,14 +359,16 @@
     ${sec(10, 'Achievements: Spirit Mode, Feats', '', 'All nine are proposals.', cell(screen('sp_feats', 'sf:coins')))}
     ${sec(11, 'Achievements: Spirit Mode, Spirits', '', '', cell(screen('sp_spirits', 'spirit:command_knight'), '12 Spirits fit on the page.'))}
     ${sec(12, 'Achievements: Spirit Mode, Discoveries', '', '', cell(screen('sp_finds', 'f:all')))}
-    ${sec(13, 'Achievements: Rogue Mode, Feats', '', 'As before, under the switch.', cell(screen('feats', 'feat:singles_bought')))}
-    ${sec(14, 'Achievements: Rogue Mode, Duelists', '', '', cell(screen('duelists', 'duel:joey_wheeler')))}
-    ${sec(15, 'Achievements: Rogue Mode, Challenge', '', '', cell(screen('challenge', 'lv:6')))}
-    ${sec(16, 'Achievements: Rogue Mode, Sigils', '', 'Counts Rogue Mode\'s sigils only.', cell(screen('sigils', 'sig:fusions_all')))}
-    ${sec(17, 'Tile states', '', '', states())}
-    ${sec(18, 'Earned mid-game', 'victory scorecard, run end', 'A toast for about 3 s. Unlock screens follow as now.', cell(toast()))}
-    ${sec(19, 'Spirit Mode\'s feats and discoveries', '', 'Besides one for each Spirit and one for each group.', `<table class="data"><tr><th>Set</th><th>Achievement</th><th>Condition</th></tr>${spRows}</table>`)}
-    ${sec(20, 'Rogue Mode\'s achievements', '', '', catalogue())}
+    ${sec(13, 'Achievements: Spirit Mode, Hidden', '', 'One for each Duel Spirit, done as that Spirit. How many there are is shown, and nothing else.', cell(screen('sp_hidden', 'h:champion'), 'Not earned: "???", with no hint of the Spirit or the cards.'))}
+    ${sec(14, 'Achievements: Spirit Mode, Hidden, one earned', '', '', cell(screen('sp_hidden', 'h:thousand'), 'Earned: its name and what you did.'))}
+    ${sec(15, 'Achievements: Rogue Mode, Feats', '', 'As before, under the switch.', cell(screen('feats', 'feat:singles_bought')))}
+    ${sec(16, 'Achievements: Rogue Mode, Duelists', '', '', cell(screen('duelists', 'duel:joey_wheeler')))}
+    ${sec(17, 'Achievements: Rogue Mode, Challenge', '', '', cell(screen('challenge', 'lv:6')))}
+    ${sec(18, 'Achievements: Rogue Mode, Sigils', '', 'Counts Rogue Mode\'s sigils only.', cell(screen('sigils', 'sig:fusions_all')))}
+    ${sec(19, 'Tile states', '', '', states())}
+    ${sec(20, 'Earned mid-game', 'victory scorecard, run end', 'A toast for about 3 s. Unlock screens follow as now.', cell(toast()))}
+    ${sec(21, 'Spirit Mode\'s feats, discoveries and hidden achievements', '', 'Besides one for each Spirit and one for each group.', `<table class="data"><tr><th>Set</th><th>Achievement</th><th>Condition</th></tr>${spRows}</table>`)}
+    ${sec(22, 'Rogue Mode\'s achievements', '', '', catalogue())}
   `;
 
   const imgs = [...document.images].map(i => i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; }));

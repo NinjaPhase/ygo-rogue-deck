@@ -26,7 +26,9 @@ names and Spirit Mode's feats are made up.
 - **Sigils**: groups on the left, 16 to a page (LB/RB; 31 are planned), up to
   12 sigils, and the group's Ranks with the best one reached.
 - **Achievements**: X switches between the modes, LB/RB goes through the sets.
-  - Spirit Mode: Spirits (win with each), Groups (Rank III in each), Feats, Discoveries.
+  - Spirit Mode: Spirits (win with each), Groups (Rank III in each), Feats, Discoveries, Hidden.
+  - Hidden: one for each Duel Spirit, done as that Spirit. "???" until earned, then
+    its name and condition. They count in the totals.
   - Rogue Mode: Duelists, Feats, Challenge, Sigils.
 - **Rewards**: only the unlocks the game already has.
 - **Rogue Mode's sigils** aren't browsable, only counted.
@@ -41,6 +43,10 @@ Already in the profile: `spirits_won`, `character_levels`, `feats`, `seen_sigils
 - New in `Profile`: the best Rank reached in each group, buffs offered, buffs
   taken, Spirit Mode's feats, achievements looked at. These count only from the
   update that adds them.
+- Hidden achievements need new deeds from the engine, like `spirit_deeds`
+  (`core/src/engine/champions.rs`), each checked against the run's Duel Spirit.
+  The Proper Champion needs the buff Born to Ride: Gaia is Level 7, Curse of
+  Dragon Level 5, and Dragonriders alone can't equip a rider above its mount.
 - A Spirit run credits no feats today (`ui/src/app/duel.rs`): its own must stay
   apart from Rogue Mode's, which unlock duelists.
 - Drawing a sigil marks it seen (`sigil_icon`): this screen needs a way to draw

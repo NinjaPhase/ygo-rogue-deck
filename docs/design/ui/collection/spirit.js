@@ -136,6 +136,17 @@ window.SPIRIT = function ({ ico, key, bar, frame }) {
     ['untouched', 'Untouched', 'shield', 'Win a Shadow Duel without losing LP'],
     ['coins', 'Hoarder\'s Luck', 'monetization_on', 'Hold 300 coins at once', 186, 300],
   ]) add('sp_feats', `sf:${id}`, name, icon, desc, have, need);
-  const CATS = [['sp_spirits', 'Spirits', 'auto_awesome'], ['sp_groups', 'Groups', 'layers'], ['sp_feats', 'Feats', 'military_tech'], ['sp_finds', 'Discoveries', 'visibility']];
+  // Hidden: only "???" until earned. One for each Spirit, done as that Spirit.
+  for (const [spirit, id, name, icon, desc, have = 0] of [
+    ['command_knight', 'chain', 'Chain of Command', 'group', 'Control 2 "Command Knight" at the same time'],
+    ['baby_dragon', 'thousand', 'Not so Baby Dragon', 'trending_up', 'Fuse "Baby Dragon" and "Time Wizard" into "Thousand Dragon"', 1],
+    ['dark_magician', 'apprentice', 'Master and Apprentice', 'auto_awesome', 'Control "Dark Magician" and "Dark Magician Girl" at the same time'],
+    ['blue_eyes_white_dragon', 'toon', 'Cartoon Violence', 'star', 'Attack directly with "Blue-Eyes Toon Dragon"'],
+    ['red_eyes_black_dragon', 'metal', 'Heavy Metal', 'shield', 'Summon "Red-Eyes Black Metal Dragon"'],
+    ['gaia_the_dragon_champion', 'champion', 'The Proper Champion', 'crown', 'Equip "Gaia The Fierce Knight" to "Curse of Dragon"'],
+    ['curse_of_dragon', 'nofuse', 'No Rider Needed', 'science', 'Equip "Polymerization" to "Curse of Dragon"'],
+  ]) add('sp_hidden', `h:${id}`, name, icon, `${desc}, with ${D.spirits.find(s => s.id === spirit).name} as your Duel Spirit`, have, 1, { hidden: true });
+  P.fresh.add('h:thousand');
+  const CATS = [['sp_spirits', 'Spirits', 'auto_awesome'], ['sp_groups', 'Groups', 'layers'], ['sp_feats', 'Feats', 'military_tech'], ['sp_finds', 'Discoveries', 'visibility'], ['sp_hidden', 'Hidden', 'help']];
   return { D, P, ACH, CATS, spirits, sigils, cut, open };
 };
