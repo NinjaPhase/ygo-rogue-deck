@@ -25,9 +25,9 @@ fn mark(a: &Achievement) -> &str {
     if a.set == AchievementSet::Challenge { a.id.rsplit(':').next().unwrap_or_default() } else { &a.icon }
 }
 
-fn person<'a>(v: View<'a>, a: &Achievement, id: &Option<String>) -> Option<&'a CharacterDef> {
+fn person<'a>(v: View<'a>, a: &Achievement, id: Option<&String>) -> Option<&'a CharacterDef> {
     let data = if a.set.mode() == Mode::Spirit { v.spirit } else { v.rogue };
-    data.character(id.as_deref()?)
+    data.character(id?)
 }
 
 pub(super) fn body(v: View, cx: &mut Context<AppView>) -> AnyElement {
@@ -204,7 +204,7 @@ fn medal_tile(v: View, i: usize, a: &Achievement, picked: bool, small: bool) -> 
         h_flex().w_full().gap(px(8.0)).items_center().child(div().flex_1().child(bar(a.have as usize, a.need as usize, false))).child(count)
     };
     // Who it unlocks, in its corner.
-    let reward = person(v, a, &a.reward).map(|c| {
+    let reward = person(v, a, a.reward.first()).map(|c| {
         div()
             .absolute()
             .right(px(8.0))
@@ -256,7 +256,7 @@ fn medal_tile(v: View, i: usize, a: &Achievement, picked: bool, small: bool) -> 
 }
 
 fn spirit_tile(v: View, i: usize, a: &Achievement, picked: bool) -> Stateful<Div> {
-    let c = person(v, a, &a.about);
+    let c = person(v, a, a.about.as_ref());
     let open = c.is_some_and(|c| c.unlocked(v.profile));
     let (icon, color) = if a.earned() { ("trophy", gold()) } else { (if open { "lock_open" } else { "lock" }, faint()) };
     div()
@@ -292,7 +292,7 @@ fn spirit_tile(v: View, i: usize, a: &Achievement, picked: bool) -> Stateful<Div
 const FACE_W: f32 = 104.0;
 
 fn duelist_tile(v: View, i: usize, a: &Achievement, picked: bool) -> Stateful<Div> {
-    let c = person(v, a, &a.about);
+    let c = person(v, a, a.about.as_ref());
     let open = c.is_some_and(|c| c.unlocked(v.profile));
     let best = c.and_then(|c| v.profile.highest(&c.id));
     let levels = (0..=CHALLENGE_TOP).map(|l| div().flex_1().h_full().bg(if best.is_some_and(|b| l <= b) { gold() } else { theme::ca(0xaaebf5, 0.18) }));
@@ -338,9 +338,9 @@ fn detail(v: View, a: &Achievement) -> Div {
         Medal::Locked => pill("lock", "Not yet", theme::muted()),
     };
     let text = text_box("col-text", format!("{}.", a.text), theme::c(theme::LIME), lines(3), &v.s.text);
-    let gives = v.all.iter().any(|x| x.set == a.set && x.reward.is_some());
-    let reward = gives.then(|| reward(v, person(v, a, &a.reward)));
-    let about = person(v, a, &a.about).filter(|_| matches!(a.set, AchievementSet::Spirits | AchievementSet::Duelists));
+    let gives = v.all.iter().any(|x| x.set == a.set && !x.reward.is_empty());
+    let reward = gives.then(|| reward(v, a.reward.iter().filter_map(|id| person(v, a, Some(id))).collect()));
+    let about = person(v, a, a.about.as_ref()).filter(|_| matches!(a.set, AchievementSet::Spirits | AchievementSet::Duelists));
     let pane = pane(DETAIL_W);
     let Some(c) = about else {
         let head = h_flex().w_full().flex_none().h(px(84.0)).gap(px(14.0)).items_center().child(medal(mark(a), state(a), false, 84.0)).child(
@@ -468,13 +468,18 @@ fn mosaic(a: &Achievement) -> Option<Div> {
     })
 }
 
-/// Who it unlocks, or that it unlocks no one: as high either way.
-fn reward(v: View, c: Option<&CharacterDef>) -> Div {
+/// Who it unlocks, one under another, or that it unlocks no one: as high as
+/// for one.
+fn reward(v: View, who: Vec<&CharacterDef>) -> Div {
     const H: f32 = 76.0;
-    let Some(c) = c else {
+    if who.is_empty() {
         let none = h_flex().w_full().h(px(H)).items_center().justify_center().border_1().border_dashed().border_color(theme::cya(0.18)).text_size(px(13.0)).text_color(faint()).child("Unlocks nothing");
         return under("Reward", none);
-    };
+    }
+    under("Reward", v_flex().w_full().gap(px(8.0)).children(who.into_iter().map(|c| rewarded(v, c, H))))
+}
+
+fn rewarded(v: View, c: &CharacterDef, h: f32) -> Div {
     let (open, spirit) = (c.unlocked(v.profile), c.spirit.is_some());
     let picture = div().relative().flex_none().size(px(58.0)).overflow_hidden().border_1().border_color(theme::cya(0.35)).child(backdrop(v.dirs)).child(if spirit {
         div().absolute().inset_0().child(portrait(v.dirs, c, 56.0, 56.0, !open)).into_any_element()
@@ -482,9 +487,9 @@ fn reward(v: View, c: Option<&CharacterDef>) -> Div {
         duelist(v.dirs, c, 56.0, !open, true).into_any_element()
     });
     let kind = format!("{} {}", if open { "Unlocked" } else { "Unlocks" }, if spirit { "Spirit" } else { "duelist" });
-    let row = h_flex()
+    h_flex()
         .w_full()
-        .h(px(H))
+        .h(px(h))
         .p(px(8.0))
         .gap(px(12.0))
         .items_center()
@@ -500,6 +505,5 @@ fn reward(v: View, c: Option<&CharacterDef>) -> Div {
                 .child(div().font_family(theme::DISPLAY).text_color(theme::muted()).child(cy::spaced(&kind.to_uppercase(), 10.0, 0.12)))
                 .child(div().font_family(theme::BODY).font_weight(FontWeight::BOLD).text_size(px(16.0)).text_color(if open { gold() } else { theme::fg() }).child(if open { c.name.clone() } else { "???".into() })),
         )
-        .child(cy::ico(if open { "check" } else { "lock" }, 22.0).text_color(if open { gold() } else { faint() }));
-    under("Reward", row)
+        .child(cy::ico(if open { "check" } else { "lock" }, 22.0).text_color(if open { gold() } else { faint() }))
 }

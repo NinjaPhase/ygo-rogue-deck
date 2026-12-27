@@ -40,7 +40,7 @@ fn each_has_an_id_of_its_own_and_can_be_earned() {
     assert_eq!((count(AchievementSet::SpiritFeats), count(AchievementSet::Hidden)), (9, HIDDEN.len()));
     // Every feat that unlocks a duelist has one, with that reward.
     for c in rogue_data().characters.iter().filter(|c| c.status == CharacterStatus::Playable && c.unlock_by.is_some()) {
-        assert!(list.iter().any(|a| a.reward.as_ref() == Some(&c.id)), "{}", c.id);
+        assert!(list.iter().any(|a| a.reward.contains(&c.id)), "{}", c.id);
     }
 }
 
@@ -195,4 +195,12 @@ fn a_ranked_group_is_known() {
     let a = get(&p, "rank:armory");
     assert!(a.earned());
     assert_eq!(a.name, "Armory");
+}
+
+/// One win can unlock two: both are its reward.
+#[test]
+fn an_achievement_rewards_all_it_unlocks() {
+    let of = |id: &str| get(&Profile::default(), &format!("spirit:{id}")).reward;
+    assert_eq!(of("command_knight"), ["dark_magician", "skull_servant"]);
+    assert_eq!(of("skull_servant"), ["pumpking_the_king_of_ghosts"]);
 }

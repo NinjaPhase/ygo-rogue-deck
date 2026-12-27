@@ -75,8 +75,8 @@ pub struct Achievement {
     pub veiled: bool,
     /// The Duel Spirit, duelist or group it is about (its id).
     pub about: Option<String>,
-    /// The Duel Spirit or duelist it unlocks (their id).
-    pub reward: Option<String>,
+    /// The Duel Spirits or duelists it unlocks (their ids).
+    pub reward: Vec<String>,
 }
 
 impl Achievement {
@@ -85,7 +85,7 @@ impl Achievement {
     }
 
     fn new(set: AchievementSet, id: impl Into<String>, name: &str, icon: &str, text: impl Into<String>, have: u32, need: u32) -> Self {
-        Self { id: id.into(), set, name: name.into(), icon: icon.into(), text: text.into(), have: have.min(need), need, veiled: false, about: None, reward: None }
+        Self { id: id.into(), set, name: name.into(), icon: icon.into(), text: text.into(), have: have.min(need), need, veiled: false, about: None, reward: Vec::new() }
     }
 }
 
@@ -200,11 +200,11 @@ fn feats(p: &Profile, set: AchievementSet, prefix: &str, rows: &[(&str, &str, &s
 }
 
 /// Who `rule` opens in `data`.
-fn opens(data: &RogueData, rule: impl Fn(&UnlockRule) -> bool) -> Option<String> {
-    in_game(data).find(|c| c.unlock_by.as_ref().is_some_and(&rule)).map(|c| c.id.clone())
+fn opens(data: &RogueData, rule: impl Fn(&UnlockRule) -> bool) -> Vec<String> {
+    in_game(data).filter(|c| c.unlock_by.as_ref().is_some_and(&rule)).map(|c| c.id.clone()).collect()
 }
 
-fn won_as(data: &RogueData, id: &str) -> Option<String> {
+fn won_as(data: &RogueData, id: &str) -> Vec<String> {
     opens(data, |r| matches!(r, UnlockRule::WonAs(who) if who == id))
 }
 
