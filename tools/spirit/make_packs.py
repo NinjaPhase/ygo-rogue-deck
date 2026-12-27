@@ -30,6 +30,7 @@ PAGE = ROOT / "docs/spirit/packs.html"
 SIZE, SHARE, EXTRAS = 60, 30, 20
 PREMIUM_EXTRAS = 6
 PLAIN, PLAIN_HIGH = 20, 4  # a Duel Spirit's Normal Monsters; those of Level 5 or 6
+STAPLES_EACH = 5  # staple Spells, and as many Traps, in place of a Duel Spirit's odd ones
 PLAIN_ATK = 1600  # at most, at Level 4 or lower: they thin the pack, not lead it
 CORE_WEIGHT = 2.5  # an archetype's own cards against the rest of the half
 RARITIES = ["common", "short_print", "rare", "super", "ultra", "secret"]
@@ -37,6 +38,11 @@ MONSTERS_PER_TYPE_HALF = 54
 
 
 ALL_RACES = {"warrior", "fiend", "spellcaster", "machine", "beast", "aqua", "dragon", "fairy", "zombie", "insect", "rock", "winged beast", "plant", "pyro", "thunder", "fish", "dinosaur", "reptile"}
+
+
+def themed(c):
+    """A row of the half's 60: not one of the others put with them."""
+    return not (c.get("extra") or c.get("plain") or c.get("staple"))
 
 
 def noise(*key):
@@ -258,14 +264,23 @@ def share(half, links):
     return best[1]
 
 
+def staples(half, cards):
+    """STAPLES_EACH Spells and as many Traps any Deck wants, new to the half."""
+    have, out = set(half.cards()), []
+    for kind, names in recipes.STAPLES.items():
+        new = [c for c in named(cards, names, "staples") if c not in have]
+        out += sorted(new, key=lambda c: noise("staple", half.id, c.id))[:STAPLES_EACH]
+    return out
+
+
 def extras(half, cards):
     """EXTRAS cards from anywhere, to keep it interesting: never one that is
     dead without another card. PREMIUM_EXTRAS of them are premium."""
     have = set(half.cards())
     ok = [c for c in cards if c not in have and not {"fusion", "ritual", "toon", "union"} & set(c.sub) and not re.search(r"Forbidden One|Spirit Message| LV\d+$|Exodia", c.name)]
     ok.sort(key=lambda c: noise("extra", half.id, c.id, *([half.roll] if half.roll else [])))
-    pick = [c for c in ok if c.premium][:PREMIUM_EXTRAS]
-    return pick + [c for c in ok if not c.premium][: EXTRAS - PREMIUM_EXTRAS]
+    count, premium = (EXTRAS - 2 * STAPLES_EACH, PREMIUM_EXTRAS // 2) if half.kind == "spirit" else (EXTRAS, PREMIUM_EXTRAS)
+    return [c for c in ok if c.premium][:premium] + [c for c in ok if not c.premium][: count - premium]
 
 
 def plain(half, cards, races=(), attrs=(), max_level=None):
@@ -330,7 +345,7 @@ def moved(halves, was, by_id):
 def stats(h, by_id):
     """What a half gives as a pure pack, over 1,500 opened."""
     rng, n, t = random.Random("stats"), 1500, Counter()
-    theme = {c["id"] for c in h["cards"] if not c.get("extra") and not c.get("plain")}
+    theme = {c["id"] for c in h["cards"] if themed(c)}
     own = {c["id"] for c in h["cards"] if c.get("weight")}
     for _ in range(n):
         for c in open_pack(h["cards"], by_id, rng):
@@ -353,7 +368,7 @@ def effects(was, halves, by_id):
             continue
         print(f"\n{h['name']}")
         name = {c["id"]: c["name"] for x in (o, h) for c in x["cards"]}
-        for what, has in (("the 60", lambda c: not c.get("extra") and not c.get("plain")), ("the share", lambda c: c.get("share")), ("plain", lambda c: c.get("plain")), ("odd ones", lambda c: c.get("extra"))):
+        for what, has in (("the 60", themed), ("the share", lambda c: c.get("share")), ("plain", lambda c: c.get("plain")), ("staples", lambda c: c.get("staple")), ("odd ones", lambda c: c.get("extra"))):
             a, b = ({c["id"] for c in x["cards"] if has(c)} for x in (o, h))
             for sign, ids in (("+", b - a), ("-", a - b)):
                 if ids:
@@ -470,7 +485,7 @@ def draft(cards, links, rolls):
         own = [c for c in cards if c.name.lower() != r["name"].lower()]
         h.fill(own, lambda c: fits(c, **rule), r["mix"], first)
 
-    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `extra`: one of its 20 odd ones.",
+    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
            "fixed": False, "halves": []}
     recipe = {r["id"]: r for r in recipes.SPIRITS}
     for h in halves.values():
@@ -491,6 +506,9 @@ def draft(cards, links, rolls):
             ps = plain(h, cards, **r.get("plain", {k: r[k] for k in ("races", "attrs") if k in r}))
             rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "plain": True} for c in ps]
             h.borrowed += ps  # no odd one is one of these
+            ss = staples(h, cards)
+            rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "staple": True} for c in ss]
+            h.borrowed += ss
         rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "extra": True} for c in extras(h, cards)]
         e = {"id": h.id, "name": h.name, "kind": h.kind}
         if h.themes:
@@ -522,14 +540,18 @@ def check():
     by_id, bad, homes = {c.id: c for c in cards}, [], Counter()
     print(f"{'half':32}{'kind':10} mon  sp  tr  premium starters home  avg ATK (Lv4-)")
     for h in doc["halves"]:
-        body = [c for c in h["cards"] if not c.get("extra") and not c.get("plain")]
+        body = [c for c in h["cards"] if themed(c)]
         dull = [by_id[c["id"]] for c in h["cards"] if c.get("plain")]
         if len(dull) != PLAIN * (h["kind"] == "spirit") or any("normal" not in c.sub or c.premium for c in dull):
             bad.append(f"{h['id']}: {len(dull)} Normal Monsters, or one that isn't common")
         odd = [c for c in h["cards"] if c.get("extra")]
         ids = [c["id"] for c in h["cards"]]
         sh = [c for c in body if c.get("share")]
-        if (len(body), len(sh), len(odd)) != (SIZE, SHARE, EXTRAS):
+        spirit = h["kind"] == "spirit"
+        basics = Counter(by_id[c["id"]].kind for c in h["cards"] if c.get("staple"))
+        if basics != (Counter(spell=STAPLES_EACH, trap=STAPLES_EACH) if spirit else Counter()):
+            bad.append(f"{h['id']}: staples {dict(basics)}")
+        if (len(body), len(sh), len(odd)) != (SIZE, SHARE, EXTRAS - 2 * STAPLES_EACH * spirit):
             bad.append(f"{h['id']}: {len(body)} cards, {len(sh)} shared, {len(odd)} extras")
         if len(set(ids)) != len(ids):
             bad.append(f"{h['id']}: a card twice")
@@ -584,7 +606,7 @@ def odds(halves, by_id):
         a, b = rng.sample(normal, 2)
         rows = pack_cards(a, b)
         size.append(len(rows))
-        ids = {c["id"] for c in a["cards"] if not c.get("extra")}
+        ids = {c["id"] for c in a["cards"] if themed(c)}
         own += sum(c["id"] in ids for c in open_pack(rows, by_id, rng))
         s = rng.choice([h for h in halves if h["kind"] == "spirit"])
         ids = {c["id"] for c in s["cards"] if c.get("weight")}
@@ -598,7 +620,7 @@ def page():
     doc = json.loads(OUT.read_text(encoding="utf8"))
     cards, _ = load()
     info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter)] for c in cards}
-    data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), 2 if c.get("plain") else int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0))] for h in doc["halves"]]
+    data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), 2 if c.get("plain") else 3 if c.get("staple") else int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0))] for h in doc["halves"]]
     html = (Path(__file__).parent / "packs_page.html").read_text(encoding="utf8")
     j = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     PAGE.write_text(html.replace("/*DATA*/", f"const H={j(data)},C={j(info)};"), encoding="utf8", newline="\n")
