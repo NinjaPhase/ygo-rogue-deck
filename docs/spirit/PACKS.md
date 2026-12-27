@@ -14,18 +14,18 @@ A pack is made of **halves**. Each half is a fixed list of cards:
 |---|---|---|
 | **The 60** | 60 | What the half is about |
 | **The share** | 30 of the 60 | What it gives when it comes second. Always the same 30 |
-| **Odd ones** | 10 | Cards from anywhere, 3 of them Rare or better. They come with the first half only |
+| **Odd ones** | 20 | Cards from anywhere, 6 of them Rare or better. They come with the first half only |
 
-- **Pure:** one half. Its 60 and its odd ones, 70 cards.
-- **Hybrid:** all of the first half, its odd ones, and the second half's share: 100
-  cards, less any that both have (89 at the fewest in 3,000 tried).
+- **Pure:** one half. Its 60 and its odd ones, 80 cards.
+- **Hybrid:** all of the first half, its odd ones, and the second half's share: 110
+  cards, less any that both have (98 at the fewest in 3,000 tried).
 - "Magical Sword + Armory" and "Armory + Magical Sword" are different packs, and
   each is the same every time.
 
 Only the halves are stored, so any two can be paired and nothing else has to be fixed.
 
 Of the 9 cards in a hybrid, about 5 come from the first half. A half's own cards (the
-Red-Eyes family, the Toons) are drawn 2.5 times as often as the rest: about 6 or 7 of 9
+Red-Eyes family, the Toons) are drawn 2.5 times as often as the rest: about 6 of 9
 in a Duel Spirit's pure pack, 5 in its hybrid.
 
 ## The halves
@@ -57,7 +57,7 @@ Every card has one **home**, so nothing is left out. The other places it appears
     python tools/spirit/make_packs.py page
 
 The same recipes always give the same lists. `check` fails if a half isn't 60, 30 and
-10, or a card doesn't have exactly one home. When the lists are settled, set
+20, or a card doesn't have exactly one home. When the lists are settled, set
 `"fixed": true` in `assets/data/spirit/packs.json`: `make` then refuses, and changes
 are made there by hand.
 

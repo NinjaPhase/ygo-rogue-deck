@@ -23,7 +23,8 @@ import pack_recipes as recipes  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/data/spirit/packs.json"
 PAGE = ROOT / "docs/spirit/packs.html"
-SIZE, SHARE, EXTRAS = 60, 30, 10
+SIZE, SHARE, EXTRAS = 60, 30, 20
+PREMIUM_EXTRAS = 6
 CORE_WEIGHT = 2.5  # an archetype's own cards against the rest of the half
 RARITIES = ["common", "short_print", "rare", "super", "ultra", "secret"]
 MONSTERS_PER_TYPE_HALF = 54
@@ -243,13 +244,13 @@ def share(half, links):
 
 
 def extras(half, cards):
-    """Ten cards from anywhere, to keep it interesting: never one that is
-    dead without another card. Three are premium."""
+    """EXTRAS cards from anywhere, to keep it interesting: never one that is
+    dead without another card. PREMIUM_EXTRAS of them are premium."""
     have = set(half.cards())
     ok = [c for c in cards if c not in have and not {"fusion", "ritual", "toon", "union"} & set(c.sub) and not re.search(r"Forbidden One|Spirit Message| LV\d+$|Exodia", c.name)]
     ok.sort(key=lambda c: noise("extra", half.id, c.id))
-    pick = [c for c in ok if c.premium][:3]
-    return pick + [c for c in ok if not c.premium][: EXTRAS - 3]
+    pick = [c for c in ok if c.premium][:PREMIUM_EXTRAS]
+    return pick + [c for c in ok if not c.premium][: EXTRAS - PREMIUM_EXTRAS]
 
 
 def make():
@@ -359,7 +360,7 @@ def make():
         own = [c for c in cards if c.name.lower() != r["name"].lower()]
         h.fill(own, lambda c: fits(c, **rule), r["mix"], first)
 
-    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `extra`: one of its 10 odd ones.",
+    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `extra`: one of its 20 odd ones.",
            "fixed": False, "halves": []}
     for h in halves.values():
         sh, core = share(h, links), set(h.core)
