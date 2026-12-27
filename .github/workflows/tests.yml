@@ -1,7 +1,7 @@
 # Every test, on both systems the game is released for, and whether the
 # browser version still compiles. There is no art here (it isn't in the
 # repo, see the README), so the few tests that need it pass without checking;
-# the scenarios run on the duel screen with plain pictures in its place.
+# the scenarios are drawn on the duel screen with plain pictures in its place.
 # Nothing is kept: when a scenario fails, run it at home to look at it
 # (core/scenarios/README.md).
 name: Tests
@@ -31,7 +31,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows, os: windows-latest }
+          # Without a GPU, Windows takes minutes to draw the scenarios (Linux
+          # half of one): they are drawn on Linux only. Their rules are
+          # checked on both (`every_scenario_holds`).
+          - { name: Windows, os: windows-latest, skip: --skip every_scenario_runs_on_the_duel_screen }
           - { name: Linux, os: ubuntu-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -53,7 +56,8 @@ jobs:
       - name: Build
         run: cargo test --workspace --locked --no-run
       - name: Test
-        run: cargo test --workspace --locked --no-fail-fast
+        shell: bash
+        run: cargo test --workspace --locked --no-fail-fast -- ${{ matrix.skip }}
 
   web:
     name: Browser version compiles
