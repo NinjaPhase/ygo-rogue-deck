@@ -70,7 +70,7 @@ function list() {
 }
 function rows(a, b) {
   const first = by[a][4], have = new Set(first.map(c => c[0]));
-  return { first: first.filter(c => !c[4]), second: b ? by[b][4].filter(c => c[2] && !have.has(c[0])) : [], odd: first.filter(c => c[4]) };
+  return { first: first.filter(c => !c[4]), second: b ? by[b][4].filter(c => c[2] && !have.has(c[0])) : [], plain: first.filter(c => c[4] === 2), odd: first.filter(c => c[4] === 1) };
 }
 function tile(c) {
   const i = C[c[0]], d = el('div', 'card' + (c[1] > 1 ? ' core' : '') + (i[2] !== 'c' ? ' premium' : '')), img = el('img');
@@ -92,10 +92,11 @@ function show() {
   const r = rows(A, B);
   section('first', by[A][1] + ', all of it', r.first);
   if (B) section('second', by[B][1] + ', its fixed 30 (less any already here)', r.second);
+  section('', 'Normal Monsters', r.plain);
   section('odd', 'Odd ones', r.odd);
 }
 function open1() {
-  const r = rows(A, B), all = [...r.first, ...r.second, ...r.odd], got = [];
+  const r = rows(A, B), all = [...r.first, ...r.second, ...r.plain, ...r.odd], got = [];
   const draw = f => { const p = all.filter(c => !got.includes(c) && f(C[c[0]])); let w = Math.random() * p.reduce((s, c) => s + c[1], 0); const c = p.find(c => (w -= c[1]) <= 0); if (c) got.push(c); };
   draw(i => i[2] !== 'c'); if (!got.length) draw(() => true);
   for (let n = C[got[0][0]][8] ? 1 : 0; n < 3; n++) draw(i => i[8]);

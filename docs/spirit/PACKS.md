@@ -15,18 +15,19 @@ A pack is made of **halves**. Each half is a fixed list of cards:
 | **The 60** | 60 | What the half is about |
 | **The share** | 30 of the 60 | What it gives when it comes second. Always the same 30 |
 | **Odd ones** | 20 | Cards from anywhere, 6 of them Rare or better. They come with the first half only |
+| **Normal Monsters** | 20 | Duel Spirits' halves only, so a pack isn't all support: common ones of the Spirit's Type first, then its Attribute. 4 are Level 5 or 6 where there are enough; the rest are Level 4 or lower with 1600 ATK at most |
 
-- **Pure:** one half. Its 60 and its odd ones, 80 cards.
+- **Pure:** one half. Its 60 and its odd ones, 80 cards (a Duel Spirit's: 100).
 - **Hybrid:** all of the first half, its odd ones, and the second half's share: 110
-  cards, less any that both have (98 at the fewest in 3,000 tried).
+  cards (130), less any that both have (98 at the fewest in 3,000 tried).
 - "Magical Sword + Armory" and "Armory + Magical Sword" are different packs, and
   each is the same every time.
 
 Only the halves are stored, so any two can be paired and nothing else has to be fixed.
 
 Of the 9 cards in a hybrid, about 5 come from the first half. A half's own cards (the
-Red-Eyes family, the Toons) are drawn 2.5 times as often as the rest: about 6 of 9
-in a Duel Spirit's pure pack, 5 in its hybrid.
+Red-Eyes family, the Toons) are drawn 2.5 times as often as the rest: about 5 of 9
+in a Duel Spirit's pure pack, 4 in its hybrid.
 
 ## The halves
 
@@ -38,7 +39,12 @@ Every card has one **home**, so nothing is left out. The other places it appears
 | **Spells** | 5 | Armory, Lay of the Land, Lost Knowledge, Scorched Earth, Sleight of Hand |
 | **Traps** | 4 | Ambush, Veto, Slow Burn, Haunted Ground |
 | **Archetypes and themes** | 20 | Toons, Gravekeeper's, Amazoness, Harpies, Archfiends, LV, other ways to win, Unions, coins and dice, thieves, Rituals and Fusions are homes. The Attributes, Flip, Normal and Effect Monsters only borrow |
-| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. The Spirit's own card isn't in its pack: it starts with it |
+| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. The Spirit's own card isn't in its pack, as it starts with it, except Skull Servant's |
+
+**Whole sets only.** A half with an LV monster in its 60 has all of its levels and "Level
+Up!"; one with a Toon has "Toon World". `check` fails otherwise. The two-Type halves are left out of the
+Toon and LV rule, as those cards don't live there. Horus belongs to Blue-Eyes (and Curse of
+Dragon), Armed Dragon to Red-Eyes (and Baby Dragon).
 
 ## In the shop
 

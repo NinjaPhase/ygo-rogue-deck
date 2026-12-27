@@ -29,6 +29,8 @@ OUT = ROOT / "assets/data/spirit/packs.json"
 PAGE = ROOT / "docs/spirit/packs.html"
 SIZE, SHARE, EXTRAS = 60, 30, 20
 PREMIUM_EXTRAS = 6
+PLAIN, PLAIN_HIGH = 20, 4  # a Duel Spirit's Normal Monsters; those of Level 5 or 6
+PLAIN_ATK = 1600  # at most, at Level 4 or lower: they thin the pack, not lead it
 CORE_WEIGHT = 2.5  # an archetype's own cards against the rest of the half
 RARITIES = ["common", "short_print", "rare", "super", "ultra", "secret"]
 MONSTERS_PER_TYPE_HALF = 54
@@ -144,8 +146,16 @@ def best_match(cards, slots, score):
     return {cards[r]: slots[c] for r, c in zip(rows, cols)}
 
 
+def family(name):
+    """"Armed Dragon" of "Armed Dragon LV5"; None for any other card."""
+    m = re.fullmatch(r"(.+) LV\d+", name)
+    return m and m[1]
+
+
 def fits(c, races=(), attrs=(), words="", max_level=None, normal=False, effect=False):
     """How well a card fills an archetype half."""
+    if family(c.name) or "toon" in c.sub:
+        return -99  # only by name: useless without the rest of its set
     s = 0.0
     if words and "normal" not in c.sub:
         s += 2 * min(2, len(set(re.findall(words, c.words))))
@@ -216,7 +226,7 @@ def bundles(cards, links):
         for c in group:
             for i in sorted(links[c.id]):
                 o = ids.get(i)
-                if o in left and len(group) < 6 and (needy(c) or needy(o)):
+                if o in left and len(group) < 6 and (needy(c) or needy(o)) and family(c.name) == family(o.name):
                     group.append(o)
                     left.remove(o)
         out.append(group)
@@ -256,6 +266,22 @@ def extras(half, cards):
     ok.sort(key=lambda c: noise("extra", half.id, c.id, *([half.roll] if half.roll else [])))
     pick = [c for c in ok if c.premium][:PREMIUM_EXTRAS]
     return pick + [c for c in ok if not c.premium][: EXTRAS - PREMIUM_EXTRAS]
+
+
+def plain(half, cards, races=(), attrs=(), max_level=None):
+    """A Duel Spirit's PLAIN common Normal Monsters, so that a pack isn't all
+    support: its Type first, then its Attribute, mostly Level 4 or lower."""
+    have = {c.id for c in half.cards()}
+    ok = [c for c in cards if c.id not in have and "normal" in c.sub and not c.premium and c.level <= (max_level or 6)
+          and (c.level > 4 or c.atk <= PLAIN_ATK) and c.name != half.name]
+    ok.sort(key=lambda c: (-2 * (c.race in races) - (c.attr in attrs), noise("plain", half.id, c.id)))
+    high = [c for c in ok if c.level > 4 and c.race in races][:PLAIN_HIGH]
+    low = [c for c in ok if c.level <= 4]
+    if len(races) > 1:  # two Types: as many of each
+        per = (PLAIN - len(high)) // len(races)
+        first = [c for t in races for c in [c for c in low if c.race == t][:per]]
+        low = first + [c for c in low if c not in first]
+    return high + low[: PLAIN - len(high)]
 
 
 def make(*args):
@@ -304,7 +330,7 @@ def moved(halves, was, by_id):
 def stats(h, by_id):
     """What a half gives as a pure pack, over 1,500 opened."""
     rng, n, t = random.Random("stats"), 1500, Counter()
-    theme = {c["id"] for c in h["cards"] if not c.get("extra")}
+    theme = {c["id"] for c in h["cards"] if not c.get("extra") and not c.get("plain")}
     own = {c["id"] for c in h["cards"] if c.get("weight")}
     for _ in range(n):
         for c in open_pack(h["cards"], by_id, rng):
@@ -327,7 +353,7 @@ def effects(was, halves, by_id):
             continue
         print(f"\n{h['name']}")
         name = {c["id"]: c["name"] for x in (o, h) for c in x["cards"]}
-        for what, has in (("the 60", lambda c: not c.get("extra")), ("the share", lambda c: c.get("share")), ("odd ones", lambda c: c.get("extra"))):
+        for what, has in (("the 60", lambda c: not c.get("extra") and not c.get("plain")), ("the share", lambda c: c.get("share")), ("plain", lambda c: c.get("plain")), ("odd ones", lambda c: c.get("extra"))):
             a, b = ({c["id"] for c in x["cards"] if has(c)} for x in (o, h))
             for sign, ids in (("+", b - a), ("-", a - b)):
                 if ids:
@@ -356,6 +382,7 @@ def draft(cards, links, rolls):
         core = named(cards, r["core"], h.id)
         if r.get("borrow"):
             h.core = sorted(core, key=lambda c: noise("core", h.id, c.id))[: r["core_max"]] if "core_max" in r else core[:SIZE]
+            h.core = [c for c in h.core if c.name not in r.get("never", ())]
         else:
             claim(h, core[:SIZE])
     r = recipes.RITUAL
@@ -443,8 +470,9 @@ def draft(cards, links, rolls):
         own = [c for c in cards if c.name.lower() != r["name"].lower()]
         h.fill(own, lambda c: fits(c, **rule), r["mix"], first)
 
-    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `extra`: one of its 20 odd ones.",
+    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `extra`: one of its 20 odd ones.",
            "fixed": False, "halves": []}
+    recipe = {r["id"]: r for r in recipes.SPIRITS}
     for h in halves.values():
         h.roll = rolls.get(h.id, 0)
         sh, core = share(h, links), set(h.core)
@@ -452,12 +480,17 @@ def draft(cards, links, rolls):
         for c in sorted(h.cards(), key=lambda c: (c not in core, ["monster", "spell", "trap"].index(c.kind), c.race or "", c.name)):
             row = {"id": c.id, "name": c.name, "rarity": c.rarity}
             if c in core and h.kind != "type":
-                row["weight"] = CORE_WEIGHT if h.kind in ("archetype", "spirit") and len(core) <= SIZE * 0.75 else 1.5
+                row["weight"] = CORE_WEIGHT if h.kind in ("archetype", "spirit") and (h.kind == "spirit" or len(core) <= SIZE * 0.75) else 1.5
             if c in sh:
                 row["share"] = True
             if c in h.home or (c in core and h.kind != "spirit" and not any(r["id"] == h.id and r.get("borrow") for r in recipes.ARCHETYPES)):
                 row["home"] = True
             rows.append(row)
+        if h.kind == "spirit":
+            r = recipe[h.id]
+            ps = plain(h, cards, **r.get("plain", {k: r[k] for k in ("races", "attrs") if k in r}))
+            rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "plain": True} for c in ps]
+            h.borrowed += ps  # no odd one is one of these
         rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "extra": True} for c in extras(h, cards)]
         e = {"id": h.id, "name": h.name, "kind": h.kind}
         if h.themes:
@@ -489,7 +522,10 @@ def check():
     by_id, bad, homes = {c.id: c for c in cards}, [], Counter()
     print(f"{'half':32}{'kind':10} mon  sp  tr  premium starters home  avg ATK (Lv4-)")
     for h in doc["halves"]:
-        body = [c for c in h["cards"] if not c.get("extra")]
+        body = [c for c in h["cards"] if not c.get("extra") and not c.get("plain")]
+        dull = [by_id[c["id"]] for c in h["cards"] if c.get("plain")]
+        if len(dull) != PLAIN * (h["kind"] == "spirit") or any("normal" not in c.sub or c.premium for c in dull):
+            bad.append(f"{h['id']}: {len(dull)} Normal Monsters, or one that isn't common")
         odd = [c for c in h["cards"] if c.get("extra")]
         ids = [c["id"] for c in h["cards"]]
         sh = [c for c in body if c.get("share")]
@@ -498,6 +534,13 @@ def check():
         if len(set(ids)) != len(ids):
             bad.append(f"{h['id']}: a card twice")
         bad += [f"{h['id']}: {c['name']} ({c['id']}) is not a card to be had" for c in h["cards"] if c["id"] not in by_id]
+        names = {c["name"] for c in body}
+        if h["kind"] != "type":  # those are only homes
+            for f in sorted({family(n) for n in names} - {None}):
+                if gone := ({c.name for c in cards if family(c.name) == f} | {"Level Up!"}) - names:
+                    bad.append(f"{h['id']}: {f} without {', '.join(sorted(gone))}")
+            if "Toon World" not in names and any("toon" in by_id[c["id"]].sub for c in body):
+                bad.append(f"{h['id']}: a Toon without Toon World")
         homes.update(c["id"] for c in body if c.get("home"))
         cs = [by_id[c["id"]] for c in body if c["id"] in by_id]
         k = Counter(c.kind for c in cs)
@@ -555,7 +598,7 @@ def page():
     doc = json.loads(OUT.read_text(encoding="utf8"))
     cards, _ = load()
     info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter)] for c in cards}
-    data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0))] for h in doc["halves"]]
+    data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), 2 if c.get("plain") else int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0))] for h in doc["halves"]]
     html = (Path(__file__).parent / "packs_page.html").read_text(encoding="utf8")
     j = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     PAGE.write_text(html.replace("/*DATA*/", f"const H={j(data)},C={j(info)};"), encoding="utf8", newline="\n")
