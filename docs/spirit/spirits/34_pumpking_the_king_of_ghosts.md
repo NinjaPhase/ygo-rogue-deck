@@ -11,6 +11,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Card** | "Pumpking the King of Ghosts" (29155212): Level 6 DARK Zombie, 1800 ATK / 2000 DEF, Effect Monster |
 | **Focus** | Zombie and Plant monsters |
 | **Passive** | Once per turn, if a Plant monster you control is destroyed or Tributed: You can Special Summon 1 Zombie monster from your GY, whose Level is up to 3 higher than that Plant monster's Level. |
+| **Starting sigil** | Growth Chart: once per turn, if you Tribute Summon a monster, draw 1 card |
 
 ## The card
 
@@ -21,13 +22,17 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 > effect. If "Castle of Dark Illusions" is not on the field, this ATK/DEF gain disappears and
 > this effect resets.
 
-## Ideas for own buffs
+## Own buffs
 
 | Buff | Effect |
 |---|---|
-| **Trick or Treat** | Once per turn, you can send the top card of your Deck to the GY, then apply this effect based on that card. ● Zombie or Plant monster: You can Special Summon it from the GY. ● Other monster: 1 monster you control gains 500 ATK until the end of this turn. ● Spell Card: Inflict 500 damage to your opponent. ● Trap Card: Monsters your opponent controls lose 500 ATK until the end of this turn. |
 | **Plants vs. Zombies** | Once per turn, you can target 1 Plant monster and 1 Zombie monster you control; destroy the one with less ATK, and if you do, the other gains ATK equal to the destroyed monster's original ATK until the end of this turn. |
-| **Night Garden** | During your turn, Zombie monsters you control gain 500 ATK. During your opponent's turn, Plant monsters you control gain 500 DEF. |
+| **Pumpkin Patch** | Once per turn, if a Zombie monster you control is destroyed: Special Summon 1 "Pumpkin Token" (Plant/Level 1/ATK 0/DEF 0). It gains 100 DEF for each Zombie monster in your GY. |
+| **Trick or Treat** | Once per turn, you can send the top card of your Deck to the GY, then apply this effect based on that card. ● Zombie or Plant monster: You can Special Summon it from the GY. ● Other monster: 1 monster you control gains 200 ATK until the end of this turn. ● Spell Card: Monsters your opponent controls lose 200 ATK until the end of this turn. ● Trap Card: You can change the battle position of 1 monster your opponent controls. |
+| **Haunted Castle** | At the start of the Duel: Set 1 "Castle of Dark Illusions" from your Deck. |
+
+- **Pumpkin Patch and the passive feed each other:** a Zombie leaves a Plant, and the Plant brings
+  back a Zombie, each once per turn.
 
 ## How it plays
 
@@ -46,13 +51,13 @@ Plants give them a way back.
 
 ## To settle
 
+- **Plants vs. Zombies with equal ATK:** (suggested: you choose which is destroyed).
 - **"Destroyed or Tributed"** and not "sent to the GY", because Tokens never go to the GY.
   (Suggested: keep it so, as Tokens are half the fun.)
 - **Once per turn** counts each player's turn: once in yours and once in your opponent's.
-- **Plants vs. Zombies with equal ATK:** (Suggested: you choose which is destroyed.)
 - **The name "Plants vs. Zombies"** is another game's. (Suggested: call it "Lawn Dispute" in a
   public release.)
 - **Sigils for Plants:** effects of the [Zombie sigils](../sigils/14_zombies.md) that say "focus
   monster" include Plants for this Spirit; those that say only "Zombie" don't. Plants could get
   a file of their own, with [Dandylion](23_dandylion.md)'s ideas.
-- Its 4 own buffs, starting sigil, packs, staples and how it is unlocked.
+- Its packs, staples and how it is unlocked.
