@@ -69,6 +69,7 @@ impl AppView {
         // A draw counts as a loss (and ends a Rogue run).
         let won = result.won_by(HUMAN);
         let stats = b.stats.clone();
+        let deeds = b.duel.spirit_deeds(HUMAN);
         let opponent = b.opponent_name.clone();
         let duel_id = b.recorder.as_ref().map(|r| r.duel_id().to_string());
         let db = self.db.clone();
@@ -128,15 +129,17 @@ impl AppView {
             // for a run won as Yami Yugi; Tea Gardner, for a duel won with
             // 10,000 LP) are queued for their unlock screens.
             let mut challenge_note = None;
-            // A Spirit run has no feats or levels: a won one is noted, which
-            // may open another Spirit.
+            // A Spirit run has no feats or levels: a won one is noted, and a
+            // few things done in any Duel, which may open another Spirit.
             if let Some(run) = save.rogue.as_mut() {
                 let open = |p: &rogue::Profile| -> Vec<String> {
                     all.as_ref().map(|d| d.characters.iter().filter(|c| c.open(p)).map(|c| c.id.clone()).collect()).unwrap_or_default()
                 };
                 let before = open(&self.profile);
                 let spirit = run.spirit.is_some();
-                if !spirit {
+                if spirit {
+                    self.profile.note_deeds(won, &deeds);
+                } else {
                     self.profile.observe(&mut run.feats);
                 }
                 if run.stage == Stage::Won
@@ -239,7 +242,7 @@ impl AppView {
             let all: Vec<_> = yours.iter().take(SigilCue::SEAL).chain(theirs.iter().take(SigilCue::ROW)).map(|m| m.icon.clone()).collect();
             r.preload_medals(&all);
         }
-        let shut = battle.duel.players[HUMAN].spell_traps_locked != 0;
+        let shut = battle.duel.narrow_gate();
         battle.fx.roll_call(yours, theirs, sealed, shut);
     }
 

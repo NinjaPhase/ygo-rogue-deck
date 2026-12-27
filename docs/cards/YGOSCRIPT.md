@@ -1741,6 +1741,8 @@ Duel without one.
 | `focus` | filter: a monster of the Spirit's focus (Armory) |
 | `spirit_monster` | filter: a monster with the Spirit's name (Manifest) |
 | `spirit_counters($user)` | the Spell Counters on it |
+| `spirit_counters_instead($user)` | how many of the counters a card removes from their field the Spirit can give (Ley Line; 0 without). A card with such a cost adds it: `condition: [ this.spell_counters + spirit_counters_instead($user) >= 3 ];`; the engine asks how many as the cost is paid |
+| `spirit_counter_room($user)` | how many more it can hold now (Conduit) |
 | `add_spirit_counters($user, n)` | places up to `n`, as many as it can hold |
 | `remove_spirit_counters($user, n)` | in a `cost:`; check `spirit_counters($user) >= n` in `condition:` |
 | `rank()` | in a group's script: its Rank now, 1 to 3. One script holds all three: `condition: [ rank() >= 2 ];` |
@@ -1757,6 +1759,15 @@ Duel without one.
 | `weak_to(cards)` | filter: a monster weak to the Attribute of one of those monsters (Wanted Poster, rule `weak-to-an-attribute`) |
 | `needs(cards)` | in a `cost:`: pays nothing, but the effect isn't offered with none of those cards (Reflection Mirror) |
 
+Two more actions its texts need:
+
+| Action | |
+|---|---|
+| `boost(cards, atk, def, until = end_of_your_next_turn)` | "until the end of your next turn": used in the opponent's turn, that is the next one (Dominoes) |
+| `grow(cards, n, max)` | face-up monsters gain `n` ATK while they stay face-up, each `max` in all by this sigil (Beanstalk I, Notched Blade) |
+| `flip_summonable_again(cards)` | face-down monsters that were Flip Summoned this turn can be Flip Summoned again this turn (Jack-in-the-Box III) |
+| `set_level_this_turn(cards, n)` | the Level of face-up monsters is `n` until the end of this turn, while they stay face-up on the field (Stepladder) |
+
 Events, for `when(...)`:
 
 | Event | When |
@@ -1764,9 +1775,11 @@ Events, for `when(...)`:
 | `first_spell_activated($user)` | the player activates their first Spell Card of the turn |
 | `first_spell_resolved($user)` | that card has resolved (not one that was negated) |
 | `spell_counters_removed($user)` | the player removes 1 or more, from the Spirit or from cards, once each time |
+| `spell_counters_left_field($user)` | a card they controlled left the field with Spell Counters on it; `$event.amount` is how many (Moonlit Basin) |
 | `field_monster_sent_to_graveyard($user)` | a monster they controlled goes from the field to the GY |
 | `equip_card_sent_to_graveyard($user)` | an Equip Card they controlled goes to the GY |
 | `banished_from_graveyard($user)` | a card is banished from their GY, once for each card; with `by = $user`, only by the player themselves (Pawn Ticket) |
+| `set($user)` | the player Set a monster (Tribute Set too), or Special Summoned one face-down; `$event.card` the monster (Sleepover) |
 | `finished_attack($user)` | the end of the Damage Step of an attack by a monster of theirs, `$event.card`, that is still on the field (Smoke Pellet) |
 | `destroyed_by_group_effect($user)` | a group's effect of theirs destroys a card, once for each card |
 
@@ -1774,8 +1787,15 @@ In `continuous:`:
 
 | Rule | |
 |---|---|
+| `equip_cards_hold_spell_counters(n)` | Equip Cards they control that are on a monster can hold Spell Counters, `n` at most (Inlaid Gem) |
+| `spirit_counters_removed_instead(n)` | where a card they control removes Spell Counters from their field, any of those can come from their Duel Spirit instead, and `n` more (Ley Line) |
 | `spirit_holds_six_counters(cond)` | while `cond`, the Spirit can hold 6 (Arcana II) |
 | `counts_as_two_tributes(filter), double_tribute(filter)` | together, in one `continuous:`: monsters of the first filter can be 2 Tributes for a Tribute Summon or Set of one of the second (Baby Dragon) |
+| `battle_level($user)` | a number: the Level of that player's monster in the battle being fought, until the end of the Damage Step even if it is destroyed; 0 with none, or face-down (Giant Slayers II) |
+| `tributed_growth()` | a number, with `when(summoned($user, TRIBUTE))`: the ATK the monsters Tributed for it had by `grow` (Beanstalk II) |
+| `event_def()` | a number, with `when(monster_destroyed(...))`: the DEF the monster had as it was destroyed (Hornet Nest III) |
+| `can_attack_twice_in_a_row(filter)` | a monster it holds for that attacked once can attack a second time, before another attacks (Overwhelming Numbers) |
+| `equip_sent_instead(filter)` | if a monster it holds for would be destroyed, by battle or by anything else, its player can send an Equip Card on it to the GY instead (Dented Shield) |
 | `can_attack_again_in_a_row(filter)` | a monster it holds for that attacked can attack once more than it could, before another attacks; with `limit: once_per_turn;`, one of them each turn (Baby Dragon) |
 | `raises_ranks(filter)` | while a face-up card fits, each active group is 1 Rank higher, III at most (True Form) |
 | `passive_removes_fewer(n)` | what `passive_removes_fewer_by()` reads (Quick Recall) |
@@ -1787,6 +1807,64 @@ roulette) isn't script: it is `run` in `sigils.json`, `rank_run` in
 script, to count as active: `sigil pot_luck { }`.
 
 Tests: `core/tests/it/spirit_effects.rs`.
+
+The Dragon sigils' (`docs/spirit/sigils/12_dragons.md`), in the file's order:
+
+| Event | `$event.card` |
+|---|---|
+| `when(monster_burnt($user))`, `(..., by = group)` | a Dragon or focus monster of the player's destroyed a monster by battle, or their group's effect destroyed some; the group's only with `by = group` (Backdraft, Scorch Mark) |
+| `when(normal_spell_resolved($user))` | the Normal Spell Card they activated, still on the field, when a Dragon of theirs could be equipped with it (Spelleater) |
+| `when(spell_lost_its_dragon($user))` | the Normal Spell Card that was on a monster that left the field, where it went (Hiccup) |
+| `when(rider_dismounted($user))` | the focus monster on a Dragon that was destroyed, still in its Spell & Trap Zone (Dragonriders III) |
+
+| Value | |
+|---|---|
+| `breathers(cards)` | the user's monsters Breath could use on those targets |
+| `behind_burnt()` | the Spell/Trap Cards behind the monsters `monster_burnt` is about (from Rank II beside those too) |
+| `spelleater_rank()` | the Rank of the user's Spelleater, 0 while it isn't active |
+| `can_apply_swallowed()`, `can_mount()` | a condition: Spelleater's effect can be used at this time; Dragonriders' has a monster to equip |
+| `tally()` | what this sigil has counted this Duel with `add_to_tally()` (Hidden Potential) |
+| `destroyed_in_defense()` | a condition: the monster `destroys_by_battle` is about was the one attacked, in Defense Position (Spiral Charge) |
+| `fusions_by(cards, leaving)` | of those Fusion Monsters in the Extra Deck, the ones the user could Fusion Summon once the other cards have left (Ultimate Fusion). In a cost, with `needs` |
+| `dragon_and_rider(cards, n)` | those 2 cards, if one is a Dragon the user controls and the other a Warrior they control or that rides it, with total Levels of `n` or more; else none (Gaia the Dragon Champion) |
+| `appliable_spells(cards)` | of those, the Normal Spell Cards in a GY the user could apply now, cost and all |
+
+| Filter | A card that |
+|---|---|
+| `rested` | didn't attack in its controller's last turn (Smoke Ring) |
+| `nothing_behind`, `behind_attacked` | has no Spell/Trap Card behind it; is behind the monster being attacked |
+| `normal_spell` | is a Normal Spell Card |
+| `holds_a_spell`, `can_swallow` | is a monster equipped with one by Spelleater; is a Dragon of the player's that could be |
+| `summoned_by_spirit_counters` | was Tribute Summoned by removing Spell Counters from the Duel Spirit (Feeding Time) |
+| `equipped_with_warrior` | is a monster equipped with a Warrior monster (Spiral Charge) |
+| `can_change_mount` | is a rider another Dragon could be equipped with (Reins) |
+
+| Action | |
+|---|---|
+| `breathe(cards)` | the user picks who breathes on those targets; `$out` is the targets if they did |
+| `burnt_column()` | the user picks one of those monsters; `$out` is the Spell/Trap Cards behind it |
+| `close_zones(cards)`, `close_burnt_zones()` | the zones those cards were in (the monsters `monster_burnt` is about) can't be used until the end of the opponent's next turn |
+| `move_to_another_zone(card)` | the user picks another free Spell & Trap Zone of its controller's for it |
+| `swallow_spell(card)`, `equip_swallowed(card, monster)` | the user picks the Dragon equipped with that Spell Card, or none; it is equipped to that monster |
+| `apply_spell(card)` | the user applies that Normal Spell Card in a GY after this effect: cost, targets and all |
+| `fusion_summon_one_of(cards)` | the user Fusion Summons one of those Fusion Monsters with no Fusion Materials, whatever its cost was |
+| `add_to_tally()` | 1 more for `tally()` |
+| `mount_rider()`, `change_mount(card)` | the user picks the Dragon, then who rides it; the Dragon that rider goes to |
+
+| `continuous:` | |
+|---|---|
+| `one_breather_can_attack()`, `rested_breathe_double()`, `can_breathe_after_spell()` | what Second Wind, Held Breath and Aftertaste change about Breath |
+| `opponent_fills_behind_monsters()` | the opponent's Spell/Trap Cards go behind their monsters first (Chimney) |
+| `swallows_opponents_spells()`, `swallowed_counters_from_anywhere()` | what Magpie Feather and Deep Gullet change about Spelleater |
+| `rider_one_level_higher()`, `two_riders()`, `strong_warriors_ride_any()` | what Stirrups, Two-Seat Saddle and Born to Ride change about Dragonriders |
+| `rider_sent_instead(filter)` | as `equip_sent_instead`, with a rider (Leap Clear) |
+| `two_swallowed_spells()`, `applied_spell_can_stay(filter)` | what Second Stomach and Never Full change about Spelleater |
+| `can_breathe_from_hand(filter)` | those monsters in the hand can breathe, and then can't be Summoned that turn (Caged Fury) |
+| `can_tribute_one_less(filter)`, `spirit_counters_for_tributes(filter)` | how a monster in the hand can be Tribute Summoned: with 1 less Tribute (Blue-Eyes White Dragon); removing 2 Spell Counters from the Duel Spirit for each Tribute (Curse of Dragon). Never a Set |
+
+How Spelleater applies a Spell Card is in `engine/spelleater.rs` (its script only says when).
+A ridden Dragon is a card of its own with both cards' effects (`core/src/ridden.rs`): compare
+ids with `ridden::same`, or take the Dragon's with `ridden::plain`.
 
 ### Recipes: common sigil shapes
 

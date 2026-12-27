@@ -507,12 +507,13 @@ card tower_of_babel {
     }
     effect {
         label: "Each time a Spell Card is activated, place 1 Spell Counter on this card when that Spell Card resolves. If the 4th Spell Counter is placed on this card: Destroy this card, and if you do, the player who activated the Spell Card at that time takes 3000 damage.";
-        condition: [ when(spell_counted(this)), this.spell_counters == 4 ];
+        condition: [ when(spell_counted(this)), this.spell_counters >= 4 ];
         // The player whose Spell Card it was (rule `tower-of-babel`).
         resolve: [
-            destroy(this, 1),
-            count($out.1) > 0,
-            if(counted_spell_of($user), [ damage($user, 3000) ], [ damage($opp, 3000) ])
+            // With none, a counter moved there, no one takes any.
+            if(counted_spell_of($user), [ destroy(this, 1), if(count($out.1) > 0, [ damage($user, 3000) ]) ], [
+                if(counted_spell_of($opp), [ destroy(this, 2), if(count($out.2) > 0, [ damage($opp, 3000) ]) ], [ destroy(this) ])
+            ])
         ];
     }
 }

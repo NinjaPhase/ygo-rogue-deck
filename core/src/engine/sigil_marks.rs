@@ -40,10 +40,11 @@ const ON_FIELD: &[u16] = &[
     rule::CANNOT_ATTACK,
     rule::TWO_TRIBUTES,
     rule::ATTACKS_AGAIN,
+    rule::ATTACKS_TWICE,
 ];
 
 /// Those about a monster in the hand.
-const IN_HAND: &[u16] = &[rule::LEVEL_FOUR_IN_HAND, rule::ADDITIONAL_NORMAL_SUMMON, rule::NO_TRIBUTES_FOR, rule::ONE_LESS_TRIBUTE, rule::NO_TRIBUTES_NEEDED, rule::SPELL_TRAP_TRIBUTES];
+const IN_HAND: &[u16] = &[rule::LEVEL_FOUR_IN_HAND, rule::ADDITIONAL_NORMAL_SUMMON, rule::NO_TRIBUTES_FOR, rule::ONE_LESS_TRIBUTE, rule::NO_TRIBUTES_NEEDED, rule::SPELL_TRAP_TRIBUTES, rule::TRIBUTE_ONE_LESS, rule::COUNTERS_FOR_TRIBUTES];
 
 /// What a monster is: ATK, DEF, Level, Types, Attributes, names, archetypes.
 type Is = (i32, i32, u8, Vec<String>, Vec<String>, Vec<CardId>, Option<Vec<String>>);
@@ -86,7 +87,7 @@ impl Duel {
     /// The sigil that gave the monster at `r` something till `until`.
     pub(super) fn noted_sigil(&self, r: CardRef, until: u32) -> Option<CardRef> {
         let &(by, _) = self.field_card(r)?.by_sigils.iter().find(|n| n.1 == until)?;
-        (0..2).flat_map(|p| (0..self.players[p].sigils.len()).map(move |i| CardRef::sigil(p, i))).find(|&at| self.card_at(at) == Some(by))
+        (0..2).flat_map(|p| (0..self.players[p].sigils.len()).map(move |i| CardRef::sigil(p, i))).find(|&at| self.holds(at, by))
     }
 
     /// The sigils and curses, of both players, that change the face-up

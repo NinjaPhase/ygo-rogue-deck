@@ -89,6 +89,15 @@ impl Profile {
         }
     }
 
+    /// A Duel of a Spirit run is over: note what was done in it.
+    pub fn note_deeds(&mut self, won: bool, done: &[&str]) {
+        for &(deed, needs_win) in super::feats::DEEDS {
+            if done.contains(&deed) && (won || !needs_win) {
+                self.feats.insert(deed.to_string(), 1);
+            }
+        }
+    }
+
     /// Whether sigil `id`'s picture has been shown before.
     pub fn has_seen(&self, id: &str) -> bool {
         self.seen_sigils.contains(id)

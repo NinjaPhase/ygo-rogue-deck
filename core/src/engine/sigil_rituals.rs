@@ -138,7 +138,7 @@ impl Duel {
     /// The monsters `code` that `p` can Ritual Summon now by a Ritual Spell
     /// Card.
     pub(super) fn rituals_named(&self, p: PlayerId, code: CardId) -> Vec<CardRef> {
-        let from: Vec<CardRef> = self.ritual_sources(p).into_iter().filter(|&r| self.card_at(r) == Some(code)).collect();
+        let from: Vec<CardRef> = self.ritual_sources(p).into_iter().filter(|&r| self.holds(r, code)).collect();
         self.rituals_ready(p, &from, true, false)
     }
 

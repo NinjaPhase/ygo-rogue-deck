@@ -505,7 +505,7 @@ impl CardDb {
     /// cards, not "Platoon".
     pub fn is_archetype(&self, id: CardId, archetype: &str) -> bool {
         let named = |i: CardId| self.get(i).is_some_and(|c| c.name.contains(archetype));
-        named(id) || named(self.alt_art(id)) || self.archetypes.get(&id).is_some_and(|a| a.iter().any(|n| n == archetype))
+        named(id) || named(self.alt_art(id)) || self.archetypes.get(&crate::ridden::plain(id)).is_some_and(|a| a.iter().any(|n| n == archetype))
     }
 
     /// The card whose name `id` goes by: the lowest id with its name (Dark
@@ -513,6 +513,7 @@ impl CardDb {
     /// card its name is always treated as (A Legendary Ocean: Umi), else
     /// `id`. Only the name: its effects are its own.
     pub fn alt_art(&self, id: CardId) -> CardId {
+        let id = crate::ridden::plain(id);
         self.alt_arts.get(&id).copied().unwrap_or(id)
     }
 
@@ -528,7 +529,7 @@ impl CardDb {
 
     /// The cards related to `id`, most related first.
     pub fn related(&self, id: CardId) -> &[Relation] {
-        self.relations.get(&id).map(Vec::as_slice).unwrap_or(&[])
+        self.relations.get(&crate::ridden::plain(id)).map(Vec::as_slice).unwrap_or(&[])
     }
 
     fn sort_relations(&mut self) {
@@ -836,7 +837,7 @@ impl CardDb {
     }
 
     pub fn get(&self, id: CardId) -> Option<&CardData> {
-        self.cards.get(&id)
+        self.cards.get(&id).or_else(|| crate::ridden::data(id))
     }
 
     /// The name `id` goes by when building a deck: the card its name is
@@ -974,12 +975,12 @@ impl CardDb {
 
     /// A card's YGOScript code, if it has some.
     pub fn script(&self, id: CardId) -> Option<&crate::script::load::CardScript> {
-        self.scripts.get(&id).map(|s| &**s)
+        self.scripts.get(&id).map(|s| &**s).or_else(|| crate::ridden::script(id))
     }
 
     /// [`Self::script`], shared.
     pub fn script_arc(&self, id: CardId) -> Option<std::sync::Arc<crate::script::load::CardScript>> {
-        self.scripts.get(&id).cloned()
+        self.scripts.get(&id).cloned().or_else(|| crate::ridden::script_arc(id))
     }
 
     pub fn is_empty(&self) -> bool {

@@ -910,6 +910,11 @@ pub mod calls {
         ("carried", "", 'i'),
         // Spirit Mode: the Spell Counters on their Duel Spirit.
         ("spirit_counters", "p", 'i'),
+        // How many more it can hold now (Conduit).
+        ("spirit_counter_room", "p", 'i'),
+        // How many of the Spell Counters a card of theirs removes from their
+        // field can come from it (Ley Line; 0 without).
+        ("spirit_counters_instead", "p", 'i'),
         // Spirit Mode: the coins they have now (Treasury).
         ("coins", "p", 'i'),
         // In a filter: a monster weak to an Attribute of one of those
@@ -1038,6 +1043,16 @@ pub mod calls {
         // The ATK of the attacker and the DEF of its target, as damage was
         // calculated (Two Thousand Needles).
         ("attacker_atk", "", 'i'),
+        // A sigil's: the Level of their monster in the battle being fought,
+        // until the end of the Damage Step, wherever it is by then; 0 with
+        // none, or while it is face-down (Giant Slayers).
+        ("battle_level", "p", 'i'),
+        // `when(monster_destroyed(...))`: the DEF it had as it was destroyed
+        // (Hornet Nest).
+        ("event_def", "", 'i'),
+        // `when(summoned(..., TRIBUTE))`: the ATK the monsters Tributed for it
+        // had by `grow` (Beanstalk).
+        ("tributed_growth", "", 'i'),
         ("defender_def", "", 'i'),
         // A monster of that name declared an attack this turn while they
         // controlled it, wherever it is now (Burst Stream of Destruction).
@@ -1126,6 +1141,36 @@ pub mod calls {
         // The card of the effect `judges_opponent_effects` is about to let
         // resolve (Ms. Judge).
         ("judged_card", "", 'c'),
+        // Spirit Mode's Dragon groups. The user's monsters that could use
+        // Breath's effect on those cards, at the group's Rank now: none if
+        // it can't destroy them.
+        ("breathers", "c", 'c'),
+        // The Spell/Trap Cards behind the monsters `monster_burnt` is about,
+        // at Rank II those beside them too (Backdraft).
+        ("behind_burnt", "", 'c'),
+        // Dragonriders' effect can equip a focus monster of the user's to a
+        // Dragon of theirs now.
+        ("can_mount", "", 'b'),
+        // What this sigil counted this Duel with `add_to_tally()`.
+        ("tally", "", 'i'),
+        // The monster `destroys_by_battle` is about was attacked, in Defense
+        // Position.
+        ("destroyed_in_defense", "", 'b'),
+        // Of those Fusion Monsters in the Extra Deck, the ones the user could
+        // Fusion Summon once the other cards have left (Ultimate Fusion).
+        ("fusions_by", "cc", 'c'),
+        // Those 2 cards, if one is a Dragon monster the user controls and the
+        // other a Warrior monster they control or that rides it, with total
+        // Levels of that much or more; else none (Gaia the Dragon Champion).
+        ("dragon_and_rider", "ci", 'c'),
+        // The Rank of the user's Spelleater now: 0 while it isn't active.
+        ("spelleater_rank", "", 'i'),
+        // The user can use Spelleater's effect that applies a Spell Card's
+        // now: its timing only.
+        ("can_apply_swallowed", "", 'b'),
+        // Of those Normal Spell Cards in a GY, the ones whose effect the user
+        // could apply now, cost and all (Hiccup).
+        ("appliable_spells", "c", 'c'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1482,6 +1527,12 @@ pub mod calls {
         // The Level of those cards in the hand or face-up on the field is
         // that number until the end of the turn (Level Conversion Lab).
         ("set_level_this_turn", "ci", 'n'),
+        // `grow(cards, n, max)`: those face-up monsters gain `n` ATK while
+        // they stay face-up, each `max` in all by this (Beanstalk).
+        ("grow", "cii", 'n'),
+        // Those face-down monsters, if they were Flip Summoned this turn, can
+        // be Flip Summoned again (Jack-in-the-Box).
+        ("flip_summonable_again", "c", 'n'),
         // `no_spell_trap_activations_for(players, n)`: those players can't
         // activate Spell or Trap Cards from now to the end of their n-th
         // turn (this turn too, if it is theirs): The Wicked Avatar.
@@ -1530,6 +1581,39 @@ pub mod calls {
         // The next Trap Card this effect Special Summons as a monster is
         // named that, face-down too (Tiki Peace).
         ("name_next_trap_monster", "k", 'n'),
+        // Spirit Mode's Dragon groups. The user picks the monsters that use
+        // Breath's effect on those targets: the targets it destroys.
+        ("breathe", "c", 'c'),
+        // The cards behind one of the monsters `monster_burnt` is about: the
+        // user says which, if there are several (Backdraft).
+        ("burnt_column", "", 'c'),
+        // Those cards' zones, or those of the monsters `monster_burnt` is
+        // about, can't be used till the end of the opponent's next turn.
+        ("close_zones", "c", 'n'),
+        ("close_burnt_zones", "", 'n'),
+        // That Spell/Trap Card goes to another free zone of its controller's:
+        // the user says which (Crosswind).
+        ("move_to_another_zone", "c", 'n'),
+        // The user picks a Dragon monster of theirs, then the focus monster
+        // (with Two-Seat Saddle, monsters) equipped to it.
+        ("mount_rider", "", 'n'),
+        // The user Fusion Summons one of those Fusion Monsters, with no
+        // Fusion Materials (Ultimate Fusion).
+        ("fusion_summon_one_of", "c", 'n'),
+        // 1 more for `tally()`.
+        ("add_to_tally", "", 'n'),
+        // The user picks the other Dragon monster that focus monster goes to
+        // (Reins).
+        ("change_mount", "c", 'n'),
+        // The user says which of their Dragons is equipped with the Normal
+        // Spell Card that just resolved, or none: it goes to the GY.
+        ("swallow_spell", "c", 'n'),
+        // That Spell Card is equipped to that monster by Spelleater's effect
+        // (Midnight Snack).
+        ("equip_swallowed", "cc", 'n'),
+        // The user applies the effect of that Normal Spell Card in a GY,
+        // cost and all, right after this effect (Hiccup).
+        ("apply_spell", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -2090,6 +2174,34 @@ pub mod rule {
     /// for that attacked can attack once more than it could, before any other
     /// monster attacks. With a limit, used by that attack (Baby Dragon).
     pub const ATTACKS_AGAIN: u16 = 270;
+    /// `can_attack_twice_in_a_row(<filter>)`: a sigil's; a monster it holds
+    /// for that attacked once can attack a second time, before any other
+    /// monster attacks (Overwhelming Numbers).
+    pub const ATTACKS_TWICE: u16 = 271;
+    /// `equip_sent_instead(<filter>)`: a sigil's; if a monster it holds for
+    /// would be destroyed, its player can send an Equip Card on it to the GY
+    /// instead (Dented Shield).
+    pub const EQUIP_SENT_INSTEAD: u16 = 272;
+    /// `can_tribute_one_less(<filter>)`: a sigil's; its player can Tribute
+    /// Summon a monster in the hand it holds for with 1 less Tribute
+    /// (Blue-Eyes White Dragon).
+    pub const TRIBUTE_ONE_LESS: u16 = 273;
+    /// `spirit_counters_for_tributes(<filter>)`: a sigil's; for the Tribute
+    /// Summon of a monster in the hand it holds for, its player can remove 2
+    /// Spell Counters from their Duel Spirit in place of each Tribute (Curse
+    /// of Dragon).
+    pub const COUNTERS_FOR_TRIBUTES: u16 = 274;
+    /// `can_breathe_from_hand(<filter>)`: a sigil's; monsters in the hand it
+    /// holds for can use Breath's effect, and then aren't Summoned that turn
+    /// (Caged Fury).
+    pub const BREATHES_FROM_HAND: u16 = 275;
+    /// `rider_sent_instead(<filter>)`: a sigil's; as `equip_sent_instead`,
+    /// with a focus monster equipped by Dragonriders (Leap Clear).
+    pub const RIDER_SENT_INSTEAD: u16 = 276;
+    /// `applied_spell_can_stay(<filter>)`: a sigil's; the Spell Card that
+    /// Spelleater's effect applies for a monster it holds for can stay
+    /// equipped (Never Full).
+    pub const APPLIED_SPELL_STAYS: u16 = 277;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2103,7 +2215,7 @@ pub mod rule {
     pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
+    pub const LIMITED: &[&str] = &["equip_sent_instead", "applied_spell_can_stay", "cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2279,6 +2391,13 @@ pub mod rule {
         ("spirit_holds_six_counters", SPIRIT_HOLDS_SIX),
         ("counts_as_two_tributes", TWO_TRIBUTES),
         ("can_attack_again_in_a_row", ATTACKS_AGAIN),
+        ("can_attack_twice_in_a_row", ATTACKS_TWICE),
+        ("equip_sent_instead", EQUIP_SENT_INSTEAD),
+        ("can_tribute_one_less", TRIBUTE_ONE_LESS),
+        ("spirit_counters_for_tributes", COUNTERS_FOR_TRIBUTES),
+        ("can_breathe_from_hand", BREATHES_FROM_HAND),
+        ("rider_sent_instead", RIDER_SENT_INSTEAD),
+        ("applied_spell_can_stay", APPLIED_SPELL_STAYS),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2750,10 +2869,16 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 29] = [
+pub const SIGIL_EVENTS: [u16; 35] = [
+    event::RIDER_DISMOUNTED,
+    event::NORMAL_SPELL_RESOLVED,
+    event::SPELL_LOST_ITS_DRAGON,
+    event::MONSTER_BURNT,
+    event::SET,
     event::FINISHED_ATTACK,
     event::BANISHED_FROM_GRAVEYARD,
     event::SPELL_COUNTERS_REMOVED,
+    event::COUNTERS_LEFT_FIELD,
     event::FIRST_SPELL_ACTIVATED,
     event::FIRST_SPELL_RESOLVED,
     event::FIELD_MONSTER_TO_GRAVEYARD,
@@ -2880,8 +3005,45 @@ pub mod players_rule {
     /// Their Duel Spirit's passive effect can Special Summon from their GY
     /// too (Second Order).
     pub const PASSIVE_REACHES_GRAVEYARD: i32 = 35;
+    /// Equip Cards they control that are equipped to a monster can hold
+    /// Spell Counters, `n` at most (Inlaid Gem).
+    pub const EQUIPS_HOLD_COUNTERS: i32 = 36;
+    /// Where a card they control removes Spell Counters from their field,
+    /// any can come from their Duel Spirit, and `n` more (Ley Line).
+    pub const SPIRIT_COUNTERS_INSTEAD: i32 = 37;
+    /// Once per turn, 1 Dragon can attack and use Breath's effect (Second
+    /// Wind).
+    pub const ONE_BREATHER_ATTACKS: i32 = 38;
+    /// A Dragon that did neither in its controller's last turn has twice its
+    /// ATK for Breath's effect (Held Breath).
+    pub const RESTED_BREATHE_DOUBLE: i32 = 39;
+    /// A monster that used Spelleater's effect can use Breath's, and the
+    /// other way round (Aftertaste).
+    pub const BREATHES_AFTER_SPELL: i32 = 40;
+    /// The opponent's Spells and Traps go behind their monsters first
+    /// (Chimney).
+    pub const OPPONENT_FILLS_BEHIND: i32 = 41;
+    /// Spelleater's effect takes the opponent's Normal Spells too (Magpie
+    /// Feather).
+    pub const OPPONENTS_SPELLS_TOO: i32 = 42;
+    /// ... and removes Spell Counters from any of its player's cards and
+    /// their Duel Spirit (Deep Gullet).
+    pub const COUNTERS_FROM_ANYWHERE: i32 = 43;
+    /// Dragonriders' effect equips a monster 1 Level higher than the Dragon
+    /// too (Stirrups).
+    pub const RIDER_LEVEL_ABOVE: i32 = 44;
+    /// ... and up to 2 monsters to the same one (Two-Seat Saddle).
+    pub const TWO_RIDERS: i32 = 45;
+    /// ... and Level 5 or higher Warrior monsters to any Dragon (Born to
+    /// Ride).
+    pub const WARRIORS_RIDE_ANY: i32 = 46;
+    /// Spelleater's effect equips up to 2 Spell Cards to the same monster
+    /// (Second Stomach).
+    pub const TWO_SWALLOWED: i32 = 47;
     /// Those written `name(n)`.
-    pub const NAMES: [(&str, i32); 9] = [
+    pub const NAMES: [(&str, i32); 11] = [
+        ("equip_cards_hold_spell_counters", EQUIPS_HOLD_COUNTERS),
+        ("spirit_counters_removed_instead", SPIRIT_COUNTERS_INSTEAD),
         ("passive_removes_fewer", PASSIVE_REMOVES_FEWER),
         ("opening_hands_are", OPENING_HANDS_ARE),
         ("banishes_every", BANISHES_EVERY),
@@ -2893,7 +3055,17 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 22] = [
+    pub const PLAIN: [(&str, i32); 32] = [
+        ("strong_warriors_ride_any", WARRIORS_RIDE_ANY),
+        ("two_swallowed_spells", TWO_SWALLOWED),
+        ("rider_one_level_higher", RIDER_LEVEL_ABOVE),
+        ("two_riders", TWO_RIDERS),
+        ("swallows_opponents_spells", OPPONENTS_SPELLS_TOO),
+        ("swallowed_counters_from_anywhere", COUNTERS_FROM_ANYWHERE),
+        ("one_breather_can_attack", ONE_BREATHER_ATTACKS),
+        ("rested_breathe_double", RESTED_BREATHE_DOUBLE),
+        ("can_breathe_after_spell", BREATHES_AFTER_SPELL),
+        ("opponent_fills_behind_monsters", OPPONENT_FILLS_BEHIND),
         ("passive_reaches_graveyard", PASSIVE_REACHES_GRAVEYARD),
         ("set_spells_act_in_opponents_turn", SETS_ACT_IN_THEIR_TURN),
         ("set_spells_act_as_quick_play", SETS_ARE_QUICK),
@@ -3015,6 +3187,29 @@ pub mod event {
     /// Counters, from their Duel Spirit or cards on the field;
     /// `$event.amount` is how many at once (Mana Prism).
     pub const SPELL_COUNTERS_REMOVED: u16 = 194;
+    /// A sigil's `spell_counters_left_field(<whose>)`: a card that player
+    /// controlled left the field with Spell Counters on it; `$event.amount`
+    /// is how many (Moonlit Basin).
+    pub const COUNTERS_LEFT_FIELD: u16 = 202;
+    /// A sigil's `monster_burnt(<whose>[, by = group])`: a Dragon or focus
+    /// monster that player controls destroyed a monster by battle, or an
+    /// effect of their groups destroyed monsters, heard once for those
+    /// destroyed together. Kinds 1: a group's only. `$event.amount` is their
+    /// zones, a bit each (Backdraft, Scorch Mark).
+    pub const MONSTER_BURNT: u16 = 203;
+    /// A sigil's `normal_spell_resolved($user)`: a Normal Spell Card they
+    /// activated resolved (one their opponent did, with Magpie Feather), and
+    /// a Dragon of theirs could be equipped with it: `$event.card`, still on
+    /// the field.
+    pub const NORMAL_SPELL_RESOLVED: u16 = 204;
+    /// A sigil's `spell_lost_its_dragon($user)`: a monster equipped with a
+    /// Normal Spell Card of theirs left the field; `$event.card` is that
+    /// Spell Card, where it went (Hiccup).
+    pub const SPELL_LOST_ITS_DRAGON: u16 = 205;
+    /// A sigil's `rider_dismounted($user)`: the Dragon a focus monster of
+    /// theirs was equipped to is destroyed. `$event.card` is that monster,
+    /// still in its Spell & Trap Zone; it goes to the GY if it stays there.
+    pub const RIDER_DISMOUNTED: u16 = 206;
     /// A sigil's `first_spell_activated(<whose>)`: that player activated
     /// their first Spell Card this turn, `$event.card`.
     pub const FIRST_SPELL_ACTIVATED: u16 = 195;
@@ -3639,6 +3834,29 @@ tests! {
     // Its player's own, with the name of a card they won from the card
     // roulette this run (Souvenir).
     WON_FROM_ROULETTE = "won_from_roulette",
+    // A monster that didn't attack in its controller's last turn (Smoke
+    // Ring).
+    RESTED = "rested",
+    // A monster with no Spell/Trap Card in its column's Spell & Trap Zone
+    // (Chimney).
+    NOTHING_BEHIND = "nothing_behind",
+    // In the Spell & Trap Zone behind the monster being attacked (Fire
+    // Blanket).
+    BEHIND_ATTACKED = "behind_attacked",
+    // A focus monster equipped by Dragonriders' effect that another Dragon of
+    // the player's could be equipped with.
+    CAN_CHANGE_MOUNT = "can_change_mount",
+    // A monster equipped with a Normal Spell Card by Spelleater's effect.
+    HOLDS_A_SPELL = "holds_a_spell",
+    // A face-up Dragon of the player's that could be.
+    CAN_SWALLOW = "can_swallow",
+    // A Normal Spell Card: not Quick-Play, Equip, Field, Ritual or Continuous.
+    NORMAL_SPELL = "normal_spell",
+    // Tribute Summoned by removing Spell Counters from its player's Duel
+    // Spirit (Feeding Time).
+    SUMMONED_BY_SPIRIT_COUNTERS = "summoned_by_spirit_counters",
+    // A monster equipped with a Warrior monster (Spiral Charge).
+    EQUIPPED_WITH_WARRIOR = "equipped_with_warrior",
 }
 
 /// What a `lists:` entry lists a card for.

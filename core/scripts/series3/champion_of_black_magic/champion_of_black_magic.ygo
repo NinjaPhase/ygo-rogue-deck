@@ -113,7 +113,7 @@ card magical_marionette {
     }
     effect {
         label: same;
-        condition: [ this.spell_counters >= 2 ];
+        condition: [ this.spell_counters + spirit_counters_instead($user) >= 2 ];
         cost: [ remove_spell_counters(this, 2) ];
         resolve: [ target(monster, 1, ($user | $opp).monster_zone, 1), destroy($target.1) ];
     }
@@ -139,7 +139,7 @@ card breaker_the_magical_warrior {
     }
     effect {
         label: same;
-        condition: [ this.spell_counters >= 1 ];
+        condition: [ this.spell_counters + spirit_counters_instead($user) >= 1 ];
         cost: [ remove_spell_counters(this, 1) ];
         resolve: [ target(spell | trap, 1, ($user | $opp).field, 1), destroy($target.1) ];
     }
@@ -174,7 +174,7 @@ card royal_magical_library {
     }
     effect {
         label: same;
-        condition: [ this.spell_counters >= 3 ];
+        condition: [ this.spell_counters + spirit_counters_instead($user) >= 3 ];
         cost: [ remove_spell_counters(this, 3) ];
         resolve: [ draw($user, 1) ];
     }
@@ -191,9 +191,12 @@ card armor_exe {
         condition: [ during(($user | $opp).standby_phase) ];
         maintenance: true;
         resolve: [
-            if(sum(spell_counters, face_up, $user.field) > 0 & ask("Remove 1 Spell Counter from your side of the field? (No: destroy \"Armor Exe\")"),
-                [ remove_spell_counters(select(face_up & spell_counters > 0, 1, $user.field), 1) ],
-                [ destroy(this) ])
+            // Ley Line: from the Duel Spirit, 1 more.
+            if(spirit_counters_instead($user) > 0 & ask("Remove 2 Spell Counters from your Duel Spirit, instead of 1 from your side of the field, to keep \"Armor Exe\"?"),
+                [ remove_spirit_counters($user, 2) ],
+                [ if(sum(spell_counters, face_up, $user.field) > 0 & ask("Remove 1 Spell Counter from your side of the field? (No: destroy \"Armor Exe\")"),
+                    [ remove_spell_counters(select(face_up & spell_counters > 0, 1, $user.field), 1) ],
+                    [ destroy(this) ]) ])
         ];
     }
 }
@@ -407,7 +410,7 @@ card spellbook_organization {
 card mega_ton_magical_cannon {
     effect {
         label: "Remove 10 Spell Counters from your field; destroy all cards your opponent controls.";
-        condition: [ sum(spell_counters, face_up, $user.field) >= 10 ];
+        condition: [ sum(spell_counters, face_up, $user.field) + spirit_counters_instead($user) >= 10 ];
         cost: [ remove_field_spell_counters($user, 10) ];
         resolve: [ destroy(all(card, $opp.field)) ];
     }
@@ -430,7 +433,9 @@ card pitch_black_power_stone {
         resolve: [
             target(face_up & other & spell_counter_room > 0, 1, ($user | $opp).field, 1),
             this.spell_counters > 0,
-            remove_spell_counters(this, 1),
+            // Ley Line: from the Duel Spirit, 1 more.
+            if(spirit_counters_instead($user) > 0 & ask("Remove 2 Spell Counters from your Duel Spirit instead of 1 from \"Pitch-Black Power Stone\"?"),
+                [ remove_spirit_counters($user, 2) ], [ remove_spell_counters(this, 1) ]),
             add_spell_counters($target.1, 1)
         ];
     }
@@ -495,7 +500,7 @@ card miracle_restoring {
     lists: { dark_magician: special_summon, buster_blader: special_summon };
     effect {
         label: "Remove 2 Spell Counters from your field, then target 1 \"Dark Magician\" or \"Buster Blader\" in your GY; Special Summon that target.";
-        condition: [ sum(spell_counters, face_up, $user.field) >= 2 ];
+        condition: [ sum(spell_counters, face_up, $user.field) + spirit_counters_instead($user) >= 2 ];
         cost: [ remove_field_spell_counters($user, 2) ];
         resolve: [ target(summonable & (name == dark_magician | name == buster_blader), 1, $user.graveyard, 1), special_summon($target.1) ];
     }
@@ -519,7 +524,7 @@ card anti_spell {
     effect {
         label: "Remove 2 Spell Counters on your side of the field to negate the activation of a Spell Card and destroy it.";
         smart: opponent;
-        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0, sum(spell_counters, face_up, $user.field) >= 2 ];
+        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0, sum(spell_counters, face_up, $user.field) + spirit_counters_instead($user) >= 2 ];
         cost: [ remove_field_spell_counters($user, 2) ];
         resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
     }

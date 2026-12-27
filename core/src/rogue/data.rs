@@ -429,7 +429,7 @@ impl RogueData {
             return Err(bad(format!("spirit: {:?} is a sigil or curse of Rogue Mode too", s.id)));
         }
         let kind = |id: &str| sigils.iter().find(|s| s.id == id).map(|s| s.kind);
-        if let Some((s, g)) = sigils.iter().flat_map(|s| s.groups.iter().map(move |g| (s, g))).find(|(_, g)| kind(g) != Some(super::SigilKind::Group)) {
+        if let Some((s, g)) = sigils.iter().flat_map(|s| s.groups.iter().chain(&s.needs).map(move |g| (s, g))).find(|(_, g)| kind(g) != Some(super::SigilKind::Group)) {
             return Err(bad(format!("{}: {g:?} is not a group", s.id)));
         }
         let mut spirits: Vec<CharacterDef> = Vec::new();

@@ -9,7 +9,6 @@
   {"id": "kuriboh", "name": "Kuriboh", "portrait": "", "spirit": {"card": 40640057, "focus": "Little Army"}},
   {"id": "time_wizard", "name": "Time Wizard", "portrait": "", "spirit": {"card": 71625222, "focus": "High Roller"}},
   {"id": "silent_swordsman", "name": "Silent Swordsman", "portrait": "", "spirit": {"card": 1995985, "focus": "RPG Expert"}},
-  {"id": "blue_eyes_white_dragon", "name": "Blue-Eyes White Dragon", "portrait": "", "spirit": {"card": 89631139, "focus": "Dragon"}},
   {"id": "jinzo", "name": "Jinzo", "portrait": "", "spirit": {"card": 77585513, "focus": "Machine"}},
   {"id": "vampire_lord", "name": "Vampire Lord", "portrait": "", "spirit": {"card": 53839837, "focus": "Zombie"}},
   {"id": "summoned_skull", "name": "Summoned Skull", "portrait": "", "spirit": {"card": 70781052, "focus": "Fiend"}},

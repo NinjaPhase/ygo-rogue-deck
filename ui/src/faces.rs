@@ -125,6 +125,7 @@ fn blank_artwork() -> RgbaImage {
 
 impl Faces {
     fn card(&self, id: CardId) -> Option<&CardData> {
+        let id = duel_core::ridden::plain(id);
         self.db.get(id).or_else(|| self.tokens.iter().find(|t| t.id == id))
     }
 }

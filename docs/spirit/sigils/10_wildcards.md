@@ -29,7 +29,7 @@ cost: one in 3 slots leaves only 2 sigils to make a Rank.
 | **Keystone** | Your sigils share nothing: 2 others make up to 4 groups Rank I | You have 3 of one group |
 | **Masquerade Ticket** | Your Deck mixes Types, but your groups need focus monsters | Your Deck is all focus monsters |
 | **Hourglass** | Your Rank III wins Duels (Round Table, Storybook, Lone Wolf) | Your groups are Rank III already |
-| **Tracing Paper** | One sigil is your whole plan: a second Anvil, Slingshot or Thrown Gauntlet | Your best effect is once per Duel |
+| **Tracing Paper** | One sigil is your whole plan: a second Anvil, Toy Drum or Thrown Gauntlet | Your best effect is once per Duel |
 | **Spare Key** | You have good spares: open with a search sigil, then swap it for ATK | You have no spares |
 | **Fortune Cookie** | All your sigils are in the same 2 groups: it always joins both | Your groups are scattered |
 | **Patchwork Quilt** | Many small groups, best with Keystone | One big group |

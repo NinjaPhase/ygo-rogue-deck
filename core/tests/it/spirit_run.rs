@@ -34,7 +34,7 @@ fn started_as(who: &str, seed: u64) -> SaveData {
     let (db, data) = (db(), spirit_data());
     let mut s = SaveData::new(Mode::Spirit, 0, StartKind::Scratch, &db, Some(&data), seed);
     assert_eq!(run(&s).stage, Stage::ChooseCharacter);
-    s.choose_character_at(&data, &won_as("command_knight"), who, 0, 0, 0).unwrap();
+    s.choose_character_at(&data, &all_open(), who, 0, 0, 0).unwrap();
     let packs = s.open_starting_packs(&db, &data, seed).unwrap();
     assert_eq!(packs.iter().map(|p| p.set.clone()).collect::<Vec<_>>(), data.character(who).unwrap().loadouts[0].packs);
     s.rogue.as_mut().unwrap().starter_packs_opened();
@@ -84,14 +84,63 @@ fn command_knight_and_baby_dragon_are_open() {
     assert_eq!((baby.max_level, baby.races.len()), (Some(3), 0));
 }
 
+/// A profile with every Spirit unlocked.
+fn all_open() -> Profile {
+    let mut p = won_as("command_knight");
+    p.spirits_won.extend(["dark_magician", "baby_dragon"].map(String::from));
+    p.note_deeds(true, &["warrior_rode_dragon", "dragon_swallowed_spell"]);
+    p
+}
+
+#[test]
+fn the_four_dragons_and_what_opens_them() {
+    let mut data = spirit_data();
+    data.gate(&db());
+    let open = |p: &Profile| -> Vec<String> { data.characters.iter().filter(|c| c.open(p) && c.unlock.is_some()).map(|c| c.id.clone()).collect() };
+    assert_eq!(open(&won_as("dark_magician")), ["blue_eyes_white_dragon"]);
+    assert_eq!(open(&won_as("baby_dragon")), ["red_eyes_black_dragon"]);
+    let after = |won: bool, deed: &str| {
+        let mut p = Profile::default();
+        p.note_deeds(won, &[deed]);
+        open(&p)
+    };
+    assert_eq!((after(true, "warrior_rode_dragon"), after(false, "warrior_rode_dragon")), (vec!["gaia_the_dragon_champion".to_string()], vec!["gaia_the_dragon_champion".to_string()]));
+    assert_eq!((after(true, "dragon_swallowed_spell"), after(false, "dragon_swallowed_spell").len()), (vec!["curse_of_dragon".to_string()], 0));
+    // The secret ones say how only once it is done.
+    for id in ["gaia_the_dragon_champion", "curse_of_dragon"] {
+        let c = data.character(id).unwrap();
+        assert!(c.unlock.as_deref() == Some("???") && c.how_unlocked().len() > 10);
+    }
+    let cards: [(&str, &str, &[(CardId, u32)]); 4] = [
+        ("blue_eyes_white_dragon", "gold_dragon_whistle", &[(89631139, 3), (23995346, 1)]),
+        ("red_eyes_black_dragon", "bronze_dragon_whistle", &[(74677422, 1), (36262024, 1), (52684508, 1)]),
+        ("gaia_the_dragon_champion", "roll_call", &[(66889139, 1), (6368038, 1), (28279543, 1)]),
+        ("curse_of_dragon", "silver_dragon_whistle", &[(28279543, 1), (81385346, 1), (28596933, 1)]),
+    ];
+    for (who, sigil, cards) in cards {
+        for seed in 0..3 {
+            let s = started_as(who, seed);
+            assert_eq!(run(&s).sigils, [sigil]);
+            assert!(cards.iter().all(|&(id, n)| s.owned(id) as u32 >= n), "{who}");
+        }
+        assert_eq!(data.sigils.iter().filter(|b| b.spirit.as_deref() == Some(who) && b.kind == SigilKind::Buff).count(), 3, "{who}");
+    }
+}
+
 /// With no buffs of its own, a Spirit is offered 3 of any Spirit's.
 #[test]
 fn a_spirit_with_no_buffs_of_its_own_still_chooses_from_three() {
-    let data = spirit_data();
+    let mut data = spirit_data();
     let boss = (0..data.rounds()).find(|&r| data.round(r).shadow).unwrap();
+    // Baby Dragon has 4: 2 of them are offered.
+    let mut s = started_as("baby_dragon", 4);
+    (0..=boss).for_each(|round| win(&mut s, u64::from(round)));
+    let own = |id: &String| data.sigil(id).unwrap().spirit.as_deref() == Some("baby_dragon");
+    assert_eq!(run(&s).buff_offer().unwrap().options.iter().filter(|id| own(id)).count(), 2);
+    data.sigils.retain(|x| x.kind != SigilKind::Buff || x.spirit.is_none());
     let mut s = started_as("baby_dragon", 4);
     for round in 0..=boss {
-        win(&mut s, u64::from(round));
+        s.record_rogue_result(true, &Scorecard::flat("Win", 100), &DuelStats::new(4000), &db(), &data, u64::from(round));
     }
     let first = run(&s).buff_offer().unwrap().options.clone();
     assert_eq!(first.len(), 3);
@@ -117,7 +166,7 @@ fn dark_magician_opens_with_a_run_won_as_command_knight() {
     assert!(s.clone().choose_character_at(&data, &won, "dark_magician", 0, 0, 0).is_ok());
     assert!(data.runs_open());
     assert!(data.sigils.iter().all(|s| s.implemented));
-    assert_eq!(data.characters.iter().filter(|c| c.playable()).count(), 3);
+    assert_eq!(data.characters.iter().filter(|c| c.playable()).count(), 7);
     let s = started(3);
     for id in [46986414, 73752131, 2314238] {
         assert!(s.owned(id) > 0);
@@ -134,10 +183,10 @@ fn sigils_fill_the_slots_then_become_spares() {
     gain(&mut s, &["cracked_orb", "mana_prism", "whetstone"]);
     assert_eq!(run(&s).sigils, ["violet_staff", "cracked_orb", "mana_prism"]);
     assert_eq!(run(&s).spares(), ["whetstone"]);
-    assert_eq!(ranks(&s), [("arcana".into(), 2), ("reflection_mirror".into(), 1), ("spellbook".into(), 0)]);
+    assert_eq!(ranks(&s), [("arcana".into(), 1), ("reflection_mirror".into(), 1), ("hornet_nest".into(), 1)]);
     // Neither is offered again.
     let left = data.obtainable(&run(&s).all_sigils());
-    assert_eq!(left.len(), 46);
+    assert_eq!(left.len(), 94);
     assert!(!left.contains(&"whetstone".to_string()) && !left.contains(&"arcana".to_string()));
 
     let r = s.rogue.as_mut().unwrap();
@@ -239,6 +288,35 @@ fn the_shop_sells_only_sigils_you_lack_and_leans_to_your_groups() {
     s.reroll_shop(&db, &data, 8).unwrap();
 }
 
+/// A sigil that does nothing without its group's effect is rare until that
+/// group is active, then common.
+#[test]
+fn the_shop_rarely_sells_a_sigil_whose_group_isnt_active() {
+    let data = spirit_data();
+    let mut start = started(1);
+    start.rogue.as_mut().unwrap().sigils.clear();
+    let offered = |with: &[&str], seeds: std::ops::Range<u64>| {
+        let mut n = 0u32;
+        for seed in seeds {
+            let mut s = start.clone();
+            gain(&mut s, with);
+            win(&mut s, seed);
+            n += s.shop_offer().unwrap().sigils.iter().filter(|(id, _)| data.sigil(id).unwrap().needs == ["breath"]).count() as u32;
+        }
+        n
+    };
+    // One Breath sigil, or the two that make the group active.
+    let sets: [&[&str]; 2] = [&["gilded_scale"], &["gilded_scale", "smoke_ring"]];
+    let [without, with] = std::thread::scope(|t| {
+        let parts = sets.map(|set| [0, 1, 2, 3].map(|k| {
+            let offered = &offered;
+            t.spawn(move || offered(set, k * 80..(k + 1) * 80))
+        }));
+        parts.map(|p| p.into_iter().map(|p| p.join().unwrap()).sum::<u32>())
+    });
+    assert!(without > 0 && with > without * 5, "{without} {with}");
+}
+
 /// The Duel the run's next one is, and player 0's sigils in it.
 fn next_duel(s: &mut SaveData, seed: u64) -> (Duel, Vec<String>) {
     let (db, data) = (db(), spirit_data());
@@ -267,11 +345,11 @@ fn a_duel_has_the_spirit_its_groups_and_its_buffs() {
         let _ = s.add_to_deck(&db(), id);
     }
     let (d, ids) = next_duel(&mut s, 1);
-    assert_eq!(ids, ["violet_staff", "cracked_orb", "mana_prism", "violet_arcanist", "arcana", "reflection_mirror", "quick_recall"], "no spare");
-    assert_eq!(d.ranks(0), [("arcana".to_string(), 2), ("reflection_mirror".to_string(), 1)]);
+    assert_eq!(ids, ["violet_staff", "cracked_orb", "mana_prism", "violet_arcanist", "arcana", "reflection_mirror", "hornet_nest", "quick_recall"], "no spare");
+    assert_eq!(d.ranks(0), [("arcana".to_string(), 1), ("reflection_mirror".to_string(), 1), ("hornet_nest".to_string(), 1)]);
     assert_eq!(d.spirit(0).unwrap().card, 46986414);
     assert!(d.spirit(1).is_none());
-    assert_eq!(d.spirit_counter_max(0), 6);
+    assert_eq!(d.spirit_counter_max(0), 3);
     assert_eq!(run(&s).slots(&data), 4);
 }
 
@@ -312,14 +390,14 @@ fn an_older_run_is_made_good() {
     assert_eq!(s, fresh, "nothing to make good");
 
     let r = s.rogue.as_mut().unwrap();
-    r.sigils = vec!["roll_call".into(), "runesmiths_hammer".into(), "plain_steel".into()];
+    r.sigils = vec!["roll_call".into(), "runesmiths_hammer".into(), "runed_blade".into(), "tea_set".into(), "plain_steel".into()];
     let own = r.spirit.as_mut().unwrap();
     own.spares = vec!["bookmark".into()];
     own.buffs = vec!["loyal_return".into(), "manifest".into()];
     let coins = s.coins;
     assert_eq!(run(&s).buffs(&data).map(|b| b.id.as_str()).collect::<Vec<_>>(), ["loyal_return"], "a group is no buff");
     s.update_run(&data, 1);
-    assert_eq!((run(&s).sigils.join(" "), run(&s).spares().join(" "), s.coins), ("roll_call plain_steel".into(), "bookmark".into(), coins + 70));
+    assert_eq!((run(&s).sigils.join(" "), run(&s).spares().join(" "), s.coins), ("roll_call plain_steel".into(), "bookmark".into(), coins + 70 + 85 + 80));
     let offer = run(&s).buff_offer().unwrap().options.clone();
     assert!(offer.len() == 3 && !offer.contains(&"loyal_return".into()));
     let once = s.clone();
@@ -542,13 +620,13 @@ fn shop_sigils_are_rare() {
     let options = aff.offerable();
     let mut rng = <rand_chacha::ChaCha8Rng as rand::SeedableRng>::seed_from_u64(1);
     let (mut shop, mut all) = (0, 0);
-    for _ in 0..4000 {
+    for _ in 0..12_000 {
         let got = aff.shop_sample(&options, SHOP_SIGILS, &mut rng, &Default::default(), 1.0, 0);
         all += got.len();
         shop += got.iter().filter(|k| ["loyalty_card", "shop_sign"].contains(&k.as_str())).count();
     }
     let share = shop as f64 / all as f64 * options.len() as f64 / 2.0;
-    println!("{} options; one of the two in {:.1}% of shops; {share:.2} of an even share", options.len(), shop as f64 / 40.0);
+    println!("{} options; one of the two in {:.1}% of shops; {share:.2} of an even share", options.len(), shop as f64 / 120.0);
     assert!((0.05..0.2).contains(&share), "{share}");
 }
 

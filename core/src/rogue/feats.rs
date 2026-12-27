@@ -35,6 +35,19 @@ pub const FEATS: &[&str] = &[
     "fusion_win",
     "sixty_win",
     "normal_win",
+    // Spirit Mode's (`DEEDS`).
+    "warrior_rode_dragon",
+    "dragon_swallowed_spell",
+];
+
+/// What a player does in a Duel of a Spirit run that opens a Duel Spirit
+/// (`Duel::spirit_deeds`), and whether only a won Duel counts. A Spirit run
+/// notes no other feat.
+pub const DEEDS: &[(&str, bool)] = &[
+    // Gaia the Dragon Champion: won or lost.
+    ("warrior_rode_dragon", false),
+    // Curse of Dragon.
+    ("dragon_swallowed_spell", true),
 ];
 
 /// Counts that add up across runs: credited to the profile once each.

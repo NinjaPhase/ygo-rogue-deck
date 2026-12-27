@@ -1214,9 +1214,28 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   1 Spell Counter". Rogue Mode's keep the rules above. (user)
 - `spirit-counters` - The Spell Counters on a Duel Spirit. It isn't on the
   field: cards that remove Spell Counters from your field, or count them, don't
-  see its own. It holds 3 at most, 6 while Arcana is Rank II or higher. If that
+  see its own, but for Ley Line (`ley-line`). It holds 3 at most, 6 while Arcana is Rank II or higher. If that
   falls back to 3, those it has over it stay, and none is placed until it has
   fewer than 3. (for review)
+- `moving-spell-counters` - Conduit: the way and the number are chosen as it
+  resolves, only among those that can be. A counter that doesn't fit isn't
+  moved. Moving is removing from one and placing on the other: Mana Prism
+  answers it once. (for review)
+- `ley-line` - Taking any of the counters from your Duel Spirit removes 1 more
+  there, once each time, not for each counter: a cost of 1 takes 2, a cost of
+  3 takes 4. (user) How many come from it is said as the card is activated, for an effect as
+  it resolves. A card can be activated with too few on your field, or none, if
+  your Duel Spirit has the rest and 1 more. The number the card counts (Blast
+  Magician's ATK limit) is without that 1. It is one removal, which Mana Prism
+  answers once. Not for what a sigil or group removes (Conduit), nor for a
+  card that only needs counters on it (Skilled Dark Magician). (for review)
+- `inlaid-gem` - Each Spell Card you activate puts 1 on each Equip Card you
+  control that is on a monster, either player's, as it is activated. An Equip
+  Card being activated isn't on one yet. The ATK is the sigil's: an Equip Card
+  whose effects are negated still holds them and gives it. (for review)
+- `moonlit-basin` - Whatever way the card left, and however many there were, up
+  to what your Duel Spirit can hold. A monster and its Equip Card that leave
+  together each give theirs. Counters removed as a cost first are gone. (for review)
 - `first-spell-of-the-turn` - The first Spell Card its player activates in a
   turn, either player's turn. One whose activation is negated still was the
   first; it never resolves, so Spellbook's Rank II and III miss it. With Arcana
@@ -1281,14 +1300,15 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `on-top-at-the-start` - Of the sigils that work at the start of the Duel, one
   that places a card on top of the Deck (Name Tag) resolves last, so another's
   shuffle (Roll Call) doesn't lose it. (for review)
-- `the-only-monster` - Lone Wolf, Thrown Gauntlet and Tea Set count face-down
+- `the-only-monster` - Lone Wolf and Thrown Gauntlet count face-down
   monsters and Tokens as monsters you control. A face-down Warrior isn't known
   as one. Outnumbered counts them on both sides. (for review)
 - `the-other-knights` - Round Table I counts face-up Warrior and focus monsters
   besides the one that gains ATK, 2 at most. (for review)
 - `notched-blade-lasts` - Notched Blade's ATK stays while that monster is
-  face-up on the field. It gains none if it was destroyed in that battle.
-  (for review)
+  face-up on the field, 400 at most (user). It gains none if it was destroyed
+  in that battle. That total is its own: it doesn't count towards Beanstalk's
+  300, and Beanstalk doesn't pass it on. (for review)
 - `destroyed-as-the-attack-is-declared` - Dojo II destroys the face-down monster
   before it is flipped, so its FLIP effect doesn't activate. The attack then
   has a replay. (for review)
@@ -1317,5 +1337,188 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `judged-as-it-fell` - Tin Soldier looks at the Level the monster had on the
   field as it was destroyed. A Token counts. Without a monster to add, it isn't
   offered and its use is kept. (for review)
+- `small-monsters-on-the-field` - Toy Drum, Overwhelming Numbers and the
+  lasting effects like them go by the Level a face-up monster has now, so a
+  Stepladder's Level 4 takes it out of them. A Token counts. (for review)
+- `little-army-returns` - Little Army's Ranks are each once per turn, used in
+  your Main Phase, and start a Chain Link. Rank II replaces Rank I; Rank III is
+  one more Special Summon, whatever you control. Face-down monsters count as
+  monsters you control; Ranks I and II work with none, too (Rank I: user).
+  (for review)
+- `hornet-nest-tribute` - Hornet Nest I has no limit per turn; the monster must
+  be face-up. The damage is by its ATK (Rank II: or its DEF, if higher) as it
+  was on the field, gains and losses included. A Token can be Tributed. (for
+  review)
+- `hornet-nest-in-battle` - Rank III, too, goes by the Level, ATK and DEF the
+  monster had as it was destroyed, whichever monster attacked. (for review)
+- `battling-a-big-monster` - Giant Slayers I and Tape Measure hold from the
+  attack's declaration to the end of the battle, whichever monster attacks. A
+  face-down monster counts once it is flipped, before damage calculation. (for
+  review)
+- `no-traps-against-small-monsters` - Giant Slayers II holds from the attack's
+  declaration to the end of the Damage Step, whichever monster attacks: no
+  Mirror Force, and no Michizure or Time Machine for a monster destroyed in that
+  battle. Trap Cards already face-up keep their effects. While the monster
+  attacked is face-down its Level isn't known, so Traps can still answer the
+  declaration. (for review)
+- `beanstalk-grows` - Beanstalk I works at the start of your Standby Phase, once
+  each, on the face-up monsters there then: 300 ATK in all for each monster, the
+  user's cap. The ATK stays while the monster is face-up on the field, even at
+  another Level; turned face-down or gone, it starts again. (for review)
+- `growth-is-passed-on` - Beanstalk II gives the Tribute Summoned monster the
+  ATK of every monster Tributed for it, added up, while it is face-up; Rank III
+  twice that. Only Rank I's ATK counts, not Watering Can's. Not for a Tribute
+  Set. (for review)
+- `flips-in-spirit-mode` - Jack-in-the-Box and Popcorn Box answer a Flip Summon,
+  an attack and a card effect alike, but only a FLIP monster (user). For an
+  attack that is after damage calculation, even if the monster is destroyed.
+  Jack-in-the-Box I can't choose a Token. (for review)
+- `spring-coil` - Any monster of yours flipped face-up, except in your
+  opponent's Battle Phase (user), so not one flipped by their attack. No limit
+  per turn; its FLIP effect still resolves. (for review)
+- `flip-summoned-again` - Jack-in-the-Box III is only for a monster Flip
+  Summoned this turn, once, as Rank I is once per turn. One Normal or Special
+  Summoned this turn still can't be Flip Summoned until your next. (for review)
+- `setting-a-monster` - Sleepover answers a Normal Set, a Tribute Set and a
+  Special Summon in face-down Defense Position, as "Shadow of Eyes" does. A
+  monster turned face-down on the field isn't Set. The monster it Special
+  Summons can't be Flip Summoned that turn. (for review)
+- `twice-in-a-row` - Overwhelming Numbers: 2 attacks in all, the second before
+  any other monster attacks. A monster that can attack twice by itself gains
+  none. A negated attack still was one; a replay is the same attack. With Baby
+  Dragon's passive, one of them can attack a third time. (for review)
+- `keen-eyes` - Only an opponent's Trap Card as it is activated, not a later
+  effect of a face-up one, and only for a face-up Level 3 or lower monster of
+  yours. It must be used on the first one each turn. One that targets other
+  cards too is negated whole. (for review)
+- `banana-peel` - Any Summon by your opponent, but not a monster Summoned in
+  Defense Position: there is nothing to change. (for review)
+- `firecracker` - Any effect damage your opponent takes, your own cards' and
+  sigils' or theirs. (for review)
+- `until-the-end-of-your-next-turn` - Dominoes: used in your turn, it lasts
+  through your turn after that; in your opponent's, through the turn that
+  follows. Only the monsters face-up as it resolves gain the ATK. (for review)
+- `stepladder` - The monster is Level 4 until the turn ends, it leaves the field
+  or it is turned face-down. (for review)
+- `defenders-in-the-fort` - Pillow Fort's DEF is there for a face-down monster as
+  soon as an attack flips it. (for review)
+- `paper-mask` - Once per turn (user), your own effects included. All the
+  face-down monsters an effect would destroy at the same time are saved by that
+  one use, as with Harpie Lady Sisters' Nest. (for review)
+- `dented-shield` - Any destruction, by battle or by either player's effect.
+  Nothing is asked if something else already saves the monster, or if the
+  Equip Card would be destroyed with it. Of several monsters destroyed
+  together, one is saved. The Equip Card is sent, not destroyed. A monster
+  with no zone to go back to can't be saved. (for review)
+- `breath-is-instead-of-an-attack` - Breath: a monster that attacked this turn
+  can't be used, nor one used that way attack. The monster (at Rank II,
+  monsters) of its player's is chosen as it resolves, until their ATK is
+  enough. At Rank III the targets' DEF is added up. If it can't be reached any
+  more, nothing is destroyed. (for review)
+- `second-wind` - Dragon's Second Wind: attack first or breathe first, one
+  Dragon each turn. (for review)
+- `held-breath-and-smoke-ring` - What a monster did in its controller's last
+  turn is noted as that turn ends, and counts while that player controls it.
+  One Summoned since then didn't rest. (for review)
+- `behind-a-monster` - The Spell & Trap Zone in the same column, both players'
+  (Backdraft, Chimney, Fire Blanket). (user)
+- `backdraft` - Of monsters destroyed together, its player chooses one. At Rank
+  II nothing need be right behind it if something is beside that. At Rank III
+  only the opponent's zones close, those its effect emptied. A Spell Card
+  applied by Spelleater is the group's effect too, for this and Scorch Mark.
+  (for review)
+- `zones-closed-for-a-while` - "Until the end of their next turn": from their
+  own turn, that is the turn after it. (for review)
+- `chimney` - The opponent's Spell and Trap Cards go behind one of their
+  monsters first, if a zone there is free (user), in the usual order from the
+  center out.
+- `crosswind` - The card's zone is chosen as it resolves, by Crosswind's
+  player. The card doesn't leave the field: what it is equipped to or linked
+  with stays. (for review)
+- `spelleater-swallows` - The Spell Card is offered after it resolved, before
+  it goes to the GY, and not if it was negated. No is not a use. It is an Equip
+  Spell Card then, still its owner's. With Magpie Feather the opponent's needs
+  a free Spell & Trap Zone, and is offered only if its own player had no way to
+  equip it. (for review)
+- `spelleater-applies` - The whole Spell Card again: its conditions, then its
+  cost (user), then its targets, as it is put on the chain. The 3 Spell
+  Counters and sending the Equip Card to the GY are costs. It is a Spell
+  effect, not a Spell Card being activated. In its player's turn it is used in
+  the Main Phase as chain link 1, as the Spell Card would be, by a monster that
+  hasn't attacked. (for review)
+- `spelleater-instead-of-the-cost` - Rank III takes the place of the whole cost,
+  not of the conditions, and not where the effect or its targets read what was
+  paid (Metamorphosis). (user)
+- `spelleater-counters` - A Dragon that can't hold Spell Counters by itself does
+  only while equipped with the Spell Card: those left go with it. The Spell
+  Card just equipped gives none for its own activation. (for review)
+- `hiccup` - Costs, conditions and targets as `spelleater-applies` (user), no
+  Spell Counters. The Spell Card is where it went, the GY or banished; back in
+  the hand or Deck it isn't applied. (for review)
+- `midnight-snack` - The Spell Card is equipped, not activated, and doesn't use
+  Spelleater's once per turn. (for review)
+- `dragonriders-who-rides` - The Dragon is picked first, then its rider: a
+  face-up focus monster, not a Token, or at Rank II one in the hand. Levels are
+  as they are then, and aren't checked again. (for review)
+- `gaia-rides-his-dragon` - "Gaia The Fierce Knight" can ride "Curse of Dragon"
+  whatever their Levels, alone on it, by Dragonriders and by Reins. A secret: no
+  text in the game says so (user). Not "Swift Gaia the Fierce Knight". (for
+  review)
+- `dragonriders-gain-effects` - The Dragon has its rider's effects after its own,
+  and "this card" in them is the Dragon (user). Both answer the same event. If
+  its effects are negated, so are those. Not its effects for being Summoned or
+  flipped, nor a Gemini monster's before its Gemini Summon, nor "Gearfried the
+  Iron Knight"'s (user). What was used "once per turn" stays used while that
+  rider stays. In the GY it is only the Dragon. (for review)
+- `dragonriders-riders-are-equip-spells` - A rider is an Equip Spell Card to
+  every card, as a Union Monster is ("Mystical Space Typhoon"). (for review)
+- `dragonriders-dismount` - Rank III: by battle or an effect, whoever's. Its
+  player is asked once the Dragon is gone, only if the monster can be Special
+  Summoned: one that must first be Summoned properly has to have been. With two
+  riders each is asked about. (for review)
+- `reins-and-two-seats` - Reins moves only a rider Dragonriders equipped, and
+  the Dragon it goes to must have a seat for it. With Two-Seat Saddle the second
+  can come in a later turn; the Dragon's Level is compared with both together.
+  (for review)
+- `spirit-fewer-tributes` - Blue-Eyes White Dragon's passive and Curse of
+  Dragon's are other ways to Tribute Summon, beside the usual ones: the player
+  picks which. It is a Tribute Summon even with no monster Tributed. Neither
+  works for a Set. One that must be Tribute Summoned with certain monsters can
+  use 1 less, never Spell Counters. (for review)
+- `black-flame-instead-of-attacking` - Red-Eyes Black Dragon's passive can't
+  target a Dragon that attacked this turn, as Breath can't. (for review)
+- `gaia-from-dragon-and-warrior` - The passive's monsters are sent to the GY as
+  its cost, and aren't Fusion Materials. A rider counts only with the Dragon it
+  rides. The zone they leave can be used. (for review)
+- `legendary-three-counts` - Every copy in the hand, on the field and in the GY
+  counts, also Set ones and one that rides a Dragon. Not banished ones. (for
+  review)
+- `caged-fury` - They breathe with their original ATK, are shown, and stay in
+  the hand. They can still be Set that turn. (for review)
+- `hidden-potential-later-ones` - Counts every "Red-Eyes Black Dragon" of the
+  player's destroyed since the Duel began. Those on the field already gain
+  nothing. (for review)
+- `born-to-ride` - A Level 5 or higher Warrior isn't counted when the Levels are
+  compared, beside a second rider either. Reins follows it. (for review)
+- `leap-clear` - The rider sent isn't Special Summoned by Dragonriders' Rank III:
+  the Dragon wasn't destroyed. With Dented Shield, a rider goes by Leap Clear,
+  which has no limit. (for review)
+- `two-swallowed-spells` - Both share the monster's Spell Counters, and
+  Spelleater still equips one card each turn. Applying one leaves the other.
+  (for review)
+- `never-full` - Its player is asked as the Spell Card is about to go to the GY;
+  the Spell Counters are removed all the same. (for review)
+- `loyal-return-fusion` - A Fusion Monster can't be in the hand: it returns to
+  the Extra Deck. (for review)
+- `fast-learner` - Counts for a Tribute Set too, as the passive does. One that
+  must be Tribute Summoned with certain monsters still needs those. (for review)
+- `a-thousand-years` - The Level 7 or higher monster isn't Summoned ignoring its
+  conditions: not one only its own way can Special Summon. A Fusion Monster can
+  be, if "Metamorphosis" could, and it isn't a Fusion Summon. (user; which
+  monsters for review)
+- `big-sibling` - By battle or by any effect, in either player's turn. (for
+  review)
+- `baby-steps` - Only the destruction is stopped: the battle damage is still
+  taken. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

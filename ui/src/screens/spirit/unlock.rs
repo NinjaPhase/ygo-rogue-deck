@@ -171,6 +171,8 @@ fn pillar(t: f32) -> impl IntoElement {
 pub(crate) fn unlock_kit(who: &CharacterDef, db: &CardDb, data: &RogueData, dirs: &Paths) -> Option<Div> {
     let (spirit, l) = (who.spirit.as_ref()?, who.loadout(0)?);
     let passive = data.sigil(&spirit.passive).map(|p| p.text()).unwrap_or_default();
+    // Room for the Continue button under a long passive.
+    let long = passive.len() > 150;
     let sigil = data.sigil(&l.relic).map(|s| {
         let head = h_flex()
             .justify_between()
@@ -178,7 +180,7 @@ pub(crate) fn unlock_kit(who: &CharacterDef, db: &CardDb, data: &RogueData, dirs
             .child(cy::bold(14.5).line_height(px(19.0)).text_color(theme::cy()).child(s.name.clone()))
             .child(div().font_family(theme::DISPLAY).text_color(theme::muted()).child(cy::spaced("STARTING SIGIL", 10.0, 0.24)));
         h_flex()
-            .pt(px(10.0))
+            .pt(px(if long { 7.0 } else { 10.0 }))
             .border_t_1()
             .border_color(theme::cya(0.3))
             .gap(px(12.0))
@@ -188,7 +190,7 @@ pub(crate) fn unlock_kit(who: &CharacterDef, db: &CardDb, data: &RogueData, dirs
     });
     Some(
         cy::panel(v_flex())
-            .gap(px(10.0))
+            .gap(px(if long { 7.0 } else { 10.0 }))
             .child(
                 h_flex()
                     .pb(px(8.0))
@@ -204,7 +206,7 @@ pub(crate) fn unlock_kit(who: &CharacterDef, db: &CardDb, data: &RogueData, dirs
                 div()
                     .w_full()
                     .px(px(12.0))
-                    .py(px(10.0))
+                    .py(px(if long { 7.0 } else { 10.0 }))
                     .border_1()
                     .border_color(theme::cya(0.25))
                     .bg(theme::ca(0x020a10, 0.5))
@@ -212,7 +214,7 @@ pub(crate) fn unlock_kit(who: &CharacterDef, db: &CardDb, data: &RogueData, dirs
                     .line_height(px(18.0))
                     .child(passive),
             )
-            .child(kit_cards(l, if sigil.is_some() { 0.78 } else { 1.0 }, db, dirs).pl(px(12.0)))
+            .child(kit_cards(l, if long { 0.6 } else if sigil.is_some() { 0.78 } else { 1.0 }, db, dirs).pl(px(12.0)))
             .children(sigil),
     )
 }

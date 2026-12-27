@@ -1,0 +1,40 @@
+{
+  "id": "gaia_the_dragon_champion",
+  "name": "Gaia the Dragon Champion",
+  "portrait": "gaia_the_dragon_champion.png",
+  "status": "playable",
+  "unlock": "???",
+  "unlocked": "Equip a Warrior monster to a Dragon monster with Dragonriders",
+  "unlock_by": {
+    "feat": {
+      "metric": "warrior_rode_dragon",
+      "target": 1
+    }
+  },
+  "spirit": {
+    "card": 66889139,
+    "focus": "Warrior and Dragon monsters",
+    "races": [
+      "warrior",
+      "dragon"
+    ],
+    "passive": "rider_and_mount"
+  },
+  "loadouts": [
+    {
+      "name": "Gaia the Dragon Champion",
+      "packs": [
+        "JOEY-WHEELER",
+        "JOEY-WHEELER",
+        "LOD",
+        "LOD"
+      ],
+      "staples": [
+        66889139,
+        6368038,
+        28279543
+      ],
+      "relic": "roll_call"
+    }
+  ]
+}

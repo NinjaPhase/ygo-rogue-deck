@@ -1,0 +1,83 @@
+{
+  "name": "Spirit Mode, Dragonriders",
+  "desc": "Dragonriders III as Command Knight: from the Sigils button (RB) put a Warrior from your hand or field on a Dragon up to 2 Levels higher. The Dragon gains half its ATK and all its effects. Two-Seat Saddle seats 2, Reins moves one, and if the Dragon is destroyed its rider can jump off.",
+  "mode": "spirit",
+  "character": "command_knight",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "stirrups",
+    "reins",
+    "two_seat_saddle",
+    "jousting_lance",
+    "bronze_dragon_whistle"
+  ],
+  "deck": [
+    "Command Knight",
+    "Command Knight",
+    "Command Knight",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Mataza the Zapper",
+    "Mataza the Zapper",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Don Zaloog",
+    "Don Zaloog",
+    "Exiled Force",
+    "D.D. Warrior Lady",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Curse of Dragon",
+    "Curse of Dragon",
+    89631139,
+    89631139,
+    "Reinforcement of the Army",
+    "Reinforcement of the Army",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Don Zaloog",
+        "Goblin Attack Force"
+      ],
+      "monsters": [
+        "Curse of Dragon",
+        "Hayabusa Knight",
+        "Queen's Double",
+        "Spear Dragon"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Giant Soldier of Stone"
+      ],
+      "spell_traps": [
+        "Sakuretsu Armor"
+      ]
+    }
+  }
+}

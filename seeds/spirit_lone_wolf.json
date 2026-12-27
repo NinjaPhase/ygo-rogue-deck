@@ -1,6 +1,6 @@
 {
   "name": "Spirit Mode, Lone Wolf and Rift",
-  "desc": "Command Knight with 5 sigils: Lone Wolf II, Armory II, Rift I, and the buffs Outnumbered and Reserves. Summon only 1 Warrior: it gains 400, 600 and 500 ATK. What it destroys is banished, and gives it 200 more; Challenge Letter (RB) brings a defender into Attack Position.",
+  "desc": "Command Knight with 5 sigils: Lone Wolf II, Armory II, Rift I, and the buffs Outnumbered and Reserves. Summon only 1 Warrior: it gains 400, 600 and 500 ATK. What it destroys is banished, and gives it 100 more (max. 400); Challenge Letter (RB) brings a defender into Attack Position.",
   "mode": "spirit",
   "character": "command_knight",
   "seed": 7,

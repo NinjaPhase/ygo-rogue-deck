@@ -1,0 +1,84 @@
+{
+  "name": "Spirit Mode, Conduit",
+  "desc": "Dark Magician with Spare Battery, Candelabra, Inlaid Gem, Moonlit Basin and Ley Line (Conduit III). Your Duel Spirit has Spell Counters: use Conduit with the Sigils button (RB) to move them to Royal Magical Library or back. Equip Black Pendant, then activate more Spell Cards to put counters on it. Attack Summoned Skull or activate Dark Hole to lose cards with counters: they go to your Duel Spirit. Ley Line lets your Duel Spirit pay when a card removes Spell Counters (Royal Magical Library's draw, Breaker), 1 more each time.",
+  "mode": "spirit",
+  "character": "dark_magician",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "spare_battery",
+    "candelabra",
+    "inlaid_gem",
+    "moonlit_basin",
+    "ley_line"
+  ],
+  "buffs": [],
+  "deck": [
+    46986414,
+    46986414,
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Dark Magic Attack",
+    "Dark Magic Attack",
+    "Breaker the Magical Warrior",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Apprentice Magician",
+    "Apprentice Magician",
+    "Apprentice Magician",
+    "Old Vindictive Magician",
+    "Old Vindictive Magician",
+    "Royal Magical Library",
+    "Royal Magical Library",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Gemini Elf",
+    "Swords of Revealing Light",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Pot of Greed",
+    "Dark Magic Curtain",
+    "Thousand Knives",
+    "Thousand Knives",
+    "Magical Dimension",
+    "Magical Dimension",
+    "Black Pendant",
+    "Black Pendant",
+    "Mage Power",
+    "Mage Power",
+    "Pitch-Black Power Stone",
+    "Pitch-Black Power Stone",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Heavy Storm",
+    "Dark Hole",
+    "Fissure"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Black Pendant",
+        "Mage Power",
+        "Pot of Greed",
+        "Thousand Knives",
+        "Dark Hole"
+      ],
+      "monsters": [
+        "Royal Magical Library",
+        "Skilled Dark Magician"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Gemini Elf"
+      ]
+    }
+  }
+}

@@ -532,6 +532,9 @@ impl Battle {
                 // their minimum (see `segments`).
                 let k = sel.review.unwrap_or(p.choice);
                 let before: usize = choices.iter().take(k).map(|c| c.min).sum();
+                // As many as some way to finish picks, where that is fewer
+                // than it allows (Breath, before Rank III).
+                let most = sel.candidates.iter().filter_map(|a| if let Action::Activate { targets, .. } = a { segments(&choices, targets).get(k).map(Vec::len) } else { None }).max();
                 let choice = choices.into_iter().nth(k);
                 let prompt = choice.as_ref().map(|c| c.prompt.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| "Choose a target".into());
                 // The card's figures as they are now, while it is a monster
@@ -543,7 +546,7 @@ impl Battle {
                     prompt
                 };
                 let name = id.map(|id| self.card_name(id)).unwrap_or_default();
-                let count = choice.map(|c| (sel.picked.len().saturating_sub(before), c.max.unwrap_or(c.min).max(1)));
+                let count = choice.map(|c| (sel.picked.len().saturating_sub(before), c.max.map_or(c.min, |m| m.min(most.unwrap_or(m))).max(1)));
                 Some(PromptHead {
                     source: id,
                     what: if matches!(forced, Some((_, true))) { "Flip effect" } else { "Effect" },

@@ -142,14 +142,16 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
     }));
     let staples = h_flex().gap(px(10.0)).children(l.staples.iter().map(|id| div().flex_none().border_1().border_color(theme::cya(0.25)).child(card_image(card_path(&dirs.img, *id), 58.0))));
     let part = |icon: &str, name: &str| v_flex().w_full().gap(px(7.0)).child(cy::section_head(icon, name));
+    let passive = data.sigil(&spirit.passive).map(|p| p.text()).unwrap_or_default();
     let left = v_flex()
         .flex_1()
         .min_w_0()
-        .gap(px(14.0))
+        // A long passive leaves less room.
+        .gap(px(if passive.len() > 200 { 7.0 } else { 14.0 }))
         .child(
             v_flex().gap(px(6.0)).child(cy::title(&who.name, 26.0)).child(cy::section_head("target", "Focus")).child(div().text_size(px(14.0)).child(spirit.focus.clone())),
         )
-        .child(part("auto_awesome", "Passive").child(body(data.sigil(&spirit.passive).map(|p| p.text()).unwrap_or_default())))
+        .child(part("auto_awesome", "Passive").child(body(passive)))
         .child(part("layers", "Starting packs").child(h_flex().gap(px(20.0)).items_center().child(fan).child(names)))
         .child(part("style", "Staple cards").child(staples));
     let relic = data.sigil(&l.relic).map(|s| {
