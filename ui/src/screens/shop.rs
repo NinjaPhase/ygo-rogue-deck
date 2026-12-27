@@ -16,7 +16,6 @@ use crate::app::{AppView, now_seed};
 use crate::widgets::nav::{self, Target};
 use crate::screens::pack_open::{self, Opening, PackCard};
 use crate::widgets::card_detail::PACK_RATIO;
-use crate::files::img;
 
 const PACK_W: f32 = 120.0;
 const BASKET_W: f32 = 300.0;
@@ -183,7 +182,6 @@ pub fn render(
     img_dir: &Path,
     pack_dir: &Path,
     glyphs: &Path,
-    cover: &Path,
     window: &mut Window,
     cx: &mut Context<AppView>,
 ) -> Div {
@@ -214,10 +212,7 @@ pub fn render(
             };
             let tile = tile
                 .child(
-                    img(pack_dir.join(&set.pack_image))
-                        .w(px(PACK_W))
-                        .h(px(PACK_W * PACK_RATIO))
-                        .object_fit(ObjectFit::Contain),
+                    crate::widgets::card_detail::pack_picture(pack_dir, set, PACK_W, PACK_W * PACK_RATIO),
                 )
                 .child(div().h(px(32.0)).text_xs().text_center().child(set.name.clone()))
                 .child(div().text_xs().text_color(muted).child(set.year().map(str::to_string).unwrap_or_default()))
@@ -361,7 +356,7 @@ pub fn render(
     let modal = state
         .opening
         .as_ref()
-        .map(|o| pack_open::render(o, &state.focus, db, img_dir, cover, window, cx));
+        .map(|o| pack_open::render(o, &state.focus, db, img_dir, pack_dir, window, cx));
     let pack_view = state
         .pack_view
         .and_then(|i| catalog.get(i).copied())

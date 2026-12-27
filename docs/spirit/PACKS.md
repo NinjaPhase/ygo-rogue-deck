@@ -1,11 +1,11 @@
 # Spirit Mode's packs
 
-**Draft, being refined: the game doesn't use them yet.** It still sells the real
-sets and the duelists' boosters.
+Spirit Mode's shops sell these and its runs start with them, instead of the real sets and
+the duelists' boosters, which Rogue Mode keeps (`core/src/halves.rs`).
 
 To look at every half, pair two, roll a shop or open a pack, open
 [packs.html](packs.html) in a browser. To open a Duel Spirit's starting packs and compare
-them with today's, open [starting_packs.html](starting_packs.html). Both need the art in
+them with what it started with before, open [starting_packs.html](starting_packs.html). Both need the art in
 `assets/`.
 
 ## How a pack is made
@@ -42,7 +42,7 @@ Every card has one **home**, so nothing is left out. The other places it appears
 | **Spells** | 5 | Armory, Lay of the Land, Lost Knowledge, Scorched Earth, Sleight of Hand |
 | **Traps** | 4 | Ambush, Veto, Slow Burn, Haunted Ground |
 | **Archetypes and themes** | 20 | Toons, Gravekeeper's, Amazoness, Harpies, Archfiends, LV, other ways to win, Unions, coins and dice, thieves, Rituals and Fusions are homes. The Attributes, Flip, Normal and Effect Monsters only borrow |
-| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. Each one's packs hold the Spirit's own card, except Command Knight's, where another copy would be too strong; it can still turn up in another pack (`NOT_OWN` in the recipes). Blue-Eyes starts with 2 copies: its packs hold the third, "Blue-Eyes Ultimate Dragon" and "Polymerization", all three as Secret Rares (`SECRET` in the recipes) |
+| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. Each one's packs hold the Spirit's own card, except Command Knight's, where another copy would be too strong; it can still turn up in another pack (`NOT_OWN` in the recipes). Blue-Eyes starts with 2 copies: its packs hold the third, "Blue-Eyes Ultimate Dragon" and "Polymerization", all three as Secret Rares (`SECRET` in the recipes). Those three, and a Spirit's own card where it is Rare or better, are drawn 4 times as often as the half's other named cards (`CHASE`) |
 
 **Whole sets only.** A half with an LV monster in its 60 has all of its levels and "Level
 Up!"; one with a Toon has "Toon World". `check` fails otherwise. The two-Type halves are left out of the
@@ -141,6 +141,36 @@ each half's `fits`. `make_packs.py shop weevil` lists the chances for a Deck, an
 **In the game:** the shop is rolled as the Duel is won, before the Deck can be changed, so the
 Deck at that moment is the last Duel's.
 
+**A path's pack:** each path before a Duel still promises one. It is any but your own
+Spirit's, drawn like pack 1, and it is that shop's pack 1. A reroll doesn't keep it.
+
+**More than three packs** (a sigil's): the others are drawn like pack 1.
+
+## At the start of a run
+
+Four packs: two of the Duel Spirit's own, then two of halves that suit it. The first is pure.
+The other three each have a random second half, never a Duel Spirit's and none twice, picked
+as the run starts.
+
+| Duel Spirit | Its other two |
+|---|---|
+| **Command Knight** | Warpath, Warpath |
+| **Baby Dragon** | High Roller, High Roller |
+| **Dark Magician** | Magical Sword, Dragon Sorcery |
+| **Blue-Eyes White Dragon** | Sky Lords, Melting Pot |
+| **Red-Eyes Black Dragon** | Sky Lords, Special Talents |
+| **Gaia the Dragon Champion** | Dragon Riders, Melting Pot |
+| **Curse of Dragon** | Dragon Sorcery, Sky Lords |
+
+Each Spirit's file in `assets/data/spirit/spirits/` names them, and `START` in the recipes
+says the same (`check` compares the two).
+
+## In the code
+
+A pack's code names its halves: `spirit:armory` is pure, `spirit:armory+veto` has Veto second,
+and `spirit:armory+?` any second half (starting packs only). `CardDb::set` builds the set a code
+names when it is asked for. They are not among `CardDb::sets`: there are over 3,000.
+
 ## Changing them
 
 `tools/spirit/pack_recipes.py` says what each half is about, and
@@ -170,6 +200,3 @@ given by name, and any other change is made there by hand.
 - **Hybrids with a Duel Spirit second:** possible on the page, never rolled in a shop.
 - **Sigils that change rerolls:** none yet. Two that fit: pack 2 still follows your Deck, or
   pack 3 stays your Spirit's.
-- **Starting packs:** being tried: two packs of the Duel Spirit's own and two of halves that
-  suit it, the same one twice or two different ones (`START` in the recipes). The first is pure; the other three each have a random second
-  half (never a Duel Spirit's, none twice), new ones each run.

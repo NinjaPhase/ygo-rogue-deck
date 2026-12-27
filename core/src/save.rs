@@ -826,7 +826,14 @@ impl SaveData {
                 let codes = random_start_packs(db, rogue::START_PACKS as usize, seed);
                 self.open_named_packs(db, data, &codes, seed.rotate_left(17))
             }
-            Some(l) => self.open_named_packs(db, data, &l.packs, seed),
+            Some(l) => {
+                // A Duel Spirit's packs with any second half get one now.
+                let codes = match db.halves() {
+                    Some(h) => h.settle(&l.packs, &mut rogue::seeded(seed ^ 0x7365_7474_6c65)),
+                    None => l.packs,
+                };
+                self.open_named_packs(db, data, &codes, seed)
+            }
             None => self.open_free_packs(db, data, rogue::START_PACKS, seed),
         }
     }

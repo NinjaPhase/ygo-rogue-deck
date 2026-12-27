@@ -12,7 +12,7 @@ use crate::screens::rogue::actions::{choose_character, focus_duelist};
 use crate::screens::rogue::character::{START_RUN, tile_key};
 use crate::widgets::card_detail::card_image;
 use crate::widgets::cy::Btn;
-use crate::widgets::tilted::tilted;
+use crate::widgets::tilted::tilted_pack;
 
 const COLS: usize = 3;
 const TILE_W: f32 = 120.0;
@@ -130,8 +130,8 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
     let body = |t: String| div().w_full().p(px(10.0)).border_1().border_color(theme::cya(0.25)).bg(theme::ca(0x020a10, 0.5)).text_size(px(13.5)).line_height(px(18.0)).child(t);
     let sets: Vec<_> = l.packs.iter().map(|code| (code.clone(), db.set(code))).collect();
     let mid = (sets.len() as f32 - 1.0) / 2.0;
-    let fan = div().relative().flex_none().w(px(190.0)).h(px(114.0)).children(sets.iter().enumerate().filter_map(|(k, (_, s))| {
-        tilted(&dirs.packs.join(&(*s)?.pack_image), k as f32 * 36.0 + 18.0, 5.0, PACK_W, PACK_H, (k as f32 - mid) * 7.0, (0.5, 0.9))
+    let fan = div().relative().flex_none().w(px(190.0)).h(px(114.0)).children(sets.iter().enumerate().filter_map(|(k, (_, s))| Some((k, (*s)?))).flat_map(|(k, s)| {
+        tilted_pack(&dirs.packs, s, k as f32 * 36.0 + 18.0, 5.0, PACK_W, PACK_H, (k as f32 - mid) * 7.0, (0.5, 0.9))
     }));
     let names = v_flex().gap(px(5.0)).children(sets.iter().enumerate().map(|(k, (code, s))| {
         h_flex()

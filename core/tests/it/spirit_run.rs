@@ -12,11 +12,12 @@ use crate::common::spirit_data;
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
 /// The cards as the game has them: with the packs, and gated.
-fn db() -> CardDb {
+pub fn db() -> CardDb {
     static DB: std::sync::OnceLock<CardDb> = std::sync::OnceLock::new();
     DB.get_or_init(|| {
         let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
         db.load_custom_packs(format!("{ROOT}/assets/data/cards/packs")).unwrap();
+        db.load_halves(format!("{ROOT}/assets/data/spirit/packs.json")).unwrap();
         db.gate();
         db
     })
@@ -30,13 +31,15 @@ fn started(seed: u64) -> SaveData {
 }
 
 /// [`started`], as `who`.
-fn started_as(who: &str, seed: u64) -> SaveData {
+pub fn started_as(who: &str, seed: u64) -> SaveData {
     let (db, data) = (db(), spirit_data());
     let mut s = SaveData::new(Mode::Spirit, 0, StartKind::Scratch, &db, Some(&data), seed);
     assert_eq!(run(&s).stage, Stage::ChooseCharacter);
     s.choose_character_at(&data, &all_open(), who, 0, 0, 0).unwrap();
     let packs = s.open_starting_packs(&db, &data, seed).unwrap();
-    assert_eq!(packs.iter().map(|p| p.set.clone()).collect::<Vec<_>>(), data.character(who).unwrap().loadouts[0].packs);
+    // As the loadout names them, any second half picked.
+    let named = &data.character(who).unwrap().loadouts[0].packs;
+    assert!(packs.len() == named.len() && packs.iter().zip(named).all(|(p, n)| p.set.starts_with(n.trim_end_matches('?')) && db.set(&p.set).is_some()));
     s.rogue.as_mut().unwrap().starter_packs_opened();
     s
 }
@@ -50,7 +53,7 @@ fn run(s: &SaveData) -> &RogueRun {
     s.rogue.as_ref().unwrap()
 }
 
-fn win(s: &mut SaveData, seed: u64) {
+pub fn win(s: &mut SaveData, seed: u64) {
     let st = DuelStats::new(4000);
     s.record_rogue_result(true, &Scorecard::flat("Win", 100), &st, &db(), &spirit_data(), seed);
 }
@@ -353,8 +356,9 @@ fn a_duel_has_the_spirit_its_groups_and_its_buffs() {
     assert_eq!(run(&s).slots(&data), 4);
 }
 
-/// Command Knight's own booster: Warriors and what names them, but no
-/// Command Knight.
+/// Command Knight's first booster (a run from before Spirit Mode's own
+/// packs may still sell it): Warriors and what names them, but no Command
+/// Knight.
 #[test]
 fn command_knights_pack_is_all_warriors() {
     let db = db();
@@ -368,10 +372,6 @@ fn command_knights_pack_is_all_warriors() {
         assert!(c.race.as_deref() == Some("warrior") || !c.is_monster() && names, "{}", c.name);
     }
     assert!(std::path::Path::new(&format!("{ROOT}/assets/img/packs")).join(&set.pack_image).is_file() || !std::path::Path::new(&format!("{ROOT}/assets/img/packs")).is_dir());
-    // The shop sells it as the run's own.
-    let mut s = started_as("command_knight", 5);
-    win(&mut s, 5);
-    assert!(s.shop_offer().unwrap().pack_sets.iter().any(|c| c == "COMMAND-KNIGHT"));
 }
 
 /// A run from before Runesmith's Hammer went and Manifest became a group.

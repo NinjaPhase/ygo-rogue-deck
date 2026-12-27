@@ -32,7 +32,7 @@
   <div class="who" id="who"></div>
   <h2>The four packs</h2>
   <div id="slots"></div>
-  <div class="bar"><button class="main" id="open">Open them</button><button id="reset">Suggested</button><button id="pure">All pure</button><button id="today">Today's</button></div>
+  <div class="bar"><button class="main" id="open">Open them</button><button id="reset">Suggested</button><button id="pure">All pure</button><button id="before">Before</button></div>
   <h2>Over 1,000 starts</h2>
   <table id="stats"></table>
   <h2>Seen most often</h2>
@@ -109,8 +109,8 @@ function open4() {
   $('sum').textContent = `This start, ${ids.length} cards: ` + MEASURES.map(m => [m[0], Math.round(m[1](ids, got))]).filter(m => !isNaN(m[1])).map(m => m.join(' ')).join(' · ');
 }
 function measure() {
-  const now = many(who.today.map(c => ['set:' + c, ''])), mine = many(slots), t = $('stats'); t.replaceChildren();
-  const head = el('tr'); head.append(el('th', '', 'A start has'), el('th', '', 'These'), el('th', '', "Today's")); t.append(head);
+  const now = many(who.before.map(c => ['set:' + c, ''])), mine = many(slots), t = $('stats'); t.replaceChildren();
+  const head = el('tr'); head.append(el('th', '', 'A start has'), el('th', '', 'These'), el('th', '', "Before")); t.append(head);
   MEASURES.forEach((m, i) => { const r = el('tr'), f = x => isNaN(x) ? '–' : x > 100 ? Math.round(x) : x.toFixed(1); r.append(el('td', '', m[0]), el('td', '', f(mine.mean[i])), el('td', '', f(now.mean[i]))); t.append(r); });
   $('often').textContent = mine.often.join(', ');
 }
@@ -130,7 +130,7 @@ function show() {
 const suggested = () => slots = who.packs.map(p => [...p]);
 function pick(s) { who = s; suggested(); show(); }
 for (const s of START) s.body = new Set(by[s.id][4].filter(c => !c[4]).map(c => c[0]));
-$('open').onclick = open4; $('reset').onclick = () => { suggested(); show(); }; $('pure').onclick = () => { slots = who.packs.map(p => [p[0], '']); show(); }; $('today').onclick = () => { slots = who.today.map(c => ['set:' + c, '']); show(); };
+$('open').onclick = open4; $('reset').onclick = () => { suggested(); show(); }; $('pure').onclick = () => { slots = who.packs.map(p => [p[0], '']); show(); }; $('before').onclick = () => { slots = who.before.map(c => ['set:' + c, '']); show(); };
 pick(START[0]);
 </script>
 </body>

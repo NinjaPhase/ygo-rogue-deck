@@ -29,6 +29,7 @@ import pack_recipes as recipes  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/data/spirit/packs.json"
 PAGE = ROOT / "docs/spirit/packs.html"
+FOLLOW = ROOT / "core/tests/spirit_follow.json"
 START_PAGE = ROOT / "docs/spirit/starting_packs.html"
 SIZE, SHARE, EXTRAS = 60, 30, 20
 PREMIUM_EXTRAS = 6
@@ -385,7 +386,7 @@ def effects(was, halves, by_id):
         if o is None:
             print(f"\n{h['name']}: new")
             continue
-        if o == h:
+        if o["cards"] == h["cards"]:
             same += 1
             continue
         print(f"\n{h['name']}")
@@ -536,6 +537,8 @@ def draft(cards, links, rolls):
         for row in rows:
             if row["name"] in recipes.SECRET.get(h.id, ()):
                 row["rarity"] = "secret"
+            if h.kind == "spirit" and row["rarity"] not in RARITIES[:2] and (row["name"] == h.name or row["name"] in recipes.SECRET.get(h.id, ())):
+                row["weight"] = row.get("weight", 1) * recipes.CHASE
             if row["id"] in recipes.ART:
                 row["art"] = recipes.ART[row["id"]]
         e = {"id": h.id, "name": h.name, "kind": h.kind}
@@ -646,6 +649,9 @@ def write(doc):
         head = ", ".join(f"{j(k)}: {j(v)}" for k, v in h.items() if k != "cards")
         blocks.append("{" + head + ', "cards": [\n  ' + ",\n  ".join(j(c) for c in h["cards"]) + "\n]}")
     OUT.write_text(out[0] + "\n" + ",\n".join(blocks) + "\n]}\n", encoding="utf8", newline="\n")
+    # What `follow` gives for some Decks, which the game's own must match.
+    decks, by_id = list(test_decks(cards).values())[::8], {c.id: c for c in cards}
+    FOLLOW.write_text("[\n" + ",\n".join(j({"deck": d, "chances": follow(d, doc["halves"], by_id)}) for d in decks) + "\n]\n", encoding="utf8", newline="\n")
 
 
 def check():
@@ -717,6 +723,11 @@ def check():
                 bad.append(f"{h['id']}: a Deck of its own cards leads elsewhere: {sorted(w, key=w.get)[:-6:-1]}")
             if max(w.values()) > recipes.SHOP["most"] / 100 + 1e-6 or abs(sum(w.values()) - 1) > 1e-6:
                 bad.append(f"{h['id']}: chances wrong for a Deck of its cards")
+    for p in sorted((ROOT / "assets/data/spirit/spirits").glob("*.json")):
+        s = json.loads(p.read_text(encoding="utf8"))
+        third, fourth = recipes.START[s["id"]]
+        if s["loadouts"][0]["packs"] != [f"spirit:{x}" for x in (s["id"], s["id"] + "+?", third + "+?", fourth + "+?")]:
+            bad.append(f"{p.name}: its packs aren't the recipes' START")
     odds(doc["halves"], by_id)
     for b in bad:
         print("BAD", b)
@@ -767,7 +778,7 @@ def odds(halves, by_id):
 
 def starting(cards):
     """What each Duel Spirit starts with, as the starting packs' page needs
-    it, and the sets it starts with today: code -> name, picture, cards."""
+    it, and the sets it started with before: code -> name, picture, cards."""
     known, db = {c.id for c in cards}, sqlite3.connect(f"file:{ROOT.as_posix()}/assets/data/cards/cards.db?mode=ro", uri=True)
     short = lambda r: {"short_print": "c", "secret": "x"}.get(r, r[0])
     rules, shop = (json.loads((ROOT / f"assets/data/rogue/{f}.json").read_text(encoding="utf8")) for f in ("packs", "shop"))
@@ -775,10 +786,10 @@ def starting(cards):
     for p in sorted((ROOT / "assets/data/spirit/spirits").glob("*.json")):
         s = json.loads(p.read_text(encoding="utf8"))
         kit = s["loadouts"][0]
-        third, fourth = recipes.START[s["id"]]
-        starts.append({"id": s["id"], "name": s["name"], "races": [recipes.RACE_AS.get(r, r) for r in s["spirit"].get("races", [])], "staples": kit["staples"], "today": kit["packs"],
-                       "packs": [[s["id"], ""], [s["id"], "?"], [third, "?"], [fourth, "?"]]})
-        for code in kit["packs"]:
+        packs = [(code.removeprefix("spirit:").split("+") + [""])[:2] for code in kit["packs"]]
+        starts.append({"id": s["id"], "name": s["name"], "races": [recipes.RACE_AS.get(r, r) for r in s["spirit"].get("races", [])], "staples": kit["staples"], "before": recipes.BEFORE[s["id"]],
+                       "packs": packs})
+        for code in recipes.BEFORE[s["id"]]:
             own = ROOT / f"assets/data/cards/packs/{code}.json"
             if code in sets:
                 continue

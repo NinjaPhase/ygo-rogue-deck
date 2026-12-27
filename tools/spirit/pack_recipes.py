@@ -70,6 +70,16 @@ START = {
     "gaia_the_dragon_champion": ("dragon_riders", "melting_pot"),  # Fusions: Gaia itself
     "curse_of_dragon": ("dragon_sorcery", "sky_lords"),
 }
+# What each started with before these packs, to compare with on that page.
+BEFORE = {
+    "command_knight": ["COMMAND-KNIGHT"] * 2 + ["LOD"] * 2,
+    "baby_dragon": ["MOKUBA-KAIBA"] * 2 + ["MRD"] * 2,
+    "dark_magician": ["ARKANA"] * 2 + ["MFC"] * 2,
+    "blue_eyes_white_dragon": ["SETO-KAIBA"] * 2 + ["LOB"] * 2,
+    "red_eyes_black_dragon": ["MOKUBA-KAIBA"] * 2 + ["SOD"] * 2,
+    "gaia_the_dragon_champion": ["JOEY-WHEELER"] * 2 + ["LOD"] * 2,
+    "curse_of_dragon": ["REBECCA-HAWKINS"] * 2 + ["LOD"] * 2,
+}
 # Monsters whose home is this two-Type half, whatever their text says.
 HOME = {"Breaker the Magical Warrior": "magical_sword"}  # its cover
 # Pack 2 in the shop after a Duel (docs/spirit/PACKS.md, "In the shop").
@@ -217,6 +227,9 @@ ART = {83764718: "TCG", 84257639: "TCG", 81480460: "TCG"}  # Monster Reborn, Dia
 # Duel Spirits whose packs don't hold the Spirit's own card: another copy is too
 # strong. Other packs may still give it.
 NOT_OWN = {"command_knight"}
+# A Rare or better card that is why you pick the Spirit (its own card, or one in
+# SECRET) is drawn this much more often than its half's other named cards.
+CHASE = 4
 # Cards a half holds as Secret Rares, whatever their rarity elsewhere.
 SECRET = {"blue_eyes_white_dragon": ["Blue-Eyes White Dragon", "Blue-Eyes Ultimate Dragon", "Polymerization"]}
 

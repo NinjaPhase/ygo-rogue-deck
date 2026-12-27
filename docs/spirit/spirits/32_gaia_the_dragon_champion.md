@@ -11,7 +11,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Unlocked by** | Equipping a Warrior monster to a Dragon monster with Dragonriders, in any run. Unlocked at the end of that Duel, won or lost. The game says only "???" |
 | **Passive** | You can send 1 Dragon monster you control and 1 Warrior monster you control, or 1 equipped to that Dragon monster by Dragonriders, whose total Levels are 7 or more to the GY; Fusion Summon 1 "Gaia the Dragon Champion" from your Extra Deck. |
 | **Starting sigil** | [Roll Call](../sigils/09_warriors_and_equips.md#sigils) |
-| **Packs** | JOEY-WHEELER x2, LOD x2 |
+| **Packs** | [Gaia the Dragon Champion](../PACKS.md), Gaia the Dragon Champion + random, Dragon Riders + random, Melting Pot + random |
 | **Staples** | "Gaia the Dragon Champion", "Gaia The Fierce Knight", "Curse of Dragon" |
 
 ## Own buffs

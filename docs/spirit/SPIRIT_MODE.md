@@ -1,12 +1,14 @@
 # Spirit Mode
 
 A run played as a **Duel Spirit**. It is Rogue Mode's run (nine Duels, its
-opponents, packs, shop, LP, card roulette and Shadow Duel curses) with sigils
+opponents, shop, LP, card roulette and Shadow Duel curses) with sigils
 of its own that go in a few **slots**, form **groups**, and **buffs** for the
 Spirit in place of cursed sigils. Command Knight and Baby Dragon can be played;
 Dark Magician, Blue-Eyes White Dragon and Red-Eyes Black Dragon are unlocked by
 winning a run with another Spirit, Gaia the Dragon Champion and Curse of Dragon by
 something done in a Duel, which the game doesn't tell.
+
+Its packs are its own too, each made of two halves: [PACKS.md](PACKS.md).
 
 It is on the title menu only in a build with the `spirit` feature, on by
 default: the browser version and releases (`tools/release.py`) have it. To
@@ -51,7 +53,7 @@ are left out: what they would do to groups isn't ruled yet.
 | `core/src/rogue/sigil_run.rs` | What sigils and Ranks do outside Duels (`RunEffect`) |
 | `core/src/rogue/spoils.rs` | The card roulette; its screen is `ui/src/screens/rogue/spoils.rs` |
 | `ui/src/screens/spirit/` | Its screens. The shop, packs, roulette and Duel are Rogue's |
-| `assets/data/spirit/packs.json` | A draft of Spirit Mode's own packs, which the game doesn't read yet: [PACKS.md](PACKS.md) |
+| `assets/data/spirit/packs.json` | What Spirit Mode's own packs are made of (`core/src/halves.rs`): [PACKS.md](PACKS.md) |
 | `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color` |
 | `tools/spirit/make_pack_image.py` | Bakes the picture of a Spirit's own booster from its cutout, beside those icons |
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |

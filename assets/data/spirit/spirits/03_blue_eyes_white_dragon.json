@@ -19,10 +19,10 @@
     {
       "name": "Blue-Eyes White Dragon",
       "packs": [
-        "SETO-KAIBA",
-        "SETO-KAIBA",
-        "LOB",
-        "LOB"
+        "spirit:blue_eyes_white_dragon",
+        "spirit:blue_eyes_white_dragon+?",
+        "spirit:sky_lords+?",
+        "spirit:melting_pot+?"
       ],
       "staples": [
         89631139,

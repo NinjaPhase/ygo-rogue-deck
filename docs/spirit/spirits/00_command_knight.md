@@ -10,7 +10,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Focus** | Warrior monsters |
 | **Passive** | Warrior monsters you control gain 200 ATK. Once per turn, if you Normal Summon a Warrior monster: You can Special Summon 1 Level 4 or lower Warrior monster from your hand. |
 | **Starting sigil** | [Roll Call](../sigils/09_warriors_and_equips.md#sigils) |
-| **Packs** | [COMMAND-KNIGHT](../../../assets/data/cards/packs/COMMAND-KNIGHT.json) x2, LOD x2 |
+| **Packs** | [Command Knight](../PACKS.md), Command Knight + random, Warpath + random, Warpath + random |
 | **Staples** | "Command Knight", "Warrior Lady of the Wasteland", "Reinforcement of the Army" |
 
 ## The card
@@ -27,16 +27,8 @@ and Lone Wolf, which asks for the opposite: a single Warrior.
 
 ## The pack
 
-The booster this Spirit starts with, and the shop's third pack in its runs: 86 cards, all
-Warrior monsters or cards that name them (or "Ninja" or "Amazoness" monsters). "Command
-Knight" is not in it: the staple is the only sure copy. General Equip Spells are left to
-other boosters.
-
-| Rarity | Cards |
-|---|---|
-| **Common** (64) | Warriors of 1700 ATK or less, the high-Level ones, and the support |
-| **Rare** (18) | The strongest Level 4 ones, those that remove a card, and "Reinforcement of the Army", "The Warrior Returning Alive", "The A. Forces" |
-| **Ultra** (4) | "Buster Blader", "Gilford the Lightning", "Mystic Swordsman LV6", "Silent Swordsman LV7" |
+Its own pack has no "Command Knight": the staple is the only sure copy, as another is too
+strong. Some other packs have one. What each pack holds is in [PACKS.md](../PACKS.md).
 
 ## Its buffs
 

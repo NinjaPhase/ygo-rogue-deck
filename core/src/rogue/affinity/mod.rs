@@ -290,6 +290,9 @@ pub struct Affinity<'a> {
     skips: BTreeMap<String, u32>,
     /// The duelist's own booster (sold in every shop's third pack slot).
     pub(crate) character_pack: Option<String>,
+    /// Spirit Mode: the player's Duel Spirit, where its own packs are sold
+    /// ([`crate::halves`]).
+    pub(crate) spirit: Option<String>,
     /// Shared by copies ([`Affinity::at_shop`]): worked out once.
     tags: Rc<OnceCell<TagIndex>>,
 }
@@ -325,6 +328,7 @@ impl<'a> Affinity<'a> {
             fixed_lp: false,
             skips: BTreeMap::new(),
             character_pack: None,
+            spirit: None,
             tags: Rc::default(),
         }
     }
@@ -393,6 +397,7 @@ impl<'a> Affinity<'a> {
             fixed_lp: run.owned(data).any(|s| s.start_lp.is_some()),
             skips: run.sigil_skips.clone(),
             character_pack,
+            spirit: loadout.filter(|_| run.spirit.is_some() && db.halves().is_some()).map(|(c, _)| c.id.clone()),
             tags: Rc::default(),
         }
     }
@@ -406,6 +411,16 @@ impl<'a> Affinity<'a> {
     /// The same, holding `coins`.
     pub fn with_coins(&self, coins: u32) -> Self {
         Self { coins, ..self.clone() }
+    }
+
+    /// Copies of each card in the Deck.
+    pub(crate) fn deck(&self) -> &BTreeMap<CardId, u32> {
+        &self.deck
+    }
+
+    /// Shops so far this run, the one being rolled counted.
+    pub(crate) fn round(&self) -> u32 {
+        self.round
     }
 
     pub fn is_neutral(&self) -> bool {

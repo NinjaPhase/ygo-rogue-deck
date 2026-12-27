@@ -15,10 +15,10 @@
     {
       "name": "Command Knight",
       "packs": [
-        "COMMAND-KNIGHT",
-        "COMMAND-KNIGHT",
-        "LOD",
-        "LOD"
+        "spirit:command_knight",
+        "spirit:command_knight+?",
+        "spirit:warpath+?",
+        "spirit:warpath+?"
       ],
       "staples": [
         10375182,

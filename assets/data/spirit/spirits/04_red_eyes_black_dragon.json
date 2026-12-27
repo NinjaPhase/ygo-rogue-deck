@@ -19,10 +19,10 @@
     {
       "name": "Red-Eyes Black Dragon",
       "packs": [
-        "MOKUBA-KAIBA",
-        "MOKUBA-KAIBA",
-        "SOD",
-        "SOD"
+        "spirit:red_eyes_black_dragon",
+        "spirit:red_eyes_black_dragon+?",
+        "spirit:sky_lords+?",
+        "spirit:special_talents+?"
       ],
       "staples": [
         74677422,

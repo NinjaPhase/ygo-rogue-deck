@@ -24,10 +24,10 @@
     {
       "name": "Curse of Dragon",
       "packs": [
-        "REBECCA-HAWKINS",
-        "REBECCA-HAWKINS",
-        "LOD",
-        "LOD"
+        "spirit:curse_of_dragon",
+        "spirit:curse_of_dragon+?",
+        "spirit:dragon_sorcery+?",
+        "spirit:sky_lords+?"
       ],
       "staples": [
         28279543,

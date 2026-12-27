@@ -24,10 +24,10 @@
     {
       "name": "Gaia the Dragon Champion",
       "packs": [
-        "JOEY-WHEELER",
-        "JOEY-WHEELER",
-        "LOD",
-        "LOD"
+        "spirit:gaia_the_dragon_champion",
+        "spirit:gaia_the_dragon_champion+?",
+        "spirit:dragon_riders+?",
+        "spirit:melting_pot+?"
       ],
       "staples": [
         66889139,
