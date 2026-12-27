@@ -120,8 +120,8 @@ fn near_clear(x: i32, y: i32, solid: &impl Fn(i32, i32) -> bool) -> bool {
 }
 
 /// A sigil's picture as a tile shows it: in colour once seen, a silhouette
-/// (or darkened square art under a "?") before.
-fn art(dir: &Path, s: &SigilDef, size: f32) -> Div {
+/// (or darkened square art under a "?") before. Marks nothing seen.
+pub(crate) fn art(dir: &Path, s: &SigilDef, size: f32) -> Div {
     let inner = size * 0.84;
     let pic = div().size(px(inner)).flex().items_center().justify_center();
     if seen(&s.id) {

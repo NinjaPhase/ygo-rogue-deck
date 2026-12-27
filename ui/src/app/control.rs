@@ -86,6 +86,12 @@ impl AppView {
         let screen = match &self.screen {
             Screen::Update(job) => json!({ "name": "update", "status": format!("{:?}", job.status()) }),
             Screen::Title { .. } => json!({ "name": "title" }),
+            Screen::Collection(s) => json!({
+                "name": "collection", "tab": format!("{:?}", s.tab), "spirit": s.spirit, "buff": s.buff,
+                "group": s.group, "sigil": s.sigil, "set": format!("{:?}", s.set), "at": s.at,
+                "news": self.achievements().iter().filter(|a| self.profile.is_news(a)).map(|a| a.id.clone()).collect::<Vec<_>>(),
+                "seen_sigils": self.profile.seen_sigils.len(),
+            }),
             Screen::Settings(s) => json!({ "name": "settings", "section": format!("{s:?}") }),
             Screen::Slots { mode, confirm_delete, .. } => {
                 json!({ "name": "slots", "mode": mode.name(), "confirm_delete": confirm_delete })

@@ -85,6 +85,8 @@ pub(crate) enum Screen {
     Update(crate::updater::Job),
     /// Pick Story or Rogue Mode.
     Title { error: Option<String> },
+    /// The profile's Duel Spirits, sigils and achievements.
+    Collection(screens::collection::CollectionState),
     /// Display options.
     Settings(Section),
     /// The mode's save slots.
@@ -247,6 +249,8 @@ pub struct AppView {
     pub(crate) trunk_prefs: (SortBy, SortBy, TrunkFilter),
     /// The Rogue profile: each duelist's Challenge levels beaten.
     pub(crate) profile: duel_core::rogue::Profile,
+    /// The achievements earned (ids), as last looked: a new one gets a toast.
+    pub(crate) earned: std::collections::BTreeSet<String>,
     /// Whether sigils seen are written to the profile (not in scenario runs,
     /// which share the player's saves folder).
     keep_seen: bool,
@@ -343,6 +347,7 @@ impl AppView {
             pulse_start: None,
             trunk_prefs: Default::default(),
             profile: SaveStore::new(paths::saves_dir()).load_profile().unwrap_or_default(),
+            earned: Default::default(),
             keep_seen: true,
             y_hold: None,
             _y_timer: None,
@@ -351,6 +356,7 @@ impl AppView {
             telemetry: log::Telemetry::load_or_create(&telemetry_file()),
         };
         crate::screens::rogue::fusions::load_seen(&view.profile);
+        view.settle_achievements();
         let settings = Settings::load();
         view.saved_settings = settings;
         view.apply_settings(settings);
@@ -502,6 +508,7 @@ impl Render for AppView {
         if let Some(seen) = crate::screens::rogue::fusions::take_seen().filter(|_| self.keep_seen) {
             self.profile.seen_sigils = seen;
             let _ = self.store.save_profile(&self.profile);
+            self.note_earned();
         }
         // Sounds of effects that started, and the music for the moment.
         let now = Instant::now();
@@ -537,6 +544,7 @@ impl Render for AppView {
         let bgm = match &mut self.screen {
             Screen::Update(_)
             | Screen::Title { .. }
+            | Screen::Collection(_)
             | Screen::Settings(_)
             | Screen::Slots { .. }
             | Screen::NewSave { .. }
@@ -610,6 +618,10 @@ impl Render for AppView {
                 let asks = self.asks_to_send();
                 self.render_title(e.as_ref(), cx).children(asks.then(|| screens::consent::popup(cx)))
             }
+            Screen::Collection(s) => match (self.data_for(Mode::Rogue), self.data_for(Mode::Spirit)) {
+                (Ok(rogue), Ok(spirit)) => screens::collection::render(s, &self.profile, &rogue, &spirit, &self.achievements(), &self.paths, cx),
+                _ => div(),
+            },
             &Screen::Settings(sec) => {
                 screens::settings::settings_screen(sec, &self.settings, window.is_fullscreen(), self.telemetry.enabled, cx)
             }

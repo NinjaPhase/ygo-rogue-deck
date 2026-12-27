@@ -31,7 +31,7 @@ mod side;
 mod unlock;
 
 pub(crate) use buff::buff_screen;
-pub(crate) use cutout::portrait;
+pub(crate) use cutout::{black_shape, portrait};
 pub(crate) use loadout::loadout_screen;
 pub(crate) use ready::spirit_ready_screen;
 pub(crate) use select::select_screen;
@@ -251,6 +251,7 @@ pub(crate) fn choose_buff(this: &mut AppView, id: &str) {
         Err(e) => state.message = Some(e.to_string()),
     }
     persist(this);
+    this.note_buffs();
 }
 
 pub(crate) fn reroll_buffs(this: &mut AppView) {
@@ -258,6 +259,7 @@ pub(crate) fn reroll_buffs(this: &mut AppView) {
     let Some((_, save)) = this.rogue_mut() else { return };
     if save.rogue.as_mut().is_some_and(|r| r.reroll_buffs(&data, now_seed()).is_ok()) {
         persist(this);
+        this.note_buffs();
     }
 }
 

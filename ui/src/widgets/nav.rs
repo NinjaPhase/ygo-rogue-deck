@@ -958,6 +958,8 @@ fn key_name(b: PadButton, duel: bool) -> &'static str {
         PadButton::Dpad => "Arrows",
         PadButton::Lb => "Q",
         PadButton::Rb => "W",
+        PadButton::Lt => "1",
+        PadButton::Rt => "2",
     }
 }
 

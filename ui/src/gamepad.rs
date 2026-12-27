@@ -45,6 +45,9 @@ pub enum PadButton {
     /// The shoulder buttons (LB / RB, L1 / R1).
     Lb,
     Rb,
+    /// The triggers (LT / RT, L2 / R2).
+    Lt,
+    Rt,
 }
 
 impl PadButton {
@@ -60,6 +63,8 @@ impl PadButton {
             PadButton::Dpad => "dpad.svg",
             PadButton::Lb => "lb.svg",
             PadButton::Rb => "rb.svg",
+            PadButton::Lt => "lt.svg",
+            PadButton::Rt => "rt.svg",
         }
     }
 }
@@ -285,6 +290,8 @@ fn button(b: Button) -> Option<PadButton> {
         // gilrs calls the bumpers triggers (the triggers are `*Trigger2`).
         Button::LeftTrigger => PadButton::Lb,
         Button::RightTrigger => PadButton::Rb,
+        Button::LeftTrigger2 => PadButton::Lt,
+        Button::RightTrigger2 => PadButton::Rt,
         _ => return None,
     })
 }
@@ -383,7 +390,8 @@ mod tests {
     fn bumpers_are_mapped() {
         assert_eq!(button(Button::LeftTrigger), Some(PadButton::Lb));
         assert_eq!(button(Button::RightTrigger), Some(PadButton::Rb));
-        assert_eq!(button(Button::LeftTrigger2), None);
+        assert_eq!(button(Button::LeftTrigger2), Some(PadButton::Lt));
+        assert_eq!(button(Button::RightTrigger2), Some(PadButton::Rt));
     }
 
     #[test]

@@ -88,6 +88,7 @@ impl AppView {
                 }
                 _ => (format!("{} duel", save.mode.name()), false),
             };
+            let fought_boss = boss;
             self.reward_meta = Some((kind, format!("{opponent} defeated on turn {}", stats.turn), boss));
             self.reward_at = Some(Instant::now());
             let score = match (&save.rogue, db, data) {
@@ -129,8 +130,9 @@ impl AppView {
             // for a run won as Yami Yugi; Tea Gardner, for a duel won with
             // 10,000 LP) are queued for their unlock screens.
             let mut challenge_note = None;
-            // A Spirit run has no feats or levels: a won one is noted, and a
-            // few things done in any Duel, which may open another Spirit.
+            // A Spirit run has no levels, and achievements of its own: a won
+            // one is noted, and what was done in the Duel, which may open
+            // another Spirit.
             if let Some(run) = save.rogue.as_mut() {
                 let open = |p: &rogue::Profile| -> Vec<String> {
                     all.as_ref().map(|d| d.characters.iter().filter(|c| c.open(p)).map(|c| c.id.clone()).collect()).unwrap_or_default()
@@ -138,7 +140,8 @@ impl AppView {
                 let before = open(&self.profile);
                 let spirit = run.spirit.is_some();
                 if spirit {
-                    self.profile.note_deeds(won, &deeds);
+                    let duel = rogue::SpiritDuel { won, boss: fought_boss, deeds: &deeds, stats: &stats, coins: save.coins };
+                    self.profile.note_spirit_duel(run, &duel);
                 } else {
                     self.profile.observe(&mut run.feats);
                 }
@@ -172,6 +175,7 @@ impl AppView {
             self.reward_scroll.set_offset(point(px(0.0), px(0.0)));
             self.reward = Some(score);
             self.write_save();
+            self.note_earned();
         }
         self.write_run_log();
         self.send_logs();

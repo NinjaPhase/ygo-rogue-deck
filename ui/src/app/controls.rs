@@ -65,6 +65,7 @@ impl AppView {
             Screen::StorySpoils(_) => {
                 v = vec![(PadButton::Dpad, "Move"), (PadButton::A, "Spin"), (PadButton::X, "Reroll"), (PadButton::Y, "Spin all"), (PadButton::Start, "Continue")];
             }
+            Screen::Collection(s) => v = crate::screens::collection::controls(self, s),
             Screen::Settings(_) => {
                 let focused = nav.focused.as_ref().map(|k| k.to_string());
                 if focused.as_deref().and_then(Slider::from_key).is_some() {

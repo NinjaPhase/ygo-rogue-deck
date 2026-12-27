@@ -69,6 +69,7 @@ impl AppView {
                 let resume = save.battle.clone();
                 let spoils = save.rogue.is_none() && save.spoils().is_some();
                 self.save = Some(save);
+                self.note_buffs();
                 // A duel left mid-way carries on.
                 if let Some(saved) = resume {
                     match self.resume_battle(&saved) {
