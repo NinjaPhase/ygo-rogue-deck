@@ -40,6 +40,13 @@ fn summons(a: &Action) -> Option<usize> {
     }
 }
 
+/// What Tributing `z` (`action::tribute_ref`) costs: little from the GY.
+fn tribute_cost(v: &View, z: usize) -> i32 {
+    let r = crate::action::tribute_ref(v.me, z);
+    let n = v.monster_value(r);
+    if r.loc == Location::Grave { n / 4 } else { n }
+}
+
 /// Every Tribute of a Normal Summon or Set is weaker than the monster it is
 /// for. Theirs (Soul Exchange) and one that goes back to them this turn
 /// (Change of Heart) cost us nothing.
@@ -161,7 +168,7 @@ pub fn summonable(legal: &[Action]) -> Vec<usize> {
 
 /// Summon (or Set, per `prefers_set`) the card at `hand_idx`.
 pub fn summon_or_set_card(v: &View, legal: &[Action], hand_idx: usize, set: bool, why: String) -> Choice {
-    let cost = |z: usize| v.monster_value(crate::action::tribute_ref(v.me, z));
+    let cost = |z: usize| tribute_cost(v, z);
     let a = if set {
         summon_action(v, legal, hand_idx, true, &cost).or_else(|| summon_action(v, legal, hand_idx, false, &cost))
     } else {
@@ -180,7 +187,7 @@ pub fn effect_summon(v: &View, legal: &[Action]) -> Choice {
             Action::NormalSummon { hand_idx, tributes } | Action::SetMonster { hand_idx, tributes } => {
                 let hand = v.hand();
                 let power = hand.get(*hand_idx).map_or(0, |&id| v.played(id).0);
-                (tributes.iter().map(|&z| v.monster_value(crate::action::tribute_ref(v.me, z))).sum::<i32>(), -power)
+                (tributes.iter().map(|&z| tribute_cost(v, z)).sum::<i32>(), -power)
             }
             _ => (0, 0),
         };

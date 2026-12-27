@@ -1503,7 +1503,8 @@ impl Duel {
                             }
                             // Left out, with picks to come after it.
                             let after = if may_skip { picks_after(&s.bytes, st.pc) } else { 0 };
-                            let left_out = after > 0
+                            let none_last = after == 0 && may_skip && !bind && env.skipping && picks.len() <= used;
+                            let left_out = none_last || after > 0
                                 && if bind {
                                     picks.len().saturating_sub(used) <= after
                                 } else {
@@ -2950,7 +2951,17 @@ impl Duel {
                 Step::Next => {}
                 Step::Ret(_) => break,
                 Step::Action(i) => {
-                    if !self.vm_action(&s.bytes, i, &mut st, ctx, ev) {
+                    // Unmarked Grave: asked before a monster is banished.
+                    let asks = self.grave_asks(super::graves::GraveFrom::Effect, true, |d| {
+                        d.vm_action(&s.bytes, i.clone(), &mut st.clone(), &mut ctx.clone(), &mut Vec::new());
+                    });
+                    if asks {
+                        st.pc = i.at;
+                    }
+                    let muted = self.lasting.unmarked.mute(true);
+                    let goes_on = !asks && self.vm_action(&s.bytes, i, &mut st, ctx, ev);
+                    self.lasting.unmarked.mute(muted);
+                    if !goes_on {
                         self.effect_player = before;
                         self.effect_link = before_link;
                         self.lasting.effect_card = before_card;
@@ -3183,7 +3194,12 @@ impl Duel {
         // A Union Monster that was an Equip Card.
         let union_used = self.field_card(r).filter(|_| r.loc == Location::SpellTrap).and_then(|f| f.union_used);
         let owner = self.owner_of(r);
+        // Dismounted, it is still a monster that leaving banishes.
+        let banish_leaving = self.field_card(r).is_some_and(|f| f.banish_leaving);
         let (moved, proper) = self.take(r, ev)?;
+        if banish_leaving {
+            self.lasting.banish_leaving.retain(|&u| u != moved.uid);
+        }
         let card = moved.id;
         if let Some(i) = self.foreign.iter().position(|&(c, _)| c == moved.uid) {
             self.foreign.remove(i);
@@ -3206,6 +3222,7 @@ impl Duel {
             m.union_used = union_used;
             m.special = true;
             m.revived = r.loc == Location::Grave;
+            m.banish_leaving = banish_leaving;
             m.summoned_by = Some(by);
             m.proper = proper || fusion || procedure || free;
             // Another player's card (Parasite Paracide drawn by the

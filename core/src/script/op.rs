@@ -869,6 +869,21 @@ ops! {
     /// Its resolution reads what its cost did (`$out`, `declared()`):
     /// Trap of Darkness can't use it (Burst Breath).
     CostFeeds = 0x181, "cost_feeds", [];
+    /// It would Special Summon from a GY: what, and whose (`raises`).
+    /// Will-o'-the-Wisp guards it.
+    Raises = 0x182, "raises", [Smart];
+}
+
+/// What an effect that Special Summons may take from a GY (`Op::Raises`).
+pub mod raises {
+    /// A card it finds in its user's GY, or in their opponent's.
+    pub const USER: u16 = 1;
+    pub const OPP: u16 = 2;
+    /// One it targets, the card its event is about, or itself: from the GY
+    /// if it is there.
+    pub const TARGET: u16 = 4;
+    pub const EVENT: u16 = 8;
+    pub const THIS: u16 = 16;
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,
@@ -1171,6 +1186,10 @@ pub mod calls {
         // Of those Normal Spell Cards in a GY, the ones whose effect the user
         // could apply now, cost and all (Hiccup).
         ("appliable_spells", "c", 'c'),
+        // The card activated answers a monster's Special Summon from the
+        // user's GY, or an effect that would Special Summon one from there
+        // (Will-o'-the-Wisp).
+        ("answers_a_raise", "", 'b'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1533,6 +1552,12 @@ pub mod calls {
         // Those face-down monsters, if they were Flip Summoned this turn, can
         // be Flip Summoned again (Jack-in-the-Box).
         ("flip_summonable_again", "c", 'n'),
+        // Those face-up monsters are banished when they leave the field
+        // (Graverise).
+        ("banish_when_it_leaves", "c", 'n'),
+        // Those face-up monsters are treated as that Type besides their own
+        // (Outbreak).
+        ("also_treated_as", "ci", 'n'),
         // `no_spell_trap_activations_for(players, n)`: those players can't
         // activate Spell or Trap Cards from now to the end of their n-th
         // turn (this turn too, if it is theirs): The Wicked Avatar.
@@ -2213,9 +2238,17 @@ pub mod rule {
     /// its player's opponent takes from battles with a monster it holds for
     /// is doubled (Bedrock).
     pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
+    /// `sent_to_graveyard_instead_of_banished(<filter>)`: a sigil's; its
+    /// player can send a monster it holds for that would be banished, not as
+    /// a cost, to the GY instead (Unmarked Grave).
+    pub const GRAVE_INSTEAD: u16 = 278;
+    /// `can_tribute_from_graveyard_for(<filter>)`: a sigil's; for the Tribute
+    /// Summon (not the Set) of a monster in the hand it holds for, monsters
+    /// in its player's GY can be banished as Tributes (Family Plot).
+    pub const GRAVE_TRIBUTES: u16 = 279;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["equip_sent_instead", "applied_spell_can_stay", "cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
+    pub const LIMITED: &[&str] = &["equip_sent_instead", "sent_to_graveyard_instead_of_banished", "applied_spell_can_stay", "cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead", "can_attack_again_in_a_row", "can_attack_directly"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2385,6 +2418,7 @@ pub mod rule {
         ("atk_def_cannot_be_reduced", NO_STAT_LOSS),
         ("atk_def_losses_halved", HALF_STAT_LOSS),
         ("can_tribute_spell_traps_for", SPELL_TRAP_TRIBUTES),
+        ("can_tribute_from_graveyard_for", GRAVE_TRIBUTES),
         ("returns_to_hand_after_resolving", BACK_AFTER_RESOLVING),
         ("summons_gadgets_instead", SUMMONED_NOT_ADDED),
         ("raises_ranks", RAISES_RANKS),
@@ -2393,6 +2427,7 @@ pub mod rule {
         ("can_attack_again_in_a_row", ATTACKS_AGAIN),
         ("can_attack_twice_in_a_row", ATTACKS_TWICE),
         ("equip_sent_instead", EQUIP_SENT_INSTEAD),
+        ("sent_to_graveyard_instead_of_banished", GRAVE_INSTEAD),
         ("can_tribute_one_less", TRIBUTE_ONE_LESS),
         ("spirit_counters_for_tributes", COUNTERS_FOR_TRIBUTES),
         ("can_breathe_from_hand", BREATHES_FROM_HAND),
@@ -2869,13 +2904,14 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 35] = [
+pub const SIGIL_EVENTS: [u16; 36] = [
     event::RIDER_DISMOUNTED,
     event::NORMAL_SPELL_RESOLVED,
     event::SPELL_LOST_ITS_DRAGON,
     event::MONSTER_BURNT,
     event::SET,
     event::FINISHED_ATTACK,
+    event::BATTLES,
     event::BANISHED_FROM_GRAVEYARD,
     event::SPELL_COUNTERS_REMOVED,
     event::COUNTERS_LEFT_FIELD,
@@ -3233,6 +3269,11 @@ pub mod event {
     /// attack by that player's monster, `$event.card`, still on the field
     /// (Smoke Pellet).
     pub const FINISHED_ATTACK: u16 = 201;
+    /// A sigil's `battles(<whose>)`: damage calculation of a battle that
+    /// player's face-up monster `$event.card` fights is about to start, an
+    /// attack on them directly too; `$event.by` is the monster it battles
+    /// (Possession).
+    pub const BATTLES: u16 = 207;
     /// A sigil's `duel_start()`: the first turn's Draw Phase starts, the
     /// opening hands dealt. Each sigil hears it for its own player.
     pub const DUEL_START: u16 = 84;

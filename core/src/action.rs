@@ -7,9 +7,13 @@ use crate::state::{CardRef, PlayerId};
 /// `MONSTER_ZONES` on, the opponent's in zone `z - MONSTER_ZONES` (one
 /// they may Tribute as their own: Soul Exchange), or from
 /// `SPELL_TRAP_TRIBUTE` on, their Spell or Trap (Illusionary Tribute), the
-/// last the one in their Field Zone.
+/// last the one in their Field Zone, or from `GRAVE_TRIBUTE` on, the card in
+/// their GY banished as a Tribute (Family Plot).
 pub fn tribute_ref(p: PlayerId, z: usize) -> CardRef {
     use crate::state::{MONSTER_ZONES, SPELL_TRAP_ZONES};
+    if let Some(k) = z.checked_sub(GRAVE_TRIBUTE) {
+        return CardRef::grave(p, k);
+    }
     if let Some(k) = z.checked_sub(SPELL_TRAP_TRIBUTE) {
         return if k >= SPELL_TRAP_ZONES { CardRef::field_zone(p) } else { CardRef::spell_trap(p, k) };
     }
@@ -18,6 +22,9 @@ pub fn tribute_ref(p: PlayerId, z: usize) -> CardRef {
 
 /// Where a Tribute's number (see [`tribute_ref`]) is a Spell or Trap.
 pub const SPELL_TRAP_TRIBUTE: usize = 2 * crate::state::MONSTER_ZONES;
+
+/// Where it is a card in the GY.
+pub const GRAVE_TRIBUTE: usize = SPELL_TRAP_TRIBUTE + crate::state::SPELL_TRAP_ZONES + 1;
 
 /// `action` with its Tributes in the order legal actions list them: any
 /// order is legal, and the first decides the zone the monster goes to.

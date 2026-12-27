@@ -447,6 +447,14 @@ pub struct FieldCard {
     /// Special Summoned from a GY (Molten Zombie).
     #[serde(default)]
     pub revived: bool,
+    /// Banished when it leaves the field, while it stays face-up
+    /// (`banish_when_it_leaves`: Graverise).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub banish_leaving: bool,
+    /// A Type it is treated as besides its own, while it stays face-up: its
+    /// place in `effects::RACES` (`also_treated_as`: Outbreak).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub also_race: Option<u8>,
     /// Its DEF for the rest of that turn (Micro Ray).
     #[serde(default)]
     pub turn_def: Option<(i32, u32)>,
@@ -639,6 +647,8 @@ impl FieldCard {
             desert: Vec::new(),
             empty_hand_end: None,
             revived: false,
+            banish_leaving: false,
+            also_race: None,
             turn_def: None,
             switched: Vec::new(),
             union: 0,
@@ -673,6 +683,8 @@ impl FieldCard {
         self.shrunk = None;
         self.boosts.clear();
         self.grown_by.clear();
+        self.banish_leaving = false;
+        self.also_race = None;
         self.defeated = 0;
         self.condemned = None;
         self.dealt_damage = None;

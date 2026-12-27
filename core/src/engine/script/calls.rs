@@ -722,6 +722,7 @@ impl Duel {
             }
             "can_mount" => Value::Int(self.can_mount(env.me) as i32),
             "spelleater_rank" => Value::Int(self.spelleater_rank(env.me) as i32),
+            "answers_a_raise" => Value::Int(env.event.is_some_and(|r| self.answers_a_raise(r, env.me)) as i32),
             "can_apply_swallowed" => Value::Int(self.spit_timing(env.me) as i32),
             "appliable_spells" => {
                 let cards = as_cards(st.stack.pop());
@@ -768,7 +769,8 @@ impl Duel {
             "cannot_attack_this_turn" => Some((0, turn)),
             "effect_proof_until_standby_phase_ends" => Some((0, self.standby_after(me))),
             "unaffected_until_opponents_turn_ends" => Some((0, if self.turn_player == me { turn + 1 } else { turn + 2 })),
-            "copy_monster" => Some((1, u32::MAX)),
+            "copy_monster" | "also_treated_as" => Some((1, u32::MAX)),
+            "banish_when_it_leaves" => Some((0, u32::MAX)),
             "set_level_this_turn" => Some((1, turn)),
             "grow" => Some((2, u32::MAX)),
             "copy_monster_this_turn" | "become_monster_this_turn" => Some((1, turn)),
@@ -1709,6 +1711,21 @@ impl Duel {
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && !m.position.is_face_up() && m.flip_summoned == Some(turn)) {
                         m.flip_summoned = None;
                         m.position_changed_this_turn = false;
+                    }
+                }
+            }
+            "banish_when_it_leaves" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.banish_leaving = true;
+                    }
+                }
+            }
+            "also_treated_as" => {
+                let race = as_int(st.stack.pop()).max(0) as u8;
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.also_race = Some(race);
                     }
                 }
             }

@@ -17,7 +17,11 @@ impl Duel {
         }
         self.steps.push(Step::Act(action.clone()));
         let mut ev = Vec::new();
-        self.apply_action(action, &mut ev);
+        if self.lasting.unmarked.asked.is_some() {
+            self.apply_action(action, &mut ev);
+        } else {
+            self.act(action, &mut ev);
+        }
         self.settle(&mut ev);
         Ok(ev)
     }
@@ -32,7 +36,7 @@ impl Duel {
         self.apply_action(summon, ev);
     }
 
-    fn apply_action(&mut self, action: Action, ev: &mut Vec<Event>) {
+    pub(super) fn apply_action(&mut self, action: Action, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
         // Anime Rule #1: the position first, then the Summon goes on.
         if self.asks_summon_position(&action, self.prompt().player) {
@@ -165,6 +169,9 @@ impl Duel {
                     self.resolve_chain(ev);
                 }
             }
+            // Unmarked Grave: the monster that isn't banished, or none.
+            Action::Pick { card } if self.lasting.unmarked.asked.is_some() => self.grave_answered(Some(card), ev),
+            Action::Pass if self.lasting.unmarked.asked.is_some() => self.grave_answered(None, ev),
             // Dented Shield: the Equip Card sent instead, or none.
             Action::Pick { card } if self.lasting.shield.asked.is_some() => self.shield_answered(Some(card), ev),
             Action::Pass if self.lasting.shield.asked.is_some() => self.shield_answered(None, ev),
@@ -447,16 +454,22 @@ impl Duel {
 
     /// Run on until someone must decide: what was spawned, then what waits.
     pub(super) fn settle(&mut self, ev: &mut Vec<Event>) {
-        self.check_state(ev);
+        self.check_state_asking(ev);
         self.flush_spawned();
         self.advance(ev);
-        self.check_state(ev);
+        self.check_state_asking(ev);
         // Kotodama destroyed a newcomer: what that starts goes on.
-        while self.lasting.shield.waiting.is_empty() && self.rule_destroys(ev) {
+        while self.lasting.shield.waiting.is_empty()
+            && !self.grave_asks(super::graves::GraveFrom::Open, false, |d| {
+                d.rule_destroys(&mut Vec::new());
+            })
+            && self.rule_destroys(ev)
+        {
             self.flush_spawned();
             self.advance(ev);
-            self.check_state(ev);
+            self.check_state_asking(ev);
         }
+        self.lasting.unmarked.settled();
         self.leaving_field.clear();
         self.leaving_monsters.clear();
         self.leaving_same_type.clear();
@@ -465,6 +478,14 @@ impl Duel {
         self.lasting.taken_proper.clear();
         self.left_atk.clear();
         self.check_win(ev);
+    }
+
+    /// [`Self::check_state`], once no player must say what becomes of a
+    /// monster it would banish.
+    fn check_state_asking(&mut self, ev: &mut Vec<Event>) {
+        if !self.grave_asks(super::graves::GraveFrom::Open, false, |d| d.check_state(&mut Vec::new())) {
+            self.check_state(ev);
+        }
     }
 
     /// Pole Position has the monsters with the highest ATK now. Having them
@@ -521,6 +542,9 @@ impl Duel {
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
         }
+        for (player, card) in std::mem::take(&mut self.lasting.unmarked.told) {
+            ev.push(Event::SentToGrave { player, card });
+        }
         for (player, n, by, at) in std::mem::take(&mut self.grave_damage) {
             let at = at.and_then(|t| self.find(t)).filter(|r| self.field_card(*r).is_some());
             self.applied_damage(at, by, player, n, ev);
@@ -569,6 +593,9 @@ impl Duel {
     /// Take what waits, in order, until a player must decide.
     fn advance(&mut self, ev: &mut Vec<Event>) {
         loop {
+            if self.lasting.unmarked.step_over() {
+                return;
+            }
             if self.is_over() {
                 self.todo.clear();
                 return;
@@ -627,6 +654,16 @@ impl Duel {
             }
             // A chain starts with what triggered at the same time.
             if self.chain.is_empty() && self.order_effects() {
+                return;
+            }
+            // Unmarked Grave: a battle's end may banish any monster (Rift
+            // Blade), another step one that leaving banishes.
+            let risky = match self.todo.front() {
+                Some(Todo::DamageEnd { .. }) => true,
+                None | Some(Todo::Window { .. }) => false,
+                _ => self.leaving_banishes_one(),
+            };
+            if risky && self.grave_asks(super::graves::GraveFrom::Open, true, |d| d.advance(&mut Vec::new())) {
                 return;
             }
             let Some(t) = self.todo.pop_front() else {

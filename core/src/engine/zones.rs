@@ -153,6 +153,10 @@ impl Duel {
                     self.left_field_effect(r, with_riders, m.tracked());
                     if !self.lasting.unsummoned.contains(&m.tracked()) {
                         self.note_banished_leaving(m.card, m.uid);
+                        // Graverise.
+                        if m.banish_leaving && !self.lasting.banish_leaving.contains(&m.uid) {
+                            self.lasting.banish_leaving.push(m.uid);
+                        }
                     }
                 }
                 // The Level given to it this turn (Stepladder) was that
@@ -212,6 +216,9 @@ impl Duel {
                 if s.position.is_face_up() {
                     self.left_field_effect(r, s.card, s.tracked());
                     self.note_banished_leaving(s.card, s.uid);
+                    if s.banish_leaving {
+                        self.lasting.banish_leaving.push(s.uid);
+                    }
                 }
                 self.left_atk.push(Left { host: s.equipped_to, level: 0, standbys: s.own_standbys, at: r, card: s.card, atk: 0, def: 0, face_up: s.position.is_face_up(), marked: s.marked });
                 if s.marked {
@@ -314,6 +321,10 @@ impl Duel {
         let from_field = self.leaving_field.iter().position(|&c| c == card).map(|i| self.leaving_field.remove(i)).is_some();
         if self.card(card).is_some_and(|c| c.is_token()) {
             return;
+        }
+        // Unmarked Grave: here after all.
+        if self.lasting.banish_leaving.contains(&moved.uid) && self.grave_instead(owner, moved) {
+            self.stays_unbanished(moved);
         }
         // Banisher of the Light: banished instead.
         if self.banished_leaving(owner, moved) {
@@ -418,6 +429,15 @@ impl Duel {
     /// `moved`, on its way somewhere from the field, is banished instead
     /// (Dark Magician of Chaos): whether it was.
     pub(super) fn banished_leaving(&mut self, owner: PlayerId, moved: Card) -> bool {
+        if !self.lasting.banish_leaving.contains(&moved.uid) {
+            return false;
+        }
+        // Unmarked Grave: to the GY, wherever it was going.
+        if self.grave_instead(owner, moved) {
+            self.send_instead(owner, moved);
+            self.lasting.unmarked.told.push((owner, moved.id));
+            return true;
+        }
         let Some(i) = self.lasting.banish_leaving.iter().position(|&u| u == moved.uid) else { return false };
         self.lasting.banish_leaving.remove(i);
         self.not_to_grave(moved.id);
@@ -519,10 +539,17 @@ impl Duel {
     /// instead: whether it was banished.
     pub(super) fn put_in_banished(&mut self, owner: PlayerId, moved: Card, from: CardRef, by: PlayerId, ev: &mut Vec<Event>) -> bool {
         let card = moved.id;
+        // Unmarked Grave: not when banishing it is a cost.
+        if from.loc == Location::Monster && !self.lasting.sigils.paying && self.grave_instead(owner, moved) {
+            self.send_instead(owner, moved);
+            ev.push(Event::SentToGrave { player: owner, card });
+            return false;
+        }
         self.not_to_grave(card);
         if self.card(card).is_some_and(|c| c.is_token()) {
             return false;
         }
+        self.lasting.banish_leaving.retain(|&u| u != moved.uid);
         self.keep_banished(owner, moved);
         ev.push(Event::Banished { player: from.player, card, by });
         let at = CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1);
@@ -591,6 +618,8 @@ impl Duel {
         if !battle && self.spared_destruction(r, ev) {
             return false;
         }
+        // Unmarked Grave.
+        let banish = banish && !self.chosen_for_grave(r);
         let shuffle = std::mem::take(&mut self.battle_shuffle) && battle && !banish;
         let bottom = std::mem::take(&mut self.battle_bottom) && battle && !banish && !shuffle;
         // Mystic Swordsman LV6: a monster its destroyer doesn't own goes on top

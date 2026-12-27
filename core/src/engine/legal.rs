@@ -329,6 +329,17 @@ impl Duel {
     /// The Normal Summons and Sets of the monster in `p`'s hand at `only`,
     /// but for those [`Self::spirit_summons`] adds.
     pub(super) fn plain_summons(&self, p: PlayerId, only: usize, out: &mut Vec<Action>) {
+        let before = out.len();
+        self.plain_summons_and_sets(p, only, out);
+        // Family Plot is for a Tribute Summon only.
+        let mut k = 0;
+        out.retain(|a| {
+            k += 1;
+            k <= before || !matches!(a, Action::SetMonster { tributes, .. } if tributes.iter().any(|&z| z >= crate::action::GRAVE_TRIBUTE))
+        });
+    }
+
+    fn plain_summons_and_sets(&self, p: PlayerId, only: usize, out: &mut Vec<Action>) {
         for (hand_idx, &id) in self.players[p].hand.iter().enumerate().skip(only).take(1) {
             let Some(card) = self.card(id) else { continue };
             if !card.can_normal_summon() || self.special_only(id) {
@@ -598,9 +609,12 @@ impl Duel {
             let of = |k: &usize| self.card_at(crate::action::tribute_ref(p, *k)).is_some();
             can.extend((0..=SPELL_TRAP_ZONES).map(|k| crate::action::SPELL_TRAP_TRIBUTE + k).filter(of));
         }
+        // Family Plot: monsters in the GY.
+        can.extend(self.grave_tributes(p, hand));
+        let from_grave = |z: usize| z >= crate::action::GRAVE_TRIBUTE;
         combinations(&can, n)
             .into_iter()
-            .filter(|c| c.iter().filter(|&&z| z >= MONSTER_ZONES).count() >= must && (free || c.iter().any(|&z| z < MONSTER_ZONES)))
+            .filter(|c| c.iter().filter(|&&z| z >= MONSTER_ZONES && !from_grave(z)).count() >= must && (free || c.iter().any(|&z| z < MONSTER_ZONES)))
             .collect()
     }
 

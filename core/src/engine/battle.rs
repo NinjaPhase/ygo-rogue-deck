@@ -540,6 +540,13 @@ impl Duel {
                 }
             }
         }
+        // Possession: a sigil's `battles(<whose>)`, for each of the two.
+        for (k, &r) in fighters.iter().enumerate() {
+            if self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+                let other = fighters.get(1 - k).and_then(|&o| self.tracked(o));
+                self.sigils_hear(crate::script::op::event::BATTLES, r.player, 0, Some(r), News::by(other));
+            }
+        }
         for r in fighters {
             if let Some(c) = self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| m.card) {
                 self.spawn_trigger(r, c, Trigger::DamageCalcStart, None);

@@ -1179,17 +1179,33 @@ impl Duel {
         let mut tributed_own = Vec::new();
         let mut mats = Vec::new();
         // Illusionary Tribute, used by a Spell or Trap Tributed.
-        if tributes.iter().any(|&z| z >= crate::action::SPELL_TRAP_TRIBUTE) {
+        if tributes.iter().any(|&z| (crate::action::SPELL_TRAP_TRIBUTE..crate::action::GRAVE_TRIBUTE).contains(&z)) {
             self.use_sigil_rule(rule::SPELL_TRAP_TRIBUTES, CardRef::hand(tp, hand_idx));
         }
         let atks: Vec<i32> = tributes.iter().map(|&z| self.original_atk_of(crate::action::tribute_ref(tp, z))).collect();
         self.lasting.growth_paid = tributes.iter().filter_map(|&z| self.field_card(crate::action::tribute_ref(tp, z))).flat_map(|m| m.grown_by.iter().copied()).collect();
+        // Family Plot, used by a monster in the GY. They move up as others go.
+        if tributes.iter().any(|&z| z >= crate::action::GRAVE_TRIBUTE) {
+            self.use_sigil_rule(rule::GRAVE_TRIBUTES, CardRef::hand(tp, hand_idx));
+        }
+        let from_grave: Vec<(usize, Option<Tracked>)> = tributes.iter().filter(|&&z| z >= crate::action::GRAVE_TRIBUTE).map(|&z| (z, self.tracked(crate::action::tribute_ref(tp, z)))).collect();
         for &z in tributes {
             // Its own monster, or the opponent's (Soul Exchange).
-            let r = crate::action::tribute_ref(tp, z);
+            let mut r = crate::action::tribute_ref(tp, z);
+            if let Some(&(_, is)) = from_grave.iter().find(|g| g.0 == z) {
+                let Some(now) = is.and_then(|t| self.find(t)) else { continue };
+                r = now;
+            }
             let owner = self.owner_of(r);
             let id = self.card_at(r);
             let printed = id.and_then(|c| self.card(c)).map_or(0, |c| c.atk.max(0));
+            if r.loc == Location::Grave {
+                if let Some((moved, _)) = self.take(r, ev) {
+                    self.put_in_banished(owner, moved, r, tp, ev);
+                }
+                mats.push((None, printed));
+                continue;
+            }
             let gone = !self.tribute_cards(&[r], ev).is_empty();
             let in_grave = gone && self.players[owner].graveyard.last().copied() == id;
             mats.push((self.players[owner].graveyard.cards().last().filter(|_| in_grave).map(|c| c.tracked()), printed));

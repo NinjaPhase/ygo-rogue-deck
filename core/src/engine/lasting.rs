@@ -38,6 +38,7 @@ pub(super) struct Lasting {
     pub(super) sigils: super::sigils::SigilState,
     /// Equip Cards sent to the GY instead (Dented Shield).
     pub(super) shield: super::sigil_shield::Shield,
+    pub(super) unmarked: super::graves::Unmarked,
     /// A player's own hand size limit (Hieroglyph Lithograph).
     pub(super) hand_limit: [Option<usize>; 2],
     pub(super) races: Vec<TurnRace>,
