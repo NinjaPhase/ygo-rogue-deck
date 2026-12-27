@@ -267,7 +267,7 @@ card legendary_flame_lord {
     }
     effect {
         label: "Remove 3 Spell Counters from this card to destroy all monsters on the field except this card.";
-        condition: [ this.spell_counters >= 3 ];
+        condition: [ this.spell_counters + spirit_counters_instead($user) >= 3 ];
         cost: [ remove_spell_counters(this, 3) ];
         resolve: [ destroy(all(monster & other, ($user | $opp).monster_zone)) ];
     }

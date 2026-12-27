@@ -1,15 +1,17 @@
 # Sigils and groups
 
-Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 50 so far
-(`assets/data/spirit/sigils.json`): Dark Magician's first 9, the other 2 starting sigils, all of
-[Coins and shops](sigils/00_coins_and_shops.md),
-[Normal Monsters](sigils/01_normal_monsters.md) and
-[Your Duel Spirit's own card](sigils/11_duel_spirit.md), and most of
-[Warriors](sigils/09_warriors_and_equips.md). Names and numbers may change.
+Every sigil and group of [Spirit Mode](SPIRIT_MODE.md). The game has 98 so far
+(`assets/data/spirit/sigils.json`): Dark Magician's first 9, Roll Call, all of
+[Coins and shops](sigils/13_coins_and_shops.md),
+[Normal Monsters](sigils/01_normal_monsters.md),
+[Level 3 or lower monsters](sigils/02_level_3_or_lower.md) and
+[Your Duel Spirit's own card](sigils/11_duel_spirit.md) and
+[Dragons](sigils/12_dragons.md), and most of [Warriors](sigils/09_warriors_and_equips.md). Names and numbers may change.
 
-- **Common** (files 00 to 07, and 11) helps any run, whatever its Duel Spirit. It is what a run
+- **Core** (file 00) works in just about any Deck.
+- **Common** (files 01 to 07, 11 and 13) helps any run, whatever its Duel Spirit. It is what a run
   finds first.
-- **Theme** (files 08 and 09) is for one kind of Deck, comes later and is stronger.
+- **Theme** (files 08, 09 and 12) is for one kind of Deck, comes later and is stronger.
   Replacing a common pair with a theme pair is a choice to make in the middle of a run.
 
 ## How the text reads
@@ -18,7 +20,7 @@ Every effect in the tables is its exact text, in Spirit Mode's wording:
 
 | Text | Meaning |
 |---|---|
-| A colon, a semicolon, or "Once per turn/Duel, you can" | The effect starts a Chain Link. Any other just applies |
+| A colon, a semicolon, or "Once per turn/Duel, you can" | The effect starts a Chain Link. Any other just applies, and so does "would ..., you can ... instead" |
 | "You can" | You choose. Without it, the effect must happen |
 | Before a semicolon | The cost or the target |
 | "Each time" | No limit |
@@ -29,8 +31,8 @@ A group is active with 2 of its sigils in slots (Rank I), and rises with 3
 
 ## The sigils and groups
 
-117 sigils in 30 groups, and Ambush with none yet: 54 Common, 40 Rare,
-15 Super, 8 Ultra. Each can become
+143 sigils in 36 groups, and Ambush and D.D. Cannon with none yet: 58 Common,
+54 Rare, 23 Super, 8 Ultra. Each can become
 [Tainted](#tainted-sigils). Each theme has a file in `sigils/`, with its groups and sigils. A sigil
 is in the file of its first group, but the [wildcards](sigils/10_wildcards.md) have
 their own. ✅ marks those in the game. [MIXING.md](MIXING.md) says which groups go together.
@@ -39,37 +41,44 @@ Pool is the share of the game's scripted Main Deck monsters.
 
 | Group | Built on | Pool | Asks you to | Sigils | File |
 |---|---|---|---|---|---|
-| **Treasury** | Coins and shops | Any Deck | Save or spend | 9 | [00_coins_and_shops](sigils/00_coins_and_shops.md) |
-| **Pot Luck** | The card roulette after a win | Any Deck | Play with the cards you win | 6 | [00_coins_and_shops](sigils/00_coins_and_shops.md) |
+| **Swap Meet** (unimplemented) | The cards you draw | Any Deck | Trade the card you don't need | 4 | [00_core](sigils/00_core.md) |
+| **Crossroads** (unimplemented) | Where your monsters stand | Any Deck | Choose who faces whom | 5 | [00_core](sigils/00_core.md) |
 | **Old Guard** | Normal Monsters on the field | 45% | Play plain cards | 6 | [01_normal_monsters](sigils/01_normal_monsters.md) |
-| **Storybook** | Normal Monsters in your GY | 45% | Fill the GY with different ones | 7 | [01_normal_monsters](sigils/01_normal_monsters.md) |
-| **Little Army** | Level 3 or lower monsters, many at once | 38% | Fill the field | 8 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Giant Slayers** | Level 3 or lower monsters against big ones | 38% | Attack upwards | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Hornet Nest** | Level 3 or lower monsters that are destroyed | 38% | Let them die | 6 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Beanstalk** | Level 3 or lower monsters that grow, then are Tributed | 38% | Keep them alive | 7 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Jack-in-the-Box** | Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower | 6% (FLIP) | Set them, then flip them | 8 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
-| **Front Line** | Level 4 monsters side by side | 36% | Keep 2 on the field | 8 | [03_level_4](sigils/03_level_4.md) |
-| **Tag Team** | Level 4 monsters attacking in turn | 36% | Attack in the right order | 8 | [03_level_4](sigils/03_level_4.md) |
+| **Storybook** | Normal Monsters in your GY | 45% | Fill the GY with different ones | 8 | [01_normal_monsters](sigils/01_normal_monsters.md) |
+| **Little Army** | Level 3 or lower monsters, many at once | 38% | Fill the field | 11 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Giant Slayers** | Level 3 or lower monsters against big ones | 38% | Attack upwards | 8 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Hornet Nest** | Level 3 or lower monsters that are destroyed | 38% | Let them die | 9 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Beanstalk** | Level 3 or lower monsters that grow, then are Tributed | 38% | Keep them alive | 9 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Jack-in-the-Box** | Face-down monsters. 54 of the 75 FLIP monsters are Level 3 or lower | 6% (FLIP) | Set them, then flip them | 9 | [02_level_3_or_lower](sigils/02_level_3_or_lower.md) |
+| **Front Line** | Level 4 monsters side by side | 36% | Keep 2 on the field | 6 | [03_level_4](sigils/03_level_4.md) |
+| **Tag Team** | Level 4 monsters attacking in turn | 36% | Attack in the right order | 6 | [03_level_4](sigils/03_level_4.md) |
 | **Twilight** | LIGHT and DARK monsters together | 42% | Mix the two, and fill the GY | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
-| **Daylight** | LIGHT monsters and gaining LP | 13% | Gain LP often | 10 | [04_light_and_dark](sigils/04_light_and_dark.md) |
-| **Nightfall** | DARK monsters and your GY | 29% | Fill the GY with DARK monsters | 7 | [04_light_and_dark](sigils/04_light_and_dark.md) |
+| **Daylight** | LIGHT monsters and gaining LP | 13% | Gain LP often | 8 | [04_light_and_dark](sigils/04_light_and_dark.md) |
+| **Nightfall** | DARK monsters and your GY | 29% | Fill the GY with DARK monsters | 6 | [04_light_and_dark](sigils/04_light_and_dark.md) |
 | **Yugimon Rules** | Attribute weaknesses | Any Deck | Pick your battles | 7 | [05_elements](sigils/05_elements.md) |
 | **Brushfire** | FIRE and WIND monsters, and effect damage | 15% | Attack with everything | 7 | [05_elements](sigils/05_elements.md) |
 | **Mudslide** | EARTH and WATER monsters, and battle positions | 43% | Hold, and bog your opponent down | 6 | [05_elements](sigils/05_elements.md) |
 | **Spectrum** | Many Attributes | Any Deck | Control one of each | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
-| **Monochrome** | One Attribute | Any Deck | Control only one | 8 | [06_any_attribute](sigils/06_any_attribute.md) |
+| **Monochrome** | One Attribute | Any Deck | Control only one | 7 | [06_any_attribute](sigils/06_any_attribute.md) |
 | **Ambush** | Trap Cards | Any Deck | Set Trap Cards | 0 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
 | **Barrier** | Focus monsters | Any Deck | Protect your focus monsters | 5 | [07_traps_and_protection](sigils/07_traps_and_protection.md) |
-| **Arcana** | Spellcaster monsters and Spell Counters | 10% | Activate Spell Cards | 8 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 11 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 11 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
-| **Conduit** | Spell Counters on your Duel Spirit and your cards | Any Deck | Keep a card that can hold them | 9 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Arcana** | Spellcaster monsters and Spell Counters | 10% | Activate Spell Cards | 5 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Spellbook** | Your first Spell Card per turn | Any Deck | Activate one every turn | 8 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Reflection Mirror** | Focus monsters sent to the GY | Any Deck | Trade your focus monsters | 12 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
+| **Conduit** | Spell Counters on your Duel Spirit and your cards | Any Deck | Keep a card that can hold them | 10 | [08_spellcasters_and_spells](sigils/08_spellcasters_and_spells.md) |
 | **Armory** | Warrior monsters and Equip Cards | 12% | Equip your monsters | 10 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
-| **Lone Wolf** | One Warrior monster, alone | 12% | Control only one | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
-| **Round Table** | Many Warrior monsters | 12% | Keep the knights coming | 6 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
-| **Rift** | Banishing what Warrior monsters defeat | 12% | Leave nothing to bring back | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
-| **Dojo** | Warrior monsters against defenders | 12% | Attack what hides | 5 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
-| **Manifest** | Monsters with your Duel Spirit's name | Any Deck | Play your Duel Spirit's card | 4 | [11_duel_spirit](sigils/11_duel_spirit.md) |
+| **Lone Wolf** | One Warrior monster, alone | 12% | Control only one | 7 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Round Table** | Many Warrior monsters | 12% | Keep the knights coming | 8 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Rift** | Banishing what Warrior monsters defeat | 12% | Leave nothing to bring back | 4 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Dojo** | Warrior monsters against defenders | 12% | Attack what hides | 8 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **D.D. Cannon** (unimplemented) | Banished cards, shuffled back to destroy cards | Any Deck | Keep it loaded | 0 | [09_warriors_and_equips](sigils/09_warriors_and_equips.md) |
+| **Manifest** | Monsters with your Duel Spirit's name | Any Deck | Play your Duel Spirit's card | 11 | [11_duel_spirit](sigils/11_duel_spirit.md) |
+| **Breath** | Dragon monsters that burn instead of attacking | 5% | Choose between fire and an attack | 9 | [12_dragons](sigils/12_dragons.md) |
+| **Backdraft** | Dragon monsters, and the Spell/Trap Cards behind what they destroy | 5% | Aim for what is behind the monster | 6 | [12_dragons](sigils/12_dragons.md) |
+| **Dragonriders** | Focus monsters equipped to Dragon monsters | 5% and your focus | Pair each rider with a mount | 8 | [12_dragons](sigils/12_dragons.md) |
+| **Spelleater** | Dragon monsters that swallow Spell Cards | 5% | Feed one, then keep it fed | 8 | [12_dragons](sigils/12_dragons.md) |
+| **Treasury** | Coins and shops | Any Deck | Save or spend | 9 | [13_coins_and_shops](sigils/13_coins_and_shops.md) |
+| **Pot Luck** | The card roulette after a win | Any Deck | Play with the cards you win | 6 | [13_coins_and_shops](sigils/13_coins_and_shops.md) |
 
 ## Rarity
 
@@ -115,13 +124,15 @@ To settle:
 | Sigils | Ranks | What you get |
 |---|---|---|
 | **Weather Vane**, Eclipse Lens, Wanted Poster | Yugimon Rules II | Turn every opposing monster into what your main Attribute beats: 400 more ATK in those battles, and coins for winning them |
-| **Slingshot**, Firecracker, Kindling | Brushfire II | Small attackers burn, FIRE and WIND ones twice, and every burn gives your FIRE and WIND monsters ATK |
+| **Overwhelming Numbers**, Toy Drum, Tape Measure | Giant Slayers II | Small monsters attack twice each, stronger for each other one and for the Level of what they fight |
 | **Bookmark**, Old Photograph, Stamp Book | Storybook II | Send Normal Monsters to the GY for ATK. With 5 different ones there, "Dark Magician" gains 900 |
-| **Popcorn Box**, Paper Mask, Spring Coil | Jack-in-the-Box II | Turn a FLIP monster face-down again every turn and use its effect again |
-| **Seed Packet**, Watering Can, Growth Chart | Beanstalk II | Start with a small monster, grow it, then Tribute it as 2 for a Level 7 and draw |
+| **Popcorn Box**, Sleepover, Spring Coil | Jack-in-the-Box II | Turn a FLIP monster face-down again every turn, use its effect again, and burn for 300 each time |
+| **Seed Packet**, Watering Can, Growth Chart | Beanstalk II | Start with a small monster, grow it, then Tribute it: the big one keeps the growth, and you draw |
 | **Burr**, Pillow Fort, Banana Peel | Mudslide II | Big monsters are put in Defense Position, and lose ATK for attacking |
 | **Sunflower**, Honey Jar, Moth Lantern | Daylight II | LP from everywhere, and each gain gives LIGHT monsters ATK |
-| **Half Mask**, Raven Feather, Black Ribbon | Nightfall II | LIGHT monsters count as DARK too, so Nightfall's ATK is for them as well |
+| **Half Mask**, Midnight Ink, Black Ribbon | Nightfall II | LIGHT monsters count as DARK too, so Nightfall's ATK is for them as well |
+| **Ley Line**, Spare Battery, Candelabra | Conduit II | Pay for your monsters' effects from your Duel Spirit, 1 more each time, so they keep their counters and the 200 ATK/DEF from each |
+| **Mana Prism**, Cracked Orb, Firecracker | Hornet Nest II | Counters removed and Spellcaster monsters lost both burn, and the first burn each turn deals 300 more |
 
 ## In the shop
 
@@ -135,6 +146,24 @@ later on purpose:
 | **Price** | 50 to 100 by rarity (Dark Magician's first 9: 70 to 90) | About 110 for a theme sigil |
 | **Twice as likely to match your groups** | From your first sigil | After the first Shadow Duel |
 
+### Sigils that need a group
+
+Some sigils only change a group's effect, so they do
+nothing without it: Two-Seat Saddle needs Dragonriders. Their table names that group under
+"Needs".
+
+| The group in your last Duel | Chance in the next shop |
+|---|---|
+| **Not active** | Small |
+| **Active** (Rank I or higher) | Much higher |
+
+So: put 2 Dragonriders sigils in your slots, play a Duel, and the next shop is much more
+likely to sell Reins, Stirrups or Two-Seat Saddle.
+
+- Only the last Duel counts. Play one without the group, and the chance is small again.
+- A sigil that needs 2 groups (Aftertaste) needs both to have been active.
+- First guess: a quarter as often as other sigils, then 4 times as often.
+
 ## Still to decide
 
 - **Pot Luck only works between Duels.** Souvenir and Doggy Bag are what it gives you
@@ -145,8 +174,8 @@ later on purpose:
 - **The Rarity odds:** how often each is sold (so far only Loyalty Card and Shop
   Sign are rarer: a tenth as often, in `weights.json`), and whether later shops sell more
   Super and Ultra sigils.
-- **FLIP monsters every turn:** Jack-in-the-Box II may be too strong with some of
-  them ("Man-Eater Bug").
+- **FLIP monsters every turn:** Jack-in-the-Box III, 2 Flip Summons a turn, may be too strong with
+  some of them ("Man-Eater Bug").
 - **Half Mask** gives Twilight's Rank I to a single monster. That may be too easy.
 - **Weather Vane** answers every match-up. If it is always the pick, it could
   change 1 monster instead of all.

@@ -1,0 +1,85 @@
+{
+  "name": "Spirit Mode, Hornet Nest",
+  "desc": "Hornet Nest III: Tribute small monsters from the Sigils button (RB) for damage equal to their ATK or DEF, whichever is higher: Giant Soldier of Stone is 2000. Or attack Summoned Skull with one: destroyed by battle, it does the same. Honey Jar, Firecracker and Dominoes answer too.",
+  "mode": "spirit",
+  "character": "baby_dragon",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "firecracker",
+    "honey_jar",
+    "burr",
+    "dominoes",
+    "black_ribbon"
+  ],
+  "deck": [
+    "Baby Dragon",
+    "Baby Dragon",
+    "Baby Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    89631139,
+    89631139,
+    "Summoned Skull",
+    "Summoned Skull",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Petit Dragon",
+    "Petit Dragon",
+    "Time Wizard",
+    "Time Wizard",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Kuriboh",
+    "Kuriboh",
+    "Man-Eater Bug",
+    "Man-Eater Bug",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Scapegoat",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Dark Hole"
+      ],
+      "monsters": [
+        "Silver Fang",
+        "Giant Soldier of Stone",
+        "Kuriboh",
+        "Baby Dragon"
+      ],
+      "grave": [
+        "Petit Dragon",
+        "Hayabusa Knight",
+        "Time Wizard"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Blue-Eyes White Dragon"
+      ]
+    }
+  }
+}

@@ -140,6 +140,13 @@ pub struct FieldCard {
     /// returns to the hand).
     #[serde(default)]
     pub flipped_turn: Option<u32>,
+    /// The turn it was last Flip Summoned (Jack-in-the-Box).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flip_summoned: Option<u32>,
+    /// The ATK it gained by `grow` while face-up, by the sigil (Beanstalk,
+    /// Notched Blade): part of `boosts`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grown_by: Vec<(CardId, i32)>,
     /// ATK/DEF that became its original ones while it is face-up
     /// (Twin-Headed Behemoth's 1000).
     #[serde(default)]
@@ -397,6 +404,25 @@ pub struct FieldCard {
     /// How many times its original ATK was halved (Adhesion Trap Hole).
     #[serde(default)]
     pub orig_halved: u8,
+    /// A focus monster equipped to a Dragon by Dragonriders' effect.
+    #[serde(default)]
+    pub rider: bool,
+    /// Who rides this monster, in the order their effects follow its own in
+    /// `card`, and whether each gives any (`ridden.rs`).
+    #[serde(default)]
+    pub riders: Vec<(Uid, CardId, bool)>,
+    /// A Normal Spell Card equipped to a Dragon by Spelleater's effect.
+    #[serde(default)]
+    pub swallowed: bool,
+    /// The turn it last used Breath's effect, and Spelleater's (Spirit
+    /// Mode).
+    #[serde(default)]
+    pub breathed_turn: Option<u32>,
+    #[serde(default)]
+    pub spell_breathed_turn: Option<u32>,
+    /// What it did in its controller's last turn (Held Breath, Smoke Ring).
+    #[serde(default)]
+    pub last_turn: Option<crate::engine::OwnTurn>,
     /// How many times its original ATK was halved for that turn only, after
     /// every other change to it (Shrink).
     #[serde(default)]
@@ -547,6 +573,8 @@ impl FieldCard {
             dealt_damage: None,
             dealt_direct_damage: None,
             flipped_turn: None,
+            flip_summoned: None,
+            grown_by: Vec::new(),
             base_stats: None,
             copied: None,
             traits: Vec::new(),
@@ -618,12 +646,18 @@ impl FieldCard {
             own_standbys: 0,
             orig_halved: 0,
             shrunk: None,
+            rider: false,
+            riders: Vec::new(),
+            swallowed: false,
+            breathed_turn: None,
+            spell_breathed_turn: None,
+            last_turn: None,
         }
     }
 
     /// The card, as it is now.
     pub fn as_card(&self) -> Card {
-        Card { id: self.card, uid: self.uid, life: self.life }
+        Card { id: crate::ridden::plain(self.card), uid: self.uid, life: self.life }
     }
 
     pub fn tracked(&self) -> Tracked {
@@ -638,6 +672,7 @@ impl FieldCard {
         self.orig_halved = 0;
         self.shrunk = None;
         self.boosts.clear();
+        self.grown_by.clear();
         self.defeated = 0;
         self.condemned = None;
         self.dealt_damage = None;
@@ -704,6 +739,10 @@ pub struct Player {
     /// Spell & Trap Zones that can't be used (Narrow Gate).
     #[serde(default)]
     pub spell_traps_locked: u8,
+    /// Its Spells and Traps go behind its monsters while one of those zones
+    /// is free (Chimney).
+    #[serde(default)]
+    pub fills_behind: bool,
 }
 
 impl Player {
@@ -735,7 +774,9 @@ impl Player {
     }
 
     pub fn free_spell_trap_zone(&self) -> Option<usize> {
-        ZONE_FILL_ORDER.into_iter().find(|&z| self.spell_traps[z].is_none() && self.spell_traps_locked & (1 << z) == 0)
+        let free = |z: &usize| self.spell_traps[*z].is_none() && self.spell_traps_locked & (1 << z) == 0;
+        let behind = ZONE_FILL_ORDER.into_iter().find(|z| self.fills_behind && self.monsters[*z].is_some() && free(z));
+        behind.or_else(|| ZONE_FILL_ORDER.into_iter().find(free))
     }
 
     /// Spell & Trap Zones that are empty (and can be used).

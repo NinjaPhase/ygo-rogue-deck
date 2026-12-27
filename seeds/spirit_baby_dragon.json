@@ -1,12 +1,18 @@
 {
   "name": "Spirit Mode, Baby Dragon",
-  "desc": "Baby Dragon's passive: Tribute 1 small monster for a Level 7 or 8 Normal Monster, and attack twice in a row with one. Watering Can from the Sigils button (RB).",
+  "desc": "Baby Dragon's passive, with its 4 buffs: Tribute 1 small monster for any big one (Fast Learner), attack twice in a row with one, use A Thousand Years from the Sigils button (RB), and let a small monster fall for a big one from the hand (Big Sibling).",
   "mode": "spirit",
   "character": "baby_dragon",
   "seed": 7,
   "round": 2,
   "sigils": [
     "watering_can"
+  ],
+  "buffs": [
+    "fast_learner",
+    "a_thousand_years",
+    "big_sibling",
+    "baby_steps"
   ],
   "deck": [
     "Baby Dragon",
@@ -49,7 +55,8 @@
     "Magic Cylinder",
     "Magic Cylinder",
     "Trap Hole",
-    "Trap Hole"
+    "Trap Hole",
+    "Gaia the Dragon Champion"
   ],
   "board": {
     "turn": 3,
@@ -60,12 +67,16 @@
         "Red-Eyes Black Dragon",
         89631139,
         "Silver Fang",
-        "Kuriboh"
+        "Kuriboh",
+        "Time Wizard"
       ],
       "monsters": [
         "Baby Dragon",
         "Silver Fang",
         "Petit Dragon"
+      ],
+      "extra": [
+        "Gaia the Dragon Champion"
       ]
     },
     "them": {

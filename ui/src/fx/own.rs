@@ -377,7 +377,7 @@ impl Fx {
             _ => None,
         };
         let on = last.as_ref().map_or(&[][..], |e| &e.on);
-        let at = after[player].monsters.iter().enumerate().filter(|(_, m)| m.as_ref().is_some_and(|m| m.card == card && !m.position.is_face_up()));
+        let at = after[player].monsters.iter().enumerate().filter(|(_, m)| m.as_ref().is_some_and(|m| duel_core::ridden::same(m.card, card) && !m.position.is_face_up()));
         let Some(at) = at.map(|(z, _)| CardRef::monster(player, z)).find(|r| on.iter().all(|o| o.0 != *r)) else { return false };
         match last {
             Some(e) => e.on.push((at, card)),
@@ -400,11 +400,11 @@ impl Fx {
             let (out, grave) = (pile(c.player, Location::Banished), pile(c.player, Location::Grave));
             for cue in self.queue.iter_mut().skip(first).rev() {
                 let redirected = match &mut cue.kind {
-                    CueKind::ToGrave(g) if g.card == c.card && g.to == out => {
+                    CueKind::ToGrave(g) if duel_core::ridden::same(g.card, c.card) && g.to == out => {
                         g.to = grave;
                         true
                     }
-                    kind => match wrecks_mut(kind).into_iter().find(|w| w.ghost.card == c.card && w.pile == Some(out)) {
+                    kind => match wrecks_mut(kind).into_iter().find(|w| duel_core::ridden::same(w.ghost.card, c.card) && w.pile == Some(out)) {
                         Some(w) => {
                             (w.pile, w.ghost.to) = (Some(grave), grave);
                             true

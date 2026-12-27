@@ -328,9 +328,15 @@ impl Battle {
             .collect()
     }
 
-    /// Whether Narrow Gate has shut the zone `r`.
+    /// Whether the zone `r` is shut (Narrow Gate, Backdraft, Scorch Mark).
     pub fn shut(&self, r: CardRef) -> bool {
-        matches!(r.loc, Location::Monster | Location::SpellTrap) && self.duel.players[r.player].spell_traps_locked & (1 << r.idx) != 0
+        let [monsters, spell_traps] = self.duel.shut_zones(r.player);
+        let bits = match r.loc {
+            Location::Monster => monsters,
+            Location::SpellTrap => spell_traps,
+            _ => 0,
+        };
+        bits & (1 << r.idx) != 0
     }
 
     /// Tell the effects what the cards in `events` are, and how the sigils
@@ -552,7 +558,7 @@ impl Battle {
         }
         let prompt = self.duel.prompt();
         let PromptKind::Pick { card } = prompt.kind else { return None };
-        let mine = self.duel.chain().last().is_some_and(|l| l.player == HUMAN && l.card == card);
+        let mine = self.duel.chain().last().is_some_and(|l| l.player == HUMAN && duel_core::ridden::same(l.card, card));
         let must = self.duel.pick_progress().is_some_and(|p| p.min >= 1) && !self.legal().contains(&Action::Pass);
         let options = self.duel.pick_options();
         let from_deck = options.iter().all(|r| matches!(r.loc, Location::Deck | Location::Extra));
@@ -638,7 +644,7 @@ impl Battle {
                     .figures()
                     .into_iter()
                     .filter_map(|(body, to)| {
-                        let (_, from) = figures_before.iter().find(|(b, _)| b.at == body.at && b.card == body.card)?;
+                        let (_, from) = figures_before.iter().find(|(b, _)| b.at == body.at && duel_core::ridden::same(b.card, body.card))?;
                         // A "?" isn't a number to count from.
                         (*from != to && from.iter().chain(&to).all(|&n| n >= 0)).then_some(crate::fx::StatChange { body, from: *from, to, worn: !self.duel.equips_of(body.at).is_empty() })
                     })
@@ -759,7 +765,7 @@ impl Battle {
 
     /// What summoned the Token `id` at `r`, for its artwork.
     pub fn token_from(&self, r: CardRef, id: CardId) -> Option<(CardId, u8)> {
-        self.duel.field_card(r).filter(|f| f.card == id)?.token_from
+        self.duel.field_card(r).filter(|f| duel_core::ridden::same(f.card, id))?.token_from
     }
 
     /// The same, for the Token the info panel shows.
@@ -784,7 +790,7 @@ impl Battle {
 
     /// The badge of the sigil or curse whose card is `id` (either player's).
     pub fn sigil_badge(&self, id: CardId) -> Option<&SigilBadge> {
-        self.sigils.iter().find(|s| s.card == id)
+        self.sigils.iter().find(|s| duel_core::ridden::same(s.card, id))
     }
 
     /// Whether the sigil `s` is used up: it does nothing more in this Duel.
@@ -1065,7 +1071,7 @@ impl Battle {
     /// The monsters sigils change that weren't there face-up before: from
     /// what they would be with no sigils.
     fn stamped_on_arrival(&self, before: &[(crate::fx::Body, [i32; 2])], sigils: &[Boosted]) -> Vec<crate::fx::StatChange> {
-        let new = self.figures().into_iter().filter(|(body, _)| !before.iter().any(|(b, _)| b.at == body.at && b.card == body.card));
+        let new = self.figures().into_iter().filter(|(body, _)| !before.iter().any(|(b, _)| b.at == body.at && duel_core::ridden::same(b.card, body.card)));
         new.filter_map(|(body, to)| {
             let from = sigils.iter().find(|s| s.0 == body.at)?.2.without;
             (from != to && from.iter().chain(&to).all(|&n| n >= 0)).then_some(crate::fx::StatChange { body, from, to, worn: !self.duel.equips_of(body.at).is_empty() })

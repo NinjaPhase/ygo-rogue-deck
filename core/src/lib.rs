@@ -15,6 +15,7 @@ pub mod phase;
 pub mod pile;
 pub mod plat;
 pub mod prof;
+pub mod ridden;
 pub mod rogue;
 #[cfg(feature = "scenario")]
 pub mod scenario;

@@ -58,6 +58,11 @@ pub const FAMILY_CAP: f64 = 10.0;
 pub const BROKEN_LIMITER: &str = "broken_limiter";
 pub const COPIES_FROM: u32 = 4;
 
+/// A sigil that needs groups (`SigilDef::needs`): so much as others, or
+/// [`NEEDS_MET`] if all were active in the last Duel.
+pub const NEEDS_UNMET: f64 = 0.25;
+pub const NEEDS_MET: f64 = 4.0;
+
 fn family_weight(matches: u32) -> f64 {
     (FAMILY_BASE + FAMILY_PER_CARD * f64::from(matches)).min(FAMILY_CAP)
 }
@@ -210,6 +215,8 @@ impl Affinity<'_> {
         let early = shop && self.round < EARLY_SHOPS;
         let mut out = HashMap::new();
         let w = &self.data.weights;
+        // The groups active in the last Duel.
+        let active: Vec<&str> = self.data.group_ranks(&self.stocking).into_iter().filter(|g| g.rank > 0).map(|g| g.group.id.as_str()).collect();
         for key in options {
             if w.shop.contains(key) {
                 let base = SHOP_RELIC_WEIGHT * self.economy_factor(key, shop);
@@ -254,6 +261,9 @@ impl Affinity<'_> {
                 base *= LAST_PIECE_BOOST;
             }
             base *= self.economy_factor(key, shop);
+            if let Some(s) = self.data.sigil(key).filter(|s| !s.needs.is_empty()) {
+                base *= if s.needs.iter().all(|g| active.contains(&g.as_str())) { NEEDS_MET } else { NEEDS_UNMET };
+            }
             if wanted.contains(key) && !family && !rule && !(giver && boost > 1.0) {
                 base *= FUSION_PIECE_BOOST;
             }

@@ -13,6 +13,8 @@ use crate::script::op::{event, players_rule, rule, summon};
 pub struct News {
     pub(super) by: Option<Tracked>,
     pub(super) amount: i32,
+    /// The DEF of the monster destroyed (`amount` is its ATK).
+    pub(super) def: i32,
     /// The step that destroyed the monster (`lasting.batch`): those of one
     /// step were destroyed together.
     pub(super) batch: u32,
@@ -128,6 +130,10 @@ pub(super) struct SigilState {
     name_locks: Vec<(PlayerId, String)>,
     /// The Spell Counters on each player's Duel Spirit.
     pub(super) spirit_counters: [u32; 2],
+    /// Ley Line: the link whose player says how many of the Spell Counters
+    /// its cost removes come from their Duel Spirit, and the answer.
+    pub(super) from_spirit_link: Option<usize>,
+    pub(super) from_spirit: Option<u32>,
     /// The coins each player paid this Duel.
     pub(super) coins_paid: [u32; 2],
     /// The coins sigils give their player if they win the Duel, by the
@@ -137,6 +143,34 @@ pub(super) struct SigilState {
     pub(super) first_spells: [Option<(u32, Option<Tracked>)>; 2],
     /// The Equip Cards on their way from the field, and who controlled each.
     pub(super) leaving_equips: Vec<(crate::pile::Uid, PlayerId)>,
+    /// The zones Narrow Gate closes now.
+    pub(super) gate: u8,
+    /// The Normal Spells that resolved and wait on the field for Spelleater,
+    /// and what asks about the last one.
+    pub(super) held: Vec<Tracked>,
+    pub(super) swallowing: Vec<Todo>,
+    /// The monster being taken off the field was destroyed (Dragonriders'
+    /// Rank III).
+    pub(super) mount_destroyed: bool,
+    /// Spelleater's effect that applies one is being used.
+    pub(super) spitting: Option<super::spelleater::Spitting>,
+    /// The group whose effect applies the Spell Card's that is resolving.
+    pub(super) applying: Option<CardId>,
+    /// The zones the Dragon groups closed for a while.
+    pub(super) closed: Vec<super::dragons::ClosedZone>,
+    /// The monster that attacked and used Breath's effect in the same turn,
+    /// for each player's Second Wind.
+    pub(super) second_wind: [Option<(u32, crate::pile::Uid)>; 2],
+    /// The monsters in a hand that breathed, and in which turn (Caged Fury).
+    pub(super) caged: Vec<(Tracked, u32)>,
+    /// The last monster Tribute Summoned by removing Spell Counters from a
+    /// Duel Spirit.
+    pub(super) summoned_by_counters: Option<Tracked>,
+    /// What sigils counted (`add_to_tally()`), by whose and which.
+    pub(super) tallies: Vec<(PlayerId, CardId, i32)>,
+    /// What each player did this Duel that can open a Duel Spirit: a Warrior
+    /// rode a Dragon, a Dragon swallowed a Spell Card.
+    pub(super) deeds: [[bool; 2]; 2],
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }
@@ -199,7 +233,7 @@ impl Duel {
     /// How the sigil or curse `card` (its id in this Duel) worked when it
     /// last did. `None`: it hasn't.
     pub fn sigil_use(&self, card: CardId) -> Option<SigilUse> {
-        let source = (0..2).find_map(|p| (0..self.players[p].sigils.len()).map(|i| CardRef::sigil(p, i)).find(|&r| self.card_at(r) == Some(card)))?;
+        let source = (0..2).find_map(|p| (0..self.players[p].sigils.len()).map(|i| CardRef::sigil(p, i)).find(|&r| self.holds(r, card)))?;
         let uid = self.tracked(source)?.uid;
         let &(_, last, _) = self.lasting.sigils.uses.iter().rev().find(|u| u.0 == uid)?;
         let effects = &self.card(card)?.effects;
@@ -218,6 +252,15 @@ impl Duel {
     pub(super) fn use_sigil(&mut self, source: CardRef, effect: usize) {
         if let Some(uid) = self.tracked(source).map(|t| t.uid).filter(|_| self.is_sigil(source)) {
             self.lasting.sigils.uses.push((uid, effect, self.turn));
+        }
+    }
+
+    /// The sigil at `source` didn't do what it last started to, after all.
+    pub(super) fn unuse_sigil(&mut self, source: CardRef) {
+        let Some(uid) = self.tracked(source).map(|t| t.uid) else { return };
+        let uses = &mut self.lasting.sigils.uses;
+        if let Some(i) = uses.iter().rposition(|u| u.0 == uid) {
+            uses.remove(i);
         }
     }
 
@@ -533,6 +576,12 @@ impl Duel {
         }
         // Which monster it was (Oblivion Fusion Destruction).
         let found = self.sigils_answering(event::MONSTER_LEFT_FIELD, r.player, 0, Some(r), News::by(self.tracked(r)));
+        self.sigils_hear_left(r, found);
+    }
+
+    /// `found` is heard if the card at `r` has left the field once the step
+    /// is done.
+    pub(super) fn sigils_hear_left(&mut self, r: CardRef, found: Vec<Todo>) {
         if let Some(uid) = self.tracked(r).map(|t| t.uid).filter(|_| !found.is_empty()) {
             self.lasting.sigils.left.push((uid, found));
         }
@@ -655,7 +704,7 @@ impl Duel {
 
     fn effect_usable(&mut self, c: Pending) -> bool {
         // The card must still be where it was.
-        if self.card_at(c.source) != Some(c.card) {
+        if !self.holds(c.source, c.card) {
             return false;
         }
         let Some(eff) = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned() else { return false };

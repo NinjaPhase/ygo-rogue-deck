@@ -56,6 +56,10 @@ impl Duel {
         let once = eff.once_while_face_up;
         let per_copy = eff.once_per_turn;
         let eff_unchained = eff.maintenance;
+        // Spelleater: the Spell Card's effect is what goes on the chain.
+        if self.spits(source, eff) {
+            return self.spit(source, effect, targets, ev);
+        }
         // The card it answers: the summoned monster, the card activated.
         let answered = self.fits(eff, me, source, self.window.map(|w| w.cause)).flatten();
         let cost_picks = self.script_cost_picks(eff, id, targets.len());
@@ -210,6 +214,10 @@ impl Duel {
             self.declaring = Some((me, id, DeclareKind::Option, labels, options.iter().map(|&a| a as u16).collect()));
             return;
         }
+        // Ley Line: how many of them come from the Duel Spirit.
+        if self.ask_spirit_counter_cost(li) {
+            return;
+        }
         // Mega Ton Magical Cannon: which Spell Counters its cost removes.
         if self.ask_counter_cost(li) {
             return;
@@ -295,7 +303,7 @@ impl Duel {
         // The End of Anubis: an effect that targets a card in a GY is
         // negated (rule `end-of-anubis`).
         if !self.live_rules(rule::NEGATE_GRAVE).is_empty() {
-            let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
+            let costs = self.link_cost_picks(link);
             if link.targets[costs.min(link.targets.len())..].iter().any(|&(at, _, _)| at.loc == Location::Grave) {
                 ev.push(Event::Negated { player: link.player, card: link.card, by: None });
                 return true;
@@ -316,7 +324,7 @@ impl Duel {
         if kind == rule::NEGATE_SPELLS_TARGETING {
             let firsts = self.live_rules(rule::NEGATE_FIRST_SPELL_TARGETING);
             if !firsts.is_empty() {
-                let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
+                let costs = self.link_cost_picks(link);
                 let found = link.targets[costs.min(link.targets.len())..].iter().filter_map(|&(_, _, t)| self.find(t)).filter(|r| is_field(r.loc)).find_map(|r| {
                     firsts
                         .iter()
@@ -332,7 +340,7 @@ impl Duel {
         }
         // Gora Turtle of Illusion: the opponent's, the card not destroyed;
         // an Equip Spell is equipped all the same, its effects negated.
-        let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
+        let costs = self.link_cost_picks(link);
         let guarded = self.live_rules(rule::NEGATE_OPPONENTS_TARGETING);
         let hit = link.targets[costs..]
             .iter()
@@ -366,7 +374,7 @@ impl Duel {
     pub(super) fn link_in_place(&self, l: &Link) -> bool {
         match l.is {
             Some(t) => self.is(l.source, t),
-            None => self.card_at(l.source) == Some(l.card),
+            None => self.holds(l.source, l.card),
         }
     }
 
@@ -477,8 +485,15 @@ impl Duel {
         if matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.unresolved(r) {
             return;
         }
-        let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == trigger)) else { return };
-        self.spawn_effect(player, r, card, effect, trigger_card);
+        let Some(c) = self.card(card) else { return };
+        let mut found: Vec<usize> = (0..c.effects.len()).filter(|&i| c.effects[i].trigger == trigger).collect();
+        // A ridden Dragon's own, and each of its riders'.
+        if !crate::ridden::is_ridden(card) {
+            found.truncate(1);
+        }
+        for effect in found {
+            self.spawn_effect(player, r, card, effect, trigger_card);
+        }
     }
 
     /// [`Self::spawn_trigger_for`] of the card's effect `effect` (Mirage of
@@ -716,10 +731,14 @@ impl Duel {
             if self.take_forced() || self.take_copied() {
                 return;
             }
-        } else if self.lasting.rolling.is_none() {
+        } else if !std::mem::take(&mut self.lasting.shield.resuming) && self.lasting.rolling.is_none() {
             ev.push(Event::ChainResolving { links: self.chain.len() });
         }
         loop {
+            // Dented Shield, for what the last link's effect took with it.
+            if self.shield_next(super::sigil_shield::ShieldFrom::Chain, ev) {
+                return;
+            }
             // Ms. Judge, before the opponent's effect resolves.
             if self.judge_top(ev) && self.vm_suspended.is_some() {
                 return;
@@ -858,7 +877,7 @@ impl Duel {
     /// now (`choosing`, with no Pass).
     fn take_forced(&mut self) -> bool {
         let Some(c) = self.forced.take() else { return false };
-        if self.card_at(c.source) != Some(c.card) || self.field_card(c.source).is_none_or(|f| f.position.is_face_up()) {
+        if !self.holds(c.source, c.card) || self.field_card(c.source).is_none_or(|f| f.position.is_face_up()) {
             return false;
         }
         self.choosing = Some(c);
@@ -1034,7 +1053,7 @@ impl Duel {
     fn take_copied(&mut self) -> bool {
         let Some(c) = self.copied.take() else { return false };
         let Some(source) = c.is.and_then(|t| self.find(t)) else { return false };
-        if self.card_at(source) != Some(c.card) {
+        if !self.holds(source, c.card) {
             return false;
         }
         self.choosing = Some(Pending { source, ..c });
@@ -1142,6 +1161,9 @@ impl Duel {
         if !stopped && self.back_after_resolving(link.player, link.source, ev) {
             return;
         }
+        if !stopped && self.hold_for_dragon(link) {
+            return;
+        }
         self.send_to_grave(link.source, ev);
     }
 
@@ -1149,6 +1171,8 @@ impl Duel {
     /// `hand_idx`, Tributing the monsters in `tributes` (zones).
     pub(super) fn normal_summon(&mut self, tp: PlayerId, hand_idx: usize, tributes: &[usize], set: bool, counts: bool, ev: &mut Vec<Event>) {
         self.lasting.batch += 1;
+        let by_spirit = if set { None } else { self.spirit_summon(tp, hand_idx, tributes) };
+        let needed = self.tributes_for(CardRef::hand(tp, hand_idx));
         // The Tributed monsters, in the GY, and who controlled each (Zolga
         // under Soul Exchange), for the trigger once the monster is placed.
         let before = self.spawned.len();
@@ -1159,6 +1183,7 @@ impl Duel {
             self.use_sigil_rule(rule::SPELL_TRAP_TRIBUTES, CardRef::hand(tp, hand_idx));
         }
         let atks: Vec<i32> = tributes.iter().map(|&z| self.original_atk_of(crate::action::tribute_ref(tp, z))).collect();
+        self.lasting.growth_paid = tributes.iter().filter_map(|&z| self.field_card(crate::action::tribute_ref(tp, z))).flat_map(|m| m.grown_by.iter().copied()).collect();
         for &z in tributes {
             // Its own monster, or the opponent's (Soul Exchange).
             let r = crate::action::tribute_ref(tp, z);
@@ -1172,17 +1197,22 @@ impl Duel {
                 tributed_own.push((r.player, CardRef::grave(owner, self.players[owner].graveyard.len() - 1), id));
             }
         }
+        // Spell Counters in place of the other Tributes: a Tribute Summon all
+        // the same.
+        let price = by_spirit.unwrap_or(0);
+        self.remove_spirit_counters(tp, price);
+        let count = if price > 0 { needed } else { tributes.len() };
         // A Tributed monster's trigger (Sangan) starts once the summon
         // has succeeded, in its window, or once it was negated.
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(tributed);
         let onto = tributes.iter().copied().find(|&z| z < MONSTER_ZONES);
-        self.normal_summon_paid(tp, hand_idx, TributesPaid { count: tributes.len(), onto, own: tributed_own, mats, atks }, set, counts, ev);
+        self.normal_summon_paid(tp, hand_idx, TributesPaid { by_spirit, count, onto, own: tributed_own, mats, atks }, set, counts, ev);
     }
 
     /// [`Self::normal_summon`], its Tributes gone already.
     pub(super) fn normal_summon_paid(&mut self, tp: PlayerId, hand_idx: usize, paid: TributesPaid, set: bool, counts: bool, ev: &mut Vec<Event>) {
-        let TributesPaid { count, onto, own: tributed_own, mats, atks } = paid;
+        let TributesPaid { by_spirit, count, onto, own: tributed_own, mats, atks } = paid;
         // Court Audience: Jack's Knight without Tributing, and one of the
         // Knights in addition to the turn's Normal Summon (which is left).
         let in_hand = CardRef::hand(tp, hand_idx);
@@ -1196,7 +1226,7 @@ impl Duel {
             let needed = self.tributes_for(CardRef::hand(tp, hand_idx));
             self.card_at(CardRef::hand(tp, hand_idx)).and_then(|id| self.card(id)).and_then(|c| {
                 c.continuous().find_map(|k| match k {
-                    Continuous::FewerTributes { n, atk } if (*n as usize) < needed && count < needed => Some(if *atk > 0 { [*atk, c.def] } else { [(c.atk + 1) / 2, (c.def + 1) / 2] }),
+                    Continuous::FewerTributes { n, atk } if by_spirit.is_none() && (*n as usize) < needed && count < needed => Some(if *atk > 0 { [*atk, c.def] } else { [(c.atk + 1) / 2, (c.def + 1) / 2] }),
                     _ => None,
                 })
             })
@@ -1246,6 +1276,17 @@ impl Duel {
             m.tributes = count as u8;
             m.tributed = mats;
         }
+        if by_spirit.is_some_and(|price| price > 0) {
+            self.lasting.sigils.summoned_by_counters = self.tracked(CardRef::monster(tp, zone));
+        }
+        let growth = std::mem::take(&mut self.lasting.growth_paid);
+        if !set
+            && !growth.is_empty()
+            && let Some(is) = self.tracked(CardRef::monster(tp, zone))
+        {
+            self.lasting.tributed_growth.retain(|g| g.0 != is.uid);
+            self.lasting.tributed_growth.push((is.uid, growth));
+        }
         // A Tribute Set isn't a Tribute Summon (Great Maju Garzett).
         if !set
             && !atks.is_empty()
@@ -1271,6 +1312,7 @@ impl Duel {
         ev.push(Event::Summon { player: tp, card, zone, set });
         if set {
             self.happenings.push(Happening::Set { at: CardRef::monster(tp, zone), card });
+            self.sigils_hear(crate::script::op::event::SET, tp, 0, Some(CardRef::monster(tp, zone)), super::sigils::News::default());
             self.release_summon_triggers();
         } else {
             self.spawned.push(Todo::WouldSummon { r: CardRef::monster(tp, zone), card, kind: SummonKind::Normal });
@@ -1281,7 +1323,7 @@ impl Duel {
     /// may negate it (Solemn Judgment) in a window that takes nothing
     /// else, then it succeeds.
     pub(super) fn would_summon(&mut self, r: CardRef, card: CardId, kind: SummonKind) {
-        if self.card_at(r) != Some(card) {
+        if !self.holds(r, card) {
             self.release_summon_triggers();
             return;
         }
@@ -1319,7 +1361,7 @@ impl Duel {
             }
         }
         // Those still there (a summon negated or gone stays out of it).
-        let group: Vec<(CardRef, CardId)> = group.into_iter().filter(|&(r, card)| self.card_at(r) == Some(card)).collect();
+        let group: Vec<(CardRef, CardId)> = group.into_iter().filter(|&(r, card)| self.holds(r, card)).collect();
         let Some(&(first, _)) = group.first() else {
             self.release_summon_triggers();
             return;
@@ -1404,13 +1446,22 @@ impl Duel {
                 let Some(m) = self.field_card(at).filter(|m| m.position.is_face_up()) else { continue };
                 let id = m.card;
                 let on_monster = at.loc == Location::Monster;
-                let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonsterSummoned && (on_monster || e.field_effect))) else { continue };
-                if e.special_summon.is_some_and(|s| s != special) || e.summon_kinds != 0 && e.summon_kinds & bit == 0 {
-                    continue;
+                let Some(c) = self.card(id) else { continue };
+                let watching = c.effects.iter().enumerate().filter(|(_, e)| e.trigger == Trigger::MonsterSummoned && (on_monster || e.field_effect));
+                // A ridden Dragon may have several riders' (Two-Seat Saddle).
+                let most = if crate::ridden::is_ridden(id) { usize::MAX } else { 1 };
+                let mut found = Vec::new();
+                for (k, e) in watching.take(most) {
+                    if e.special_summon.is_some_and(|s| s != special) || e.summon_kinds != 0 && e.summon_kinds & bit == 0 {
+                        continue;
+                    }
+                    let whose = players_for(e.whose, p);
+                    if let Some(&(r, _)) = group.iter().find(|(r, _)| whose.contains(&r.player)) {
+                        found.push((k, r));
+                    }
                 }
-                let whose = players_for(e.whose, p);
-                if let Some(&(r, _)) = group.iter().find(|(r, _)| whose.contains(&r.player)) {
-                    self.spawn_trigger(at, id, Trigger::MonsterSummoned, Some(r));
+                for (k, r) in found {
+                    self.spawn_effect(at.player, at, id, k, Some(r));
                 }
             }
         }

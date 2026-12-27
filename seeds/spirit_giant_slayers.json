@@ -1,0 +1,85 @@
+{
+  "name": "Spirit Mode, Giant Slayers",
+  "desc": "Giant Slayers III: destroy a Set card (Sigils button, RB). Then attack Summoned Skull with a small monster: more ATK against its Level, no Mirror Force (Rank II), and a card from Trophy Tooth. Attack the others and Mirror Force can answer. Each small monster can attack twice in a row (Overwhelming Numbers). Keen Eyes negates Raigeki Break if it targets one.",
+  "mode": "spirit",
+  "character": "baby_dragon",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "tape_measure",
+    "overwhelming_numbers",
+    "trophy_tooth",
+    "banana_peel",
+    "keen_eyes"
+  ],
+  "deck": [
+    "Baby Dragon",
+    "Baby Dragon",
+    "Baby Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    89631139,
+    89631139,
+    "Summoned Skull",
+    "Summoned Skull",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Petit Dragon",
+    "Petit Dragon",
+    "Time Wizard",
+    "Time Wizard",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Kuriboh",
+    "Kuriboh",
+    "Man-Eater Bug",
+    "Man-Eater Bug",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Scapegoat",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Kuriboh"
+      ],
+      "monsters": [
+        "Baby Dragon",
+        "Silver Fang"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Summoned Skull"
+      ],
+      "monsters": [
+        "Summoned Skull",
+        "Blue-Eyes White Dragon"
+      ],
+      "spell_traps": [
+        "Raigeki Break",
+        "Mirror Force"
+      ]
+    }
+  }
+}

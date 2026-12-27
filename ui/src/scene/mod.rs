@@ -537,10 +537,15 @@ impl Builder<'_> {
                 rgba: HOVER_FILL,
             });
         }
-        // The zones Narrow Gate shuts, under a card already there.
+        // The zones shut (Narrow Gate, Backdraft, Scorch Mark), under a
+        // card already there.
         if !view.fx.shutting {
-            let shut = |p: usize| duel.players[p].spell_traps_locked;
-            let zones: Vec<CardRef> = (0..2).flat_map(|p| (0..5).filter(move |z| shut(p) & (1 << z) != 0).flat_map(move |z| [CardRef::monster(p, z), CardRef::spell_trap(p, z)])).collect();
+            let zones: Vec<CardRef> = (0..2)
+                .flat_map(|p| {
+                    let shut = duel.shut_zones(p);
+                    (0..5).flat_map(move |z| [CardRef::monster(p, z), CardRef::spell_trap(p, z)].into_iter().zip(shut).filter(move |(_, bits)| bits & (1 << z) != 0).map(|(r, _)| r))
+                })
+                .collect();
             self.items.extend(clash::sigil::own::shutters(&zones, view.fx.rattle, self.cam, t, t.disc));
         }
 

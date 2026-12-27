@@ -247,7 +247,8 @@ impl Duel {
     /// Colosseum, Gravekeeper's Chief, Rivalry of Warlords), and the card
     /// asking has no cost that could make room for it.
     pub(super) fn placing_banned(&self, env: &Env, r: CardRef) -> bool {
-        !env.costing
+        self.caged(r)
+            || !env.costing
             && r.loc != Location::Monster
             && self.card_at(r).is_some_and(|id| self.cannot_place(env.me, id, true, &[]))
             && !env.this.and_then(|t| self.card_at(t)).and_then(|id| self.db.script(id)).is_some_and(|s| {
@@ -347,6 +348,15 @@ impl Duel {
             card_test::FOCUS => self.is_focus(r, env.me),
             card_test::SPIRIT_MONSTER => self.has_spirits_name(r, env.me),
             card_test::WON_FROM_ROULETTE => self.won_from_roulette(r, env.me),
+            card_test::CAN_CHANGE_MOUNT => self.can_change_mount(r, env.me),
+            card_test::HOLDS_A_SPELL => self.swallowed_by(r).is_some(),
+            card_test::CAN_SWALLOW => self.can_swallow(r, env.me),
+            card_test::NORMAL_SPELL => self.card_at(r).is_some_and(|id| self.is_normal_spell(id)),
+            card_test::RESTED => r.loc == Location::Monster && self.field_card(r).and_then(|m| m.last_turn).is_some_and(|l| l.player == r.player && !l.attacked),
+            card_test::SUMMONED_BY_SPIRIT_COUNTERS => r.loc == Location::Monster && self.tracked(r).is_some_and(|t| self.lasting.sigils.summoned_by_counters == Some(t)),
+            card_test::EQUIPPED_WITH_WARRIOR => self.equipped_with_warrior(r),
+            card_test::NOTHING_BEHIND => r.loc == Location::Monster && self.players[r.player].spell_traps[r.idx].is_none(),
+            card_test::BEHIND_ATTACKED => r.loc == Location::SpellTrap && self.attack.is_some_and(|(a, t, _)| a.player != r.player && t == AttackTarget::Monster(r.idx)),
             _ => false,
         }
     }
@@ -456,6 +466,8 @@ impl Duel {
             "first_standby_phase" => Value::Int((self.phase == Phase::Standby && self.turn_player == env.me && self.lasting.sigils.standbys[env.me] == 1) as i32),
             "carried" => Value::Int(env.this.and_then(|t| self.sigil_card(t)).map_or(0, |s| s.carried as i32)),
             "spirit_counters" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.spirit_counters(p) as i32).sum()),
+            "spirit_counter_room" => Value::Int(as_players(st.stack.pop()).iter().filter(|&&p| self.spirit(p).is_some()).map(|&p| self.spirit_counter_room(p) as i32).sum()),
+            "spirit_counters_instead" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.spirit_counters_instead(p) as i32).sum()),
             "coins" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.coins(p) as i32).sum()),
             "weak_to" => {
                 let to = as_cards(st.stack.pop());
@@ -553,7 +565,7 @@ impl Duel {
             ),
             "targets_one_monster" => {
                 let one = self.link_answered(env.event).is_some_and(|l| {
-                    let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card, l.targets.len()));
+                    let costs = self.link_cost_picks(l);
                     let now: Vec<CardRef> = l.targets[costs..].iter().filter_map(|&(_, _, t)| self.find(t)).collect();
                     l.targets.len() - costs == 1 && matches!(now.as_slice(), [r] if r.loc == Location::Monster)
                 });
@@ -678,6 +690,48 @@ impl Duel {
                 Value::Int(a.min(b))
             }
             "pierced" =>Value::Int(self.lasting.fought.is_some_and(|f| f.in_defense && f.atk > f.def) as i32),
+            "battle_level" => {
+                let ps = as_players(st.stack.pop());
+                let levels = self.battle_levels();
+                Value::Int(ps.iter().map(|&p| levels[p] as i32).max().unwrap_or(0))
+            }
+            "tributed_growth" => {
+                let uid = env.event.and_then(|e| self.tracked(e)).map(|t| t.uid);
+                // By this sigil only (Notched Blade's isn't Beanstalk's).
+                let own = env.this.and_then(|t| self.card_at(t));
+                let of = self.lasting.tributed_growth.iter().rev().find(|g| Some(g.0) == uid);
+                Value::Int(of.map_or(0, |g| g.1.iter().filter(|x| Some(x.0) == own).map(|x| x.1).sum()))
+            }
+            "event_def" => Value::Int(env.news.def),
+            "tally" => Value::Int(env.this.map_or(0, |t| self.tally(t))),
+            // The monster just destroyed by battle was the one attacked, in
+            // Defense Position.
+            "destroyed_in_defense" => {
+                let uid = env.event.and_then(|e| self.tracked(e)).map(|t| t.uid);
+                Value::Int(self.lasting.fought.is_some_and(|f| Some(f.defender) == uid && f.in_defense) as i32)
+            }
+            "fusions_by" => {
+                let gone = as_cards(st.stack.pop());
+                let fusions = as_cards(st.stack.pop());
+                Value::Cards(self.fusions_by(env.me, &fusions, &gone))
+            }
+            "dragon_and_rider" => {
+                let n = as_int(st.stack.pop());
+                let cards = as_cards(st.stack.pop());
+                Value::Cards(self.dragon_and_rider(&cards, env.me, n))
+            }
+            "can_mount" => Value::Int(self.can_mount(env.me) as i32),
+            "spelleater_rank" => Value::Int(self.spelleater_rank(env.me) as i32),
+            "can_apply_swallowed" => Value::Int(self.spit_timing(env.me) as i32),
+            "appliable_spells" => {
+                let cards = as_cards(st.stack.pop());
+                Value::Cards(self.appliable_spells(&cards, env.me))
+            }
+            "breathers" => {
+                let targets = as_cards(st.stack.pop());
+                Value::Cards(self.breathers(&targets, env.me, env.this.map_or(0, |t| self.rank_at(t))))
+            }
+            "behind_burnt" => Value::Cards(self.all_behind(env.news.amount, env.this.map_or(0, |t| self.rank_at(t)))),
             "attacker_atk" => Value::Int(self.lasting.fought.map_or(0, |f| f.atk)),
             "defender_def" => Value::Int(self.lasting.fought.map_or(0, |f| f.def)),
             other => return Err(format!("query `{other}`")),
@@ -715,6 +769,8 @@ impl Duel {
             "effect_proof_until_standby_phase_ends" => Some((0, self.standby_after(me))),
             "unaffected_until_opponents_turn_ends" => Some((0, if self.turn_player == me { turn + 1 } else { turn + 2 })),
             "copy_monster" => Some((1, u32::MAX)),
+            "set_level_this_turn" => Some((1, turn)),
+            "grow" => Some((2, u32::MAX)),
             "copy_monster_this_turn" | "become_monster_this_turn" => Some((1, turn)),
             _ => None,
         };
@@ -1423,8 +1479,14 @@ impl Duel {
                 }
             }
             "add_spell_counters" | "remove_spell_counters" => {
-                let n = as_int(st.stack.pop()).max(0) as u32;
+                let mut n = as_int(st.stack.pop()).max(0) as u32;
                 let mut removed = 0;
+                // A cost paid with some from the Duel Spirit (Ley Line).
+                if name == "remove_spell_counters" && ctx.paying {
+                    let k = self.lasting.sigils.from_spirit.take().unwrap_or(0).min(n);
+                    n -= k;
+                    removed = self.take_from_spirit(me, k);
+                }
                 for r in as_cards(st.stack.pop()) {
                     if name == "add_spell_counters" {
                         self.add_spell_counters(r, n);
@@ -1627,6 +1689,29 @@ impl Duel {
                     }
                 }
             }
+            "grow" => {
+                let max = as_int(st.stack.pop());
+                let n = as_int(st.stack.pop());
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        let had = m.grown_by.iter().find(|g| g.0 == ctx.card).map_or(0, |g| g.1);
+                        let more = n.min(max - had);
+                        if more > 0 {
+                            m.grown_by.retain(|g| g.0 != ctx.card);
+                            m.grown_by.push((ctx.card, had + more));
+                            m.boosts.push((more, 0, u32::MAX));
+                        }
+                    }
+                }
+            }
+            "flip_summonable_again" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && !m.position.is_face_up() && m.flip_summoned == Some(turn)) {
+                        m.flip_summoned = None;
+                        m.position_changed_this_turn = false;
+                    }
+                }
+            }
             "lower_hand_levels_this_turn" => {
                 let n = as_int(st.stack.pop());
                 for p in as_players(st.stack.pop()) {
@@ -1662,14 +1747,101 @@ impl Duel {
                     }
                 }
             }
-            "clear_spell_counters" => {
-                let mut removed = 0;
-                for r in as_cards(st.stack.pop()) {
-                    if let Some(f) = self.field_card_mut(r) {
-                        removed += std::mem::take(&mut f.spell_counters);
-                    }
+            "mount_rider" => {
+                if !self.mount_rider(ctx, ev) {
+                    st.pc = at;
+                    return false;
                 }
-                self.counters_removed(me, removed);
+            }
+            "change_mount" => {
+                let cards = as_cards(st.stack.pop());
+                if let Some(&r) = cards.first()
+                    && !self.change_mount(r, ctx, ev)
+                {
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
+                }
+            }
+            "swallow_spell" => {
+                let cards = as_cards(st.stack.pop());
+                if let Some(&r) = cards.first()
+                    && !self.swallow_spell(r, ctx, ev)
+                {
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
+                }
+            }
+            "equip_swallowed" => {
+                let host = as_cards(st.stack.pop());
+                let what = as_cards(st.stack.pop());
+                if let (Some(&r), Some(&host)) = (what.first(), host.first())
+                    && self.can_swallow(host, me)
+                {
+                    self.equip_swallowed(r, host, me, ev);
+                }
+            }
+            "fusion_summon_one_of" => {
+                let cards = as_cards(st.stack.pop());
+                if !self.fuse_one_of(&cards, ctx, ev) {
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
+                }
+            }
+            "add_to_tally" => {
+                if let Some(t) = ctx.this {
+                    self.add_to_tally(t);
+                }
+            }
+            "apply_spell" => {
+                if let Some(&r) = as_cards(st.stack.pop()).first() {
+                    self.apply_spell(r, me);
+                }
+            }
+            "breathe" => {
+                let targets = as_cards(st.stack.pop());
+                let rank = ctx.this.map_or(0, |t| self.rank_at(t));
+                let Some(burnt) = self.breathe(&targets, rank, ctx, ev) else {
+                    st.stack.push(Value::Cards(targets));
+                    st.pc = at;
+                    return false;
+                };
+                st.stack.push(Value::Cards(burnt));
+            }
+            "burnt_column" => {
+                let rank = ctx.this.map_or(0, |t| self.rank_at(t));
+                let Some(cards) = self.burnt_column(rank, ctx) else {
+                    st.pc = at;
+                    return false;
+                };
+                st.stack.push(Value::Cards(cards));
+            }
+            "close_zones" => {
+                let zones: Vec<CardRef> = as_cards(st.stack.pop()).into_iter().filter(|r| r.player != me).collect();
+                self.close_zones(&zones, me);
+            }
+            "close_burnt_zones" => self.close_zones(&Self::zones_of(ctx.news.amount), me),
+            "move_to_another_zone" => {
+                let cards = as_cards(st.stack.pop());
+                if let Some(&r) = cards.first()
+                    && !self.move_to_zone(r, ctx)
+                {
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
+                }
+            }
+            "clear_spell_counters" => {
+                let cards = as_cards(st.stack.pop());
+                if let Some((labels, values)) = self.clear_spell_counters(me, &cards, &ctx.declared) {
+                    self.declaring = Some((me, ctx.card, DeclareKind::Option, labels, values));
+                    st.stack.push(Value::Cards(cards));
+                    st.pc = at;
+                    return false;
+                }
+                ctx.declared.clear();
             }
             _ => debug_assert!(false, "act `{name}`"),
         }
@@ -1757,7 +1929,7 @@ impl Duel {
         ev.push(Event::Placed { player: me, card });
         let at = CardRef::spell_trap(me, zone);
         let host = host_is.and_then(|t| self.find(t));
-        if host.is_none_or(|h| self.equip_by_resolution(at, h, false, ev).is_err()) && self.card_at(at) == Some(card) {
+        if host.is_none_or(|h| self.equip_by_resolution(at, h, false, ev).is_err()) && self.holds(at, card) {
             self.send_to_grave(at, ev);
         }
     }

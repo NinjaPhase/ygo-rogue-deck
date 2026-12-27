@@ -12,9 +12,9 @@ Monsters with your Duel Spirit's name. Asks you to: play your Duel Spirit's card
 
 | Rank | Effect |
 |---|---|
-| **Rank I** | Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand, ignoring its Summoning conditions. |
-| **Rank II** | The Rank I effect can Special Summon from your hand or GY instead of only your hand. |
-| **Rank III** | The Rank I effect can Special Summon from your hand, Deck, or GY instead of only your hand. |
+| **Rank I** | Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand or Extra Deck, ignoring its Summoning conditions. |
+| **Rank II** | The Rank I effect can also Special Summon from your GY. |
+| **Rank III** | The Rank I effect can also Special Summon from your Deck. |
 
 It is one effect: used at Rank I, it is used up for the Duel, whatever the Rank becomes.
 
@@ -26,6 +26,18 @@ It is one effect: used at Rank I, it is used up for the Duel, whatever the Rank 
 | ✅ | **Lantern** | Monsters you control with your Duel Spirit's name gain 300 ATK/DEF. | **Black Candle:** While you do not control a monster with your Duel Spirit's name, monsters you control lose 200 ATK. | Manifest, Spellbook | Common |
 | ✅ | **Locket** | Each time a monster with your Duel Spirit's name is sent to your GY, inflict 300 damage to your opponent. | **Empty Locket:** This effect applies only to monsters sent from your field. | Manifest, Reflection Mirror | Common |
 | ✅ | **Welcome Mat** | Each time you Special Summon a monster, that monster gains 300 ATK until the end of this turn. | **Muddy Mat:** That monster loses 300 DEF until the end of your opponent's next turn. | Manifest, Round Table | Common |
+
+**From other files:**
+
+| Sigil | Its groups | Why |
+|---|---|---|
+| ✅ [Ritual Bell](08_spellcasters_and_spells.md#sigils) | Arcana, **Manifest** | For Duel Spirits that are Ritual Monsters |
+| ✅ [Chalk Circle](08_spellcasters_and_spells.md#sigils) | Spellbook, **Manifest** | It finds their Ritual Spell Card |
+| ✅ [Dominoes](02_level_3_or_lower.md#sigils) | Hornet Nest, **Manifest** | A monster falls, and your Duel Spirit's card arrives with 400 more ATK |
+| [Library Card](00_core.md#sigils) | Swap Meet, **Manifest** | It puts your Duel Spirit's card on top |
+| [Egg Timer](00_core.md#sigils) | Swap Meet, **Manifest** | It pays when you Special Summon instead of Normal Summoning |
+| ✅ [Gold Dragon Whistle](12_dragons.md#sigils) | Breath, **Manifest** | It finds "Blue-Eyes White Dragon", for that Duel Spirit |
+| ✅ [Midnight Snack](12_dragons.md#sigils) | Spelleater, **Manifest** | Your Dragon arrives with a Spell Card swallowed |
 
 ## What they do together
 

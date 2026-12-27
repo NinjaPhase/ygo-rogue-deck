@@ -1,0 +1,84 @@
+{
+  "name": "Spirit Mode, Little Army and Beanstalk",
+  "desc": "Little Army III and Beanstalk II. You control 2 monsters: Special Summon a small one from the GY with Rank II, and one from the hand or GY with Rank III (Sigils button, RB). Toy Drum counts the other small monsters. Watering Can gives 500 ATK or 500 DEF. Small monsters grow by 100 ATK in each of your Standby Phases, up to 300: Tribute them for Buster Blader and it gains what they grew. Growth Chart draws.",
+  "mode": "spirit",
+  "character": "baby_dragon",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "watering_can",
+    "toy_drum",
+    "marching_boots",
+    "pocket_money",
+    "growth_chart"
+  ],
+  "deck": [
+    "Baby Dragon",
+    "Baby Dragon",
+    "Baby Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    "Red-Eyes Black Dragon",
+    89631139,
+    89631139,
+    "Summoned Skull",
+    "Summoned Skull",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Petit Dragon",
+    "Petit Dragon",
+    "Time Wizard",
+    "Time Wizard",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Kuriboh",
+    "Kuriboh",
+    "Man-Eater Bug",
+    "Man-Eater Bug",
+    "Magician of Faith",
+    "Magician of Faith",
+    "Scapegoat",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Pot of Greed",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Trap Hole",
+    "Trap Hole"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Silver Fang",
+        "Kuriboh",
+        "Buster Blader"
+      ],
+      "monsters": [
+        "Baby Dragon",
+        "Petit Dragon"
+      ],
+      "grave": [
+        "Hayabusa Knight",
+        "Giant Soldier of Stone"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Kuriboh"
+      ]
+    }
+  }
+}

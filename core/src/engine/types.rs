@@ -442,6 +442,11 @@ pub struct Link {
     /// A Normal Trap's effect Trap of Darkness resolves as its own: Trap
     /// of Darkness's link, to finish once this one has resolved.
     pub(super) borrowed_by: Option<Box<Link>>,
+    /// Its cost isn't paid, and has no picks (Spelleater's Rank III).
+    pub(super) cost_free: bool,
+    /// The group whose effect applies this Spell Card's: what it destroys,
+    /// the group's effect does.
+    pub(super) by_group: Option<CardId>,
 }
 
 /// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
@@ -554,12 +559,17 @@ impl Link {
             face_up: Vec::new(),
             curses: Vec::new(),
             borrowed_by: None,
+            cost_free: false,
+            by_group: None,
         }
     }
 }
 
 /// The Tributes of a Normal Summon or Set, already paid.
 pub(super) struct TributesPaid {
+    /// Fewer than usual, as a Duel Spirit's passive allows: the Spell
+    /// Counters removed in place of the others.
+    pub(super) by_spirit: Option<u32>,
     pub(super) count: usize,
     /// The zone of the first of its own monsters Tributed, where it goes.
     pub(super) onto: Option<usize>,

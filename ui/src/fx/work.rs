@@ -45,7 +45,7 @@ impl Imprint {
     }
 
     pub(super) fn of(&self, at: CardRef, card: CardId) -> Option<(usize, &Stamped)> {
-        self.on.iter().enumerate().find(|(_, s)| s.change.body.at == at && s.change.body.card == card)
+        self.on.iter().enumerate().find(|(_, s)| s.change.body.at == at && duel_core::ridden::same(s.change.body.card, card))
     }
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {

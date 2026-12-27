@@ -1,0 +1,83 @@
+{
+  "name": "Spirit Mode, Curse of Dragon",
+  "desc": "As Curse of Dragon, with its 3 buffs: each Normal Spell Card is a Spell Counter, and 2 of them stand in for a Tribute. The Dragon Summoned so swallows a Spell Card from the GY (Feeding Time).",
+  "mode": "spirit",
+  "character": "curse_of_dragon",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "silver_dragon_whistle",
+    "midnight_snack",
+    "deep_gullet"
+  ],
+  "buffs": [
+    "feeding_time",
+    "second_stomach",
+    "never_full"
+  ],
+  "deck": [
+    "Curse of Dragon",
+    "Curse of Dragon",
+    "Curse of Dragon",
+    "Stamping Destruction",
+    "Stamping Destruction",
+    "A Wingbeat of Giant Dragon",
+    "A Wingbeat of Giant Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Trap Hole",
+    "Trap Hole",
+    "Trap Hole",
+    "Pot of Greed",
+    "Ookazi",
+    "Ookazi",
+    "Ookazi",
+    "Hinotama",
+    "Hinotama",
+    "Hinotama",
+    "Red-Eyes Black Dragon",
+    "Dark Hole",
+    "Heavy Storm"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Curse of Dragon",
+        "Ookazi",
+        "Ookazi",
+        "Hinotama"
+      ],
+      "monsters": [
+        "Spear Dragon"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Giant Soldier of Stone"
+      ],
+      "spell_traps": [
+        "Sakuretsu Armor"
+      ]
+    }
+  }
+}

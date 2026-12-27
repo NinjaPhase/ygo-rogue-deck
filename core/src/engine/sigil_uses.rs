@@ -97,7 +97,13 @@ impl Duel {
     /// sigil lets it attack again in a row (Baby Dragon): once its own
     /// attacks are used up, the next uses the sigil's.
     pub(super) fn attacks_again(&self, r: CardRef) -> bool {
-        self.field_card(r).is_some_and(|m| m.attacks_this_turn > 0 && self.bp_attacker == Some(m.uid)) && self.sigil_rule(rule::ATTACKS_AGAIN, r)
+        self.attacks_twice(r) || self.field_card(r).is_some_and(|m| m.attacks_this_turn > 0 && self.bp_attacker == Some(m.uid)) && self.sigil_rule(rule::ATTACKS_AGAIN, r)
+    }
+
+    /// The monster at `r` attacked once, the last to attack, and a sigil lets
+    /// it attack twice in a row (Overwhelming Numbers): that uses nothing.
+    pub(super) fn attacks_twice(&self, r: CardRef) -> bool {
+        self.field_card(r).is_some_and(|m| m.attacks_this_turn == 1 && self.bp_attacker == Some(m.uid)) && self.sigil_rule(rule::ATTACKS_TWICE, r)
     }
 
     /// A sigil negates every Spell effect, or every Trap effect, that was
@@ -800,7 +806,7 @@ impl Duel {
         }
         let waiting: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(waiting);
-        let paid = TributesPaid { count: n, onto: None, own: Vec::new(), mats: printed.iter().map(|&a| (None, a)).collect(), atks: printed };
+        let paid = TributesPaid { by_spirit: None, count: n, onto: None, own: Vec::new(), mats: printed.iter().map(|&a| (None, a)).collect(), atks: printed };
         self.normal_summon_paid(me, spirit.idx, paid, false, true, ev);
         true
     }

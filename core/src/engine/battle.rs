@@ -72,6 +72,8 @@ impl Duel {
             && self.in_attacking_position(r)
             && self.field_card(r).is_some_and(|m| m.no_attack_turn != Some(self.turn)
                 && !m.no_attack_turns.contains(&self.turn))
+            // Breath.
+            && !self.out_of_breath(r)
             && (self.has_attacks_left(r) || self.attacks_again(r))
             && self.can_attack(r.player)
             && !self.barred_with_others(r)
@@ -278,7 +280,7 @@ impl Duel {
         // One more than its own attacks is a sigil's (Baby Dragon).
         let all = self.attacks_all(r);
         let its_own = self.has_attacks_left(r) && !(all && self.field_card(r).is_some_and(|m| m.attacked_targets.contains(&target_uid) || target_uid.is_none() && !m.attacked_targets.is_empty()));
-        if !replay && !its_own && self.attacks_again(r) {
+        if !replay && !its_own && !self.attacks_twice(r) && self.attacks_again(r) {
             self.use_sigil_rule(rule::ATTACKS_AGAIN, r);
         }
         // A direct attack past their monsters that only a sigil's counted rule
@@ -289,6 +291,9 @@ impl Duel {
         let past = target == AttackTarget::Direct && self.players[opponent(tp)].monsters.iter().any(Option::is_some);
         if past && self.lasting.direct_by_limit.is_none() && !self.attacks_directly_unlimited(r) && self.use_sigil_rule(rule::CAN_ATTACK_DIRECTLY, r) {
             self.lasting.direct_by_limit = self.tracked(r);
+        }
+        if self.breathed(r) {
+            self.use_second_wind(r);
         }
         let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
         m.attacked_this_turn = true;
@@ -827,6 +832,7 @@ impl Duel {
             AttackTarget::Monster(z) if fought => d_is.map(|t| (CardRef::monster(op, z), t)),
             _ => None,
         };
+        self.lasting.fought_levels = fought.then(|| self.battle_levels());
         self.spawned.push(Todo::DamageEnd { destroyed, by, attacker, defender });
         self.end_battle_step();
     }
@@ -839,6 +845,20 @@ impl Duel {
                 self.spawn_trigger(at, id, trigger, card);
             }
         }
+    }
+
+    /// The Level of each player's monster in the battle being fought, or, once
+    /// damage is calculated, in the one whose Damage Step isn't over: 0 with
+    /// none, or while it is face-down (Giant Slayers).
+    pub(super) fn battle_levels(&self) -> [u8; 2] {
+        let Some((a, _)) = self.attacking() else { return self.lasting.fought_levels.unwrap_or_default() };
+        let mut levels = [0; 2];
+        for r in [Some(a), self.attack_target_ref()].into_iter().flatten() {
+            if self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+                levels[r.player] = self.level_of(r);
+            }
+        }
+        levels
     }
 
     /// The attack is over.

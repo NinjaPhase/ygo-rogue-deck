@@ -673,9 +673,14 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
+    "can_mount", "mount_rider", "change_mount", "rider_dismounted", "rider_one_level_higher", "two_riders", "strong_warriors_ride_any", "two_swallowed_spells",
+    "tally", "add_to_tally", "destroyed_in_defense", "fusions_by", "fusion_summon_one_of", "dragon_and_rider", "can_tribute_one_less", "spirit_counters_for_tributes", "can_breathe_from_hand", "rider_sent_instead", "applied_spell_can_stay",
+    "spelleater_rank", "can_apply_swallowed", "appliable_spells", "swallow_spell", "equip_swallowed", "apply_spell", "normal_spell_resolved", "spell_lost_its_dragon", "swallows_opponents_spells", "swallowed_counters_from_anywhere",
+    "breathers", "behind_burnt", "breathe", "burnt_column", "close_zones", "close_burnt_zones", "move_to_another_zone", "monster_burnt", "one_breather_can_attack", "rested_breathe_double", "can_breathe_after_spell", "opponent_fills_behind_monsters",
     "coins", "weak_to", "pay_coins", "coins_if_you_win", "banished_from_graveyard",
+    "spirit_counter_room", "spirit_counters_instead", "equip_cards_hold_spell_counters", "spirit_counters_removed_instead", "spell_counters_left_field",
     "needs", "spirit_counters", "rank", "total_ranks", "passive_removes_fewer", "passive_removes_fewer_by", "passive_reaches_graveyard", "passive_can_use_graveyard", "finished_attack", "add_spirit_counters", "remove_spirit_counters", "equips_one_of", "can_be_equipped_with", "equip_from_deck",
-    "spell_counters_removed", "first_spell_activated", "first_spell_resolved", "field_monster_sent_to_graveyard", "equip_card_sent_to_graveyard", "destroyed_by_group_effect", "raises_ranks", "spirit_holds_six_counters", "counts_as_two_tributes", "can_attack_again_in_a_row",
+    "spell_counters_removed", "first_spell_activated", "first_spell_resolved", "field_monster_sent_to_graveyard", "equip_card_sent_to_graveyard", "destroyed_by_group_effect", "raises_ranks", "spirit_holds_six_counters", "counts_as_two_tributes", "grow", "tributed_growth", "flip_summonable_again", "can_attack_again_in_a_row", "can_attack_twice_in_a_row",
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
     "attack_in_defense_with_def", "summon_or_set_without_tributing", "unaffected_by_opponents_monsters", "one_more_attack", "must_conduct_battle_phase", "negates_own_monster_effects", "normal_summons_per_turn", "lists_name_of", "add_copy_from_outside", "effect_proof_until_standby_phase_ends",
     "set_spells_act_in_opponents_turn", "set_spells_act_as_quick_play", "must_set_spells_first", "closes_outer_zones", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead",
@@ -687,7 +692,7 @@ pub const FUNCTIONS: &[&str] = &[
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
     "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "opponent_draws_only_in_draw_phase", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "opponent_cannot_target", "no_battle_damage_while", "counts_effect_draws", "spell_activation_damage", "trap_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
-    "counters_when_destroyed", "destroyed_by_card_of", "destroyed_after_flip", "event_destroyed_after_flip", "face_up_destroyed", "equips_that_fit", "attacked_in_defense", "attacker_atk", "has_attacked", "discarded_to_graveyard",
+    "counters_when_destroyed", "destroyed_by_card_of", "destroyed_after_flip", "event_destroyed_after_flip", "face_up_destroyed", "equips_that_fit", "attacked_in_defense", "attacker_atk", "battle_level", "event_def", "has_attacked", "discarded_to_graveyard",
     "defender_def", "equip_from_graveyard", "no_spell_cards", "lp_become_zero", "set_def_this_turn", "switch_stats_while_face_up",
     "would_discard", "would_damage", "standby_phases", "doubled", "normal_summoned", "declared_name", "declared_number", "excavate_summonable",
     "banished_by_this", "battle_phase_over", "targets_one_monster", "bottom_monster", "unions_on", "linked_to", "union_hosts", "swap_lp", "reflect_effect_damage",
@@ -1379,12 +1384,12 @@ impl Cx<'_> {
             },
             // A sigil's: its player's opening hand, hand size limit, normal
             // draw.
-            ("opening_hands_are" | "banishes_every" | "opening_hand" | "hand_limit" | "hand_limit_change" | "extra_normal_draw" | "more_tributes" | "normal_summons_per_turn" | "passive_removes_fewer", [n]) if self.rogue => {
+            ("opening_hands_are" | "banishes_every" | "opening_hand" | "hand_limit" | "hand_limit_change" | "extra_normal_draw" | "more_tributes" | "normal_summons_per_turn" | "passive_removes_fewer" | "equip_cards_hold_spell_counters" | "spirit_counters_removed_instead", [n]) if self.rogue => {
                 let kind = op::players_rule::NAMES.iter().find(|(x, _)| x == f).expect("named").1;
                 let least = match kind {
                     op::players_rule::HAND_LIMIT | op::players_rule::OPENING_HANDS_ARE => 0,
                     op::players_rule::BANISHES_EVERY => 2,
-                    op::players_rule::EXTRA_NORMAL_DRAW | op::players_rule::MORE_TRIBUTES | op::players_rule::PASSIVE_REMOVES_FEWER | op::players_rule::NORMAL_SUMMONS => 1,
+                    op::players_rule::EXTRA_NORMAL_DRAW | op::players_rule::MORE_TRIBUTES | op::players_rule::PASSIVE_REMOVES_FEWER | op::players_rule::EQUIPS_HOLD_COUNTERS | op::players_rule::SPIRIT_COUNTERS_INSTEAD | op::players_rule::NORMAL_SUMMONS => 1,
                     _ => i64::from(i16::MIN),
                 };
                 match &n.kind {
@@ -1661,6 +1666,7 @@ impl Cx<'_> {
             },
             ("lp_paid", 1) => (op::event::LP_PAID, whose, 0),
             ("spell_counters_removed", 1) => (op::event::SPELL_COUNTERS_REMOVED, whose, 0),
+            ("spell_counters_left_field", 1) => (op::event::COUNTERS_LEFT_FIELD, whose, 0),
             ("finished_attack", 1) => (op::event::FINISHED_ATTACK, whose, 0),
             ("first_spell_activated", 1) => (op::event::FIRST_SPELL_ACTIVATED, whose, 0),
             ("first_spell_resolved", 1) => (op::event::FIRST_SPELL_RESOLVED, whose, 0),
@@ -1670,6 +1676,14 @@ impl Cx<'_> {
             ("banished_from_graveyard", 2) => match named(1, "by").and_then(word).as_deref() {
                 Some("$user") if whose == Some(op::who::USER) => (op::event::BANISHED_FROM_GRAVEYARD, whose, 1),
                 _ => return self.err(&ev.pos, "whose GY, and `by = $user` for cards you banish from yours: banished_from_graveyard($user, by = $user)"),
+            },
+            ("rider_dismounted", 1) => (op::event::RIDER_DISMOUNTED, whose, 0),
+            ("normal_spell_resolved", 1) => (op::event::NORMAL_SPELL_RESOLVED, whose, 0),
+            ("spell_lost_its_dragon", 1) => (op::event::SPELL_LOST_ITS_DRAGON, whose, 0),
+            ("monster_burnt", 1) => (op::event::MONSTER_BURNT, whose, 0),
+            ("monster_burnt", 2) => match named(1, "by").and_then(word).as_deref() {
+                Some("group") => (op::event::MONSTER_BURNT, whose, 1),
+                _ => return self.err(&ev.pos, "whose monster or group, and `by = group` for a group's effects only: monster_burnt($user, by = group)"),
             },
             ("destroyed_by_group_effect", 1) => (op::event::DESTROYED_BY_GROUP, whose, 0),
             ("monster_flipped", 1) => (op::event::TURNED_FACE_UP, whose, 0),
@@ -2614,12 +2628,12 @@ impl Cx<'_> {
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`, `select` and `by = $opp`)")),
                 ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
                 // Bazoo the Soul-Eater; Zombyra the Dark.
-                ("boost", "until", ExprKind::Ident(u)) if u == "end_of_opponents_turn" || u == "face_up" || u == "battle_phase_end" || u == "damage_calculation" || u == "end_of_next_turn" || u == "negated" => until = Some(u.clone()),
+                ("boost", "until", ExprKind::Ident(u)) if u == "end_of_opponents_turn" || u == "face_up" || u == "battle_phase_end" || u == "damage_calculation" || u == "end_of_next_turn" || u == "end_of_your_next_turn" || u == "negated" => until = Some(u.clone()),
                 // Goblin Attack Force: till the End Phase of your next turn.
                 ("keep_position", "until", ExprKind::Ident(u)) if u == "end_of_next_turn" => until = Some(u.clone()),
                 ("negate", _, _) => return self.err(&a.pos, "`negate` as a step takes `until = end_of_turn`"),
                 ("keep_position", _, _) => return self.err(&a.pos, "`keep_position` takes `until = end_of_turn` or `until = end_of_next_turn`"),
-                ("boost", _, _) => return self.err(&a.pos, "`boost` as a step takes `until = end_of_turn`, `until = end_of_opponents_turn` or `until = face_up`"),
+                ("boost", _, _) => return self.err(&a.pos, "`boost` as a step takes `until = end_of_turn`, `until = end_of_opponents_turn`, `until = end_of_your_next_turn` or `until = face_up`"),
                 ("swap_atk_def", _, _) => return self.err(&a.pos, "`swap_atk_def` takes `until = end_of_turn`"),
                 ("no_battle_damage" | "cannot_be_destroyed_by_battle", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
                 ("no_damage", "until", ExprKind::Ident(u)) if u == "end_of_next_turn" => until = Some(u.clone()),
@@ -3721,6 +3735,8 @@ impl Cx<'_> {
                         // While face-up, gone for good once its own effects
                         // are negated (The Winged Dragon of Ra).
                         "negated" => 5,
+                        // Dominoes: through its player's next turn.
+                        "end_of_your_next_turn" => 6,
                         _ => 0,
                     });
                     self.want(&args[0], pred, &[Ty::Cards])?;

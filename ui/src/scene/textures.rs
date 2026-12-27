@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
 
 use duel_core::CardId;
+use duel_core::ridden::plain;
 use gpui_kit::ImageSource;
 use image::RgbaImage;
 use image::imageops::FilterType;
@@ -337,12 +338,14 @@ impl Textures {
 
     /// A card's picture for the screens (its face).
     pub fn card_path(&self, id: CardId) -> ImageSource {
+        let id = plain(id);
         crate::paths::card_path(&self.img_dir, id)
     }
 
     /// Card `id`'s picture as it is on the field: a Token with several
     /// artworks, the one for what summoned it (see [`Textures::card_on_field`]).
     pub fn card_path_on_field(&self, id: CardId, token_from: Option<(CardId, u8)>) -> ImageSource {
+        let id = plain(id);
         let art = self.token_arts.get(&id).and_then(|(names, _)| crate::faces::token_art(token_from, names));
         match art {
             Some(a) => crate::paths::card_art_path(&self.img_dir, id, Some(a)),
@@ -353,7 +356,7 @@ impl Textures {
     /// Draw and cache the faces of these cards, several at once (a card
     /// with no face gets the `unknown` texture).
     pub fn preload(&mut self, ids: impl IntoIterator<Item = CardId>, gpu: &mut Gpu) {
-        let mut todo: Vec<CardId> = ids.into_iter().filter(|id| !self.cards.contains_key(id) && !self.missing.contains(id)).collect();
+        let mut todo: Vec<CardId> = ids.into_iter().map(plain).filter(|id| !self.cards.contains_key(id) && !self.missing.contains(id)).collect();
         todo.sort_unstable();
         todo.dedup();
         if todo.is_empty() {
@@ -409,6 +412,7 @@ impl Textures {
     /// The full-size face of a card, drawn on first use.
     #[cfg(test)]
     pub fn full(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
+        let id = plain(id);
         if let Some(&t) = self.full.get(&id) {
             return t;
         }
@@ -423,6 +427,7 @@ impl Textures {
     /// Queue a face to be drawn off the main thread (once): a face takes
     /// ~100 ms, and drawn as it was shown it froze the frame.
     fn ask(&mut self, id: CardId, full: bool) {
+        let id = plain(id);
         if !self.asked.insert((id, full)) {
             return;
         }
@@ -437,6 +442,7 @@ impl Textures {
     /// Start drawing card `id`'s full-size face off the main thread. It
     /// arrives with [`Textures::take_drawn`].
     pub fn want_full(&mut self, id: CardId) {
+        let id = plain(id);
         if !self.full.contains_key(&id) {
             self.ask(id, true);
         }
@@ -445,6 +451,7 @@ impl Textures {
     /// Start drawing card `id`'s field-sized face off the main thread (a
     /// Token's, with its other artworks, is drawn when it is first shown).
     pub fn want_card(&mut self, id: CardId) {
+        let id = plain(id);
         if !self.cards.contains_key(&id) && !self.missing.contains(&id) && !crate::faces::is_token(id) {
             self.ask(id, false);
         }
@@ -480,6 +487,7 @@ impl Textures {
     /// off the main thread) its field-sized one, or the back if that isn't
     /// drawn either: no frame waits for it.
     pub fn full_soon(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
+        let id = plain(id);
         self.take_drawn(gpu);
         if let Some(&t) = self.full.get(&id) {
             return t;
@@ -491,6 +499,7 @@ impl Textures {
     /// Card `id`'s field-sized face if it is drawn, else the back while it
     /// is drawn off the main thread.
     pub fn card_soon(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
+        let id = plain(id);
         self.take_drawn(gpu);
         if crate::faces::is_token(id) {
             self.preload([id], gpu);
@@ -501,6 +510,7 @@ impl Textures {
 
     /// The field-sized face if drawn; the back while it may still come.
     fn shown_card(&self, id: CardId) -> TexId {
+        let id = plain(id);
         match self.cards.get(&id) {
             Some(&t) => t,
             None if self.missing.contains(&id) => self.unknown,
@@ -512,6 +522,7 @@ impl Textures {
     /// several artworks, the one for what summoned it (see
     /// [`Textures::card_on_field`]).
     pub fn full_on_field(&mut self, id: CardId, token_from: Option<(CardId, u8)>, gpu: &mut Gpu) -> TexId {
+        let id = plain(id);
         let art = self.token_arts.get(&id).and_then(|(names, _)| crate::faces::token_art(token_from, names).map(str::to_string));
         let Some(art) = art else { return self.full_soon(id, gpu) };
         let key = (id, art);
@@ -529,11 +540,13 @@ impl Textures {
     /// The full-size face of a card if it has been drawn ([`Textures::full`]),
     /// else its field-sized face.
     pub fn full_or_card(&self, id: CardId) -> TexId {
+        let id = plain(id);
         self.full.get(&id).copied().unwrap_or_else(|| self.card(id))
     }
 
     /// Card `id`'s artwork alone, loaded on first use.
     pub fn art(&mut self, id: CardId, gpu: &mut Gpu) -> Option<TexId> {
+        let id = plain(id);
         let path = self.img_dir.join(format!("{id}.jpg"));
         self.file(&path, gpu)
     }
@@ -595,6 +608,7 @@ impl Textures {
     }
 
     pub fn card(&self, id: CardId) -> TexId {
+        let id = plain(id);
         #[cfg(target_family = "wasm")]
         if self.asked.contains(&(id, false)) {
             return self.shown_card(id);
@@ -605,6 +619,7 @@ impl Textures {
     /// Card `id`'s face on the field: a Token with several artworks shows
     /// the one for what summoned it (`FieldCard::token_from`).
     pub fn card_on_field(&self, id: CardId, token_from: Option<(CardId, u8)>) -> TexId {
+        let id = plain(id);
         let Some((names, texs)) = self.token_arts.get(&id) else { return self.card(id) };
         match crate::faces::token_art(token_from, names).and_then(|a| names.iter().position(|n| n == a)) {
             Some(i) => texs[i],

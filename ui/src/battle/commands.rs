@@ -95,11 +95,14 @@ impl Battle {
             // One command per number of Tributes (Gilford the Lightning
             // with 2 or 3, a LIGHT monster with Kaiser Sea Horse or two
             // others).
-            let mut counts: Vec<usize> = group.iter().map(tributes).collect();
+            // Those that remove Spell Counters from the Duel Spirit in place
+            // of Tributes apart.
+            let ways_of = |a: &Action| (tributes(a), self.duel.counters_for_tributes(HUMAN, a));
+            let mut counts: Vec<(usize, u32)> = group.iter().map(ways_of).collect();
             counts.sort_unstable();
             counts.dedup();
-            for &n in &counts {
-                let ways: Vec<Action> = group.iter().filter(|a| tributes(a) == n).cloned().collect();
+            for &(n, counters) in &counts {
+                let ways: Vec<Action> = group.iter().filter(|a| ways_of(a) == (n, counters)).cloned().collect();
                 let then = if n == 0 {
                     Then::Apply(ways[0].clone())
                 } else {
@@ -110,7 +113,11 @@ impl Battle {
                     ))
                 };
                 let label = match n {
+                    0 if counters > 0 => format!("{label} (remove {counters} Spell Counters)"),
+                    1 if counters > 0 => format!("{label} (1 Tribute, remove {counters} Spell Counters)"),
+                    _ if counters > 0 => format!("{label} ({n} Tributes, remove {counters} Spell Counters)"),
                     _ if counts.len() == 1 => label.into(),
+                    0 => format!("{label} (no Tribute)"),
                     1 => format!("{label} (1 Tribute)"),
                     n => format!("{label} ({n} Tributes)"),
                 };

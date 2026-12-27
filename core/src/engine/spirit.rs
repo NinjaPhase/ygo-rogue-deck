@@ -8,7 +8,7 @@ use super::*;
 use crate::script::op::{event, players_rule, rule};
 
 /// The passives and groups with `add_spirit_counters` in their script.
-pub const PLACES_COUNTERS: [&str; 2] = ["violet_arcanist", "arcana"];
+pub const PLACES_COUNTERS: [&str; 6] = ["violet_arcanist", "spell_fed_wings", "arcana", "conduit", "spare_battery", "moonlit_basin"];
 
 /// The most Spell Counters a Duel Spirit holds, unless an effect says 6.
 const COUNTERS: u32 = 3;
@@ -50,9 +50,13 @@ impl Duel {
     /// maximum that fell stay (rule `spirit-counters`).
     pub(super) fn add_spirit_counters(&mut self, p: PlayerId, n: u32) {
         if self.spirit(p).is_some() {
-            let room = self.spirit_counter_max(p).saturating_sub(self.spirit_counters(p));
-            self.lasting.sigils.spirit_counters[p] += n.min(room);
+            self.lasting.sigils.spirit_counters[p] += n.min(self.spirit_counter_room(p));
         }
+    }
+
+    /// How many more can be placed on it now.
+    pub(super) fn spirit_counter_room(&self, p: PlayerId) -> u32 {
+        self.spirit_counter_max(p).saturating_sub(self.spirit_counters(p))
     }
 
     pub(super) fn remove_spirit_counters(&mut self, p: PlayerId, n: u32) {
@@ -70,6 +74,10 @@ impl Duel {
 
     /// The monster at `r` is one of `p`'s Duel Spirit's focus.
     pub(super) fn is_focus(&self, r: CardRef, p: PlayerId) -> bool {
+        // Ridden by one, it is treated as one.
+        if r.player == p && r.loc == Location::Monster && self.field_card(r).is_some_and(|m| !m.riders.is_empty()) {
+            return true;
+        }
         self.spirit(p).is_some_and(|s| {
             let small = |most: u8| (1..=most).contains(&self.level_of(r));
             s.max_level.is_some_and(small) || self.races_of(r).iter().any(|t| s.races.iter().any(|f| f.eq_ignore_ascii_case(t)))
@@ -188,15 +196,18 @@ impl Duel {
         self.sigils_trigger(found);
     }
 
-    /// An effect of the card `by` destroyed `n` cards itself: heard once for
-    /// each if it was a group's.
-    pub(super) fn group_destroyed(&mut self, by: CardId, n: usize) {
+    /// An effect of the card `by` destroyed the cards at `at` (their old
+    /// places) itself: heard once for each if it was a group's.
+    pub(super) fn group_destroyed(&mut self, by: CardId, destroyed: &[CardRef]) {
         if self.cfg.spirits.iter().all(Option::is_none) {
             return;
         }
-        let at = (0..2).flat_map(|p| (0..self.players[p].sigils.len()).map(move |i| CardRef::sigil(p, i))).find(|&r| self.card_at(r) == Some(by));
+        // A Spell Card's effect a group applies is the group's.
+        let by = self.lasting.sigils.applying.unwrap_or(by);
+        let at = (0..2).flat_map(|p| (0..self.players[p].sigils.len()).map(move |i| CardRef::sigil(p, i))).find(|&r| self.holds(r, by));
         if let Some(at) = at.filter(|&r| self.rank_at(r) > 0) {
-            for _ in 0..n {
+            self.group_burnt(at.player, destroyed);
+            for _ in destroyed {
                 self.sigils_hear(event::DESTROYED_BY_GROUP, at.player, 0, None, News::default());
             }
         }

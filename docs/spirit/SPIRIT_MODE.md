@@ -4,7 +4,9 @@ A run played as a **Duel Spirit**. It is Rogue Mode's run (nine Duels, its
 opponents, packs, shop, LP, card roulette and Shadow Duel curses) with sigils
 of its own that go in a few **slots**, form **groups**, and **buffs** for the
 Spirit in place of cursed sigils. Command Knight and Baby Dragon can be played;
-Dark Magician is unlocked by winning a run with Command Knight.
+Dark Magician, Blue-Eyes White Dragon and Red-Eyes Black Dragon are unlocked by
+winning a run with another Spirit, Gaia the Dragon Champion and Curse of Dragon by
+something done in a Duel, which the game doesn't tell.
 
 It is on the title menu only in a build with the `spirit` feature, on by
 default: the browser version and releases (`tools/release.py`) have it. To
@@ -27,7 +29,9 @@ Its saves are kept either way.
 
 A won run is noted in the profile (`Profile::spirits_won`), which can unlock
 another Spirit: `unlock` (the text) and `unlock_by` in its file, as for Rogue's
-duelists. Its screen comes after Finish run (`ui/src/screens/unlock.rs`, with
+duelists. So can what is done in a Duel (`DEEDS` in `core/src/rogue/feats.rs`,
+`Duel::spirit_deeds`): `unlock_by: {"feat": ...}`, whose screen comes after that Duel. A Spirit whose `unlock` is
+"???" has `unlocked` too, what its unlock screen says. After a won run the screen comes after Finish run (`ui/src/screens/unlock.rs`, with
 `spirit/unlock.rs`); `seeds/spirit_unlock.json` is one attack away from it.
 
 A Spirit run has no Challenge levels, feats, sigil fusions or cursed sigils
@@ -42,6 +46,7 @@ are left out: what they would do to groups isn't ruled yet.
 | `assets/data/spirit/` | `sigils.json`, `groups.json`, `buffs.json`, `passives.json`, `spirits/*.json` (one file a Spirit), `soon.json` (those not in the game yet, which aren't shown), `weights.json` (sigils sold less often). The rest of the data is Rogue's (`RogueData::load_spirit`) |
 | `core/scripts/spirit/*.ygo` | What each of them does in a Duel (YGOSCRIPT.md, section 9b) |
 | `core/src/rogue/spirit.rs` | Slots, spares, Ranks, the buff offer. A Spirit run is a `RogueRun` with `spirit: Some(SpiritRun)`; `RogueRun::sigils` are those in slots |
+| `core/src/engine/champions.rs` | What the Dragon Spirits' passives and buffs need |
 | `core/src/engine/spirit.rs` | The Spirit in a Duel: its Spell Counters, the live Ranks, coins, and the cards won from the card roulette |
 | `core/src/rogue/sigil_run.rs` | What sigils and Ranks do outside Duels (`RunEffect`) |
 | `core/src/rogue/spoils.rs` | The card roulette; its screen is `ui/src/screens/rogue/spoils.rs` |
@@ -51,7 +56,7 @@ are left out: what they would do to groups isn't ruled yet.
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |
 | `assets/data/spirit/spirits/` | Each Spirit, in the list's order: `focus` in words, `races` and `max_level` for the engine, `relic` (its starting sigil), `locked` |
 | `assets/img/spirits/` | The Spirits' cutouts (`portrait`). A locked one is blacked out by the game (`ui/src/screens/spirit/cutout.rs`) |
-| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, Round Table, Lone Wolf, Manifest, and a Duel as Command Knight and as Baby Dragon |
+| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, Round Table, Lone Wolf, Manifest, Little Army, Giant Slayers, Hornet Nest, Jack-in-the-Box, Breath with Backdraft, Dragonriders, Spelleater, and a Duel as Command Knight, Baby Dragon, Blue-Eyes White Dragon, Red-Eyes Black Dragon, Gaia the Dragon Champion and Curse of Dragon |
 
 Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 

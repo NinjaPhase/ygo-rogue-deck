@@ -1,0 +1,86 @@
+{
+  "name": "Spirit Mode, Gaia the Dragon Champion",
+  "desc": "As Gaia the Dragon Champion, with his 3 buffs: put any strong Warrior on any Dragon (Born to Ride), fuse them into Gaia, attack Defense Position monsters again (Spiral Charge), or send the rider so the Dragon survives (Leap Clear).",
+  "mode": "spirit",
+  "character": "gaia_the_dragon_champion",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "stirrups",
+    "reins",
+    "roll_call"
+  ],
+  "buffs": [
+    "born_to_ride",
+    "spiral_charge",
+    "leap_clear"
+  ],
+  "deck": [
+    "Gaia the Dragon Champion",
+    "Gaia The Fierce Knight",
+    "Gaia The Fierce Knight",
+    "Curse of Dragon",
+    "Curse of Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Trap Hole",
+    "Trap Hole",
+    "Trap Hole",
+    "Pot of Greed",
+    "Ookazi",
+    "Ookazi",
+    "Ookazi",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Hayabusa Knight",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Don Zaloog",
+    "Don Zaloog",
+    "Heavy Storm"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "extra": ["Gaia the Dragon Champion"],
+      "hand": [
+        "Don Zaloog",
+        "Fissure"
+      ],
+      "monsters": [
+        "Luster Dragon",
+        "Gaia The Fierce Knight",
+        "Curse of Dragon",
+        "Hayabusa Knight"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Mystical Elf",
+        "Giant Soldier of Stone"
+      ],
+      "spell_traps": [
+        "Sakuretsu Armor"
+      ]
+    }
+  }
+}

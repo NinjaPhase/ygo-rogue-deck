@@ -1396,7 +1396,7 @@ impl Fx {
         // `card` arriving at `at`, `set` face-down (as it lies there now,
         // unless it's gone again).
         let arrival = |card: CardId, at: CardRef, set: bool| {
-            let landed = after[at.player].monsters.get(at.idx).and_then(|m| m.as_ref()).filter(|m| m.card == card && at.loc == Location::Monster);
+            let landed = after[at.player].monsters.get(at.idx).and_then(|m| m.as_ref()).filter(|m| duel_core::ridden::same(m.card, card) && at.loc == Location::Monster);
             Arrival {
                 card,
                 at,
@@ -1567,7 +1567,7 @@ impl Fx {
                             card: *card,
                             at,
                             defense: lies_defense(before, after, at),
-                            was_set: was.is_some_and(|f| f.card == *card && !f.position.is_face_up()),
+                            was_set: was.is_some_and(|f| duel_core::ridden::same(f.card, *card) && !f.position.is_face_up()),
                             hand: hands[p],
                             targets: aimed,
                             link: *link,
@@ -1687,7 +1687,7 @@ impl Fx {
                 }
                 // By battle: it breaks up where the clash left it.
                 Event::Destroyed { player, card, battle: true } => {
-                    let one = |r: CardRef| before[r.player].monsters.get(r.idx).and_then(|m| m.as_ref()).is_some_and(|m| m.card == *card);
+                    let one = |r: CardRef| before[r.player].monsters.get(r.idx).and_then(|m| m.as_ref()).is_some_and(|m| duel_core::ridden::same(m.card, *card));
                     let fighter = |mine: bool| self.fought.iter().find(|&&(r, c)| c == *card && (r.player == *player) == mine && one(r) && !ghosted.contains(&r)).map(|f| f.0);
                     let at = fighter(true)
                         .or_else(|| fighter(false))
@@ -1834,7 +1834,7 @@ impl Fx {
                     let stamped = l.at.is_some_and(|at| self.stamped.contains(&(at, l.card)));
                     // The new field comes (or, negated or gone, doesn't).
                     let turned = l.at.filter(|at| at.loc == Location::FieldZone).and_then(|at| self.mats.iter().find(|m| m.0 == at.player).copied()).map(|(p, over)| {
-                        let up = after[p].field_zone.as_ref().is_some_and(|f| f.card == l.card && f.position.is_face_up());
+                        let up = after[p].field_zone.as_ref().is_some_and(|f| duel_core::ridden::same(f.card, l.card) && f.position.is_face_up());
                         let turn = FieldTurn { player: p, card: Some(l.card).filter(|_| up && !stamped && !*negated) };
                         Cue::new(CueKind::Field(turn), turn.dur(over.is_some()), None)
                     });
@@ -2040,7 +2040,7 @@ impl Fx {
                 // Taken (Change of Heart) or given back.
                 Event::ControlChanged { player, card, zone } => {
                     let to = CardRef::monster(*player, *zone);
-                    let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);
+                    let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| duel_core::ridden::same(m.card, *card));
                     // That very one, of several alike.
                     let same = before[1 - *player].monsters.iter().enumerate().find_map(|(z, m)| m.as_ref().filter(|m| landed.is_some_and(|l| l.uid == m.uid)).map(|m| (CardRef::monster(1 - *player, z), m)));
                     let was = same.or_else(|| left_zone_of(before, after, 1 - *player, *card, &ghosted)).filter(|(r, _)| r.loc == Location::Monster);
@@ -2117,7 +2117,7 @@ impl Fx {
                     Location::FieldZone => before[g.at.player].field_zone.as_ref(),
                     _ => None,
                 };
-                g.face_down |= was.is_some_and(|f| f.card == g.card && !f.position.is_face_up()) && activated.is_none_or(|(_, z)| z != g.at);
+                g.face_down |= was.is_some_and(|f| duel_core::ridden::same(f.card, g.card) && !f.position.is_face_up()) && activated.is_none_or(|(_, z)| z != g.at);
             }
             if let CueKind::Summon(s) = &mut cue.kind {
                 self.entrance(s, before, after);
@@ -2174,7 +2174,7 @@ impl Fx {
     /// this batch's cues, which start at `first`) is taken out,
     /// for the Summon to show instead.
     fn claim(&mut self, first: usize, before: &[Player; 2], after: &[Player; 2], player: PlayerId, card: CardId, ghosted: &mut Vec<CardRef>) -> Wreck {
-        let cue = (first..self.queue.len()).find(|&i| matches!(self.queue[i].kind, CueKind::ToGrave(g) if g.card == card));
+        let cue = (first..self.queue.len()).find(|&i| matches!(self.queue[i].kind, CueKind::ToGrave(g) if duel_core::ridden::same(g.card, card)));
         let ghost = if let Some(Cue { kind: CueKind::ToGrave(g), .. }) = cue.and_then(|i| self.queue.remove(i)) {
             g
         } else {
@@ -2264,17 +2264,17 @@ pub fn coin_faces(results: &[bool], sep: &str) -> String {
 }
 
 fn spell_zone_of(pl: &Player, p: PlayerId, card: CardId) -> Option<CardRef> {
-    if pl.field_zone.as_ref().is_some_and(|f| f.card == card) {
+    if pl.field_zone.as_ref().is_some_and(|f| duel_core::ridden::same(f.card, card)) {
         return Some(CardRef::field_zone(p));
     }
-    let z = pl.spell_traps.iter().position(|s| s.as_ref().is_some_and(|f| f.card == card))?;
+    let z = pl.spell_traps.iter().position(|s| s.as_ref().is_some_and(|f| duel_core::ridden::same(f.card, card)))?;
     Some(CardRef::spell_trap(p, z))
 }
 
 /// The Spell/Trap zone where `card` turned face-up between `before` and
 /// `after` (put there, or a set copy flipped): the one just activated.
 fn new_spell_zone(before: &Player, after: &Player, p: PlayerId, card: CardId) -> Option<CardRef> {
-    let up = |f: &Option<FieldCard>| f.as_ref().is_some_and(|f| f.card == card && f.position.is_face_up());
+    let up = |f: &Option<FieldCard>| f.as_ref().is_some_and(|f| duel_core::ridden::same(f.card, card) && f.position.is_face_up());
     if up(&after.field_zone) && !up(&before.field_zone) {
         return Some(CardRef::field_zone(p));
     }
@@ -2311,7 +2311,7 @@ fn field_zone_of<'a>(pl: &'a Player, p: PlayerId, card: CardId, used: &[CardRef]
     monsters
         .chain(spells)
         .chain(field)
-        .find_map(|(r, f)| f.as_ref().filter(|f| f.card == card && !used.contains(&r)).map(|f| (r, f)))
+        .find_map(|(r, f)| f.as_ref().filter(|f| duel_core::ridden::same(f.card, card) && !used.contains(&r)).map(|f| (r, f)))
 }
 
 #[cfg(test)]

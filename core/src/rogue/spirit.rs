@@ -31,7 +31,7 @@ pub const BUFF_REROLLS: u32 = 1;
 
 /// Sigils that were taken out of the game, and what they cost: a run from
 /// before gets its coins back.
-const RETIRED: [(&str, u32); 1] = [("runesmiths_hammer", 70)];
+const RETIRED: [(&str, u32); 3] = [("runesmiths_hammer", 70), ("runed_blade", 85), ("tea_set", 80)];
 
 /// What a Spirit run keeps besides a Rogue run's.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

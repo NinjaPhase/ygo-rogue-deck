@@ -377,7 +377,7 @@ mod tests {
         for &(player, card) in gone {
             events.push(Event::Destroyed { player, card, battle: false });
             let p = &mut after[player];
-            for f in p.monsters.iter_mut().chain(&mut p.spell_traps).filter(|f| f.as_ref().is_some_and(|f| f.card == card)) {
+            for f in p.monsters.iter_mut().chain(&mut p.spell_traps).filter(|f| f.as_ref().is_some_and(|f| duel_core::ridden::same(f.card, card))) {
                 *f = None;
             }
             p.graveyard.push(card.into());

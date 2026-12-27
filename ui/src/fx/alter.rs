@@ -288,7 +288,7 @@ impl Fx {
     /// plays or waits (`None`: they are as they are).
     pub fn shown_stats(&self, at: CardRef, card: CardId, now: Instant) -> Option<[i32; 2]> {
         let of = |k: &CueKind| -> Option<(StatChange, f32)> {
-            let mine = |c: &StatChange| c.body.at == at && c.body.card == card;
+            let mine = |c: &StatChange| c.body.at == at && duel_core::ridden::same(c.body.card, card);
             match k {
                 CueKind::Stats(cs) => cs.iter().position(mine).map(|i| (cs[i], i as f32 * StatChange::STEP)),
                 CueKind::Equip(e) => e.change.filter(mine).map(|c| (c, e.shows())),
