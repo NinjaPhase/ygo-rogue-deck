@@ -31,11 +31,19 @@ const AI_MAX_COPIES: usize = 3;
 /// full tilt.
 const STICK_SCROLL: f32 = 6.0;
 
+/// Scroll `handle` by the right stick's lean `v`.
+fn lean(handle: &ScrollHandle, v: f32) {
+    let max = handle.max_offset().y.max(px(0.0));
+    let off = handle.offset();
+    let y = (off.y + px(v * STICK_SCROLL)).clamp(-max, px(0.0));
+    handle.set_offset(point(off.x, y));
+}
+
 impl AppView {
     /// The right stick's lean `v` (up is positive): scrolls the win
     /// modal's scorecard, the duel's sigil drawer (while open) or card info
     /// text, the trunk's card text (the open card detail's, if any), the
-    /// shop's text or the run-over screen's sigils.
+    /// shop's text, the Collection's or the run-over screen's sigils.
     pub(crate) fn scroll_reward(&mut self, v: f32) {
         let handle = match &self.screen {
             Screen::Trunk(t) => t.zoom.as_ref().map_or(&t.desc_scroll, |z| &z.text_scroll),
@@ -51,12 +59,14 @@ impl AppView {
             Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => &r.pack.text,
             Screen::Shop(s) if s.pack_view.is_some() => &s.pack.text,
             Screen::Rogue(r) if r.in_shop => &r.shop_text,
+            // Both of the details' boxes: seldom is more than one too long.
+            Screen::Collection(s) => {
+                lean(&s.notes, v);
+                &s.text
+            }
             _ => return,
         };
-        let max = handle.max_offset().y.max(px(0.0));
-        let off = handle.offset();
-        let y = (off.y + px(v * STICK_SCROLL)).clamp(-max, px(0.0));
-        handle.set_offset(point(off.x, y));
+        lean(handle, v);
     }
 
     /// Count the finished duel in the save, once.
@@ -88,6 +98,7 @@ impl AppView {
                 }
                 _ => (format!("{} duel", save.mode.name()), false),
             };
+            let fought_boss = boss;
             self.reward_meta = Some((kind, format!("{opponent} defeated on turn {}", stats.turn), boss));
             self.reward_at = Some(Instant::now());
             let score = match (&save.rogue, db, data) {
@@ -129,8 +140,9 @@ impl AppView {
             // for a run won as Yami Yugi; Tea Gardner, for a duel won with
             // 10,000 LP) are queued for their unlock screens.
             let mut challenge_note = None;
-            // A Spirit run has no feats or levels: a won one is noted, and a
-            // few things done in any Duel, which may open another Spirit.
+            // A Spirit run has no levels, and achievements of its own: a won
+            // one is noted, and what was done in the Duel, which may open
+            // another Spirit.
             if let Some(run) = save.rogue.as_mut() {
                 let open = |p: &rogue::Profile| -> Vec<String> {
                     all.as_ref().map(|d| d.characters.iter().filter(|c| c.open(p)).map(|c| c.id.clone()).collect()).unwrap_or_default()
@@ -138,7 +150,8 @@ impl AppView {
                 let before = open(&self.profile);
                 let spirit = run.spirit.is_some();
                 if spirit {
-                    self.profile.note_deeds(won, &deeds);
+                    let duel = rogue::SpiritDuel { won, boss: fought_boss, deeds: &deeds, stats: &stats, coins: save.coins };
+                    self.profile.note_spirit_duel(run, &duel);
                 } else {
                     self.profile.observe(&mut run.feats);
                 }
@@ -172,6 +185,7 @@ impl AppView {
             self.reward_scroll.set_offset(point(px(0.0), px(0.0)));
             self.reward = Some(score);
             self.write_save();
+            self.note_earned();
         }
         self.write_run_log();
         self.send_logs();

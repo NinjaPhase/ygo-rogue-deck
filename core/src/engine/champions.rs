@@ -12,6 +12,18 @@ use crate::script::op::{players_rule, rule, summon_rule};
 /// The Spell Counters in place of one Tribute.
 const PER_TRIBUTE: u32 = 2;
 
+/// The cards the hidden achievements are about.
+const COMMAND_KNIGHT: CardId = 10375182;
+const MARAUDING_CAPTAIN: CardId = 2460565;
+const TOON_DRAGON: CardId = 53183600;
+const THOUSAND_DRAGON: CardId = 41462083;
+const BABY_DRAGON: CardId = 88819587;
+const TIME_WIZARD: CardId = 71625222;
+const POLYMERIZATION: CardId = 24094653;
+const CURSE_OF_DRAGON: CardId = 28279543;
+/// "Red-Eyes Black Dragon", its Black Metal form and its Darkness form.
+const RED_EYES: [CardId; 3] = [74677422, 64335804, 96561011];
+
 impl Duel {
     fn my_rule(&self, kind: u16, r: CardRef) -> bool {
         self.rules(kind).into_iter().any(|(at, pred)| at.player == r.player && self.script_pred_on(at, pred, r))
@@ -196,12 +208,80 @@ impl Duel {
         if self.has_players_rule(p, players_rule::TWO_SWALLOWED) { 2 } else { 1 }
     }
 
-    // ---- Unlocks ----
+    // ---- Unlocks and hidden achievements ----
 
     /// What `p` did this Duel that can open a Duel Spirit (the names of
-    /// `rogue::DEEDS`).
+    /// `rogue::DEEDS`) or earns a hidden achievement (`rogue::HIDDEN`).
     pub fn spirit_deeds(&self, p: PlayerId) -> Vec<&'static str> {
-        let [rode, swallowed] = self.lasting.sigils.deeds[p];
-        [(rode, "warrior_rode_dragon"), (swallowed, "dragon_swallowed_spell")].into_iter().filter(|d| d.0).map(|d| d.1).collect()
+        self.lasting.sigils.deeds[p].clone()
+    }
+
+    pub(super) fn deed(&mut self, p: PlayerId, deed: &'static str) {
+        let done = &mut self.lasting.sigils.deeds[p];
+        if !done.contains(&deed) {
+            done.push(deed);
+        }
+    }
+
+    /// The card at `r` is `card`, in any art and whoever rides it.
+    pub(super) fn is_card(&self, r: CardRef, card: CardId) -> bool {
+        self.holds(r, card) || self.card_at(r).is_some_and(|c| self.name_key(c) == self.name_key(card))
+    }
+
+    /// The monsters of `group` were Summoned (not negated).
+    pub(super) fn note_summons(&mut self, group: &[(CardRef, CardId)]) {
+        for &(r, _) in group {
+            let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) else { continue };
+            let (p, by) = (r.player, m.summoned_by);
+            if self.is_card(r, COMMAND_KNIGHT) && by.is_some_and(|b| self.name_key(b) == self.name_key(MARAUDING_CAPTAIN)) {
+                self.deed(p, "captain_called_knight");
+            }
+            if self.is_card(r, TOON_DRAGON) {
+                self.deed(p, "toon_dragon_summoned");
+            }
+            if self.is_card(r, THOUSAND_DRAGON) && self.fused_from(r, &[BABY_DRAGON, TIME_WIZARD]) {
+                self.deed(p, "thousand_dragon_fused");
+            }
+            for (i, id) in RED_EYES.into_iter().enumerate() {
+                if self.is_card(r, id) {
+                    self.lasting.sigils.red_eyes[p][i] = true;
+                }
+            }
+            if self.lasting.sigils.red_eyes[p] == [true; 3] {
+                self.deed(p, "red_eyes_reunion");
+            }
+        }
+    }
+
+    /// The monster at `r` was Fusion Summoned with exactly `mats`.
+    fn fused_from(&self, r: CardRef, mats: &[CardId]) -> bool {
+        let Some((_, used)) = self.tracked(r).and_then(|t| self.fusion_mats.iter().rev().find(|(f, _)| *f == t)) else { return false };
+        used.len() == mats.len() && mats.iter().all(|&m| used.iter().any(|&u| self.find(u).is_some_and(|at| self.is_card(at, m))))
+    }
+
+    /// Spell Card `spell` was equipped to the Dragon at `host` by Spelleater.
+    pub(super) fn note_swallowed(&mut self, p: PlayerId, spell: CardId, host: CardRef) {
+        if self.name_key(spell) == self.name_key(POLYMERIZATION) && self.is_card(host, CURSE_OF_DRAGON) {
+            self.deed(p, "curse_ate_polymerization");
+        }
+    }
+
+    /// Player `p` controls these face-up, each in a zone of its own.
+    pub fn controls_all(&self, p: PlayerId, ids: &[CardId]) -> bool {
+        ids.iter().all(|&id| (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).any(|r| self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.is_card(r, id)))
+    }
+
+    /// Player `p` controls a face-up monster with their Duel Spirit's name.
+    pub fn controls_own_spirit(&self, p: PlayerId) -> bool {
+        self.spirit(p).is_some_and(|s| self.controls_all(p, &[s.card]))
+    }
+
+    /// `p`'s active groups (ids) and their Ranks now.
+    pub fn active_groups(&self, p: PlayerId) -> Vec<(String, u32)> {
+        (0..self.players[p].sigils.len())
+            .map(|i| CardRef::sigil(p, i))
+            .filter_map(|r| Some((self.sigil_card(r)?.id.clone(), self.rank_at(r))))
+            .filter(|g| g.1 > 0)
+            .collect()
     }
 }

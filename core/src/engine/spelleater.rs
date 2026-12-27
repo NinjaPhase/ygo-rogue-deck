@@ -202,7 +202,8 @@ impl Duel {
         f.equipped_to = Some(to);
         f.swallowed = true;
         let card = f.card;
-        self.lasting.sigils.deeds[me][1] = true;
+        self.deed(me, "dragon_swallowed_spell");
+        self.note_swallowed(me, card, host);
         ev.push(Event::Equip { player: me, card, to: host });
         self.spawn_trigger(host, id, Trigger::Equipped, Some(at));
         self.happenings.push(Happening::Equipped { at: host, card: id });

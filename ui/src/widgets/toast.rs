@@ -12,7 +12,7 @@ use duel_core::plat::time::Instant;
 
 use gpui_kit::*;
 use crate::scale::px;
-use gpui_kit::base::h_flex;
+use gpui_kit::base::{h_flex, v_flex};
 
 use crate::theme;
 use crate::widgets::cy;
@@ -36,12 +36,25 @@ const TOP: f32 = 18.0;
 const RIGHT: f32 = 18.0;
 
 /// What a toast is about: its icon and colour.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToastKind {
     /// A plain notice (the profiler's report saved).
     Info,
     /// Something refused ("no more cards with that name").
     Warn,
+    /// An achievement earned: its medal's icon and what it was for (the
+    /// toast's text is its name). Bigger, and up for longer.
+    Achievement { icon: String, text: String },
+}
+
+impl ToastKind {
+    fn height(&self) -> f32 {
+        if matches!(self, ToastKind::Achievement { .. }) { 84.0 } else { TOAST_H }
+    }
+
+    fn secs(&self) -> f32 {
+        if matches!(self, ToastKind::Achievement { .. }) { 4.0 } else { TOAST_SECS }
+    }
 }
 
 struct Toast {
@@ -93,7 +106,7 @@ pub fn layer(window: &mut Window, cx: &mut App) -> Option<Div> {
     let dt = t.last.map_or(0.0, |l| now.duration_since(l).as_secs_f32()).min(0.1);
     t.last = Some(now);
     for x in &mut t.list {
-        if x.gone_at.is_none() && now.duration_since(x.born).as_secs_f32() >= TOAST_SECS {
+        if x.gone_at.is_none() && now.duration_since(x.born).as_secs_f32() >= x.kind.secs() {
             x.gone_at = Some(now);
         }
     }
@@ -104,10 +117,9 @@ pub fn layer(window: &mut Window, cx: &mut App) -> Option<Div> {
     }
     // Each one up eases toward its place: the oldest at the top.
     let step = 1.0 - (-FLOAT_RATE * dt).exp();
-    let mut slot = 0usize;
+    let mut place = TOP;
     let mut els = Vec::new();
     for x in &mut t.list {
-        let place = TOP + slot as f32 * (TOAST_H + GAP);
         let start = h * ENTER_AT;
         let mut y = x.y.unwrap_or(start);
         let age = now.duration_since(x.born).as_secs_f32();
@@ -125,7 +137,7 @@ pub fn layer(window: &mut Window, cx: &mut App) -> Option<Div> {
             }
         };
         if x.gone_at.is_none() {
-            slot += 1;
+            place += x.kind.height() + GAP;
         }
         els.push(toast_el(x, y, dx, alpha));
     }
@@ -143,9 +155,12 @@ fn dismiss(cx: &mut App, id: u64) {
 
 fn toast_el(x: &Toast, y: f32, dx: f32, alpha: f32) -> Div {
     let id = x.id;
+    if let ToastKind::Achievement { icon, text } = &x.kind {
+        return achievement_el(x, icon, text, y, dx, alpha);
+    }
     let (icon, accent) = match x.kind {
         ToastKind::Info => ("info", theme::cy()),
-        ToastKind::Warn => ("warning", theme::c(theme::RED)),
+        _ => ("warning", theme::c(theme::RED)),
     };
     // At the right of the screen, `dx` further right while sliding in.
     h_flex()
@@ -184,4 +199,38 @@ fn toast_el(x: &Toast, y: f32, dx: f32, alpha: f32) -> Div {
                         .child(x.text.clone()),
                 ),
         )
+}
+
+/// An achievement's toast: its medal, name and what it was for.
+fn achievement_el(x: &Toast, icon: &str, text: &str, y: f32, dx: f32, alpha: f32) -> Div {
+    let id = x.id;
+    let gold = theme::c(theme::GOLD);
+    let paint = cy::Paint {
+        edge: linear_gradient(135.0, linear_color_stop(gold, 0.0), linear_color_stop(theme::mg(), 1.0)),
+        body: linear_gradient(160.0, linear_color_stop(theme::ca(0x281e06, 0.97), 0.0), linear_color_stop(theme::ca(0x041620, 0.97), 0.6)),
+    };
+    div().absolute().top(px(y)).right(px(RIGHT - dx)).child(
+        h_flex()
+            .id(("toast", id as usize))
+            .relative()
+            .occlude()
+            .cursor_pointer()
+            .on_click(move |_, _, cx| dismiss(cx, id))
+            .w(px(TOAST_W))
+            .h(px(x.kind.height()))
+            .px(px(14.0))
+            .gap(px(14.0))
+            .items_center()
+            .opacity(alpha)
+            .child(cy::plate(cy::CUT, paint))
+            .child(crate::screens::collection::medal(icon, crate::screens::collection::Medal::Earned, false, 56.0))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().font_family(theme::DISPLAY).font_weight(FontWeight::BOLD).text_color(gold).child(cy::spaced("ACHIEVEMENT EARNED", 10.5, 0.2)))
+                    .child(div().w_full().truncate().font_family(theme::BODY).font_weight(FontWeight::BOLD).text_size(px(17.0)).line_height(px(22.0)).text_color(theme::fg()).child(x.text.clone()))
+                    .child(div().w_full().font_family(theme::MONO).text_size(px(11.5)).line_height(px(14.0)).line_clamp(2).text_color(theme::muted()).child(text.to_string())),
+            ),
+    )
 }

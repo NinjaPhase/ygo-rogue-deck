@@ -168,9 +168,11 @@ pub(super) struct SigilState {
     pub(super) summoned_by_counters: Option<Tracked>,
     /// What sigils counted (`add_to_tally()`), by whose and which.
     pub(super) tallies: Vec<(PlayerId, CardId, i32)>,
-    /// What each player did this Duel that can open a Duel Spirit: a Warrior
-    /// rode a Dragon, a Dragon swallowed a Spell Card.
-    pub(super) deeds: [[bool; 2]; 2],
+    /// What each player did this Duel that can open a Duel Spirit or earns a
+    /// hidden achievement (`Duel::spirit_deeds`), and the "Red-Eyes" they
+    /// Summoned (Black, Black Metal, Darkness).
+    pub(super) deeds: [Vec<&'static str>; 2],
+    pub(super) red_eyes: [[bool; 3]; 2],
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }
