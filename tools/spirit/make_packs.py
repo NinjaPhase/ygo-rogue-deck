@@ -9,7 +9,7 @@
 `make` writes assets/data/spirit/packs.json, the same for the same recipes and
 cards, and says what changed. With it:
     --try      only say what would change
-    --reroll   other odd ones and another share for the halves named
+    --reroll   other cards beyond the 60 and another share for the halves named
 Once the packs are settled, set `"fixed": true` there: `make` then only does
 halves it is given by name. `make` needs scipy; the rest doesn't.
 """
@@ -34,7 +34,7 @@ START_PAGE = ROOT / "docs/spirit/starting_packs.html"
 SIZE, SHARE, EXTRAS = 60, 30, 20
 PREMIUM_EXTRAS = 6
 PLAIN, PLAIN_HIGH = 20, 4  # a Duel Spirit's Normal Monsters; those of Level 5 or 6
-STAPLES_EACH = 5  # staple Spells, and as many Traps, in place of a Duel Spirit's odd ones
+STAPLES_EACH = 5  # staple Spells, and as many Traps, in place of half a Duel Spirit's EXTRAS
 WOBBLE = 12  # how far from a Spirit's target a staple's rating is drawn
 PLAIN_ATK = 1600  # at most, at Level 4 or lower: they thin the pack, not lead it
 CORE_WEIGHT = 2.5  # an archetype's own cards against the rest of the half
@@ -294,16 +294,56 @@ def staples(half, cards, target):
     return out
 
 
-def extras(half, cards):
-    """EXTRAS cards from anywhere, to keep it interesting: never one that is
-    dead without another card. PREMIUM_EXTRAS of them are premium."""
-    have = set(half.cards())
-    ok = [c for c in cards if c not in have and not {"fusion", "ritual", "toon", "union"} & set(c.sub) and not re.search(r"Forbidden One|Spirit Message| LV\d+$|Exodia", c.name)]
-    if half.kind == "spirit":  # its staples are chosen: no better one by chance
-        ok = [c for c in ok if c.name not in RATING and c.name.lower() != half.name.lower()]
-    ok.sort(key=lambda c: noise("extra", half.id, c.id, *([half.roll] if half.roll else [])))
-    count, premium = (EXTRAS - 2 * STAPLES_EACH, PREMIUM_EXTRAS // 2) if half.kind == "spirit" else (EXTRAS, PREMIUM_EXTRAS)
-    return [c for c in ok if c.premium][:premium] + [c for c in ok if not c.premium][: count - premium]
+def alone(c, names):
+    """Whether `c` is dead among the cards called `names`: a Spell, a Trap or a
+    monster that can't be Normal Summoned, naming only cards that aren't there
+    (or, for one that needs them all, any that isn't)."""
+    if c.monster and "cannot be normal summoned" not in c.text.lower() or "normal" in c.sub and c.monster:
+        return False
+    said = {q.rstrip(",.").lower() for q in re.findall(r'"([^"]+)"', c.text)}
+    said = {q for q in said if "token" not in q and "counter" not in q and q != c.name.lower()}
+    here = [q for q in said if any(q in n.lower() for n in names if n != c.name)]
+    return bool(said) and (len(here) < len(said) if c.name in recipes.NEEDS_ALL else not here)
+
+
+def spread(halves, cards, links, score):
+    """The EXTRAS more cards of every half, first half only: those that suit
+    it best by `score`, the ones in the fewest halves before the rest. The
+    halves take one each in turn, so the cards are shared out. Never one that
+    is dead without another card. PREMIUM_EXTRAS of each half's are premium."""
+    ok = [c for c in cards if not {"fusion", "ritual", "toon", "union", "divine-beast"} & {*c.sub, c.race} and not re.search(r"Forbidden One|Spirit Message| LV\d+$|Exodia", c.name)]
+    seen, room, out = Counter(c.id for h in halves for c in h.cards()), {}, {h.id: [] for h in halves}
+    rank, have = {}, {h.id: {c.id for c in h.cards()} for h in halves}
+    for h in halves:
+        spirit, near = h.kind == "spirit", {c.id for c in h.core or h.home}
+        n, premium = (EXTRAS - 2 * STAPLES_EACH, PREMIUM_EXTRAS // 2) if spirit else (EXTRAS, PREMIUM_EXTRAS)
+        mix = recipes.MORE[h.kind] if h.kind in recipes.MORE else recipes.MORE["other"]
+        traps, spells = round(n * mix[2]), round(n * mix[1])
+        room[h.id] = {"monster": n - spells - traps, "spell": spells, "trap": traps, True: premium, False: n - premium}
+        # A Spirit's staples are chosen: no better one by chance.
+        names = {c.name for c in h.cards()}
+        mine = [c for c in ok if c.id not in have[h.id] and not alone(c, names) and not (spirit and (c.name in RATING or c.name.lower() == h.name.lower()))]
+        again = [h.roll] if h.roll else []
+        rank[h.id] = [(s + 0.8 * noise("more", h.id, c.id, *again), c) for c in mine if (s := score(h, c) + 2 * min(2, len(links[c.id] & near))) > 1.5 or c.monster]
+    left = True
+    while left:
+        left = False
+        for h in sorted(halves, key=lambda h: noise("turn", h.id)):
+            r = room[h.id]
+            can = [(s - 0.4 * min(seen[c.id], 6), c.id, c) for s, c in rank[h.id] if r[c.kind] > 0 and r[c.premium] > 0 and c.id not in have[h.id]]
+            if not can and r["spell"] + r["trap"]:  # none left that suits it: monsters
+                r["monster"] += r["spell"] + r["trap"]
+                r["spell"] = r["trap"] = 0
+                left = True
+            if can:
+                c = max(can)[2]
+                r[c.kind] -= 1
+                r[c.premium] -= 1
+                have[h.id].add(c.id)
+                seen[c.id] += 1
+                out[h.id].append(c)
+                left = True
+    return out
 
 
 def plain(half, cards, races=(), attrs=(), max_level=None):
@@ -391,7 +431,7 @@ def effects(was, halves, by_id):
             continue
         print(f"\n{h['name']}")
         name = {c["id"]: c["name"] for x in (o, h) for c in x["cards"]}
-        for what, has in (("the 60", themed), ("the share", lambda c: c.get("share")), ("plain", lambda c: c.get("plain")), ("staples", lambda c: c.get("staple")), ("odd ones", lambda c: c.get("extra"))):
+        for what, has in (("the 60", themed), ("the share", lambda c: c.get("share")), ("plain", lambda c: c.get("plain")), ("staples", lambda c: c.get("staple")), ("more that suit it", lambda c: c.get("extra"))):
             a, b = ({c["id"] for c in x["cards"] if has(c)} for x in (o, h))
             for sign, ids in (("+", b - a), ("-", a - b)):
                 if ids:
@@ -509,14 +549,39 @@ def draft(cards, links, rolls):
         own = [c for c in cards if c.name.lower() != r["name"].lower() and not ("staples" in r and too_good(c.name, r["staples"]))]
         h.fill(own, lambda c: fits(c, **rule), r["mix"], first)
 
-    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `fits` and `shop`: how the shop's second pack follows the Deck. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
+    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `fits` and `shop`: how the shop's second pack follows the Deck. `extra`: one of 20 more cards that suit it (a Duel Spirit's 10), given only when it comes first.",
            "fixed": False, "halves": []}
     recipe = {r["id"]: r for r in recipes.SPIRITS}
     for h in halves.values():
         h.roll = rolls.get(h.id, 0)
-        sh, core = share(h, links), set(h.core)
+        h.sixty, h.share = h.cards(), share(h, links)
+        if h.kind == "spirit":
+            r = recipe[h.id]
+            h.plain = plain(h, cards, **r.get("plain", {k: r[k] for k in ("races", "attrs") if k in r}))
+            h.borrowed += h.plain
+            h.staples = staples(h, cards, r["staples"])
+            h.borrowed += h.staples
+    rule = {r["id"]: r for r in recipes.ARCHETYPES + [recipes.RITUAL, recipes.FUSION] + recipes.SPIRITS}
+
+    def suits(h, c):
+        """How well a card goes with a half it isn't in."""
+        if h.id in rules:
+            if c.kind == h.kind:
+                return st_score(c, h.id)
+            return 4 * len(set(re.findall(recipes.MORE_MONSTERS[h.id], c.text.lower()))) if "normal" not in c.sub else 0
+        if h.id in spec:
+            pair, attrs, words = spec[h.id]
+            if not c.monster:
+                return st_score(c, h.id)
+            return fits(c, pair, attrs, words)
+        r = rule[h.id] | recipes.MORE_LIKE.get(h.id, {})
+        return fits(c, **{k: v for k, v in r.items() if k in ("races", "attrs", "words", "max_level", "normal", "effect")})
+
+    more = spread(list(halves.values()), cards, links, suits)
+    for h in halves.values():
+        sh, core = h.share, set(h.core)
         rows = []
-        for c in sorted(h.cards(), key=lambda c: (c not in core, ["monster", "spell", "trap"].index(c.kind), c.race or "", c.name)):
+        for c in sorted(h.sixty, key=lambda c: (c not in core, ["monster", "spell", "trap"].index(c.kind), c.race or "", c.name)):
             row = {"id": c.id, "name": c.name, "rarity": c.rarity}
             if c in core and h.kind != "type":
                 row["weight"] = CORE_WEIGHT if h.kind in ("archetype", "spirit") and (h.kind == "spirit" or len(core) <= SIZE * 0.75) else 1.5
@@ -526,14 +591,9 @@ def draft(cards, links, rolls):
                 row["home"] = True
             rows.append(row)
         if h.kind == "spirit":
-            r = recipe[h.id]
-            ps = plain(h, cards, **r.get("plain", {k: r[k] for k in ("races", "attrs") if k in r}))
-            rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "plain": True} for c in ps]
-            h.borrowed += ps  # no odd one is one of these
-            ss = staples(h, cards, r["staples"])
-            rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "staple": True} for c in ss]
-            h.borrowed += ss
-        rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "extra": True} for c in extras(h, cards)]
+            rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "plain": True} for c in h.plain]
+            rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "staple": True} for c in h.staples]
+        rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "extra": True} for c in sorted(more[h.id], key=lambda c: (["monster", "spell", "trap"].index(c.kind), c.race or "", c.name))]
         for row in rows:
             if row["name"] in recipes.SECRET.get(h.id, ()):
                 row["rarity"] = "secret"
@@ -664,19 +724,21 @@ def check():
         dull = [by_id[c["id"]] for c in h["cards"] if c.get("plain")]
         if len(dull) != PLAIN * (h["kind"] == "spirit") or any("normal" not in c.sub or c.premium for c in dull):
             bad.append(f"{h['id']}: {len(dull)} Normal Monsters, or one that isn't common")
-        odd = [c for c in h["cards"] if c.get("extra")]
+        more = [c for c in h["cards"] if c.get("extra")]
         ids = [c["id"] for c in h["cards"]]
         sh = [c for c in body if c.get("share")]
         spirit = h["kind"] == "spirit"
         basics = Counter(by_id[c["id"]].kind for c in h["cards"] if c.get("staple"))
         if basics != (Counter(spell=STAPLES_EACH, trap=STAPLES_EACH) if spirit else Counter()):
             bad.append(f"{h['id']}: staples {dict(basics)}")
-        if (len(body), len(sh), len(odd)) != (SIZE, SHARE, EXTRAS - 2 * STAPLES_EACH * spirit):
-            bad.append(f"{h['id']}: {len(body)} cards, {len(sh)} shared, {len(odd)} extras")
+        if (len(body), len(sh), len(more)) != (SIZE, SHARE, EXTRAS - 2 * STAPLES_EACH * spirit):
+            bad.append(f"{h['id']}: {len(body)} cards, {len(sh)} shared, {len(more)} extras")
         if len(set(ids)) != len(ids):
             bad.append(f"{h['id']}: a card twice")
         bad += [f"{h['id']}: {c['name']} ({c['id']}) is not a card to be had" for c in h["cards"] if c["id"] not in by_id]
         names = {c["name"] for c in body}
+        every = {c["name"] for c in h["cards"]}
+        bad += [f"{h['id']}: {c['name']} is dead without the cards it names" for c in more if alone(by_id[c["id"]], every)]
         if h["kind"] != "type":  # those are only homes
             for f in sorted({family(n) for n in names} - {None}):
                 if gone := ({c.name for c in cards if family(c.name) == f} | {"Level Up!"}) - names:

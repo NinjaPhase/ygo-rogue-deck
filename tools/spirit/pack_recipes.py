@@ -239,6 +239,29 @@ CHASE = 4
 # Cards a half holds as Secret Rares, whatever their rarity elsewhere.
 SECRET = {"blue_eyes_white_dragon": ["Blue-Eyes White Dragon", "Blue-Eyes Ultimate Dragon", "Polymerization"]}
 
+# On top of its 60 a half has 20 more cards that suit it, which it gives only
+# when it comes first: (monsters, Spells, Traps) of them, by kind of half. A
+# Spell or Trap half's are mostly monsters: its 60 has none.
+MORE = {"spell": (0.8, 0.2, 0), "trap": (0.8, 0, 0.2), "other": (0.7, 0.2, 0.1)}
+MORE_MONSTERS = {
+    "armory": r"equip|union|\batk\b.{0,20}increase|gains? \d+ atk",
+    "lay_of_the_land": r"field spell|continuous spell|umi|while .{0,60}on the field|spell counter|each time",
+    "lost_knowledge": r"\bdraw|from your deck|add .{0,60}hand|graveyard|\bgy\b",
+    "scorched_earth": r"destroy|damage to your opponent|inflict|discard",
+    "sleight_of_hand": r"control|battle position|defense position|face-down|return .{0,40}hand",
+    "ambush": r"attack|battle position|cannot be destroyed by battle|flip:",
+    "veto": r"negate|cannot (be )?(activate|target|summon)|unaffected|destroy .{0,30}(spell|trap)",
+    "slow_burn": r"damage to your opponent|inflict|\bgain .{0,20}(lp|life points)|\bdraw|life points",
+    "haunted_ground": r"graveyard|\bgy\b|special summon|standby phase|continuous trap",
+}
+# Cards that do nothing without every card they name.
+NEEDS_ALL = {"Dark Scorpion Combination", "Gate Guardian", "Valkyrion the Magna Warrior"}
+# And where the half's own rule says too little to choose them by.
+MORE_LIKE = {
+    "moonlit_rite": dict(races=["spellcaster", "fiend", "fairy"], words=r"ritual|tribute|\bdraw|add .{0,60}hand"),
+    "melting_pot": dict(words=r"fusion|\bdraw|add .{0,60}hand|special summon"),
+}
+
 # Archetype halves. `core`: names (or /regex/ on the name) at home here, drawn
 # more often. The rest of the 60 is borrowed: `named` first, then the best
 # match for `races`, `attrs`, `words`; `mix` is (monsters, Spells, Traps).
@@ -334,7 +357,7 @@ TOP = 90
 # Duel Spirits. Everything is borrowed. The Spirit's own card comes from its
 # starting staples, so it is in here only if `core` names it. On top of the 60
 # come 20 plain Normal Monsters, of `races` and `attrs` or as `plain` says, and
-# 5 Spells and 5 Traps of STAPLES in place of half its odd ones.
+# 5 Spells and 5 Traps of STAPLES in place of half the 20 more that suit it.
 SPIRITS = [
     dict(staples=90, id="command_knight", name="Command Knight", about="Warriors who stand together, their weapons and orders",
          core=["Marauding Captain", "Freed the Matchless General", "Queen's Knight", "King's Knight", "Jack's Knight", "Arcana Knight Joker", "Warrior Lady of the Wasteland", "Freed the Brave Wanderer", "D.D. Warrior Lady", "Mataza the Zapper", "Exiled Force", "Reinforcement of the Army", "The Warrior Returning Alive", "The A. Forces", "Reinforcements", "Assault on GHQ", "United We Stand", "Order to Charge", "Blade Knight", "Don Zaloog", "Goblin Attack Force", "Zombyra the Dark", "Banner of Courage", "Morale Boost", "Rivalry of Warlords", "Sogen", "Armed Samurai - Ben Kei", "Lightning Blade", "Twin Swords of Flashing Light - Tryce", "Royal Command", "Gearfried the Iron Knight", "Supply", "Throwstone Unit", "Big Shield Gardna"], races=["warrior"], words=r"warrior|cannot be attacked|equip", mix=(40, 13, 7)),

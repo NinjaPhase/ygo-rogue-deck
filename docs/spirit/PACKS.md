@@ -16,12 +16,12 @@ A pack is made of **halves**. Each half is a fixed list of cards:
 |---|---|---|
 | **The 60** | 60 | What the half is about |
 | **The share** | 30 of the 60 | What it gives when it comes second. Always the same 30 |
-| **Odd ones** | 20 | Cards from anywhere, 6 of them Rare or better. They come with the first half only. A Duel Spirit's has 10, 3 of them Rare or better |
+| **More that suit it** | 20 | More cards of its Type, Attribute or theme, 6 of them Rare or better. They come with the first half only. A Duel Spirit's has 10, 3 of them Rare or better |
 | **Staples** | 10 | Duel Spirits' halves only: 5 Spells and 5 Traps any Deck can play, better for the first Spirits: [Staples](#staples) |
 | **Normal Monsters** | 20 | Duel Spirits' halves only, so a pack isn't all support: common ones of the Spirit's Type first, then its Attribute. 4 are Level 5 or 6 where there are enough; the rest are Level 4 or lower with 1600 ATK at most |
 
-- **Pure:** one half. Its 60 and its odd ones, 80 cards (a Duel Spirit's: 100).
-- **Hybrid:** all of the first half, its odd ones, and the second half's share: 110
+- **Pure:** one half. Its 60 and its 20 more, 80 cards (a Duel Spirit's: 100).
+- **Hybrid:** all of the first half, its 20 more, and the second half's share: 110
   cards (130), less any that both have (98 at the fewest in 3,000 tried).
 - "Magical Sword + Armory" and "Armory + Magical Sword" are different packs, and
   each is the same every time.
@@ -49,6 +49,14 @@ Up!"; one with a Toon has "Toon World". `check` fails otherwise. The two-Type ha
 Toon and LV rule, as those cards don't live there. Horus belongs to Blue-Eyes (and Curse of
 Dragon), Armed Dragon to Red-Eyes (and Baby Dragon).
 
+### The 20 more
+
+They are other halves' cards, shared out to where they fit: each half takes one in turn, the
+best match for its Types, Attributes and words (`MORE` in the recipes), and cards in the fewest
+halves so far go first. A Spell or Trap half's are mostly monsters that go with it (burn
+monsters in Slow Burn), as its 60 has none. A card that does nothing without another is only
+there if a card it names is too; `check` fails otherwise.
+
 ### Staples
 
 `STAPLES` in the recipes rates about 90 Spells and Traps, from Pot of Greed (100) down to
@@ -64,7 +72,7 @@ target, give or take a random 12. Later Spirits are harder to win with:
 | **45, 40, 35** | Vampire Lord, Pumpking, Skull Servant |
 
 A card rated 90 or more that is out of a Spirit's reach is kept out of its 60 too, and none of
-its odd ones is a rated card. The second half of a hybrid can still hold any of them.
+its 10 more is a rated card. The second half of a hybrid can still hold any of them.
 
 **Covers.** Each half has a card on its wrapper (`COVER` in the recipes), always one of its
 shared 30, so a hybrid never shows a card it can't give. A Duel Spirit's cover is the Spirit.
@@ -188,7 +196,7 @@ names when it is asked for. They are not among `CardDb::sets`: there are over 3,
     python tools/spirit/make_packs.py page
 
 `make` lists the cards that came and went in each half, and what a pack of it gives before
-and after. `--reroll` picks other odd ones and another share; the 60 come from the recipe.
+and after. `--reroll` picks other cards for the 20 more and another share; the 60 come from the recipe.
 If remaking only some halves would leave a card with no home or two, it stops and says so.
 
 The same recipes always give the same lists. `check` fails if a half isn't 60, 30 and
