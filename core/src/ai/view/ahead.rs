@@ -9,6 +9,7 @@
 use crate::CardId;
 use crate::action::Action;
 use crate::engine::{Duel, PromptKind};
+use crate::pile::Uid;
 use crate::state::{DuelResult, PlayerId};
 
 use super::super::agent::answer;
@@ -25,6 +26,8 @@ const GRAVE: i32 = 40;
 /// So many LP are worth 1 ATK on the board.
 const LP: i32 = 5;
 const WIN: i32 = 1_000_000;
+/// The Duel, in [`View::battle_gain`].
+pub const DUEL: i32 = 10;
 
 impl View<'_> {
     /// How much better (or worse) off we'd be after `a`, in ATK on the
@@ -47,6 +50,39 @@ impl View<'_> {
         None
     }
 
+    /// Whether `a` puts a monster on the field that isn't there now. `None`:
+    /// it can't be told.
+    pub fn summons_any(&self, a: &Action) -> Option<bool> {
+        let now = self.uids(self.me).into_iter().chain(self.uids(self.op)).collect::<Vec<_>>();
+        self.after(a, |v| [v.me, v.op].into_iter().flat_map(|p| v.uids(p)).any(|u| !now.contains(&u)))
+    }
+
+    /// How much better the battle being fought goes for us with `a` than
+    /// with nothing: a monster lost or destroyed counts 1, the Duel
+    /// [`DUEL`]. `None`: there is none, or it can't be told (their monster is
+    /// face-down).
+    pub fn battle_gain(&self, a: &Action) -> Option<i32> {
+        if self.battle()?.defender.is_some_and(|d| self.known(d).is_none()) {
+            return None;
+        }
+        let score = |v: &View| {
+            let duel = match &v.duel.result {
+                Some(DuelResult::Win { winner, .. }) => if *winner == self.me { DUEL } else { -DUEL },
+                _ => 0,
+            };
+            let left = |p| {
+                let there = v.uids(p);
+                self.uids(p).iter().filter(|u| there.contains(u)).count() as i32
+            };
+            duel + left(self.me) - left(self.op)
+        };
+        Some(self.after(a, score)? - self.after(&Action::Pass, score)?)
+    }
+
+    fn uids(&self, p: PlayerId) -> Vec<Uid> {
+        self.duel.players[p].monsters.iter().flatten().map(|m| m.uid).collect()
+    }
+
     fn choice(&self, d: &Duel) -> Action {
         let legal = d.legal_actions();
         if d.prompt().player != self.me {
@@ -60,6 +96,10 @@ impl View<'_> {
             PromptKind::Pick { .. } => classic::pick(&v, &legal).map_or_else(|| pick::pick(d, &legal), |(a, _)| a),
             PromptKind::ChooseTargets { .. } => {
                 let acts: Vec<&Action> = legal.iter().filter(|a| matches!(a, Action::Activate { .. })).collect();
+                // At theirs, if it can (Man-Eater Bug), as the rules would.
+                let theirs = |a: &&&Action| aim::targets(a).iter().all(|r| r.player != self.me);
+                let at_them: Vec<&Action> = acts.iter().filter(theirs).copied().collect();
+                let acts = if at_them.is_empty() { acts } else { at_them };
                 aim::target_choice(&v, &acts).map(|(a, _)| a).or_else(|| acts.first().map(|a| (*a).clone())).unwrap_or_else(|| fallback(&legal))
             }
             _ => fallback(&legal),

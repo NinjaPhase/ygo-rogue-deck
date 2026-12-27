@@ -5,12 +5,15 @@ check what happened. They run three ways:
 
 | how | command | pictures |
 |---|---|---|
-| engine only | `cargo test -p duel_core --test scenarios` | none |
+| engine only | `cargo test -p duel_core --test it -- scenarios` | none |
 | duel screen, no window | `cargo run -p duel_ui --features scenario -- scenario core/scenarios` | board + HUD, offscreen |
 | game window | `cargo run -p duel_ui --features capture -- scenario core/scenarios/edge/x.lua --headed` | the whole window |
 
-`cargo test -p duel_ui runner` also runs every scenario headless and writes
-pictures and a report to `target/scenario-shots/`.
+`cargo test -p duel_ui runner` also runs every scenario on the duel screen, 4
+at once. It checks each picture as it is drawn (right size, opaque, not blank)
+and writes nothing. When it fails, run the second command on that script to
+get its pictures and report. It works without the art too, with plain
+pictures standing in for the field's.
 
 Lua is only compiled into tests and builds with the `scenario` (or
 `capture`) feature, never into the game itself.

@@ -142,15 +142,19 @@ impl View<'_> {
         }
         let mut walls: Vec<(i32, bool)> = walls.into_iter().map(|(_, v, a)| (v, a)).chain(extra.map(|v| (v, true))).collect();
         walls.sort_by_key(|w| std::cmp::Reverse(w.0));
+        // They needn't clear our field: their strongest into our weakest
+        // monsters in Attack Position.
+        let weak = walls.iter().rev().filter(|w| w.1).map(|w| w.0);
+        let past_walls = damage + strikers.iter().rev().zip(weak).map(|(&(s, r), v)| self.felt(self.me, Some(r), (s - v).max(0))).sum::<i32>();
         // Each wall takes the weakest striker that beats it.
         for (v, attack) in walls {
-            let Some(i) = strikers.iter().position(|s| s.0 > v) else { return damage };
+            let Some(i) = strikers.iter().position(|s| s.0 > v) else { return damage.max(past_walls) };
             if attack {
                 damage += self.felt(self.me, Some(strikers[i].1), strikers[i].0 - v);
             }
             strikers.remove(i);
         }
-        damage + strikers.iter().map(|&(s, r)| self.felt(self.me, Some(r), s)).sum::<i32>()
+        past_walls.max(damage + strikers.iter().map(|&(s, r)| self.felt(self.me, Some(r), s)).sum::<i32>())
     }
 
     /// The damage our attackers can do this turn: each of their monsters is

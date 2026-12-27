@@ -1231,7 +1231,7 @@ impl Duel {
 
     /// The `Activate` actions `p` has now; `cause`: the window they answer
     /// (`None`: they act freely).
-    fn activations(&self, p: PlayerId, cause: Option<WindowCause>) -> Vec<Action> {
+    pub(super) fn activations(&self, p: PlayerId, cause: Option<WindowCause>) -> Vec<Action> {
         let pl = &self.players[p];
         let mut sources: Vec<CardRef> = (0..pl.hand.len()).map(|i| CardRef::hand(p, i)).collect();
         sources.extend((0..SPELL_TRAP_ZONES).filter(|&z| pl.spell_traps[z].is_some()).map(|z| CardRef::spell_trap(p, z)));

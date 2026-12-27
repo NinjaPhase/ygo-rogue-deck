@@ -4,20 +4,102 @@
 
 use crate::CardId;
 use crate::action::{Action, AttackTarget};
+use crate::card::{CardData, CardKind, Subtype};
+use crate::effects::Trigger;
 use crate::engine::{Duel, PromptKind, WindowCause, opponent};
 use crate::state::{CardRef, Location, PlayerId, Position};
 
 use super::super::behaviour::aim::targets;
+use super::super::view::{DUEL, View};
+use super::equips;
 
 /// Whether `a` isn't worth making, whatever the rules say.
 pub fn pointless(duel: &Duel, me: PlayerId, a: &Action) -> bool {
-    misaimed(duel, me, a) || wasted(duel, me, a) || futile_boost(duel, me, a) || futile_dice(duel, me, a)
+    misaimed(duel, me, a) || wasted(duel, me, a) || replaces_field(duel, me, a) || futile_boost(duel, me, a) || futile_dice(duel, me, a)
+}
+
+/// Whether playing the Spell or Trap `a` activates would come to nothing,
+/// tried out on a copy of the duel: a Special Summon with nothing to summon
+/// (Return from the Different Dimension, half our LP for it), or ATK and DEF
+/// changed for the turn (Limiter Removal, Shrink, Reverse Trap) outside a
+/// battle, or in one that goes no better for it. Not for a card whose effect
+/// does anything else.
+pub fn in_vain(duel: &Duel, v: &View, a: &Action) -> bool {
+    let Action::Activate { source, .. } = a else { return false };
+    if !matches!(source.loc, Location::Hand | Location::SpellTrap) {
+        return false;
+    }
+    let Some(card) = duel.card_at(*source).and_then(|id| duel.card(id)).filter(|c| !c.is_monster()) else { return false };
+    match only_does(duel, card) {
+        Some(Does::Summon) => v.summons_any(a) == Some(false),
+        // A Normal Spell can't wait for a battle.
+        Some(Does::Stats { .. }) if card.kind == CardKind::Spell && !card.subtypes.contains(&Subtype::QuickPlay) => false,
+        // The monsters destroyed for it are only worth the Duel.
+        Some(Does::Stats { destroys }) => v.battle_gain(a).is_none_or(|n| n < if destroys { DUEL } else { 1 }),
+        None => false,
+    }
+}
+
+/// All that a card's effect does.
+enum Does {
+    Summon,
+    /// Changes ATK or DEF until the end of the turn; `destroys`: and
+    /// destroys monsters then (Limiter Removal).
+    Stats { destroys: bool },
+}
+
+/// What `card`'s effect does, read from its compiled script, if that is only
+/// one of [`Does`]. What it does later (its End Phase) isn't looked at.
+fn only_does(duel: &Duel, card: &CardData) -> Option<Does> {
+    use crate::script::load::decode;
+    use crate::script::op::{Op, calls};
+    let script = duel.db().script(card.id)?;
+    let (mut summon, mut stats, mut destroys) = (false, false, false);
+    for (eff, code) in card.effects.iter().zip(&script.effects) {
+        if eff.trigger == Trigger::Later {
+            continue;
+        }
+        let mut pos = code.resolution as usize;
+        loop {
+            let ins = decode(&script.bytes, &mut pos).ok()?;
+            match ins.op {
+                Op::Ret => break,
+                Op::SpecialSummon => summon = true,
+                Op::BoostTurn | Op::BoostScaled | Op::ReverseAtkDef | Op::SetAtkTurn | Op::SetAtkBattle | Op::SwapAtkDef => stats = true,
+                Op::Act if calls::ACTS.get(ins.args[0].int() as usize).is_some_and(|c| c.0 == "halve_original_atk_this_turn") => stats = true,
+                Op::DestroyAt => destroys = true,
+                // Working out what to do it to.
+                Op::PushInt | Op::PushNeg | Op::PushInt32 | Op::Player | Op::Zone | Op::Union | Op::This | Op::It | Op::Outer | Op::LoadTarget | Op::LoadOut
+                | Op::StoreOut | Op::Pop | Op::Filter | Op::CardCode | Op::Count | Op::Exists | Op::Min | Op::Max | Op::Sum | Op::Prop | Op::Is | Op::Archetype
+                | Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge | Op::And | Op::Or | Op::Not | Op::Add | Op::Sub | Op::Mul | Op::Div | Op::Intersect
+                | Op::Except | Op::FreeZones | Op::Controller | Op::StopUnless | Op::Jump | Op::JumpUnless | Op::Select | Op::Target | Op::Query
+                | Op::LaterThisTurn => {}
+                _ => return None,
+            }
+        }
+    }
+    match (summon, stats) {
+        (true, false) if !destroys => Some(Does::Summon),
+        (false, true) => Some(Does::Stats { destroys }),
+        _ => None,
+    }
+}
+
+/// Another Field Spell while we have one face-up: ours would only go to the
+/// GY for it.
+fn replaces_field(duel: &Duel, me: PlayerId, a: &Action) -> bool {
+    let Action::Activate { source, .. } = a else { return false };
+    let field = CardRef::field_zone(me);
+    *source != field
+        && duel.field_card(field).is_some_and(|f| f.position.is_face_up())
+        && duel.card_at(*source).and_then(|id| duel.card(id)).is_some_and(|c| c.subtypes.contains(&Subtype::Field))
 }
 
 /// An activation that aims an effect the wrong way: destroying a card of
 /// our own on the field (Mystical Space Typhoon on our own Trap, even with
-/// nothing of the opponent's to aim at: better kept) or equipping one of the
-/// opponent's. Only the choices where the player decides whose card it is
+/// nothing of the opponent's to aim at: better kept), or an Equip Card on the
+/// wrong side ([`equips`]: one that helps goes to ours, one that harms or
+/// takes control to theirs, if it isn't stopped by another already). Only the choices where the player decides whose card it is
 /// count: a card that must target our own ("a monster you control") means
 /// it. With several targeting effects, only when every one is misaimed.
 fn misaimed(duel: &Duel, me: PlayerId, a: &Action) -> bool {
@@ -26,9 +108,12 @@ fn misaimed(duel: &Duel, me: PlayerId, a: &Action) -> bool {
         return false;
     }
     let Some(card) = duel.card_at(*source).and_then(|id| duel.card(id)) else { return false };
-    // An Equip Card helps the monster it is equipped to.
-    if card.effects.iter().any(|e| e.is_equip()) && targets.iter().any(|r| r.player != me) {
-        return true;
+    if card.effects.iter().any(|e| e.is_equip()) {
+        let mut monsters = targets.iter().filter(|r| r.loc == Location::Monster);
+        let theirs = equips::harms(duel, card) || equips::takes_control(card);
+        if monsters.any(|&r| (r.player != me) != theirs || equips::stopped_already(duel, card, r)) {
+            return true;
+        }
     }
     let on_field = |r: &&CardRef| matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone);
     let ours = targets.iter().filter(on_field).filter(|r| r.player == me).count();
@@ -138,7 +223,8 @@ fn flat_boost(duel: &Duel, id: CardId) -> Option<(i32, i32)> {
 
 /// A stat boost that changes nothing: a flat boost (see [`flat_boost`]) to
 /// the monster it would help, outside a battle of that monster or in one
-/// where it neither saves it nor wins the battle for it. As WindBot's
+/// where it neither saves it, nor wins the battle for it, nor saves us from
+/// losing the Duel. As WindBot's
 /// executors, which only play a Rush Recklessly or Castle Walls that changes
 /// the outcome of the battle.
 fn futile_boost(duel: &Duel, me: PlayerId, a: &Action) -> bool {
@@ -158,26 +244,33 @@ fn futile_boost(duel: &Duel, me: PlayerId, a: &Action) -> bool {
 }
 
 /// Whether changing the battling monsters' ATK/DEF by `change` makes the
-/// battle between `attacker` and `defender` go better for `me`: more of
-/// theirs destroyed, or fewer of ours.
+/// battle between `attacker` and `defender` go better for `me`: the Duel not
+/// lost to its damage (or won by it), more of theirs destroyed, or fewer of
+/// ours.
 fn battle_improves(duel: &Duel, me: PlayerId, attacker: CardRef, defender: CardRef, change: impl Fn(CardRef) -> (i32, i32)) -> bool {
-    // (the attacker is destroyed, the defender is destroyed).
+    // (the attacker is destroyed, the defender is destroyed, the damage to
+    // the attacker's player, to the defender's).
     let outcome = |changed: bool| {
         let delta = |r: CardRef| if changed { change(r) } else { (0, 0) };
         let atk = duel.atk(attacker) + delta(attacker).0;
         let defending_in_attack = duel.field_card(defender).is_some_and(|m| m.position == Position::FaceUpAttack);
         if defending_in_attack {
             let other = duel.atk(defender) + delta(defender).0;
-            (atk <= other, atk >= other)
+            (atk <= other, atk >= other, (other - atk).max(0), (atk - other).max(0))
         } else {
             let other = duel.def(defender) + delta(defender).1;
-            (false, atk > other)
+            (false, atk > other, (other - atk).max(0), 0)
         }
     };
-    let score = |(attacker_dies, defender_dies): (bool, bool)| {
-        let (mine_dies, theirs_dies) =
-            if attacker.player == me { (attacker_dies, defender_dies) } else { (defender_dies, attacker_dies) };
-        i32::from(theirs_dies) - i32::from(mine_dies)
+    let score = |(attacker_dies, defender_dies, to_attacker, to_defender): (bool, bool, i32, i32)| {
+        let ((mine_dies, to_me), (theirs_dies, to_them)) = if attacker.player == me {
+            ((attacker_dies, to_attacker), (defender_dies, to_defender))
+        } else {
+            ((defender_dies, to_defender), (attacker_dies, to_attacker))
+        };
+        let lost = to_me >= duel.players[me].lp;
+        let won = to_them >= duel.players[opponent(me)].lp;
+        i32::from(theirs_dies) - i32::from(mine_dies) + 10 * (i32::from(won) - i32::from(lost))
     };
     score(outcome(true)) > score(outcome(false))
 }

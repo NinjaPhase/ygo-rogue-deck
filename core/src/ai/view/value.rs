@@ -5,6 +5,7 @@ use crate::CardId;
 use crate::card::{CardData, Subtype};
 use crate::state::{CardRef, Location, PlayerId};
 
+use super::super::general::windbot;
 use super::super::tables::BonusIf;
 use super::View;
 
@@ -15,6 +16,12 @@ impl View<'_> {
         let Some(c) = self.card(id) else { return 0 };
         let (atk, def) = if c.is_monster() { self.played(id) } else { (c.atk, c.def) };
         value(atk, def, self.t.priority(id), c.subtypes.contains(&Subtype::Effect), face_down)
+    }
+
+    /// [`View::value_of_id`] once it is Special Summoned face-up: a FLIP
+    /// monster's priority is for an effect it won't have.
+    pub fn value_face_up(&self, id: CardId) -> i32 {
+        self.value_of_id(id, false) - if windbot::flips(self, id) { self.t.priority(id) } else { 0 }
     }
 
     /// `MonsterValue` of a card anywhere: current stats on the field.
