@@ -334,7 +334,8 @@ impl Battle {
         let bits = match r.loc {
             Location::Monster => monsters,
             Location::SpellTrap => spell_traps,
-            _ => 0,
+            // No zone: a sigil's or a pile's `idx` can be past the bits.
+            _ => return false,
         };
         bits & (1 << r.idx) != 0
     }
