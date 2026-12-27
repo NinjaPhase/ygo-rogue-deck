@@ -45,8 +45,9 @@ Already in the profile: `spirits_won`, `character_levels`, `feats`, `seen_sigils
   update that adds them.
 - Hidden achievements need new deeds from the engine, like `spirit_deeds`
   (`core/src/engine/champions.rs`), each checked against the run's Duel Spirit.
-  The Proper Champion needs the buff Born to Ride: Gaia is Level 7, Curse of
-  Dragon Level 5, and Dragonriders alone can't equip a rider above its mount.
+  The Proper Champion is the secret pair of `core/src/engine/riders.rs`: Gaia
+  rides Curse of Dragon whatever their Levels, with no buff needed. No other text
+  in the game may give it away.
 - A Spirit run credits no feats today (`ui/src/app/duel.rs`): its own must stay
   apart from Rogue Mode's, which unlock duelists.
 - Drawing a sigil marks it seen (`sigil_icon`): this screen needs a way to draw
