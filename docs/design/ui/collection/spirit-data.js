@@ -28,6 +28,60 @@ window.SPIRIT_DATA = {
    "focus": "Spellcaster monsters",
    "passive": "Your first Spell Card activated per turn places 1 Spell Counter on your Duel Spirit. Once per turn, you can remove 3 Spell Counters from your Duel Spirit; add 1 Spell Card from your GY to your hand.",
    "relic": "violet_staff"
+  },
+  {
+   "id": "blue_eyes_white_dragon",
+   "name": "Blue-Eyes White Dragon",
+   "portrait": "blue_eyes_white_dragon.png",
+   "unlock": "Win a run with Dark Magician",
+   "unlock_by": {
+    "won_as": "dark_magician"
+   },
+   "focus": "Dragon monsters",
+   "passive": "You can Tribute Summon Level 7 or higher monsters with 1 less Tribute.",
+   "relic": "gold_dragon_whistle"
+  },
+  {
+   "id": "red_eyes_black_dragon",
+   "name": "Red-Eyes Black Dragon",
+   "portrait": "red_eyes_black_dragon.png",
+   "unlock": "Win a run with Baby Dragon",
+   "unlock_by": {
+    "won_as": "baby_dragon"
+   },
+   "focus": "Dragon monsters",
+   "passive": "Once per turn, you can target 1 Dragon monster you control that has not attacked this turn; inflict damage to your opponent equal to half its original ATK. That monster cannot attack this turn.",
+   "relic": "bronze_dragon_whistle"
+  },
+  {
+   "id": "gaia_the_dragon_champion",
+   "name": "Gaia the Dragon Champion",
+   "portrait": "gaia_the_dragon_champion.png",
+   "unlock": "???",
+   "unlock_by": {
+    "feat": {
+     "metric": "warrior_rode_dragon",
+     "target": 1
+    }
+   },
+   "focus": "Warrior and Dragon monsters",
+   "passive": "You can send 1 Dragon monster you control and 1 Warrior monster you control, or 1 equipped to that Dragon monster by Dragonriders, whose total Levels are 7 or more to the GY; Fusion Summon 1 \"Gaia the Dragon Champion\" from your Extra Deck.",
+   "relic": "roll_call"
+  },
+  {
+   "id": "curse_of_dragon",
+   "name": "Curse of Dragon",
+   "portrait": "curse_of_dragon.png",
+   "unlock": "???",
+   "unlock_by": {
+    "feat": {
+     "metric": "dragon_swallowed_spell",
+     "target": 1
+    }
+   },
+   "focus": "Dragon monsters",
+   "passive": "Each time you activate a Normal Spell Card, place 1 Spell Counter on your Duel Spirit. When you Tribute Summon a Dragon monster, you can remove 2 Spell Counters from your Duel Spirit in place of each Tribute.",
+   "relic": "silver_dragon_whistle"
   }
  ],
  "groups": [
@@ -125,9 +179,9 @@ window.SPIRIT_DATA = {
    "glyph": "flare",
    "color": "#fff3a0",
    "ranks": [
-    "Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand, ignoring its Summoning conditions.",
-    "The Rank I effect can Special Summon from your hand or GY instead of only your hand.",
-    "The Rank I effect can Special Summon from your hand, Deck, or GY instead of only your hand."
+    "Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand or Extra Deck, ignoring its Summoning conditions.",
+    "The Rank I effect can also Special Summon from your GY.",
+    "The Rank I effect can also Special Summon from your Deck."
    ]
   },
   {
@@ -1364,7 +1418,7 @@ window.SPIRIT_DATA = {
    "id": "loyal_return",
    "name": "Loyal Return",
    "glyph": "replay",
-   "effect_text": "Once per Duel, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand."
+   "effect_text": "Once per Duel, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand (a Fusion Monster returns to your Extra Deck instead)."
   },
   {
    "id": "always_ready",
@@ -1439,6 +1493,118 @@ window.SPIRIT_DATA = {
    "glyph": "emoji_events",
    "spirit": "dark_magician",
    "effect_text": "Level 4 or lower Spellcaster monsters you control gain 100 ATK for each Spell Counter on your Duel Spirit."
+  },
+  {
+   "id": "the_legendary_three",
+   "name": "The Legendary Three",
+   "glyph": "trophy",
+   "spirit": "blue_eyes_white_dragon",
+   "effect_text": "Apply these effects, based on the total number of \"Blue-Eyes White Dragon\" in your hand, on your field and in your GY. ● 1 or more: Once per Duel, you can add 1 \"Blue-Eyes White Dragon\" from your Deck to your hand. ● 2 or more: Your opponent cannot target \"Blue-Eyes White Dragon\" you control with card effects. ● 3 or more: Once per Duel, you can destroy all monsters your opponent controls."
+  },
+  {
+   "id": "ultimate_fusion",
+   "name": "Ultimate Fusion",
+   "glyph": "auto_awesome",
+   "spirit": "blue_eyes_white_dragon",
+   "effect_text": "Once per Duel, you can shuffle 3 \"Blue-Eyes White Dragon\" from your hand, field and/or GY into your Deck; Fusion Summon 1 \"Blue-Eyes Ultimate Dragon\" from your Extra Deck."
+  },
+  {
+   "id": "caged_fury",
+   "name": "Caged Fury",
+   "glyph": "local_fire_department",
+   "spirit": "blue_eyes_white_dragon",
+   "effect_text": "When you use Breath's Rank I effect, you can also reveal \"Blue-Eyes White Dragon\" in your hand to use their ATK as if you controlled them. You cannot Summon the revealed monsters this turn."
+  },
+  {
+   "id": "hatchery",
+   "name": "Hatchery",
+   "glyph": "flare",
+   "spirit": "red_eyes_black_dragon",
+   "effect_text": "At the start of the Duel: Add 1 \"Black Dragon's Chick\" from your Deck to your hand."
+  },
+  {
+   "id": "last_ember",
+   "name": "Last Ember",
+   "glyph": "whatshot",
+   "spirit": "red_eyes_black_dragon",
+   "effect_text": "Once per turn, if a Dragon monster you control is destroyed: You can inflict damage to your opponent equal to half its original ATK."
+  },
+  {
+   "id": "hidden_potential",
+   "name": "Hidden Potential",
+   "glyph": "trending_up",
+   "spirit": "red_eyes_black_dragon",
+   "effect_text": "Each time a \"Red-Eyes Black Dragon\" you control is destroyed, \"Red-Eyes Black Dragon\" you Summon for the rest of this Duel gain 500 ATK."
+  },
+  {
+   "id": "born_to_ride",
+   "name": "Born to Ride",
+   "glyph": "layers",
+   "spirit": "gaia_the_dragon_champion",
+   "effect_text": "Dragonriders' Rank I effect can equip Level 5 or higher Warrior monsters to Dragon monsters of any Level."
+  },
+  {
+   "id": "spiral_charge",
+   "name": "Spiral Charge",
+   "glyph": "swords",
+   "spirit": "gaia_the_dragon_champion",
+   "effect_text": "Once per turn, if \"Gaia the Dragon Champion\" you control, or a Dragon monster you control equipped with a Warrior monster, destroys a Defense Position monster by battle: That monster can attack once again in a row."
+  },
+  {
+   "id": "leap_clear",
+   "name": "Leap Clear",
+   "glyph": "north_east",
+   "spirit": "gaia_the_dragon_champion",
+   "effect_text": "If a Dragon monster you control equipped with a focus monster by Dragonriders would be destroyed, you can send that focus monster to the GY instead."
+  },
+  {
+   "id": "feeding_time",
+   "name": "Feeding Time",
+   "glyph": "science",
+   "spirit": "curse_of_dragon",
+   "effect_text": "If you Tribute Summon a Dragon monster by removing Spell Counters from your Duel Spirit: You can equip 1 Normal Spell Card from your GY to that monster by Spelleater's Rank I effect."
+  },
+  {
+   "id": "second_stomach",
+   "name": "Second Stomach",
+   "glyph": "add_circle",
+   "spirit": "curse_of_dragon",
+   "effect_text": "Spelleater's Rank I effect can equip up to 2 Normal Spell Cards to each Dragon monster."
+  },
+  {
+   "id": "never_full",
+   "name": "Never Full",
+   "glyph": "sync",
+   "spirit": "curse_of_dragon",
+   "effect_text": "Once per Duel, when you apply a Spell Card's effect with Spelleater's Rank I effect, you can keep that card equipped instead of sending it to the GY."
+  },
+  {
+   "id": "fast_learner",
+   "name": "Fast Learner",
+   "glyph": "menu_book",
+   "spirit": "baby_dragon",
+   "effect_text": "Your Duel Spirit's passive effect can be used for the Tribute Summon of any monster instead of only a Normal Monster."
+  },
+  {
+   "id": "a_thousand_years",
+   "name": "A Thousand Years",
+   "glyph": "hourglass_top",
+   "spirit": "baby_dragon",
+   "effect_text": "Once per Duel, you can send 1 \"Baby Dragon\" and 1 \"Time Wizard\" from your hand and/or field to the GY; Special Summon 1 Level 7 or higher monster from your hand, Deck or Extra Deck."
+  },
+  {
+   "id": "big_sibling",
+   "name": "Big Sibling",
+   "glyph": "group",
+   "spirit": "baby_dragon",
+   "effect_text": "Once per turn, if a Level 3 or lower monster you control is destroyed: You can Special Summon 1 Level 5 or higher Normal Monster from your hand."
+  },
+  {
+   "id": "baby_steps",
+   "name": "Baby Steps",
+   "glyph": "shield",
+   "spirit": "baby_dragon",
+   "effect_text": "The first time each turn a Level 3 or lower monster you control would be destroyed by battle, that monster is not destroyed."
   }
  ]
 };

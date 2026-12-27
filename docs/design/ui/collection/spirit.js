@@ -60,7 +60,7 @@ window.SPIRIT = function ({ ico, key, bar, frame }) {
         ${own.length ? `<div class="bfs">${own.map(buff).join('')}</div>` : '<div class="fine">None yet: it is offered the ones below.</div>'}
         <div class="sect">Buffs any Spirit can have</div>
         <div class="bfs">${any.map(buff).join('')}</div>`
-      : `<div class="sect">How to unlock</div><div class="tbox">${w.unlock}.</div>
+      : `<div class="sect">How to unlock</div><div class="tbox">${w.unlock === '???' ? '???' : w.unlock + '.'}</div>
         <div class="fine">Its passive, starting sigil and buffs are shown once it is unlocked.</div>`;
     return frame({
       tab: 'spirits', sub: `<b>${P.won.size}</b> of ${D.spirits.length} won with`,

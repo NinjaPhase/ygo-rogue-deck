@@ -353,7 +353,7 @@
     ${sec(8, 'Sigils: the longest Ranks', '', '', cell(SP.sigils('spelleater', SP.D.sigils.find(s => s.groups?.includes('spelleater') && SP.P.seen.has(s.id)).id), 'Spelleater, the most text of any group today.'))}
     ${sec(9, 'Achievements: Spirit Mode, Groups', '', 'X switches between Spirit and Rogue Mode; LB/RB goes through the sets.', cell(screen('sp_groups', 'rank:dojo'), 'Reach Rank III in each group. 24 fit on the page.'))}
     ${sec(10, 'Achievements: Spirit Mode, Feats', '', 'All nine are proposals.', cell(screen('sp_feats', 'sf:coins')))}
-    ${sec(11, 'Achievements: Spirit Mode, Spirits', '', '', cell(screen('sp_spirits', 'spirit:command_knight')))}
+    ${sec(11, 'Achievements: Spirit Mode, Spirits', '', '', cell(screen('sp_spirits', 'spirit:command_knight'), '12 Spirits fit on the page.'))}
     ${sec(12, 'Achievements: Spirit Mode, Discoveries', '', '', cell(screen('sp_finds', 'f:all')))}
     ${sec(13, 'Achievements: Rogue Mode, Feats', '', 'As before, under the switch.', cell(screen('feats', 'feat:singles_bought')))}
     ${sec(14, 'Achievements: Rogue Mode, Duelists', '', '', cell(screen('duelists', 'duel:joey_wheeler')))}

@@ -16,9 +16,9 @@
 .tiles.four .med { --m: 40px; }
 .tiles.four .ach .nm { font-size: 13.5px; padding-right: 0; }
 .tiles.four .ach .ft .v { min-width: 24px; }
-.tiles.tall { grid-auto-rows: 190px; }
+.tiles.tall { grid-auto-rows: 136px; }
 .spa { position: relative; overflow: hidden; border: 1px solid rgba(25, 240, 255, .25); background: url(../../../../assets/img/ui/portrait_bg.png) center / cover, #04121b; display: flex; align-items: center; justify-content: center; }
-.spa img { height: 150px; margin-bottom: 22px; }
+.spa img { height: 98px; max-width: 92%; object-fit: contain; margin-bottom: 30px; }
 .spa .n { position: absolute; left: 0; right: 0; bottom: 0; padding: 7px 10px; background: rgba(2, 7, 13, .85); font-family: var(--ui); font-weight: 700; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
 .spa.earned { border-color: rgba(255, 211, 77, .6); }
 .spa.earned .n .ico { color: var(--gold); }
