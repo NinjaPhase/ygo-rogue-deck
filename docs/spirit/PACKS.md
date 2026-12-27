@@ -42,7 +42,7 @@ Every card has one **home**, so nothing is left out. The other places it appears
 | **Spells** | 5 | Armory, Lay of the Land, Lost Knowledge, Scorched Earth, Sleight of Hand |
 | **Traps** | 4 | Ambush, Veto, Slow Burn, Haunted Ground |
 | **Archetypes and themes** | 20 | Toons, Gravekeeper's, Amazoness, Harpies, Archfiends, LV, other ways to win, Unions, coins and dice, thieves, Rituals and Fusions are homes. The Attributes, Flip, Normal and Effect Monsters only borrow |
-| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. Each one's packs hold the Spirit's own card, except Command Knight's, where another copy would be too strong; it can still turn up in another pack (`NOT_OWN` in the recipes). Blue-Eyes starts with 2 copies: its packs hold the third, "Blue-Eyes Ultimate Dragon" and "Polymerization", all three as Secret Rares (`SECRET` in the recipes). Those three, and a Spirit's own card where it is Rare or better, are drawn 4 times as often as the half's other named cards (`CHASE`) |
+| **Duel Spirits** | 10 | They only borrow. Each one's packs hold the Spirit's own card, except Command Knight's, where another copy would be too strong; it can still turn up in another pack (`NOT_OWN` in the recipes). Blue-Eyes starts with 2 copies: its packs hold the third, "Blue-Eyes Ultimate Dragon" and "Polymerization", all three as Secret Rares (`SECRET` in the recipes). Those three, and a Spirit's own card where it is Rare or better, are drawn 4 times as often as the half's other named cards (`CHASE`) |
 
 **Whole sets only.** A half with an LV monster in its 60 has all of its levels and "Level
 Up!"; one with a Toon has "Toon World". `check` fails otherwise. The two-Type halves are left out of the
@@ -61,7 +61,7 @@ target, give or take a random 12. Later Spirits are harder to win with:
 | **78** | Dark Magician, Red-Eyes Black Dragon |
 | **66** | Blue-Eyes White Dragon |
 | **56** | Gaia the Dragon Champion, Curse of Dragon |
-| **45, 40, 35** | Vampire Lord, Pumpking, Skull Servant (drafts) |
+| **45, 40, 35** | Vampire Lord, Pumpking, Skull Servant |
 
 A card rated 90 or more that is out of a Spirit's reach is kept out of its 60 too, and none of
 its odd ones is a rated card. The second half of a hybrid can still hold any of them.
@@ -161,6 +161,9 @@ as the run starts.
 | **Red-Eyes Black Dragon** | Sky Lords, Special Talents |
 | **Gaia the Dragon Champion** | Dragon Riders, Melting Pot |
 | **Curse of Dragon** | Dragon Sorcery, Sky Lords |
+| **Vampire Lord** | Grave Pact, Thieves' Den |
+| **Skull Servant** | Armored Undead, Grave Pact |
+| **Pumpking the King of Ghosts** | Grave Pact, Deep Forest |
 
 Each Spirit's file in `assets/data/spirit/spirits/` names them, and `START` in the recipes
 says the same (`check` compares the two).

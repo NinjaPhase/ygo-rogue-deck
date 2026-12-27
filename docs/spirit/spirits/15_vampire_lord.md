@@ -9,7 +9,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Card** | "Vampire Lord" (53839837): Level 5 DARK Zombie, 2000 ATK / 1500 DEF, Effect Monster |
 | **Focus** | Zombie monsters |
 | **Unlocked by** | Winning a Duel because your opponent cannot draw a card |
-| **Packs** | 2 BONZ and 2 NIGHTMARE-LEGION, with 1 "Vampire Lord", 1 "Pyramid Turtle" and 1 "Vampire Lady" |
+| **Packs** | [Vampire Lord](../PACKS.md), Vampire Lord + random, Grave Pact + random, Thieves' Den + random, with 1 "Vampire Lord", 1 "Pyramid Turtle" and 1 "Vampire Lady" |
 | **Passive** | During each of your Standby Phases, your opponent sends the top card of their Deck to the GY. Your sigils and groups use your opponent's GY instead of your GY, except to add cards to your hand or Deck, or for monsters with your Duel Spirit's name. If they would send cards from your Deck to the GY, your opponent sends that many cards from the top of their Deck to the GY instead. Monsters in your opponent's GY, and those you Special Summon from there, are also treated as Zombie monsters. |
 | **Starting sigil** | [Bite Mark](../sigils/14_zombies.md#sigils) |
 

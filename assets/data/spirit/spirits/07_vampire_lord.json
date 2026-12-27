@@ -22,10 +22,10 @@
     {
       "name": "Vampire Lord",
       "packs": [
-        "BONZ",
-        "BONZ",
-        "NIGHTMARE-LEGION",
-        "NIGHTMARE-LEGION"
+        "spirit:vampire_lord",
+        "spirit:vampire_lord+?",
+        "spirit:grave_pact+?",
+        "spirit:thieves_den+?"
       ],
       "staples": [
         53839837,

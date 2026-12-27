@@ -69,6 +69,9 @@ START = {
     "red_eyes_black_dragon": ("sky_lords", "special_talents"),
     "gaia_the_dragon_champion": ("dragon_riders", "melting_pot"),  # Fusions: Gaia itself
     "curse_of_dragon": ("dragon_sorcery", "sky_lords"),
+    "vampire_lord": ("grave_pact", "thieves_den"),  # milling and theft
+    "skull_servant": ("armored_undead", "grave_pact"),
+    "pumpking_the_king_of_ghosts": ("grave_pact", "deep_forest"),  # Zombies, and the Plants that fall for them
 }
 # What each started with before these packs, to compare with on that page.
 BEFORE = {
@@ -79,6 +82,9 @@ BEFORE = {
     "red_eyes_black_dragon": ["MOKUBA-KAIBA"] * 2 + ["SOD"] * 2,
     "gaia_the_dragon_champion": ["JOEY-WHEELER"] * 2 + ["LOD"] * 2,
     "curse_of_dragon": ["REBECCA-HAWKINS"] * 2 + ["LOD"] * 2,
+    "vampire_lord": ["BONZ"] * 2 + ["NIGHTMARE-LEGION"] * 2,
+    "skull_servant": ["BONZ"] * 2 + ["ODION"] * 2,
+    "pumpking_the_king_of_ghosts": ["BONZ"] * 2 + ["SAVAGE-WILDS"] * 2,
 }
 # Monsters whose home is this two-Type half, whatever their text says.
 HOME = {"Breaker the Magical Warrior": "magical_sword"}  # its cover
@@ -344,10 +350,10 @@ SPIRITS = [
          core=["Gaia The Fierce Knight", "Curse of Dragon", "Swift Gaia the Fierce Knight", "Polymerization", "Fusion Sage", "De-Fusion", "Spiral Spear Strike", "Black Luster Soldier", "Black Luster Ritual", "Black Luster Soldier - Envoy of the Beginning", "Dragon Master Knight", "Paladin of White Dragon", "Buster Blader", "Chaosrider Gustaph", "Kiryu", "Dark Blade", "Dark Blade the Dragon Knight", "Pitch-Dark Dragon", "Dragon Treasure", "Fairy Meteor Crush", "Big Bang Shot", "Reinforcement of the Army", "Stamping Destruction", "Lord of D.", "The Flute of Summoning Dragon", "Cost Down", "Spear Dragon", "Element Dragon", "King of the Swamp", "Mountain", "Sogen", "Cave Dragon", "The Dragon Dwelling in the Cave", "Luster Dragon", "Union Rider", "Mausoleum of the Emperor"], races=["dragon", "warrior"], words=r"dragon|warrior|piercing|def.{0,30}battle damage", mix=(40, 14, 6)),
     dict(staples=56, id="curse_of_dragon", name="Curse of Dragon", about="Dragons fed on Spell Cards",
          core=["Dragon's Rage", "Burst Breath", "The Dragon's Bead", "Call of the Haunted", "Magic Cylinder", "Dark Magician", "Blue-Eyes White Dragon", "Level Up!", "Gaia The Fierce Knight", "Gaia the Dragon Champion", "Polymerization", "Dragon's Gunfire", "Stamping Destruction", "A Wingbeat of Giant Dragon", "Dragon Treasure", "Dragonic Attack", "Spell Absorption", "Spell Reproduction", "Magical Stone Excavation", "Double Spell", "Inferno Fire Blast", "Burst Stream of Destruction", "Spear Dragon", "Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8", "Dark Snake Syndrome", "Dragon Zombie", "Cave Dragon", "Tyrant Dragon", "Lord of D.", "The Flute of Summoning Dragon", "Spirit Ryu", "Masked Dragon", "Mirage Dragon", "Thousand Knives", "Raigeki", "Lightning Vortex", "Molten Destruction", "Magician of Faith", "Dark Magician Girl", "Emergency Provisions", "Super Rejuvenation"], races=["dragon"], words=r"dragon|spell card", mix=(34, 20, 6)),
-    dict(staples=35, id="skull_servant", name="Skull Servant", about="The whole GY as a second hand (draft Spirit)", draft=True,
+    dict(staples=35, id="skull_servant", name="Skull Servant", about="The whole GY as a second hand",
          core=["Coffin Seller", "Skull Servant", "Book of Life", "Call of the Mummy", "Card of Safe Return", "Pyramid Turtle", "Ryu Kokki", "Spirit Reaper", "Regenerating Mummy", "Despair from the Dark", "Foolish Burial", "Painful Choice", "Graceful Charity", "Card Destruction", "Magical Merchant", "Monster Gate", "Needle Worm", "The 13th Grave", "Clown Zombie", "Dragon Zombie", "Armored Zombie", "Flame Ghost", "Call of the Haunted", "Monster Reborn", "Premature Burial", "The Earl of Demise", "Des Lacooda", "Master Kyonshee", "Poison Mummy", "Night Assailant", "Skull Lair", "Robbin' Zombie", "Soul Absorption", "Multiplication of Ants", "The Law of the Normal", "Backup Soldier", "Dark Factory of Mass Production", "Human-Wave Tactics", "Chaos Necromancer", "Shadow Ghoul", "Tutan Mask", "Dimension Fusion"], races=["zombie"], words=r"zombie|graveyard|\bgy\b", mix=(40, 13, 7)),
-    dict(staples=45, id="vampire_lord", name="Vampire Lord", about="Drains the opponent's Deck and LP (draft Spirit)", draft=True,
+    dict(staples=45, id="vampire_lord", name="Vampire Lord", about="Drains the opponent's Deck and LP",
          core=["Vampire Genesis", "Vampire Lady", "Vampire Baby", "Vampiric Orchis", "Dark Dust Spirit", "Pyramid Turtle", "Book of Life", "Call of the Mummy", "Ryu Kokki", "Needle Worm", "Morphing Jar", "Morphing Jar #2", "Cyber Jar", "Gravekeeper's Servant", "Card Destruction", "Don Zaloog", "Dark Scorpion - Cliff the Trap Remover", "Dark Mimic LV1", "Dark Mimic LV3", "Level Up!", "Nightmare's Steelcage", "Robbin' Goblin", "Robbin' Zombie", "Spirit Reaper", "The Bistro Butcher", "Drop Off", "Delinquent Duo", "Draining Shield", "Graverobber", "Graverobber's Retribution", "Creature Swap", "Snatch Steal", "Brain Control", "Fushioh Richie", "Great Dezard", "Double Coston", "Patrician of Darkness", "Skull Knight #2", "Kycoo the Ghost Destroyer", "Bait Doll", "The Paths of Destiny", "Mystic Tomato", "Soul-Absorbing Bone Tower"], plain=dict(races=["zombie"]), races=["zombie", "fiend"], attrs=["dark"], words=r"zombie|vampire|opponent.{0,30}deck|top .{0,20}deck|gain .{0,20}(lp|life points)", mix=(39, 12, 9)),
-    dict(staples=40, id="pumpking_the_king_of_ghosts", name="Pumpking the King of Ghosts", about="Plants that fall so Zombies can rise (draft Spirit)", draft=True,
+    dict(staples=40, id="pumpking_the_king_of_ghosts", name="Pumpking the King of Ghosts", about="Plants that fall so Zombies can rise",
          core=["Castle of Dark Illusions", "Dandylion", "Lonefire Blossom", "Fairy King Truesdale", "Gigaplant", "Wall Shadow", "Pyramid Turtle", "Book of Life", "Call of the Mummy", "Ryu Kokki", "Des Dendle", "Vampiric Orchis", "Queen of Autumn Leaves", "Griggle", "Man-Eating Plant", "Bean Soldier", "Botanical Lion", "Gravedigger Ghoul", "Forest", "Vile Germs", "Violet Crystal", "Eradicating Aerosol", "Plant Food Chain", "Blast Held by a Tribute", "Wicked-Breaking Flamberge - Baou", "The World Tree", "Token Thanksgiving", "Mystic Plasma Zone", "Yami", "Mystic Tomato", "Rose Spectre of Dunn", "Fire Sorcerer", "Cure Mermaid", "Snake Fang", "Creature Swap", "Reaper on the Nightmare", "Spirit Reaper", "Ultimate Offering", "Call of the Haunted", "Tribute to the Doomed"], races=["zombie", "plant"], words=r"zombie|plant|tribute|token", mix=(44, 10, 6)),
 ]

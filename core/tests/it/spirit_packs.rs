@@ -11,8 +11,18 @@ use crate::common::{rogue_data, spirit_data};
 use crate::spirit_run::{db, started_as, win};
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-const SPIRITS: [&str; 7] =
-    ["command_knight", "baby_dragon", "dark_magician", "blue_eyes_white_dragon", "red_eyes_black_dragon", "gaia_the_dragon_champion", "curse_of_dragon"];
+const SPIRITS: [&str; 10] = [
+    "command_knight",
+    "baby_dragon",
+    "dark_magician",
+    "blue_eyes_white_dragon",
+    "red_eyes_black_dragon",
+    "gaia_the_dragon_champion",
+    "curse_of_dragon",
+    "vampire_lord",
+    "skull_servant",
+    "pumpking_the_king_of_ghosts",
+];
 
 /// A pack's halves.
 fn halves(code: &str) -> (&str, Option<&str>) {
@@ -131,10 +141,10 @@ fn a_shop_sells_any_pack_one_for_the_deck_and_the_spirits_own() {
         assert!(codes.iter().all(|(a, b)| !h.halves().iter().any(|x| x.draft && x.id == *a) && b.is_none_or(|b| b != *a && kind(h, b) != HalfKind::Spirit)));
         assert!(shops.iter().all(|s| s.iter().map(|c| halves(c).0).collect::<HashSet<_>>().len() == 3), "no first half twice");
         let third = shops.iter().filter(|s| halves(&s[2]).0 == "dark_magician").count();
-        if own { assert_eq!(third, N) } else { assert!(near(third, N, 1.0 / 60.0)) }
+        if own { assert_eq!(third, N) } else { assert!(near(third, N, 1.0 / 63.0)) }
         // The first pack takes no notice of the Deck; the second sometimes.
         let hits = |i: usize| shops.iter().filter(|s| liked.contains(halves(&s[i]).0)).count();
-        let chance = liked.len() as f64 / 59.0;
+        let chance = liked.len() as f64 / 62.0;
         assert!(near(hits(0), N, chance), "{duel:?}: {}", hits(0));
         assert!(near(hits(1), N, follow * share + (1.0 - follow) * chance), "{duel:?}: {}", hits(1));
     }

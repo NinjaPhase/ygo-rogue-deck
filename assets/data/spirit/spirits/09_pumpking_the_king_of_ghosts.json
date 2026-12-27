@@ -20,10 +20,10 @@
     {
       "name": "Pumpking the King of Ghosts",
       "packs": [
-        "BONZ",
-        "BONZ",
-        "SAVAGE-WILDS",
-        "SAVAGE-WILDS"
+        "spirit:pumpking_the_king_of_ghosts",
+        "spirit:pumpking_the_king_of_ghosts+?",
+        "spirit:grave_pact+?",
+        "spirit:deep_forest+?"
       ],
       "staples": [
         29155212,

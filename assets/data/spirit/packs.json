@@ -5062,7 +5062,7 @@
   {"id": 10012614, "name": "Banner of Courage", "rarity": "common", "extra": true},
   {"id": 78613627, "name": "Des Kangaroo", "rarity": "common", "extra": true}
 ]},
-{"id": "skull_servant", "name": "Skull Servant", "kind": "spirit", "about": "The whole GY as a second hand (draft Spirit)", "draft": true, "cards": [
+{"id": "skull_servant", "name": "Skull Servant", "kind": "spirit", "about": "The whole GY as a second hand", "cards": [
   {"id": 1434352, "name": "Chaos Necromancer", "rarity": "common", "weight": 2.5},
   {"id": 16226786, "name": "Night Assailant", "rarity": "common", "weight": 2.5, "share": true},
   {"id": 66989694, "name": "The Earl of Demise", "rarity": "common", "weight": 2.5},
@@ -5164,7 +5164,7 @@
   {"id": 73081602, "name": "Queen Bird", "rarity": "common", "extra": true},
   {"id": 81618817, "name": "Lord of Zemia", "rarity": "common", "extra": true}
 ]},
-{"id": "vampire_lord", "name": "Vampire Lord", "kind": "spirit", "about": "Drains the opponent's Deck and LP (draft Spirit)", "draft": true, "cards": [
+{"id": "vampire_lord", "name": "Vampire Lord", "kind": "spirit", "about": "Drains the opponent's Deck and LP", "cards": [
   {"id": 74713516, "name": "Dark Mimic LV1", "rarity": "common", "weight": 2.5},
   {"id": 1102515, "name": "Dark Mimic LV3", "rarity": "rare", "weight": 2.5},
   {"id": 15653824, "name": "Skull Knight #2", "rarity": "common", "weight": 2.5},
@@ -5266,7 +5266,7 @@
   {"id": 8628798, "name": "D.D. Dynamite", "rarity": "common", "extra": true},
   {"id": 24094653, "name": "Polymerization", "rarity": "common", "extra": true}
 ]},
-{"id": "pumpking_the_king_of_ghosts", "name": "Pumpking the King of Ghosts", "kind": "spirit", "about": "Plants that fall so Zombies can rise (draft Spirit)", "draft": true, "cards": [
+{"id": "pumpking_the_king_of_ghosts", "name": "Pumpking the King of Ghosts", "kind": "spirit", "about": "Plants that fall so Zombies can rise", "cards": [
   {"id": 62121, "name": "Castle of Dark Illusions", "rarity": "common", "weight": 2.5, "share": true},
   {"id": 85802526, "name": "Cure Mermaid", "rarity": "common", "weight": 2.5},
   {"id": 84990171, "name": "Bean Soldier", "rarity": "common", "weight": 2.5},
