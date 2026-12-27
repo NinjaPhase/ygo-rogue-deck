@@ -52,14 +52,21 @@ Every card has one **home**, so nothing is left out. The other places it appears
 `tools/spirit/pack_recipes.py` says what each half is about, and
 `tools/spirit/make_packs.py` turns that into lists:
 
-    python tools/spirit/make_packs.py make
+    python tools/spirit/make_packs.py make --try          # what would change
+    python tools/spirit/make_packs.py make                # all of them
+    python tools/spirit/make_packs.py make armory veto    # only these
+    python tools/spirit/make_packs.py make armory --reroll
     python tools/spirit/make_packs.py check
     python tools/spirit/make_packs.py page
 
+`make` lists the cards that came and went in each half, and what a pack of it gives before
+and after. `--reroll` picks other odd ones and another share; the 60 come from the recipe.
+If remaking only some halves would leave a card with no home or two, it stops and says so.
+
 The same recipes always give the same lists. `check` fails if a half isn't 60, 30 and
 20, or a card doesn't have exactly one home. When the lists are settled, set
-`"fixed": true` in `assets/data/spirit/packs.json`: `make` then refuses, and changes
-are made there by hand.
+`"fixed": true` in `assets/data/spirit/packs.json`: `make` then only touches halves it is
+given by name, and any other change is made there by hand.
 
 ## To settle
 

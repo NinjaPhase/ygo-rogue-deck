@@ -1,12 +1,16 @@
 """Make the halves Spirit Mode's packs are built from (docs/spirit/PACKS.md).
 
-    python tools/spirit/make_packs.py make    # draft them from pack_recipes.py
+    python tools/spirit/make_packs.py make    # draft them all from pack_recipes.py
+    python tools/spirit/make_packs.py make armory veto   # only these halves
     python tools/spirit/make_packs.py check   # the rules every half keeps
     python tools/spirit/make_packs.py page    # docs/spirit/packs.html
 
 `make` writes assets/data/spirit/packs.json, the same for the same recipes and
-cards. Once the packs are settled, set `"fixed": true` there: `make` then
-refuses, and the file is edited by hand. `make` needs scipy; the rest doesn't.
+cards, and says what changed. With it:
+    --try      only say what would change
+    --reroll   other odd ones and another share for the halves named
+Once the packs are settled, set `"fixed": true` there: `make` then only does
+halves it is given by name. `make` needs scipy; the rest doesn't.
 """
 import hashlib
 import json
@@ -171,6 +175,7 @@ class Half:
         self.id, self.name, self.kind, self.about, self.themes = id, name, kind, about, themes
         self.core, self.home, self.borrowed = [], [], []
         self.draft = False
+        self.roll = 0  # times rerolled
 
     def cards(self):
         return self.core + [c for c in self.home if c not in self.core] + self.borrowed
@@ -230,7 +235,7 @@ def share(half, links):
     for n in range(300):
         pick = []
         order = list(groups)
-        random.Random(f"share {half.id} {n}").shuffle(order)
+        random.Random(f"share {half.id} {n}" + (f" roll {half.roll}" if half.roll else "")).shuffle(order)
         for g in order:
             if len(pick) + len(g) <= SHARE:
                 pick += g
@@ -248,15 +253,93 @@ def extras(half, cards):
     dead without another card. PREMIUM_EXTRAS of them are premium."""
     have = set(half.cards())
     ok = [c for c in cards if c not in have and not {"fusion", "ritual", "toon", "union"} & set(c.sub) and not re.search(r"Forbidden One|Spirit Message| LV\d+$|Exodia", c.name)]
-    ok.sort(key=lambda c: noise("extra", half.id, c.id))
+    ok.sort(key=lambda c: noise("extra", half.id, c.id, *([half.roll] if half.roll else [])))
     pick = [c for c in ok if c.premium][:PREMIUM_EXTRAS]
     return pick + [c for c in ok if not c.premium][: EXTRAS - PREMIUM_EXTRAS]
 
 
-def make():
-    if OUT.exists() and json.loads(OUT.read_text(encoding="utf8"))["fixed"]:
-        sys.exit("The packs are fixed: edit assets/data/spirit/packs.json by hand, then `check`.")
+def make(*args):
+    flags, only = {a for a in args if a.startswith("--")}, [a for a in args if not a.startswith("--")]
+    if flags - {"--try", "--reroll"}:
+        sys.exit(__doc__)
+    old = json.loads(OUT.read_text(encoding="utf8")) if OUT.exists() else {"fixed": False, "halves": []}
+    was = {h["id"]: h for h in old["halves"]}
+    if "--reroll" in flags and not only:
+        sys.exit("--reroll needs the halves to reroll")
+    if old["fixed"] and not only:
+        sys.exit("The packs are fixed: name the halves to make again, or edit assets/data/spirit/packs.json by hand, then `check`.")
+    rolls = {i: h.get("roll", 0) + ("--reroll" in flags and i in only) for i, h in was.items()}
     cards, links = load()
+    doc = draft(cards, links, rolls)
+    if missing := set(only) - {h["id"] for h in doc["halves"]}:
+        sys.exit(f"no such half: {', '.join(sorted(missing))}. They are: {' '.join(h['id'] for h in doc['halves'])}")
+    if only:
+        doc["halves"] = [h if h["id"] in only else was.get(h["id"], h) for h in doc["halves"]]
+        doc["fixed"] = old["fixed"]
+        moved(doc["halves"], was, {c.id: c for c in cards})
+    for half, n in UNKNOWN:
+        print(f"  not a card here: {n} ({half})")
+    effects(was, doc["halves"], {c.id: c for c in cards})
+    if "--try" in flags:
+        print("nothing written (--try)")
+    else:
+        write(doc)
+
+
+def moved(halves, was, by_id):
+    """Stop if remaking only some halves leaves a card with no home, or two."""
+    homes = defaultdict(list)
+    for h in halves:
+        for c in h["cards"]:
+            if c.get("home"):
+                homes[c["id"]].append(h["id"])
+    lost = [i for i in by_id if not homes[i]]
+    twice = {i: hs for i, hs in homes.items() if len(hs) > 1}
+    if lost or twice:
+        rest = sorted({h for hs in twice.values() for h in hs})
+        names = ", ".join(by_id[i].name for i in [*twice, *lost][:8])
+        sys.exit(f"{len(lost) + len(twice)} cards would change home ({names}...), so other halves must be made too. Name them as well, or `make` them all: {' '.join(rest)}")
+
+
+def stats(h, by_id):
+    """What a half gives as a pure pack, over 1,500 opened."""
+    rng, n, t = random.Random("stats"), 1500, Counter()
+    theme = {c["id"] for c in h["cards"] if not c.get("extra")}
+    own = {c["id"] for c in h["cards"] if c.get("weight")}
+    for _ in range(n):
+        for c in open_pack(h["cards"], by_id, rng):
+            k = by_id[c["id"]]
+            t.update({"from the 60": c["id"] in theme, "own cards": c["id"] in own, "Rare+": k.premium, "monsters": k.monster, "Spells": k.kind == "spell", "Traps": k.kind == "trap"})
+    low = [by_id[i].atk for i in theme if by_id[i].starter]
+    return {k: v / n for k, v in t.items()} | {"ATK of its Level 4 or lower": sum(low) / max(1, len(low))}
+
+
+def effects(was, halves, by_id):
+    """What changed in each half, and in what its packs give."""
+    same = 0
+    for h in halves:
+        o = was.get(h["id"])
+        if o is None:
+            print(f"\n{h['name']}: new")
+            continue
+        if o == h:
+            same += 1
+            continue
+        print(f"\n{h['name']}")
+        name = {c["id"]: c["name"] for x in (o, h) for c in x["cards"]}
+        for what, has in (("the 60", lambda c: not c.get("extra")), ("the share", lambda c: c.get("share")), ("odd ones", lambda c: c.get("extra"))):
+            a, b = ({c["id"] for c in x["cards"] if has(c)} for x in (o, h))
+            for sign, ids in (("+", b - a), ("-", a - b)):
+                if ids:
+                    print(f"  {what} {sign}{len(ids)}: {', '.join(sorted(name[i] for i in ids))}")
+        if all(c["id"] in by_id for c in o["cards"]):
+            a, b = stats(o, by_id), stats(h, by_id)
+            print("  of 9 opened, pure: " + ", ".join(f"{k} {a[k]:.1f} -> {b[k]:.1f}" for k in a if k[:3] != "ATK") + f"; ATK of its Level 4 or lower {a['ATK of its Level 4 or lower']:.0f} -> {b['ATK of its Level 4 or lower']:.0f}")
+    print(f"\n{len(halves)} halves, {same} unchanged")
+
+
+def draft(cards, links, rolls):
+    """Every half, from the recipes. `rolls`: how often each was rerolled."""
     halves, taken = {}, set()
 
     def add(h):
@@ -363,6 +446,7 @@ def make():
     doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `extra`: one of its 20 odd ones.",
            "fixed": False, "halves": []}
     for h in halves.values():
+        h.roll = rolls.get(h.id, 0)
         sh, core = share(h, links), set(h.core)
         rows = []
         for c in sorted(h.cards(), key=lambda c: (c not in core, ["monster", "spell", "trap"].index(c.kind), c.race or "", c.name)):
@@ -382,11 +466,10 @@ def make():
             e["about"] = h.about
         if h.draft:
             e["draft"] = True
+        if h.roll:
+            e["roll"] = h.roll
         doc["halves"].append(e | {"cards": rows})
-    write(doc)
-    for half, n in UNKNOWN:
-        print(f"  not a card here: {n} ({half})")
-    print(f"{len(halves)} halves written")
+    return doc
 
 
 def write(doc):
@@ -481,6 +564,6 @@ def page():
 
 if __name__ == "__main__":
     commands = {"make": make, "check": check, "page": page}
-    if len(sys.argv) != 2 or sys.argv[1] not in commands:
+    if len(sys.argv) < 2 or sys.argv[1] not in commands or (len(sys.argv) > 2 and sys.argv[1] != "make"):
         sys.exit(__doc__)
-    commands[sys.argv[1]]()
+    commands[sys.argv[1]](*sys.argv[2:])
