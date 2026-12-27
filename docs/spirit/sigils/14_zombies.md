@@ -75,7 +75,7 @@ What your Zombies defeat joins them. Pool: 5%. Asks you to: win battles.
 |  | **Bite Mark** | Each time a Zombie monster you control inflicts battle damage to your opponent, your opponent sends the top 2 cards of their Deck to the GY. | **Faint Mark:** Your opponent sends 1 card instead of 2. | Outbreak, Rift | Common |
 |  | **Quarantine Sign** | Zombie monsters you control gain 100 ATK for each monster in your GY (max. 800). | **Faded Sign:** While there are no monsters in your GY, Zombie monsters you control lose 300 ATK. | Outbreak, Burial Ground | Rare |
 |  | **Coffin Nail** | At the start of the Duel: Send 2 random Zombie monsters from your Deck to the GY. | **Bent Nail:** Send 1 monster instead of 2. | Burial Ground, Possession | Rare |
-|  | **Funeral Wreath** | Each time a focus monster is sent to your GY, gain 200 LP. | **Wilted Wreath:** This effect applies only to monsters sent from your field. | Burial Ground, Reflection Mirror | Common |
+|  | **Funeral Procession** | Once per turn, if a Zombie monster you control is sent to the GY: You can send 1 Zombie monster with a different name from your Deck to the GY. | **Thin Procession:** Only Level 4 or lower monsters can be sent. | Burial Ground, Reflection Mirror | Rare |
 |  | **Bandage Roll** | Once per turn, if a Zombie monster you control is flipped face-up: You can add 1 Zombie monster from your GY to your hand. | **Frayed Bandage:** You cannot Summon or Set the monster added by this effect this turn. | Burial Ground, Jack-in-the-Box | Rare |
 |  | **Family Plot** | You can banish monsters from your GY as Tributes for the Tribute Summon of a Zombie or focus monster. | **Disputed Plot:** A monster Tribute Summoned this way cannot attack this turn. | Possession, Beanstalk | Super |
 |  | **Jack-o'-Lantern** | Zombie monsters you control gain 200 ATK/DEF. | **Rotten Lantern:** Each time a Zombie monster you control is destroyed, lose 200 LP. | Possession, Nightfall | Common |
@@ -106,7 +106,7 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 | Build | Sigils | Ranks | How it plays |
 |---|---|---|---|
 | **The night shift** | Shovel, Grave Soil, Will-o'-the-Wisp | Graverise II | Bury a Level 4 or lower Zombie for free, raise it with 400 more ATK, and burn for 300, every turn |
-| **The old cemetery** | Coffin Nail, Shovel, Funeral Wreath | Burial Ground II | 5 monsters in the GY within a few turns, then every Zombie gains 400 ATK/DEF |
+| **The old cemetery** | Coffin Nail, Shovel, Funeral Procession | Burial Ground II | 5 monsters in the GY within a few turns, then every Zombie gains 400 ATK/DEF |
 | **The séance** | Coffin Nail, Spirit Board, Cold Spot | Possession II | Each battle spends a monster: you win it, draw a card, and their monsters weaken |
 | **The plague** | Robber's Sack, Bite Mark, Quarantine Sign | Outbreak II | Take what you defeat and attack with it. Your own GY stays full, so Quarantine Sign keeps its ATK |
 
@@ -132,6 +132,9 @@ Nightfall, Twilight and Mudslide are designed, but not in the game yet.
   send it to the GY instead? (Suggested: no, a cost must be paid as written.)
 - **Shovel's cost and face-down cards:** can a Set card be banished to pay? (Suggested: yes,
   any card you control.)
+- **Funeral Procession** sends a Zombie of any Level for free, while Shovel charges cards for
+  Level 5 or higher. (Suggested: keep it so. It needs a Zombie to fall first, and one raised by
+  Graverise doesn't count, as it is banished.)
 - **Quarantine Sign is now a weaker Black Ribbon**, which gives the same 100 ATK to all your
   monsters, with no maximum, and is only Common. (Suggested: 200 ATK for each monster, max.
   1000. Raising a monster then costs each Zombie 200 ATK.)
