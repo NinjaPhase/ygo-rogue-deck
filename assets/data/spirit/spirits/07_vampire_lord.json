@@ -23,7 +23,7 @@
       "name": "Vampire Lord",
       "packs": [
         "spirit:vampire_lord",
-        "spirit:vampire_lord+?",
+        "spirit:vampire_lord",
         "spirit:grave_pact+?",
         "spirit:thieves_den+?"
       ],

@@ -58,12 +58,13 @@ ABOUT = {
 AGAINST = {"Dragon Capture Jar", "Exile of the Wicked", "Warrior Elimination", "Eradicating Aerosol", "Acid Rain", "Last Day of Witch", "Eternal Drought", "Fish Depth Charge", "Breath of Light", "Eternal Rest", "Cold Wave", "Non-Spellcasting Area", "Gravedigger Ghoul"}
 # The second picture of a card already here (Arkana's Dark Magician).
 SAME_CARD = {36996508}
-# A Duel Spirit starts a run with two packs of its own and these two. The
-# first is pure; the other three each have a random second half. To try
-# others: docs/spirit/starting_packs.html.
+# A Duel Spirit starts a run with two pure packs of its own and these two,
+# each with a random second half; pure too for those in PURE_START, the two
+# that are open from the first. To try others: docs/spirit/starting_packs.html.
+PURE_START = {"command_knight", "baby_dragon"}
 START = {
-    "command_knight": ("warpath", "warpath"),
-    "baby_dragon": ("high_roller", "high_roller"),
+    "command_knight": ("warpath", "dragon_riders"),  # Dragons to ride: what unlocks Gaia
+    "baby_dragon": ("red_eyes_black_dragon", "high_roller"),
     "dark_magician": ("magical_sword", "dragon_sorcery"),
     "blue_eyes_white_dragon": ("sky_lords", "melting_pot"),  # Fusions: Blue-Eyes Ultimate Dragon
     "red_eyes_black_dragon": ("sky_lords", "special_talents"),

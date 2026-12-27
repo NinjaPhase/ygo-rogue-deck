@@ -21,7 +21,7 @@
       "name": "Dark Magician",
       "packs": [
         "spirit:dark_magician",
-        "spirit:dark_magician+?",
+        "spirit:dark_magician",
         "spirit:magical_sword+?",
         "spirit:dragon_sorcery+?"
       ],

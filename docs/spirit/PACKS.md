@@ -152,14 +152,14 @@ Spirit's, drawn like pack 1, and it is that shop's pack 1. A reroll doesn't keep
 
 ## At the start of a run
 
-Four packs: two of the Duel Spirit's own, then two of halves that suit it. The first is pure.
-The other three each have a random second half, never a Duel Spirit's and none twice, picked
-as the run starts.
+Four packs: two of the Duel Spirit's own, both pure, then two that suit it. Those two each have
+a random second half, never a Duel Spirit's and not the same one, picked as the run starts.
+Command Knight's and Baby Dragon's are pure too (`PURE_START`), as the two open from the first.
 
 | Duel Spirit | Its other two |
 |---|---|
-| **Command Knight** | Warpath, Warpath |
-| **Baby Dragon** | High Roller, High Roller |
+| **Command Knight** | Warpath, Dragon Riders, both pure. Dragons to ride are what unlocks Gaia the Dragon Champion |
+| **Baby Dragon** | Red-Eyes Black Dragon, High Roller, both pure |
 | **Dark Magician** | Magical Sword, Dragon Sorcery |
 | **Blue-Eyes White Dragon** | Sky Lords, Melting Pot |
 | **Red-Eyes Black Dragon** | Sky Lords, Special Talents |

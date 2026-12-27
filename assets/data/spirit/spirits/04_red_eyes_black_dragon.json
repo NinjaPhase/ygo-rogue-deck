@@ -20,7 +20,7 @@
       "name": "Red-Eyes Black Dragon",
       "packs": [
         "spirit:red_eyes_black_dragon",
-        "spirit:red_eyes_black_dragon+?",
+        "spirit:red_eyes_black_dragon",
         "spirit:sky_lords+?",
         "spirit:special_talents+?"
       ],

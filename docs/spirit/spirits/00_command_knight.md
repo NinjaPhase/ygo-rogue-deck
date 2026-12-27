@@ -10,7 +10,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Focus** | Warrior monsters |
 | **Passive** | Warrior monsters you control gain 200 ATK. Once per turn, if you Normal Summon a Warrior monster: You can Special Summon 1 Level 4 or lower Warrior monster from your hand. |
 | **Starting sigil** | [Roll Call](../sigils/09_warriors_and_equips.md#sigils) |
-| **Packs** | [Command Knight](../PACKS.md), Command Knight + random, Warpath + random, Warpath + random |
+| **Packs** | 2 [Command Knight](../PACKS.md), Warpath, Dragon Riders |
 | **Staples** | "Command Knight", "Warrior Lady of the Wasteland", "Reinforcement of the Army" |
 
 ## The card

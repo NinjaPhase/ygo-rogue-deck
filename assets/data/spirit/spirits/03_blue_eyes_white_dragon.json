@@ -20,7 +20,7 @@
       "name": "Blue-Eyes White Dragon",
       "packs": [
         "spirit:blue_eyes_white_dragon",
-        "spirit:blue_eyes_white_dragon+?",
+        "spirit:blue_eyes_white_dragon",
         "spirit:sky_lords+?",
         "spirit:melting_pot+?"
       ],

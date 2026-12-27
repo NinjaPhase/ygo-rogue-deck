@@ -9,7 +9,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Card** | "Pumpking the King of Ghosts" (29155212): Level 6 DARK Zombie, 1800 ATK / 2000 DEF, Effect Monster |
 | **Focus** | Zombie and Plant monsters |
 | **Unlocked by** | Winning a run as Skull Servant |
-| **Packs** | [Pumpking the King of Ghosts](../PACKS.md), Pumpking the King of Ghosts + random, Grave Pact + random, Deep Forest + random, with 1 "Pumpking the King of Ghosts", 1 "Castle of Dark Illusions" and 1 "Dandylion" |
+| **Packs** | 2 [Pumpking the King of Ghosts](../PACKS.md), Grave Pact + random, Deep Forest + random, with 1 "Pumpking the King of Ghosts", 1 "Castle of Dark Illusions" and 1 "Dandylion" |
 | **Passive** | Once per turn, if a Plant monster you control is destroyed or Tributed: You can Special Summon 1 Zombie monster from your GY, whose Level is up to 3 higher than that Plant monster's Level. |
 | **Starting sigil** | Growth Chart: once per turn, if you Tribute Summon a monster, draw 1 card |
 

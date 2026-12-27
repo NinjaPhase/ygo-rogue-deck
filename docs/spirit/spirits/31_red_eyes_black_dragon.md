@@ -11,7 +11,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Unlocked by** | Winning a run as Baby Dragon, whose Deck starts with one |
 | **Passive** | Once per turn, you can target 1 Dragon monster you control that has not attacked this turn; inflict damage to your opponent equal to half its original ATK. That monster cannot attack this turn. |
 | **Starting sigil** | [Bronze Dragon Whistle](../sigils/12_dragons.md#sigils) |
-| **Packs** | [Red-Eyes Black Dragon](../PACKS.md), Red-Eyes Black Dragon + random, Sky Lords + random, Special Talents + random |
+| **Packs** | 2 [Red-Eyes Black Dragon](../PACKS.md), Sky Lords + random, Special Talents + random |
 | **Staples** | "Red-Eyes Black Dragon", "Black Dragon's Chick", "Inferno Fire Blast" |
 
 ## Own buffs

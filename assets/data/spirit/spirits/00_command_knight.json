@@ -16,9 +16,9 @@
       "name": "Command Knight",
       "packs": [
         "spirit:command_knight",
-        "spirit:command_knight+?",
-        "spirit:warpath+?",
-        "spirit:warpath+?"
+        "spirit:command_knight",
+        "spirit:warpath",
+        "spirit:dragon_riders"
       ],
       "staples": [
         10375182,

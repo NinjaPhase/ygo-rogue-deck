@@ -20,7 +20,7 @@
       "name": "Skull Servant",
       "packs": [
         "spirit:skull_servant",
-        "spirit:skull_servant+?",
+        "spirit:skull_servant",
         "spirit:armored_undead+?",
         "spirit:grave_pact+?"
       ],

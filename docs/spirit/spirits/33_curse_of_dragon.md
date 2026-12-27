@@ -11,7 +11,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Unlocked by** | Winning a Duel in which your Dragon swallowed a Spell Card with Spelleater, in any run. The game says only "???" |
 | **Passive** | Each time you activate a Normal Spell Card, place 1 Spell Counter on your Duel Spirit. When you Tribute Summon a Dragon monster, you can remove 2 Spell Counters from your Duel Spirit in place of each Tribute. |
 | **Starting sigil** | [Silver Dragon Whistle](../sigils/12_dragons.md#sigils) |
-| **Packs** | [Curse of Dragon](../PACKS.md), Curse of Dragon + random, Dragon Sorcery + random, Sky Lords + random |
+| **Packs** | 2 [Curse of Dragon](../PACKS.md), Dragon Sorcery + random, Sky Lords + random |
 | **Staples** | "Curse of Dragon", "Stamping Destruction", "A Wingbeat of Giant Dragon" |
 
 ## Own buffs

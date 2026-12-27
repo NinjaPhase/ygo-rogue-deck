@@ -11,7 +11,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Unlocked by** | Winning a run as Dark Magician |
 | **Passive** | You can Tribute Summon Level 7 or higher monsters with 1 less Tribute. |
 | **Starting sigil** | [Gold Dragon Whistle](../sigils/12_dragons.md#sigils) |
-| **Packs** | [Blue-Eyes White Dragon](../PACKS.md), Blue-Eyes White Dragon + random, Sky Lords + random, Melting Pot + random |
+| **Packs** | 2 [Blue-Eyes White Dragon](../PACKS.md), Sky Lords + random, Melting Pot + random |
 | **Staples** | "Blue-Eyes White Dragon" x2, "Burst Stream of Destruction". The third Blue-Eyes, "Blue-Eyes Ultimate Dragon" and "Polymerization" are Secret Rares in [its own packs](../PACKS.md) |
 
 ## Own buffs

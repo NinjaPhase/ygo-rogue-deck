@@ -769,8 +769,8 @@ def check():
                 bad.append(f"{h['id']}: chances wrong for a Deck of its cards")
     for p in sorted((ROOT / "assets/data/spirit/spirits").glob("*.json")):
         s = json.loads(p.read_text(encoding="utf8"))
-        third, fourth = recipes.START[s["id"]]
-        if s["loadouts"][0]["packs"] != [f"spirit:{x}" for x in (s["id"], s["id"] + "+?", third + "+?", fourth + "+?")]:
+        rest = "" if s["id"] in recipes.PURE_START else "+?"
+        if s["loadouts"][0]["packs"] != [f"spirit:{x}" for x in (s["id"], s["id"], *(h + rest for h in recipes.START[s["id"]]))]:
             bad.append(f"{p.name}: its packs aren't the recipes' START")
     odds(doc["halves"], by_id)
     for b in bad:

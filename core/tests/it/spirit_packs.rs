@@ -210,14 +210,24 @@ fn a_start_is_two_of_the_spirits_and_two_that_suit_it() {
         for seed in 0..30 {
             let packs = h.settle(named, &mut seeded(seed));
             let got: Vec<_> = packs.iter().map(|c| halves(c)).collect();
-            assert!(got[0] == (who, None) && got[1].0 == who && got.len() == 4, "{who}");
-            let b: HashSet<&str> = got[1..].iter().map(|c| c.1.unwrap()).collect();
-            assert!(b.len() == 3 && b.iter().all(|b| kind(h, b) != HalfKind::Spirit) && packs.iter().all(|c| db.set(c).is_some()), "{who}");
+            assert!(got[..2] == [(who, None); 2] && got.len() == 4, "{who}");
+            assert!(got[2].0 != got[3].0 && packs.iter().all(|c| db.set(c).is_some()), "{who}");
+            // The two open from the first start with pure packs only.
+            if ["command_knight", "baby_dragon"].contains(&who) {
+                assert_eq!(&packs, named);
+                continue;
+            }
+            let b: HashSet<&str> = got[2..].iter().map(|c| c.1.unwrap()).collect();
+            assert!(b.len() == 2 && b.iter().all(|b| kind(h, b) != HalfKind::Spirit) && packs.iter().all(|c| db.set(c).is_some()), "{who}");
             seconds.extend(b.into_iter().map(str::to_string));
+        }
+        assert!(named.iter().all(|c| db.set(c).is_some()));
+        if seconds.is_empty() {
+            continue;
         }
         assert!(seconds.len() > 25, "{who}: another start each run");
         // Before it is opened, a pack of any second half still has a name.
-        assert!(named.iter().all(|c| db.set(c).is_some()) && db.set(&named[1]).unwrap().name.ends_with(" + Random"));
+        assert!(db.set(&named[2]).unwrap().name.ends_with(" + Random"));
     }
 }
 
