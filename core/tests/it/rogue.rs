@@ -5,7 +5,6 @@ use std::collections::BTreeSet;
 use duel_core::card::Rarity;
 use duel_core::rogue::*;
 use duel_core::save::*;
-use duel_core::state::FieldCard;
 use duel_core::*;
 
 const DB_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards/cards.db");
@@ -68,9 +67,9 @@ fn rogue_saves_start_a_run_and_need_20_cards() {
 
     let mut s = s;
     s.deck = vec![SILVER_FANG; 3].into_iter().chain(std::iter::repeat_n(CELTIC, 3)).collect();
-    assert!(!s.deck_ok());
+    assert!(!s.deck_ok(&db));
     s.deck = db.ids_in_set("lob").into_iter().filter(|&id| !db.get(id).unwrap().is_extra_deck()).take(20).collect();
-    assert!(s.deck_ok(), "{:?}", s.deck_problem());
+    assert!(s.deck_ok(&db), "{:?}", s.deck_problem(&db));
 }
 
 #[test]
@@ -228,71 +227,6 @@ fn shop_offer_and_purchases() {
     assert_eq!(ready.buy_offer_card(&db, &data, 0), Err(ShopError::NotInShop));
 }
 
-fn boosted_duel(boosts: [Vec<StatBoost>; 2]) -> Duel {
-    let cfg = DuelConfig { boosts, ..Default::default() };
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
-    d.players[0].monsters[0] = Some(FieldCard::new(CELTIC, Position::FaceUpAttack, 0));
-    d.players[0].monsters[1] = Some(FieldCard::new(BEWD, Position::FaceUpAttack, 0));
-    d.players[0].monsters[2] = Some(FieldCard::new(CELTIC, Position::FaceDownDefense, 0));
-    d.players[1].monsters[0] = Some(FieldCard::new(CELTIC, Position::FaceUpAttack, 0));
-    d
-}
-
-fn boost(data: &RogueData, id: &str) -> StatBoost {
-    data.sigil(id).unwrap().boost()
-}
-
-#[test]
-fn sigils_boost_only_their_owners_face_up_monsters() {
-    let data = data();
-    let d = boosted_duel([vec![boost(&data, "warrior_blade")], vec![]]);
-    assert_eq!(d.atk(CardRef::monster(0, 0)), 1400 + 300);
-    assert_eq!(d.def(CardRef::monster(0, 0)), 1200, "DEF unchanged");
-    assert_eq!(d.atk(CardRef::monster(0, 1)), 3000, "not a Warrior");
-    assert_eq!(d.atk(CardRef::monster(0, 2)), 1400, "face-down");
-    assert_eq!(d.atk(CardRef::monster(1, 0)), 1400, "opponent's Warrior");
-
-    let d = boosted_duel([vec![boost(&data, "warrior_blade"), boost(&data, "dragon_crest")], vec![]]);
-    assert_eq!(d.atk(CardRef::monster(0, 1)), 3400);
-    assert_eq!(d.def(CardRef::monster(0, 1)), 2900, "Dragon Crest raises DEF");
-
-    let d = boosted_duel(Default::default());
-    assert_eq!(d.atk(CardRef::monster(0, 0)), 1400, "no sigils outside Rogue");
-}
-
-#[test]
-fn attribute_and_beast_warrior_sigils() {
-    let db = db();
-    let data = data();
-    let card = |race: &str, attr: &str| {
-        db.ids()
-            .into_iter()
-            .filter_map(|id| db.get(id))
-            .find(|c| {
-                (race.is_empty() || c.race.as_deref() == Some(race))
-                    && c.attribute.as_deref() == Some(attr)
-                    && !c.is_extra_deck()
-            })
-            .unwrap()
-            .clone()
-    };
-    let bw = card("beast-warrior", "earth");
-    let light = card("", "light");
-    let dark = card("fiend", "dark");
-    assert!(data.sigil("warrior_blade").unwrap().matches(&bw));
-    let chaos = data.sigil("chaos_orb").unwrap();
-    assert!(chaos.matches(&light) && chaos.matches(&dark) && !chaos.matches(&bw));
-    assert!(data.sigil("fiend_horn").unwrap().matches(&dark));
-    assert!(!data.sigil("light_orb").unwrap().matches(&dark));
-
-    // In a duel: Chaos Orb gives +400 ATK only.
-    let cfg = DuelConfig { boosts: [vec![chaos.boost()], vec![]], ..Default::default() };
-    let (mut d, _) = Duel::new(db.clone(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
-    d.players[0].monsters[0] = Some(FieldCard::new(light.id, Position::FaceUpAttack, 0));
-    assert_eq!(d.atk(CardRef::monster(0, 0)), light.atk + 400);
-    assert_eq!(d.def(CardRef::monster(0, 0)), light.def);
-}
-
 #[test]
 fn sigil_data_and_texts() {
     let data = data();
@@ -308,7 +242,7 @@ fn sigil_data_and_texts() {
     let lp: Vec<i32> = (0..9).map(|r| data.round(r).lp).collect();
     assert_eq!(lp, [3000, 4000, 4500, 6000, 6000, 6500, 7500, 7500, 8000]);
     let shadow: Vec<u32> = (0..9).filter(|&r| data.round(r).shadow).map(|r| r + 1).collect();
-    assert_eq!(shadow, [3, 5, 9]);
+    assert_eq!(shadow, [3, 6, 9]);
     let text = |id: &str| data.sigil(id).unwrap().text();
     assert_eq!(text("warrior_blade"), "Warrior and Beast-Warrior monsters you control gain 300 ATK.");
     assert_eq!(text("light_orb"), "LIGHT monsters you control gain 200 ATK/DEF.");
@@ -316,7 +250,7 @@ fn sigil_data_and_texts() {
     assert_eq!(text("fiend_horn"), "Fiend monsters you control gain 300 ATK.");
     assert_eq!(text("wildwood_charm"), "Insect and Plant monsters you control gain 300 ATK.");
     assert_eq!(text("dragon_crest"), "Dragon monsters you control gain 400 ATK/DEF.");
-    assert_eq!(text("chaos_orb"), "LIGHT and DARK monsters you control gain 400 ATK.");
+    assert_eq!(text("chaos_orb"), "LIGHT and DARK monsters you control gain 400 ATK/DEF.");
     assert_eq!(text("ancient_gear"), "Machine monsters you control gain 300 ATK.");
     assert_eq!(text("armory_crest"), "Equipped monsters you control gain 300 ATK.");
     assert_eq!(text("beast_fang"), "Beast and Beast-Warrior monsters you control gain 300 ATK.");
@@ -346,71 +280,6 @@ fn sigil_data_and_texts() {
 }
 
 const DARK_MAGICIAN: CardId = 46986414; // spellcaster 2500/2100
-const THIRTEENTH_GRAVE: CardId = 32864; // normal zombie, Level 3
-const INSECT_SOLDIERS: CardId = 7019529; // effect insect, Level 3
-const MASKED_SORCERER: CardId = 10189126; // effect spellcaster, Level 4
-const LEOGUN: CardId = 10538007; // normal beast, Level 5
-const SILVER_BOW: CardId = 1557499; // equip spell
-
-#[test]
-fn new_sigil_conditions() {
-    let db = db();
-    let data = data();
-    let card = |id: CardId| db.get(id).unwrap().clone();
-    let has = |sigil: &str, id: CardId| data.sigil(sigil).unwrap().matches(&card(id));
-
-    assert!(has("normal_power", THIRTEENTH_GRAVE) && has("normal_power", LEOGUN));
-    assert!(!has("normal_power", INSECT_SOLDIERS) && !has("normal_power", MASKED_SORCERER));
-    assert!(has("tiny_courage", THIRTEENTH_GRAVE) && has("tiny_courage", INSECT_SOLDIERS));
-    assert!(!has("tiny_courage", MASKED_SORCERER) && !has("tiny_courage", LEOGUN));
-    assert!(has("veterans_might", MASKED_SORCERER) && !has("veterans_might", LEOGUN));
-    assert!(!has("veterans_might", INSECT_SOLDIERS));
-    assert!(has("tribute_power", LEOGUN) && has("tribute_power", DARK_MAGICIAN));
-    assert!(!has("tribute_power", MASKED_SORCERER));
-    assert!(has("magician_staff", MASKED_SORCERER) && !has("magician_staff", LEOGUN));
-    assert!(has("demonic_sword", LEOGUN) && has("demonic_sword", INSECT_SOLDIERS));
-    assert!(!has("demonic_sword", SILVER_BOW), "only monsters");
-    assert!(!has("armory_crest", LEOGUN), "not equipped");
-
-    let duel = |sigils: &[&str]| {
-        let boosts = sigils.iter().flat_map(|s| data.sigil(s).unwrap().boosts()).collect();
-        let cfg = DuelConfig { boosts: [boosts, vec![]], ..Default::default() };
-        let (mut d, _) = Duel::new(db.clone(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
-        d.players[0].monsters[0] = Some(FieldCard::new(DARK_MAGICIAN, Position::FaceUpAttack, 0));
-        d.players[0].monsters[1] = Some(FieldCard::new(MASKED_SORCERER, Position::FaceUpAttack, 0));
-        d.players[0].monsters[2] = Some(FieldCard::new(CELTIC, Position::FaceUpAttack, 0));
-        d.players[0].monsters[3] = Some(FieldCard::new(CELTIC, Position::FaceDownDefense, 0));
-        d.players[0].monsters[4] = Some(FieldCard::new(CELTIC, Position::FaceUpAttack, 0));
-        d.players[0].spell_traps[0] =
-            Some(FieldCard { equipped_to: Some(CardRef::monster(0, 4)), ..FieldCard::new(SILVER_BOW, Position::FaceUpAttack, 0) });
-        d
-    };
-    let m = |p| CardRef::monster(0, p);
-
-    // Magician Staff: +600 for Dark Magician, +300 for other Spellcasters.
-    let d = duel(&["magician_staff"]);
-    assert_eq!(d.atk(m(0)), 2500 + 600);
-    assert_eq!(d.atk(m(1)), 900 + 300);
-    assert_eq!(d.atk(m(2)), 1400);
-
-    // Armory Crest: only the equipped monster.
-    let plain = duel(&[]);
-    let d = duel(&["armory_crest"]);
-    assert_eq!(d.atk(m(4)), plain.atk(m(4)) + 300);
-    assert_eq!(d.atk(m(2)), 1400);
-
-    // Demonic Sword: every face-up monster.
-    let d = duel(&["demonic_sword"]);
-    assert_eq!(d.atk(m(0)), 2600);
-    assert_eq!(d.atk(m(2)), 1500);
-    assert_eq!(d.atk(m(3)), 1400, "face-down");
-
-    // Veteran's Might: Level 4s gain DEF too.
-    let d = duel(&["veterans_might"]);
-    assert_eq!(d.def(m(1)), 1400 + 200);
-    assert_eq!(d.def(m(2)), 1200 + 200);
-    assert_eq!(d.def(m(0)), 2100);
-}
 
 #[test]
 fn sigils_for_and_bonus_off_the_field() {
@@ -505,17 +374,17 @@ fn stats_tally_and_scorecard() {
             Event::Tribute { player: 0, card: CELTIC },
             Event::Summon { player: 0, card: BEWD, zone: 0, set: false },
             Event::Summon { player: 0, card: CELTIC, zone: 2, set: true },
-            Event::SetSpellTrap { player: 0, zone: 0, card: 0 },
-            Event::Activate { player: 0, card: pot, targets: vec![], link: 1 },
-            Event::Activate { player: 1, card: pot, targets: vec![], link: 1 },
+            Event::SetSpellTrap { player: 0, zone: 0, card: 0, field: false },
+            Event::Activate { player: 0, card: pot, targets: vec![], link: 1, from: None },
+            Event::Activate { player: 1, card: pot, targets: vec![], link: 1, from: None },
             Event::Banished { player: 1, card: CELTIC, by: 0 },
             Event::Banished { player: 0, card: CELTIC, by: 1 },
             Event::Destroyed { player: 1, card: CELTIC, battle: true },
             Event::Destroyed { player: 1, card: CELTIC, battle: false },
             Event::Destroyed { player: 0, card: CELTIC, battle: true },
-            Event::LpChanged { player: 1, delta: -400, lp: 600, battle: false },
-            Event::LpChanged { player: 0, delta: -500, lp: 7500, battle: true },
-            Event::LpChanged { player: 1, delta: -1400, lp: 0, battle: true },
+            Event::LpChanged { player: 1, delta: -400, lp: 600, battle: false, burn: true },
+            Event::LpChanged { player: 0, delta: -500, lp: 7500, battle: true, burn: false },
+            Event::LpChanged { player: 1, delta: -1400, lp: 0, battle: true, burn: false },
         ],
         0,
         &db,
@@ -721,9 +590,9 @@ fn shop_is_closed_in_round_one_and_old_shop_saves_migrate() {
 fn short_deck_problem() {
     let db = db();
     let mut s = rogue_save(&db);
-    assert_eq!(s.deck_problem_short().as_deref(), Some("Not enough cards (20 req.)"));
+    assert_eq!(s.deck_problem_short(&db).as_deref(), Some("Not enough cards (20 req.)"));
     s.deck = db.ids_in_set("lob").into_iter().filter(|&id| !db.get(id).unwrap().is_extra_deck()).take(20).collect();
-    assert_eq!(s.deck_problem_short(), None);
+    assert_eq!(s.deck_problem_short(&db), None);
 }
 
 #[test]
@@ -1135,25 +1004,25 @@ fn deck_minimum_grows_after_each_boss() {
     s.deck = db.ids_in_set("lob").into_iter().filter(|&id| !db.get(id).unwrap().is_extra_deck()).take(25).collect();
     let run = s.rogue.as_mut().unwrap();
     run.stage = Stage::Ready;
-    // Shadow Duels are rounds 3, 5 and 9.
+    // Shadow Duels are rounds 3, 6 and 9.
     let mut mins = Vec::new();
     for _ in 0..8 {
         run.finish_duel(true, 0, &db, &data, &Affinity::none(&data), 1);
         mins.push(run.deck_min());
     }
-    assert_eq!(mins, [20, 20, 30, 30, 40, 40, 40, 40]);
+    assert_eq!(mins, [20, 20, 30, 30, 30, 40, 40, 40]);
 
     let run = s.rogue.as_mut().unwrap();
     run.round = 0;
     run.bosses_beaten = 0;
     assert_eq!(s.deck_min(), ROGUE_DECK_MIN);
-    assert_eq!(s.deck_problem_short(), None);
+    assert_eq!(s.deck_problem_short(&db), None);
     for _ in 0..3 {
         s.rogue.as_mut().unwrap().finish_duel(true, 0, &db, &data, &Affinity::none(&data), 1);
     }
     assert_eq!(s.deck_min(), 30);
-    assert_eq!(s.deck_problem_short().as_deref(), Some("Not enough cards (30 req.)"));
-    assert!(!s.deck_ok());
+    assert_eq!(s.deck_problem_short(&db).as_deref(), Some("Not enough cards (30 req.)"));
+    assert!(!s.deck_ok(&db));
 }
 
 #[test]
@@ -1177,7 +1046,7 @@ fn old_runs_load_with_no_bosses_beaten() {
 
 // Starter decks: listed as sets, but never sold or opened as packs.
 const LORD_OF_D: CardId = 17985575; // Starter Decks only: Kaiba (Super Rare), Kaiba Evolution (Common)
-const SCAPEGOAT: CardId = 73915051; // Starter Deck: Joey only, Super Rare
+const SCAPEGOAT: CardId = 73915051; // Decks only: Starter Deck: Joey Super Rare, Structure Deck: Joey (JY) Common
 const DECKS: [&str; 2] = ["SDY", "SDK"];
 
 #[test]
@@ -1224,7 +1093,7 @@ fn shop_singles_take_their_lowest_rarity() {
     // A card only in a deck is priced at its lowest deck rarity (Lord of D.:
     // Super in Kaiba's deck, Common in Kaiba Evolution's).
     assert_eq!(card_rarity(&db, LORD_OF_D), Rarity::Common);
-    assert_eq!(card_rarity(&db, SCAPEGOAT), Rarity::Super);
+    assert_eq!(card_rarity(&db, SCAPEGOAT), Rarity::Common);
     // A card in a pack keeps its pack rarity (Blue-Eyes: LOB Ultra).
     assert_eq!(card_rarity(&db, BEWD), Rarity::Ultra);
 }
@@ -1264,13 +1133,13 @@ fn damage_is_credited_to_its_card_and_the_final_blow_kept() {
             Event::TurnStart { turn: 1, player: 0 },
             Event::Summon { player: 0, card: mine, zone: 2, set: false },
             Event::Attack { player: 0, attacker: 2, target: AttackTarget::Direct },
-            Event::LpChanged { player: 1, delta: -1200, lp: 2800, battle: true },
+            Event::LpChanged { player: 1, delta: -1200, lp: 2800, battle: true, burn: false },
             Event::Attack { player: 0, attacker: 2, target: AttackTarget::Direct },
-            Event::LpChanged { player: 1, delta: -1200, lp: 1600, battle: true },
+            Event::LpChanged { player: 1, delta: -1200, lp: 1600, battle: true, burn: false },
             Event::TurnStart { turn: 2, player: 1 },
             Event::Summon { player: 1, card: theirs, zone: 0, set: false },
             Event::Attack { player: 1, attacker: 0, target: AttackTarget::Direct },
-            Event::LpChanged { player: 0, delta: -8000, lp: 0, battle: true },
+            Event::LpChanged { player: 0, delta: -8000, lp: 0, battle: true, burn: false },
         ],
         0,
         &db,

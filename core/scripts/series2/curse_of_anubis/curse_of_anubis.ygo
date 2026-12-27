@@ -1,0 +1,479 @@
+// OCG Curse of Anubis (2000-09-28), Series 2: the first of its cards
+// with effects. The others are listed in docs/cards/SERIES2_PORT.md.
+
+card gift_of_the_mystical_elf {
+    effect {
+        label: "Increase your Life Points by 300 points for each monster on the field.";
+        resolve: [ gain_lp($user, count(monster, ($user | $opp).monster_zone) * 300) ];
+    }
+}
+
+card backup_soldier {
+    effect {
+        label: "While there are 5 or more monsters in your Graveyard: Target up to 3 non-Effect Monsters with 1500 or less ATK in your Graveyard; add them to your hand.";
+        condition: [ count(monster, $user.graveyard) >= 5 ];
+        resolve: [
+            target(monster & !effect & atk <= 1500, 3, $user.graveyard, 1, up_to = true),
+            add_to_hand($target.1)
+        ];
+    }
+}
+
+card enchanted_javelin {
+    effect {
+        label: "Select 1 attacking monster. Gain Life Points equal to its ATK.";
+        condition: [ count(attacking, $opp.monster_zone) > 0 ];
+        resolve: [
+            target(attacking, 1, $opp.monster_zone, 1),
+            count(face_up, $target.1) > 0,
+            gain_lp($user, $target.1.atk)
+        ];
+    }
+}
+
+card buster_blader {
+    effect {
+        label: "Gains 500 ATK for each Dragon monster your opponent controls or is in their GY.";
+        continuous: [ boost(this, 500, 0, per = count(face_up & race == DRAGON, $opp.monster_zone) + count(race == DRAGON, $opp.graveyard)) ];
+    }
+}
+
+// Back from the GY, tied to the card that brought it.
+
+card call_of_the_haunted {
+    effect {
+        label: "Activate this card by targeting 1 monster in your GY; Special Summon that target in Attack Position. When this card leaves the field, destroy that monster. When that monster is destroyed, destroy this card.";
+        resolve: [
+            target(monster & summonable, 1, $user.graveyard, 1),
+            link(special_summon($target.1, position = attack), destroy_when = leaves)
+        ];
+    }
+}
+
+card premature_burial {
+    effect {
+        label: "Activate this card by paying 800 LP, then target 1 monster in your Graveyard; Special Summon that target in Attack Position and equip it with this card. When this card is destroyed, destroy the equipped monster.";
+        cost: [ pay_lp($user, 800) ];
+        resolve: [
+            target(monster & summonable, 1, $user.graveyard, 1),
+            equip(special_summon($target.1, position = attack), 0, 0, destroy_when = destroyed)
+        ];
+    }
+}
+
+// Phases skipped.
+
+card time_seal {
+    effect {
+        label: "Skip the Draw Phase of your opponent's next turn.";
+        resolve: [ skip_next($opp, draw_phase) ];
+    }
+}
+
+card solomons_lawbook {
+    effect {
+        label: "Skip your next Standby Phase.";
+        resolve: [ skip_next($user, standby_phase) ];
+    }
+}
+
+// Destroyed with every copy of its name. Monsters summoned together are one
+// summon: it targets 1 of them with 2000 or less ATK (`$event.cards`).
+
+card chain_destruction {
+    effect {
+        label: "When a monster(s) with 2000 or less ATK is Summoned: Target 1 of them; destroy all cards with that name in its controller's hand and Main Deck.";
+        condition: [
+            when(summoned($user | $opp, NORMAL | FLIP | SPECIAL)),
+            $event.card.atk <= 2000
+        ];
+        resolve: [
+            target(all(face_up & atk <= 2000, $event.cards), 1),
+            destroy(all(name == $target.1.name, $target.1.controller.hand | $target.1.controller.deck))
+        ];
+    }
+}
+
+card nobleman_of_crossout {
+    effect {
+        label: "Target 1 face-down monster on the field; destroy that target, and if you do, banish it, then, if it was a Flip monster, each player reveals their Main Deck, then banishes all cards from it with that monster's name.";
+        resolve: [
+            target(face_down & monster, 1, ($user | $opp).monster_zone, 1),
+            destroy($target.1, 1, banish = true),
+            count(flip, $out.1) > 0,
+            banish(all(name == $out.1.name, ($user | $opp).deck))
+        ];
+    }
+}
+
+card nobleman_of_extermination {
+    effect {
+        label: "Select, destroy, and remove from play 1 face-down Spell or Trap Card. If it was a Trap Card, both players must remove from play all copies of that card from their Decks.";
+        resolve: [
+            target(face_down & (spell | trap), 1, ($user | $opp).field, 1),
+            destroy($target.1, 1, banish = true),
+            count(trap, $out.1) > 0,
+            banish(all(name == $out.1.name, ($user | $opp).deck))
+        ];
+    }
+}
+
+// Traps that clear the field their way.
+
+card dust_tornado {
+    effect {
+        label: "Target 1 Spell/Trap your opponent controls; destroy that target, then you can Set 1 Spell/Trap from your hand.";
+        resolve: [
+            target(spell | trap, 1, $opp.field, 1),
+            destroy($target.1),
+            count(spell | trap, $user.hand) > 0,
+            if(ask("Set 1 Spell/Trap from your hand?"), [ set_card(select(spell | trap, 1, $user.hand)) ])
+        ];
+    }
+}
+
+card ceasefire {
+    effect {
+        label: "If a face-down Defense Position monster or an Effect Monster is on the field: Change all face-down Defense Position monsters on the field to face-up Defense Position (Flip monsters' effects are not activated at this time), also inflict 500 damage to your opponent for each Effect Monster on the field.";
+        condition: [ count(face_down & defense_position | face_up & effect, ($user | $opp).monster_zone) > 0 ];
+        resolve: [
+            flip(all(face_down & defense_position, ($user | $opp).monster_zone), flip_effects = false),
+            damage($opp, count(face_up & effect, ($user | $opp).monster_zone) * 500)
+        ];
+    }
+}
+
+// Wave 3: Traps that answer what just happened.
+
+card gust {
+    effect {
+        label: "You can activate this card when 1 or more of your Spell Cards are destroyed and sent from the field to the Graveyard by a card effect your opponent controls. Destroy 1 Spell or Trap Card on the field.";
+        condition: [ when(destroyed($user, by = $opp)), count(spell, $event.card) > 0 ];
+        resolve: [
+            target(spell | trap, 1, ($user | $opp).field, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+card driving_snow {
+    effect {
+        label: "You can only activate this card when 1 or more of your Trap Cards are destroyed and sent from the field to the Graveyard by a card effect your opponent controls. Destroy 1 Spell or Trap Card on the field.";
+        condition: [ when(destroyed($user, by = $opp)), count(trap, $event.card) > 0 ];
+        resolve: [
+            target(spell | trap, 1, ($user | $opp).field, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+card numinous_healer {
+    effect {
+        label: "You can only activate this card when you take damage to your Life Points. Increase your Life Points by 1000 points. Also, increase your Life Points by 500 points for each \"Numinous Healer\" card in your Graveyard.";
+        condition: [ when(took_damage($user)) ];
+        resolve: [ gain_lp($user, 1000 + 500 * count(name == numinous_healer, $user.graveyard)) ];
+    }
+}
+
+// Wave 4: lasting rules, and negating a kind of card for the turn.
+
+card jinzo {
+    effect {
+        label: "Trap Cards, and their effects on the field, cannot be activated. Negate all Trap effects on the field.";
+        continuous: [ cannot_activate(trap), negate(trap) ];
+    }
+}
+
+card imperial_order {
+    effect {
+        label: "Negate all Spell effects on the field.";
+        continuous: [ negate(spell) ];
+    }
+    effect {
+        label: "Once per turn, during the Standby Phase, you must pay 700 LP (this is not optional), or this card is destroyed.";
+        condition: [ during(($user | $opp).standby_phase) ];
+        resolve: [ if(can_pay_lp($user, 700), [ pay_lp($user, 700) ], [ destroy(this) ]) ];
+    }
+}
+
+card light_of_intervention {
+    effect {
+        label: "While this card is on the field, Monster Cards cannot be Set or flipped face-down. If a Monster Card would be Set, it must be Normal Summoned in face-up Defense Position.";
+        continuous: [ cannot_set() ];
+    }
+}
+
+card mystic_probe {
+    effect {
+        label: "You can only activate this card when a Continuous Spell Card is activated. Negate all Continuous Spell Cards during the turn this card is activated.";
+        condition: [ when(card_activated($user | $opp)), count(spell & continuous, $event.card) > 0 ];
+        resolve: [ negate(all(spell & continuous, ($user | $opp).spell_trap_zone), until = end_of_turn) ];
+    }
+}
+
+card metal_detector {
+    effect {
+        label: "You can only activate this card when a Continuous Trap Card is activated. Negate all Continuous Trap Cards during the turn this card is activated.";
+        condition: [ when(card_activated($user | $opp)), count(trap & continuous, $event.card) > 0 ];
+        resolve: [ negate(all(trap & continuous, ($user | $opp).spell_trap_zone), until = end_of_turn) ];
+    }
+}
+
+card world_suppression {
+    effect {
+        label: "You can only activate this card when a Field Spell Card is activated. Negate the Field Spell Card during the turn this card is activated.";
+        condition: [ when(card_activated($user | $opp)), count(field, $event.card) > 0 ];
+        resolve: [ negate(all(field, ($user | $opp).field_zone), until = end_of_turn) ];
+    }
+}
+
+card armored_glass {
+    effect {
+        label: "You can only activate this card when a monster is equipped with an Equip Card. Negate the effects of all Equip Cards on the field during the turn this card is activated.";
+        condition: [ when(equipped($user | $opp)) ];
+        resolve: [ negate(all(equip_card, ($user | $opp).spell_trap_zone), until = end_of_turn) ];
+    }
+}
+
+// Wave 5: revealed hands, the opponent picks, draws outside the Draw Phase.
+
+card the_eye_of_truth {
+    effect {
+        label: "Your opponent must keep their hand revealed.";
+        continuous: [ reveal_hand($opp) ];
+    }
+    effect {
+        label: "Once per turn, during your opponent's Standby Phase, if they have a Spell(s) in their hand: They gain 1000 LP if they have a Spell(s) in their hand at resolution.";
+        condition: [ during($opp.standby_phase), count(spell, $opp.hand) > 0 ];
+        resolve: [ if(count(spell, $opp.hand) > 0, [ gain_lp($opp, 1000) ]) ];
+    }
+}
+
+card respect_play {
+    effect {
+        label: "During their respective turns, each player must show their opponent their hand.";
+        continuous: [ reveal_hand(turn_player()) ];
+    }
+}
+
+// Each player's own monster; the opponent picks theirs as it resolves.
+card the_shallow_grave {
+    effect {
+        label: "Each player targets 1 monster in their own GY; each player Special Summons the target from their GY in face-down Defense Position.";
+        condition: [ count(monster, $user.graveyard) > 0 ];
+        resolve: [
+            target(monster, 1, $user.graveyard, 1),
+            special_summon($target.1, position = set),
+            if(count(monster, $opp.graveyard) > 0, [
+                special_summon(select(monster, 1, $opp.graveyard, by = $opp), position = set, to = owner)
+            ])
+        ];
+    }
+}
+
+card inspection {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During your opponent's Standby Phase, you can pay 500 Life Points to randomly select 1 card in your opponent's hand and look at it.";
+        condition: [ during($opp.standby_phase), count(card, $opp.hand) > 0 ];
+        optional: true;
+        prompt: "Pay 500 LP to look at a random card in your opponent's hand?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ look(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card appropriate {
+    effect {
+        label: "Activate only when your opponent draws a card(s) outside of either Draw Phase.";
+        condition: [ when(drew($opp, outside = draw_phase)) ];
+        resolve: [];
+    }
+    effect {
+        label: "After that, each time your opponent draws a card(s) outside of either Draw Phase, immediately draw 2 cards.";
+        condition: [ when(drew($opp, outside = draw_phase)) ];
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+// Wave 7: declarations.
+
+card dna_surgery {
+    effect {
+        label: "Activate this card by declaring 1 Monster Type. All face-up monsters on the field become that Type.";
+        continuous: [ race_becomes(declared()) ];
+        resolve: [ declare(race) ];
+    }
+}
+
+card the_regulation_of_tribe {
+    effect {
+        label: "Declare 1 Type of monster. Monsters of the declared Type cannot attack.";
+        continuous: [ cannot_attack(race == declared()) ];
+        resolve: [ declare(race) ];
+    }
+    effect {
+        label: "Tribute 1 monster from your side of the field during each of your Standby Phases. If you do not, this card is destroyed.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [
+            either(tribute(select(monster, 1, $user.monster_zone)), destroy(this),
+                   prompt = "Tribute 1 monster to keep \"The Regulation of Tribe\"?")
+        ];
+    }
+}
+
+// ATK or DEF is chosen as it resolves.
+card 7_completed {
+    effect {
+        label: "Activate this card by choosing ATK or DEF; equip only to a Machine monster. It gains 700 ATK or DEF, depending on the choice.";
+        resolve: [
+            target(face_up & race == MACHINE, 1, ($user | $opp).monster_zone, 1),
+            if(declare("ATK", "DEF") == 0, [ equip($target.1, 700, 0) ], [ equip($target.1, 0, 700) ])
+        ];
+    }
+}
+
+// Wave 8.
+
+card earthshaker {
+    effect {
+        label: "Select 2 Monster Card Attributes. Your opponent then selects 1 of the 2 Attributes and destroys all face-up monsters with that Attribute on the field.";
+        resolve: [
+            declare(attribute, pick = 2, by = $opp),
+            destroy(all(face_up & attribute == declared(), ($user | $opp).monster_zone))
+        ];
+    }
+}
+
+card lightforce_sword {
+    effect {
+        label: "Banish 1 random card from your opponent's hand, face-down. During your opponent's 4th Standby Phase after this card's activation, return that card to their hand.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        resolve: [ banish(random(card, 1, $opp.hand), back = standby($opp, 4)) ];
+    }
+}
+
+card mirror_wall {
+    effect {
+        label: "Each of your opponent's monsters that conducted an attack while this card was face-up on the field has its ATK halved as long as this card remains on the field.";
+        continuous: [ halve_attackers() ];
+    }
+    effect pay_to_keep(2000, "Pay 2000 LP to keep \"Mirror Wall\"?") {
+        label: "During each of your Standby Phases, pay 2000 LP or destroy this card.";
+    }
+}
+
+// Wave 9.
+
+card major_riot {
+    effect {
+        label: "You can activate this card when 1 or more of your monsters are returned from the field to your hand by your opponent's effect. Return all Monster Cards on the field to your respective hands. Both you and your opponent then Special Summon from your hand the same number of Monster Cards on the field in face-down Defense Position.";
+        condition: [ when(returned_to_hand($user, by = $opp)) ];
+        resolve: [
+            return_to_hand(all(monster, $user.monster_zone), 1),
+            return_to_hand(all(monster, $opp.monster_zone), 2),
+            special_summon(select(monster, count($out.1), $user.hand), position = set),
+            special_summon(select(monster, count($out.2), $opp.hand, by = $opp), position = set, to = owner)
+        ];
+    }
+}
+
+// Wave 11.
+
+card kiseitai {
+    effect {
+        label: "When your opponent's monster attacks this card in face-down Defense Position, this card becomes an Equip Spell Card equipped to the attacking monster (No damage calculation is conducted).";
+        continuous: [ parasite() ];
+    }
+    effect {
+        label: "During each of your opponent's Standby Phases, increase your Life Points by half of the ATK of the monster equipped with this card.";
+        condition: [ during($opp.standby_phase), count(equipped_to(this)) > 0 ];
+        resolve: [ gain_lp($user, sum(atk, equipped_to(this)) / 2) ];
+    }
+}
+
+card morphing_jar_2 {
+    effect {
+        label: "FLIP: Shuffle all monsters on the field into the Deck. Then, each player excavates cards from the top of their Deck, until they excavate the same number of monsters they shuffled into their Main Deck. Special Summon all excavated Level 4 or lower monsters in face-down Defense Position, also send the remaining cards to the Graveyard.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            to_deck(all(monster, $user.monster_zone), 1),
+            to_deck(all(monster, $opp.monster_zone), 2),
+            reveal(excavate($user, count(monster, $out.1)), 3),
+            reveal(excavate($opp, count(monster, $out.2)), 4),
+            special_summon(all(monster & level <= 4, $out.3), position = set),
+            special_summon(all(monster & level <= 4, $out.4), position = set, to = owner),
+            send_to_graveyard($out.3),
+            send_to_graveyard($out.4)
+        ];
+    }
+}
+
+// Wave 12.
+
+card parasite_paracide {
+    effect {
+        label: "FLIP: Put this card face-up in your opponent's Deck and shuffle it.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ to_deck(this, to = $opp) ];
+    }
+    effect {
+        label: "When your opponent draws this card, it is Special Summoned to their side of the field in face-up Defense Position, and inflicts 1000 damage to them.";
+        condition: [ when(drawn(this)) ];
+        resolve: [ special_summon(this, position = defense), damage($user, 1000) ];
+    }
+    effect {
+        label: "Then, while this card is face-up on the field, all monsters your opponent controls become Insect-Type monsters.";
+        continuous: [ race_becomes(INSECT) ];
+    }
+}
+
+card forced_requisition {
+    effect {
+        label: "You can activate this card when you discard from your hand. Your opponent must also discard the same number of cards from his/her hand.";
+        condition: [ when(discarded_from_hand($user)) ];
+        resolve: [ discard(select(card, discarded(), $opp.hand, by = $opp)) ];
+    }
+    effect {
+        label: "After that, each time you discard from your hand, your opponent must also discard the same number of cards from his/her hand.";
+        condition: [ when(discarded_from_hand($user)) ];
+        resolve: [ discard(select(card, discarded(), $opp.hand, by = $opp)), reset_discarded() ];
+    }
+}
+
+card graverobber {
+    effect {
+        label: "Select 1 Spell Card from your opponent's Graveyard. You can use it as your hand until the end of the turn. If you use it, you take 2000 points of damage.";
+        condition: [ count(spell, $opp.graveyard) > 0 ];
+        resolve: [ borrow(select(spell, 1, $opp.graveyard)) ];
+    }
+}
+
+card prohibition {
+    effect {
+        label: "Activate by declaring 1 card name. Cards with that name, and their effects, cannot be used. Cards already on the field are not affected (including face-down cards).";
+        resolve: [ declare(card_name) ];
+    }
+}
+
+card magical_hats {
+    effect {
+        label: "During your opponent's Battle Phase: Choose 2 Spell/Trap Cards from your Deck and 1 monster in your Main Monster Zone. Special Summon them as Normal Monsters (ATK 0/DEF 0) in face-down Defense Position, Set the chosen monster if it is face-up, and shuffle them on the field. The 2 cards chosen from your Deck are destroyed at the end of the Battle Phase, and cannot remain on the field except during this Battle Phase.";
+        condition: [
+            battle_phase($opp),
+            count(spell | trap, $user.deck) >= 2,
+            count(monster, $user.monster_zone) > 0,
+            free_zones($user) >= 2
+        ];
+        resolve: [
+            select(monster, 1, $user.monster_zone, 1),
+            select(spell | trap, 2, $user.deck, 2, select = true),
+            change_position($out.1, position = set),
+            summon_as_monsters($out.2, 3),
+            shuffle_zones($out.1 | $out.3)
+        ];
+    }
+}

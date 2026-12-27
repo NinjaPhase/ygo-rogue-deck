@@ -1,0 +1,17 @@
+// Structure Deck: Warrior's Triumph (OCG 2005): 1 card with an effect not
+// scripted before. Labels are the card's current text.
+
+card warrior_lady_of_the_wasteland {
+    effect {
+        label: "When this card is destroyed by battle and sent to the GY: You can Special Summon 1 EARTH Warrior monster with 1500 or less ATK from your Deck, in Attack Position.";
+        condition: [
+            when(destroyed_by_battle(this)),
+            count(monster & attribute == EARTH & race == WARRIOR & atk <= 1500, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 EARTH Warrior monster with 1500 or less ATK from your Deck?";
+        resolve: [
+            special_summon(select(monster & attribute == EARTH & race == WARRIOR & atk <= 1500, 1, $user.deck, select = true), position = attack)
+        ];
+    }
+}

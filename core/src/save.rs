@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::card::{CardDb, CardId, CardSet, PackOdds, Rarity};
 use crate::engine::DuelRecord;
 use crate::rogue::{self, Fusion, RogueData, RogueRun};
+use crate::story::{StoryData, StoryProgress};
 use crate::{DuelError, datfile};
 
 #[path = "save_systems.rs"]
@@ -32,15 +33,23 @@ pub const LOSS_REWARD: u32 = 100;
 pub enum Mode {
     Story,
     Rogue,
+    /// Rogue Mode's run, played as a Duel Spirit (`docs/spirit/SPIRIT_MODE.md`).
+    Spirit,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 2] = [Mode::Story, Mode::Rogue];
+    pub const ALL: [Mode; 3] = [Mode::Story, Mode::Rogue, Mode::Spirit];
+
+    /// Whether its saves hold a run (`SaveData::rogue`).
+    pub fn is_run(self) -> bool {
+        matches!(self, Mode::Rogue | Mode::Spirit)
+    }
 
     pub fn name(self) -> &'static str {
         match self {
             Mode::Story => "Story Mode",
             Mode::Rogue => "Rogue Mode",
+            Mode::Spirit => "Spirit Mode",
         }
     }
 
@@ -49,6 +58,7 @@ impl Mode {
         match self {
             Mode::Story => "story",
             Mode::Rogue => "rogue",
+            Mode::Spirit => "spirit",
         }
     }
 }
@@ -78,12 +88,14 @@ pub enum DeckError {
     NotInTrunk,
     #[error("a deck can hold at most {DECK_MAX} cards")]
     DeckFull,
-    #[error("a deck can hold no more copies of that card")]
+    #[error("a deck can hold no more cards with that name")]
     TooManyCopies,
     #[error("that card is not in your deck")]
     NotInDeck,
     #[error("the Extra Deck can hold at most {EXTRA_MAX} cards")]
     ExtraDeckFull,
+    #[error("that card is Under Construction: its effect isn't scripted yet")]
+    UnderConstruction,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -222,6 +234,10 @@ pub struct SaveData {
     /// The run in progress (Rogue Mode only).
     #[serde(default)]
     pub rogue: Option<RogueRun>,
+    /// Story Mode's progress: the Initial Deck picked, the record against
+    /// each duelist, a won duel's roulette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub story: Option<StoryProgress>,
     /// The duel in progress (a quick-save), resumed when the save is opened.
     #[serde(default)]
     pub battle: Option<SavedBattle>,
@@ -241,7 +257,7 @@ impl SaveData {
     /// A new save. A Rogue save starts a run from `rogue` (a Rogue save
     /// without it has no run).
     pub fn new(mode: Mode, slot: usize, start: StartKind, db: &CardDb, rogue: Option<&RogueData>, seed: u64) -> Self {
-        let rogue = rogue.filter(|_| mode == Mode::Rogue).map(|data| RogueRun::new(data, seed));
+        let rogue = rogue.filter(|_| mode.is_run()).map(|data| RogueRun::new(data, seed));
         // A run always starts from nothing (its packs come free).
         let start = if rogue.is_some() { StartKind::Scratch } else { start };
         let deck = match start {
@@ -256,8 +272,8 @@ impl SaveData {
             }
             StartKind::Scratch => Vec::new(),
         };
-        let created_unix = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let created_unix = crate::plat::time::SystemTime::now()
+            .duration_since(crate::plat::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
         let mut save = Self {
@@ -276,12 +292,72 @@ impl SaveData {
             wins: 0,
             losses: 0,
             rogue,
+            story: (mode == Mode::Story).then(StoryProgress::default),
             battle: None,
         };
         for id in save.deck.clone() {
             save.stamp(id);
         }
         save
+    }
+
+    /// A new Story save starting with the Initial Deck of colour `starter`
+    /// (`black`, `red` or `green`), rolled from `data`'s pools, and the
+    /// starter's coins.
+    pub fn new_story(slot: usize, starter: &str, db: &CardDb, data: &StoryData, seed: u64) -> Self {
+        let mut save = Self::new(Mode::Story, slot, StartKind::Scratch, db, None, seed);
+        save.start = StartKind::Starter;
+        save.coins = StartKind::Starter.coins();
+        save.deck = data.starters.roll(starter, db, seed);
+        for id in save.deck.clone() {
+            save.stamp(id);
+        }
+        save.story = Some(StoryProgress { starter: Some(starter.to_string()), ..Default::default() });
+        save
+    }
+
+    /// The Story progress, made if the save is from before it was kept.
+    pub fn story_mut(&mut self) -> &mut StoryProgress {
+        self.story.get_or_insert_with(StoryProgress::default)
+    }
+
+    /// Record a finished Story duel against `story.opponent`: coins (as
+    /// [`SaveData::record_result`]), the record against them and, for a
+    /// win, the card roulette's spoils, drawn from their Deck and put in the
+    /// trunk now (the roulette only shows them). Returns the coins.
+    pub fn record_story_result(&mut self, won: bool, db: &CardDb, data: &StoryData, seed: u64) -> u32 {
+        let coins = self.record_result(won);
+        let story = self.story_mut();
+        let Some(id) = story.opponent.take() else { return coins };
+        *(if won { &mut story.wins } else { &mut story.losses }).entry(id.clone()).or_insert(0) += 1;
+        let Some(opp) = data.opponent(&id).filter(|_| won) else { return coins };
+        let source = rogue::deck_copies(db, &opp.deck);
+        if source.is_empty() {
+            return coins;
+        }
+        use rand::{Rng, SeedableRng};
+        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed ^ 0x5354_4f52_5953_504c);
+        let cards: Vec<CardId> =
+            (0..crate::story::STORY_SPOILS_CARDS).map(|_| source[rng.gen_range(0..source.len())]).collect();
+        for &c in &cards {
+            self.receive(c, None);
+        }
+        self.story_mut().spoils =
+            Some(rogue::Spoils { cards, source, seed, opponent: opp.name.clone(), ..Default::default() });
+        coins
+    }
+
+    /// The won duel's roulette waiting to be accepted (a Rogue run's or
+    /// a Story save's).
+    pub fn spoils(&self) -> Option<&rogue::Spoils> {
+        self.rogue.as_ref().and_then(|r| r.spoils.as_ref()).or_else(|| self.story.as_ref()?.spoils.as_ref())
+    }
+
+    fn spoils_mut(&mut self) -> Option<&mut rogue::Spoils> {
+        match &mut self.rogue {
+            Some(run) => run.spoils.as_mut(),
+            None => self.story.as_mut()?.spoils.as_mut(),
+        }
     }
 
     /// Mark `id` as just received.
@@ -376,6 +452,13 @@ impl SaveData {
         self.deck.iter().chain(&self.extra).filter(|&&c| c == id).count()
     }
 
+    /// Cards in the deck (Main and Extra) that go by `id`'s name (see
+    /// [`CardDb::name_key`]): what the copy limit counts.
+    pub fn named_in_deck(&self, db: &CardDb, id: CardId) -> usize {
+        let key = db.name_key(id);
+        self.deck.iter().chain(&self.extra).filter(|&&c| db.name_key(c) == key).count()
+    }
+
     /// Copies of `id` in the trunk.
     pub fn in_trunk(&self, id: CardId) -> u32 {
         self.trunk.get(&id).copied().unwrap_or(0)
@@ -389,17 +472,19 @@ impl SaveData {
     pub fn can_add(&self, db: &CardDb, id: CardId) -> Result<(), DeckError> {
         if self.in_trunk(id) == 0 {
             Err(DeckError::NotInTrunk)
+        } else if !db.is_ready(id) {
+            Err(DeckError::UnderConstruction)
         } else if db.get(id).is_some_and(|c| c.is_extra_deck()) {
             if self.extra.len() >= EXTRA_MAX {
                 Err(DeckError::ExtraDeckFull)
-            } else if self.copy_limit().is_some_and(|n| self.in_deck(id) >= n) {
+            } else if self.copy_limit().is_some_and(|n| self.named_in_deck(db, id) >= n) {
                 Err(DeckError::TooManyCopies)
             } else {
                 Ok(())
             }
         } else if self.deck.len() >= DECK_MAX {
             Err(DeckError::DeckFull)
-        } else if self.copy_limit().is_some_and(|n| self.in_deck(id) >= n) {
+        } else if self.copy_limit().is_some_and(|n| self.named_in_deck(db, id) >= n) {
             Err(DeckError::TooManyCopies)
         } else {
             Ok(())
@@ -462,7 +547,7 @@ impl SaveData {
     /// The smallest legal deck in this save's mode.
     pub fn deck_min(&self) -> usize {
         match self.mode {
-            Mode::Rogue => self.rogue.as_ref().map_or(rogue::ROGUE_DECK_MIN, RogueRun::deck_min),
+            Mode::Rogue | Mode::Spirit => self.rogue.as_ref().map_or(rogue::ROGUE_DECK_MIN, RogueRun::deck_min),
             Mode::Story => DECK_MIN,
         }
     }
@@ -471,7 +556,7 @@ impl SaveData {
     /// with Broken Limiter; 1 with Singleton Pact).
     pub fn copy_limit(&self) -> Option<usize> {
         match &self.rogue {
-            Some(run) if self.mode == Mode::Rogue => run.copy_limit(),
+            Some(run) if self.mode.is_run() => run.copy_limit(),
             _ => Some(MAX_COPIES),
         }
     }
@@ -491,7 +576,7 @@ impl SaveData {
     }
 
     /// Why the deck can't be used in a duel, if it can't.
-    pub fn deck_problem(&self) -> Option<String> {
+    pub fn deck_problem(&self, db: &CardDb) -> Option<String> {
         if self.rogue.as_ref().is_some_and(|r| r.pending_choice().is_some()) {
             return Some("A sigil is waiting for your choice.".into());
         }
@@ -510,24 +595,29 @@ impl SaveData {
         if self.extra.len() > EXTRA_MAX {
             return Some(format!("Your Extra Deck can hold at most {EXTRA_MAX} cards ({} now).", self.extra.len()));
         }
+        if let Some(c) = self.under_construction_in_deck(db) {
+            return Some(format!("\"{}\" is Under Construction: take it out of your deck.", c.name));
+        }
+        // Copies counted by name: Harpie Lady 1/2/3 count as Harpie Lady.
         let mut counts: BTreeMap<CardId, usize> = BTreeMap::new();
         for &id in self.deck.iter().chain(&self.extra) {
-            *counts.entry(id).or_insert(0) += 1;
+            *counts.entry(db.name_key(id)).or_insert(0) += 1;
         }
         if let Some(n) = self.copy_limit()
-            && counts.values().any(|&c| c > n)
+            && let Some((&key, _)) = counts.iter().find(|&(_, &c)| c > n)
         {
+            let name = db.get(key).map_or_else(|| "a card".to_string(), |c| format!("\"{}\"", c.name));
             return Some(if n == 1 {
-                "Singleton Pact: your deck can hold only 1 copy of each card.".to_string()
+                format!("Singleton Pact: your deck can hold only 1 card named {name}.")
             } else {
-                format!("Your deck has more than {n} copies of a card.")
+                format!("Your deck has more than {n} cards named {name}.")
             });
         }
         None
     }
 
     /// What's wrong with the deck, as a short button label.
-    pub fn deck_problem_short(&self) -> Option<String> {
+    pub fn deck_problem_short(&self, db: &CardDb) -> Option<String> {
         if self.rogue.as_ref().is_some_and(|r| r.pending_choice().is_some()) {
             return Some("Sigil choice waiting".into());
         }
@@ -545,11 +635,20 @@ impl SaveData {
         if self.extra.len() > EXTRA_MAX {
             return Some(format!("Extra Deck too big ({EXTRA_MAX} max)"));
         }
-        self.deck_problem().map(|_| format!("Too many copies ({} max)", self.copy_limit().unwrap_or(MAX_COPIES)))
+        if self.under_construction_in_deck(db).is_some() {
+            return Some("Under Construction card".into());
+        }
+        self.deck_problem(db).map(|_| format!("Too many copies ({} max)", self.copy_limit().unwrap_or(MAX_COPIES)))
     }
 
-    pub fn deck_ok(&self) -> bool {
-        self.deck_problem().is_none()
+    /// A card in the deck or Extra Deck whose effect isn't scripted yet
+    /// (one owned from before it was gated).
+    pub fn under_construction_in_deck<'a>(&self, db: &'a CardDb) -> Option<&'a crate::card::CardData> {
+        self.deck.iter().chain(&self.extra).find(|&&id| !db.is_ready(id)).and_then(|&id| db.get(id))
+    }
+
+    pub fn deck_ok(&self, db: &CardDb) -> bool {
+        self.deck_problem(db).is_none()
     }
 
     /// Buy `qty` packs of each listed set, all or nothing: every card goes
@@ -560,7 +659,7 @@ impl SaveData {
         for (code, qty) in order {
             let set = db
                 .set(code)
-                .filter(|s| s.on_sale())
+                .filter(|s| s.on_sale() && db.set_ready(s))
                 .ok_or_else(|| ShopError::EmptySet(code.clone()))?;
             cost = cost.saturating_add(set.price.saturating_mul(*qty));
             sets.extend(std::iter::repeat_n(set, *qty as usize));
@@ -696,6 +795,19 @@ impl SaveData {
         }
     }
 
+    /// [`SaveData::sigil_gained`] for a sigil acquired during the run
+    /// (bought, or picked from an offer; not a starting sigil): also its
+    /// pool's card ([`rogue::RunEffect::ShopStock`]'s `on_buy`: Ninja
+    /// Scroll and the like). Returns that.
+    pub(crate) fn sigil_acquired(&mut self, data: &RogueData, id: &str, fusion: Option<&Fusion>) -> Vec<CardId> {
+        let pool_cards = self.sigil_pool_cards(data, id);
+        for &card in &pool_cards {
+            self.receive(card, None);
+        }
+        self.sigil_gained(data, id, fusion);
+        pool_cards
+    }
+
     /// Open the run's free starting packs: the duelist's loadout packs, or
     /// [`rogue::START_PACKS`] random ones for a run without a duelist.
     pub fn open_starting_packs(&mut self, db: &CardDb, data: &RogueData, seed: u64) -> Result<Vec<OpenedPack>, ShopError> {
@@ -704,7 +816,7 @@ impl SaveData {
             Some(l) if l.copies_deck => Ok(Vec::new()),
             // Fortune's Favorite: 4 of one booster, and a relic that fits it.
             Some(l) if l.one_booster() => {
-                let (code, relic) = fortune_pick(db, &l.booster_relics, seed).ok_or_else(|| ShopError::EmptySet(l.name.clone()))?;
+                let (code, relic) = fortune_pick(db, data, &l.booster_relics, seed).ok_or_else(|| ShopError::EmptySet(l.name.clone()))?;
                 let opened = self.open_named_packs(db, data, &vec![code; rogue::START_PACKS as usize], seed)?;
                 let fusion = self.rogue.as_mut().and_then(|run| run.add_sigil(data, &relic));
                 self.sigil_gained(data, &relic, fusion.as_ref());
@@ -933,7 +1045,7 @@ impl SaveData {
         let Some(offer) = self.shop_offer() else { return Err(ShopError::NotInShop) };
         let Some(run) = self.rogue.as_ref() else { return Err(ShopError::NotInShop) };
         let (sigil, sold) = offer.sigils.get(i).cloned().ok_or(ShopError::SoldOut)?;
-        let obtainable = data.sigil(&sigil).is_some_and(|s| data.obtainable(&run.sigils).contains(&s.id));
+        let obtainable = data.sigil(&sigil).is_some_and(|s| data.obtainable(&run.all_sigils()).contains(&s.id));
         if sold || !obtainable {
             return Err(ShopError::SoldOut);
         }
@@ -955,32 +1067,34 @@ impl SaveData {
                 }
             }
         }
-        let cards = self.sigil_buy_cards(data, &sigil, i);
         let mut fusion = None;
         if let Some(run) = self.rogue.as_mut() {
             fusion = run.add_sigil(data, &sigil);
             run.feats.sigils_bought += 1;
             if let Some(offer) = &mut run.shop {
                 offer.bought_sigil(i);
-                offer.sigil_cards.extend(cards.iter().copied());
             }
             // Jar of Greed fused (or gained) here: its free sigil at once.
             run.greed_free_sigil(data);
         }
-        self.sigil_gained(data, &sigil, fusion.as_ref());
-        for id in cards {
-            self.receive(id, None);
+        let cards = self.sigil_acquired(data, &sigil, fusion.as_ref());
+        if let Some(offer) = self.rogue.as_mut().and_then(|r| r.shop.as_mut()) {
+            offer.sigil_cards.extend(cards.iter().copied());
         }
         Ok((sigil, fusion))
     }
 
-    /// The cards sigil `sigil`, bought as the shop's sigil `i`, adds to the
-    /// card pool ([`rogue::RunEffect::ShopStock`]'s `on_buy`): drawn from
-    /// its pool, the pieces the card pool lacks first.
-    fn sigil_buy_cards(&self, data: &RogueData, sigil: &str, i: usize) -> Vec<CardId> {
-        use rand::{Rng, SeedableRng};
+    /// The cards gaining sigil `sigil` adds to the card pool
+    /// ([`rogue::RunEffect::ShopStock`]'s `on_buy`): drawn from its pool,
+    /// the pieces the card pool lacks first, rarer cards less often (the
+    /// shop singles' weights). None for Copycat, who doesn't build from the
+    /// card pool.
+    fn sigil_pool_cards(&self, data: &RogueData, sigil: &str) -> Vec<CardId> {
+        use rand::SeedableRng;
         let Some(def) = data.sigil(sigil) else { return Vec::new() };
-        let seed = self.shop_offer().map_or(0, |o| o.seed) ^ 0x6f6e_5f62_7579 ^ ((i as u64) << 48);
+        let Some(run) = self.rogue.as_ref().filter(|r| !r.copies_deck()) else { return Vec::new() };
+        let name = sigil.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+        let seed = run.shop.as_ref().map_or(run.curse_seed, |o| o.seed) ^ name ^ ((run.sigils.len() as u64) << 40) ^ (self.trunk.len() as u64);
         let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
         let mut out = Vec::new();
         for effect in &def.run {
@@ -990,7 +1104,7 @@ impl SaveData {
                 if pool.is_empty() {
                     break;
                 }
-                out.push(pool[rng.gen_range(0..pool.len())]);
+                out.push(rogue::weighted(&pool, |id| data.shop.card_weight(*id), &mut rng));
             }
         }
         out
@@ -1034,6 +1148,7 @@ impl SaveData {
         let Some(run) = self.rogue.as_mut() else { return Ok(price) };
         // A reroll is a restock: unbought sigils weigh less, and the guided
         // card type no longer lifts its sigils.
+        run.log_shop(true);
         let last = run.shop.take();
         run.note_skipped(last.as_ref());
         let aff = aff.at_shop(run.round, &run.sigil_skips);
@@ -1084,6 +1199,10 @@ impl SaveData {
         } else {
             self.losses += 1;
         }
+        // The last roulette, if it was never closed: its cards are won.
+        while self.accept_spoils(db) {}
+        // Paid during the Duel, won or lost (Treasury).
+        self.coins = self.coins.saturating_sub(stats.coins_paid);
         let coins_held = self.coins;
         // The Main Deck this duel was played with (Copycat's was borrowed).
         let played = self.duel_decks(db, data).0;
@@ -1093,6 +1212,8 @@ impl SaveData {
         let mut cards = Vec::new();
         if let Some(run) = &mut self.rogue {
             let boss = boss_round;
+            run.note_fought();
+            run.log_duel(won, stats, data, coins_held, played.len() as u32);
             run.record_duel(won, stats, data);
             // Before the next round's opponents are rolled: the beaten deck.
             // Copycat's spoils are the Decks it borrows: no cards.
@@ -1101,7 +1222,7 @@ impl SaveData {
                 run.last_cards = cards.clone();
                 // The spoils, when the run goes on: in the trunk now, shown
                 // (and rerollable) on the card roulette.
-                run.spoils = (run.round + 1 < data.rounds()).then(|| run.roll_spoils(db, data, seed)).flatten();
+                run.spoils = (run.round + 1 < data.rounds()).then(|| run.roll_spoils(db, data, stats, seed)).flatten();
                 cards.extend(run.spoils.iter().flat_map(|s| s.cards.iter().copied()));
             }
             // Healed before the shop is rolled: it weighs by the LP after.
@@ -1151,7 +1272,9 @@ impl SaveData {
             }
         }
         // A won Shadow Duel the run goes on from: cursed sigils to choose.
-        if won && boss_round {
+        if won && boss_round && self.mode == Mode::Spirit {
+            self.rogue.as_mut().expect("checked").offer_buffs(data, seed);
+        } else if won && boss_round {
             let pool = self.card_pool();
             if let Some(aff) = self.affinity(db, data) {
                 self.rogue.as_mut().expect("checked").offer_cursed(data, &aff, pool, seed);
@@ -1193,23 +1316,48 @@ impl SaveData {
         }
     }
 
-    /// Reroll spoils slot `slot` for [`rogue::SPOILS_REROLL_PRICE`]: its card
+    /// The player's Duel Spirit brings the save's coins to a Duel about to
+    /// start (after `rogue::apply_curses`).
+    pub fn bring_coins(&self, you: crate::PlayerId, cfg: &mut crate::engine::DuelConfig) {
+        if let Some(s) = &mut cfg.spirits[you] {
+            s.coins = self.coins;
+        }
+    }
+
+    /// Reroll spoils slot `slot` for [`rogue::Spoils::reroll_price`]: its card
     /// leaves the trunk and a new one from the same Deck takes its place.
     /// Returns the new card. `Err(SoldOut)`: no spoils on offer, no such
     /// slot, or the card is no longer in the trunk.
     pub fn reroll_spoils(&mut self, slot: usize) -> Result<CardId, ShopError> {
-        let spoils = self.rogue.as_ref().and_then(|r| r.spoils.as_ref()).ok_or(ShopError::SoldOut)?;
+        let spoils = self.spoils().ok_or(ShopError::SoldOut)?;
         let old = *spoils.cards.get(slot).ok_or(ShopError::SoldOut)?;
         let new = spoils.next_draw().ok_or(ShopError::SoldOut)?;
         if self.trunk.get(&old).copied().unwrap_or(0) == 0 {
             return Err(ShopError::SoldOut);
         }
-        self.pay(rogue::SPOILS_REROLL_PRICE)?;
+        self.pay(spoils.reroll_price())?;
         take_one(&mut self.trunk, old);
         self.receive(new, None);
-        let spoils = self.rogue.as_mut().and_then(|r| r.spoils.as_mut()).expect("checked");
+        self.spoils_mut().expect("checked").rerolled(slot, new);
+        Ok(new)
+    }
+
+    /// Pot Luck: slot `slot` stops one card further `left` or right. The
+    /// card there takes the place of its own, in the trunk too, and no other
+    /// slot can be moved. Returns the new card. `Err(SoldOut)`: no move
+    /// left, no such slot, or the card is no longer in the trunk.
+    pub fn nudge_spoils(&mut self, slot: usize, left: bool) -> Result<CardId, ShopError> {
+        let spoils = self.spoils().ok_or(ShopError::SoldOut)?;
+        let new = spoils.beside.get(slot).ok_or(ShopError::SoldOut)?[usize::from(!left)];
+        let old = *spoils.cards.get(slot).ok_or(ShopError::SoldOut)?;
+        if self.trunk.get(&old).copied().unwrap_or(0) == 0 {
+            return Err(ShopError::SoldOut);
+        }
+        take_one(&mut self.trunk, old);
+        self.receive(new, None);
+        let spoils = self.spoils_mut().expect("checked");
         spoils.cards[slot] = new;
-        spoils.rerolls += 1;
+        spoils.beside.clear();
         Ok(new)
     }
 
@@ -1234,11 +1382,32 @@ impl SaveData {
     }
 
     /// Close the spoils: their cards stay in the trunk, and can no longer be
-    /// rerolled.
-    pub fn accept_spoils(&mut self) {
-        if let Some(run) = self.rogue.as_mut() {
-            run.spoils = None;
+    /// rerolled. A Spirit run remembers them as won, Scrapbook's second
+    /// copies come now, and so do the cards of a second spin (Pot Luck),
+    /// whose spoils are then the ones on offer: whether there is one.
+    pub fn accept_spoils(&mut self, db: &CardDb) -> bool {
+        if let Some(run) = self.rogue.as_mut()
+            && let Some(done) = run.spoils.take()
+        {
+            if let Some(spirit) = run.spirit.as_mut() {
+                spirit.won.extend(&done.cards);
+                spirit.won.sort_unstable();
+                spirit.won.dedup();
+            }
+            run.spoils = done.second_spin();
+            let mut gained = run.spoils.as_ref().map(|s| s.cards.clone()).unwrap_or_default();
+            if done.normal_copies {
+                gained.extend(done.cards.iter().filter(|id| rogue::is_normal_monster(db, **id)));
+            }
+            for id in gained {
+                self.receive(id, None);
+            }
+            return self.rogue.as_ref().is_some_and(|r| r.spoils.is_some());
         }
+        if let Some(story) = self.story.as_mut() {
+            story.spoils = None;
+        }
+        false
     }
 
     /// The run's card pool (Deck, Extra Deck and trunk), for the cursed
@@ -1257,7 +1426,7 @@ impl SaveData {
         let fusion = run.choose_cursed(data, id).map_err(|()| ShopError::SoldOut)?;
         // Singleton Pact: the deck keeps 1 copy of each card.
         if id == rogue::SINGLETON_PACT {
-            self.trim_to_copy_limit();
+            self.trim_to_copy_limit(db);
         }
         self.restock_after_cursed(db, data);
         Ok(fusion)
@@ -1296,13 +1465,14 @@ impl SaveData {
         Ok(())
     }
 
-    /// Send copies past the copy limit from the deck back to the trunk.
-    pub fn trim_to_copy_limit(&mut self) {
+    /// Send cards past the copy limit (counted by name, see
+    /// [`CardDb::name_key`]) from the deck back to the trunk.
+    pub fn trim_to_copy_limit(&mut self, db: &CardDb) {
         let Some(limit) = self.copy_limit() else { return };
         let mut seen: BTreeMap<CardId, usize> = BTreeMap::new();
         let mut extra: Vec<CardId> = Vec::new();
         for &id in self.deck.iter().chain(&self.extra) {
-            let n = seen.entry(id).or_insert(0);
+            let n = seen.entry(db.name_key(id)).or_insert(0);
             *n += 1;
             if *n > limit {
                 extra.push(id);
@@ -1311,6 +1481,25 @@ impl SaveData {
         for id in extra {
             let _ = self.remove_from_deck(id);
         }
+    }
+
+    /// Bring the run up to date with `data` ([`RogueRun::normalize`]); what
+    /// a Spirit run lost to a change of the game is made good.
+    pub fn update_run(&mut self, data: &RogueData, seed: u64) {
+        if let Some(run) = &mut self.rogue {
+            run.normalize(Some(data));
+            self.coins += run.retire(data, seed);
+        }
+    }
+
+    /// Take buff `id` from a Spirit run's offer, then roll the shop held
+    /// back for it.
+    pub fn choose_buff(&mut self, db: &CardDb, data: &RogueData, id: &str) -> Result<(), ShopError> {
+        self.rogue.as_mut().ok_or(ShopError::NotInShop)?.choose_buff(id).map_err(|()| ShopError::SoldOut)?;
+        if let Some(aff) = self.affinity(db, data) {
+            self.rogue.as_mut().expect("checked").restock_shop(db, data, &aff);
+        }
+        Ok(())
     }
 
     /// Reroll the run's cursed sigil offer (free, once).
@@ -1461,7 +1650,7 @@ impl SaveStore {
     }
 
     pub fn delete(&self, mode: Mode, slot: usize) -> Result<(), DuelError> {
-        match std::fs::remove_file(self.path(mode, slot)) {
+        match crate::plat::fs::remove_file(self.path(mode, slot)) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
             _ => Ok(()),
         }
@@ -1483,23 +1672,28 @@ impl SaveStore {
 /// `n` different sets for Ryou Bakura's start (upstream's `random_packs`):
 /// any booster on sale, the duelists' boosters too, but not a pack only
 /// some shops sell (Stinkers).
-/// Fortune's Favorite: one of `boosters` that is a set here, and one of
-/// its relics (`None`: none is).
-fn fortune_pick(db: &CardDb, boosters: &std::collections::BTreeMap<String, Vec<String>>, seed: u64) -> Option<(String, String)> {
+/// Fortune's Favorite: one of `boosters` that is a ready set here, and one
+/// of its relics that works (`None`: none is).
+fn fortune_pick(db: &CardDb, data: &RogueData, boosters: &std::collections::BTreeMap<String, Vec<String>>, seed: u64) -> Option<(String, String)> {
     use rand::SeedableRng;
     use rand::seq::SliceRandom;
-    let pool: Vec<(&String, &Vec<String>)> = boosters.iter().filter(|(code, relics)| db.set(code).is_some() && !relics.is_empty()).collect();
+    let works = |r: &String| data.sigil(r).is_some_and(|s| s.implemented);
+    let pool: Vec<(&String, Vec<&String>)> = boosters
+        .iter()
+        .filter(|(code, _)| db.set(code).is_some_and(|s| db.set_ready(s)))
+        .map(|(code, relics)| (code, relics.iter().filter(|r| works(r)).collect::<Vec<_>>()))
+        .filter(|(_, relics)| !relics.is_empty())
+        .collect();
     let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed.rotate_left(29));
     let (code, relics) = pool.choose(&mut rng)?;
-    Some(((*code).clone(), relics.choose(&mut rng)?.clone()))
+    Some(((*code).clone(), (*relics.choose(&mut rng)?).clone()))
 }
 
 fn random_start_packs(db: &CardDb, n: usize, seed: u64) -> Vec<String> {
     use rand::SeedableRng;
     use rand::seq::SliceRandom;
     let pool: Vec<&CardSet> = db
-        .sets()
-        .iter()
+        .ready_sets()
         .filter(|s| (s.on_sale() && s.shop_chance.is_none()) || (s.kind == crate::card::SetKind::Character && !s.cards.is_empty()))
         .collect();
     let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);

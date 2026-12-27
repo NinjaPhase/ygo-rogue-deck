@@ -1,0 +1,11 @@
+// Weekly Shōnen Jump 2001 promotional card (OCG): 1 card with an effect.
+
+// A Trap Monster (rule `trap-monsters`): a Normal Monster with these
+// stats while it is in a Monster Zone, and still a Trap Card.
+card embodiment_of_apophis {
+    effect {
+        label: "During either player's Main Phase: Special Summon this card as a Normal Monster (Reptile-Type/EARTH/Level 4/ATK 1600/DEF 1800). (This card is also still a Trap Card.)";
+        condition: [ main_phase() ];
+        resolve: [ as_trap_monster(REPTILE, EARTH, 4, 1600, 1800), special_summon(this) ];
+    }
+}

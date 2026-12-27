@@ -128,3 +128,14 @@ and X closes.
 | Hold Space or Z | Speed up |
 | A or Enter | Open them all |
 | Once every card is out | Arrows move, Z selects, X, Enter or Escape closes |
+
+### Profiler
+
+| | |
+|---|---|
+| F3 | Show the profiler (and start timing): where each frame's time goes, by span |
+| F4 | Save its full report (every span, and the slowest frames with what took their time) to `logs/profiles/` beside the saves folder |
+
+`YGO_PROFILE=1` starts the game with it on. The spans are timed by
+`duel_core::prof` (`let _s = duel_core::prof::span("name");`); add one
+around anything worth watching.

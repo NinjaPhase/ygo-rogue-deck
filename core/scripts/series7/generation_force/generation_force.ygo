@@ -1,0 +1,22 @@
+// Generation Force (OCG 2010-?; GENF): 2 cards with effects Rogue Mode uses.
+
+card fish_and_kicks {
+    effect {
+        label: "If you have 3 or more banished Fish, Sea Serpent, or Aqua-Type monsters: Target 1 card on the field; banish it.";
+        condition: [ count(face_up & (race == FISH | race == SEA_SERPENT | race == AQUA), $user.banished) >= 3 ];
+        resolve: [
+            target(card, 1, ($user | $opp).field, 1),
+            banish($target.1)
+        ];
+    }
+}
+
+card surface {
+    effect {
+        label: "Target 1 Level 3 or lower Fish, Sea Serpent, or Aqua monster in your GY; Special Summon it in face-up Defense Position.";
+        resolve: [
+            target(monster & level <= 3 & (race == FISH | race == SEA_SERPENT | race == AQUA) & summonable, 1, $user.graveyard, 1),
+            special_summon($target.1, position = defense)
+        ];
+    }
+}

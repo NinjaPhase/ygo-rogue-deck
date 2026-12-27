@@ -1,0 +1,19 @@
+// Structure Deck: Joey (OCG, 2001-10-25): 2 new cards with effects.
+
+card luminous_soldier {
+    effect {
+        label: "If this card battles a DARK monster, increase the ATK of this card by 500 points during the Damage Step only.";
+        continuous: [ boost(this, 500, 0, while = damage_step() & count(attacking | being_attacked, this) > 0 & count(face_up & other & attribute == DARK & (attacking | being_attacked), ($user | $opp).monster_zone) > 0) ];
+    }
+}
+
+card command_knight {
+    effect {
+        label: "All Warrior monsters you control gain 400 ATK.";
+        continuous: [ boost(race == WARRIOR & controlled, 400, 0) ];
+    }
+    effect {
+        label: "If you control another monster, monsters your opponent controls cannot target this card for attacks.";
+        continuous: [ cannot_be_attacked(count(monster, $user.monster_zone) > 1) ];
+    }
+}

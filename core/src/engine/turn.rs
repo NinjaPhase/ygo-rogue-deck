@@ -1,558 +1,557 @@
-//! Turns and phases: Draw, Standby, Battle and End Phase upkeep.
+//! Turns and phases: drawing, the hand size limit, and lasting cards
+//! counting their End Phases.
 
 use super::*;
+use crate::script::op::rule;
 
 impl Duel {
+    /// `player`'s turn starts, in its Draw Phase.
     pub(super) fn start_turn(&mut self, player: PlayerId, ev: &mut Vec<Event>) {
-        // Final Countdown: the turns have passed.
-        if self.countdown_over(ev) {
-            return;
-        }
-        let mut player = player;
-        // Gamble: the turn is skipped (it still counts).
-        if std::mem::take(&mut self.players[player].skip_turn) {
-            self.turn += 1;
-            ev.push(Event::TurnSkipped { player });
-            player = opponent(player);
-        }
         self.turn += 1;
         self.turn_player = player;
-        self.end_battle = false;
-        // Life Absorbing Machine: what was paid in the player's last turn.
-        let paid = std::mem::take(&mut self.players[player].lp_paid);
-        self.players[player].lp_paid_last = paid;
+        // "For the rest of this turn", "once per turn": a new turn.
+        self.used_this_turn.clear();
+        self.name_locks.clear();
+        self.happenings.clear();
+        self.happenings_open = 0;
+        self.grave_log.clear();
+        self.left_races.clear();
         let turn = self.turn;
-        self.battle_negated.retain(|&(.., t)| t == turn);
-        self.battle_watches.retain(|w| w.0 == turn);
-        // Great Long Nose: a skipped Battle Phase is not conducted.
-        if let Some(i) = self.players[player].skip_phases.iter().position(|&p| p == Phase::Battle) {
-            self.players[player].skip_phases.remove(i);
-            self.no_bp_turn[player] = Some(turn);
-        }
-        self.attack_shields.retain(|&(t, ..)| t == turn);
+        self.lasting.fell.clear();
+        self.lasting.sigils.summons.clear();
+        self.lasting.attacked.clear();
+        self.lasting.end_seen.clear();
+        self.lasting.unsummoned.clear();
+        self.lasting.no_spells.retain(|&(_, until)| until >= turn);
+        self.turn_grants.clear();
+        self.hand_traps.clear();
+        self.registered.clear();
+        self.struggles.clear();
+        self.struggle_marks.clear();
+        self.lasting.new_turn(self.turn);
         for p in &mut self.players {
             p.normal_summoned_this_turn = false;
-            p.extra_normal_used = false;
-            p.locked_names.clear();
-            p.battle_phases = 0;
-            p.attacks_declared = 0;
-            p.hand_shown = false;
-            p.used_names.clear();
-            p.given_up.clear();
-            let turn = self.turn;
+            p.summoned_this_turn = false;
             for m in p.monsters.iter_mut().flatten() {
-                m.doubled = false;
                 m.attacked_this_turn = false;
-                m.attacks = 0;
-                m.battle_kills.clear();
-                m.attacked_cards.clear();
-                m.attack_kills.clear();
+                m.attacks_this_turn = 0;
+                m.attacked_targets.clear();
                 m.position_changed_this_turn = false;
-                m.boosts.retain(|b| b.until.is_none_or(|u| u >= turn));
-                m.swapped = false;
             }
         }
         ev.push(Event::TurnStart { turn: self.turn, player });
         self.enter_phase(Phase::Draw, ev);
     }
 
+    /// The turn player enters `phase`.
     pub(super) fn enter_phase(&mut self, phase: Phase, ev: &mut Vec<Event>) {
-        let left_battle = self.phase == Phase::Battle && phase != Phase::Battle;
-        self.phase = phase;
-        // Fairy Box's ATK 0 lasts until the end of the Battle Phase.
-        if phase != Phase::Battle {
-            for m in self.players.iter_mut().flat_map(|p| p.monsters.iter_mut().flatten()) {
-                m.zero_atk_bp = false;
-            }
-        }
-        self.phase_actions = 0;
         let tp = self.turn_player;
-        ev.push(Event::PhaseChanged { player: tp, phase });
-        // Rogue sigil Thousand-Hand Rite: Ritual Monsters back in a Deck.
-        if phase == Phase::Draw {
-            self.ss_rituals_to_extra();
+        if phase == Phase::Battle {
+            self.bp_attacker = None;
+            self.union_attack_totals();
         }
-        if left_battle {
-            self.end_of_battle(ev);
+        if phase == Phase::End || phase == Phase::Main2 {
+            let turn = self.turn;
+            self.union_attacks.retain(|u| u.2 >= turn);
         }
-        // Time Seal, Solomon's Lawbook.
-        let skipped = match self.players[tp].skip_phases.iter().position(|&p| p == phase) {
-            Some(i) => {
-                self.players[tp].skip_phases.remove(i);
-                true
+        // Vampire Lord, Mucus Yolk: this Standby Phase was the one.
+        if self.phase == Phase::Standby && phase != Phase::Standby {
+            let turn = self.turn;
+            self.avenged.retain(|a| a.owner != tp || a.in_standby == Some(turn));
+            self.spell_sent.retain(|a| a.owner != tp || a.in_standby == Some(turn));
+            self.effect_destroyed.retain(|a| a.owner != tp || a.in_standby == Some(turn));
+            for m in self.players[tp].monsters.iter_mut().flatten() {
+                m.dealt_damage = m.dealt_damage.filter(|&t| t >= turn);
+                m.dealt_direct_damage = m.dealt_direct_damage.filter(|&t| t >= turn);
             }
-            None => false,
-        };
-        // Timeater: a skipped Main Phase 1 goes on to the Battle Phase.
-        if skipped && phase == Phase::Main1 {
-            let next = if self.turn == 1 || self.no_battle_phase(tp) { Phase::End } else { Phase::Battle };
+        }
+        // Penalty Game!: that Draw Phase is over.
+        if self.phase == Phase::Draw && phase != Phase::Draw && self.draw_locks[tp].is_some_and(|t| t < self.turn) {
+            self.draw_locks[tp] = None;
+        }
+        // Reckless Greed.
+        if phase == Phase::Draw && self.skip_draws[tp] > 0 {
+            self.skip_draws[tp] -= 1;
+            if !self.skips.contains(&(tp, phase)) {
+                self.skips.push((tp, phase));
+            }
+        }
+        // Skipped (Time Seal, Solomon's Lawbook): on to the next.
+        if let Some(i) = self.skips.iter().position(|&s| s == (tp, phase))
+            && let Some(next) = phase.next()
+        {
+            self.skips.remove(i);
+            // A skipped Draw Phase: what was due at its start isn't
+            // applied (Maharaghi).
+            if phase == Phase::Draw {
+                let turn = self.turn;
+                self.laters.retain(|l| !(l.draw && l.whose == tp && turn > l.turn));
+            }
+            ev.push(Event::PhaseSkipped { player: tp, phase });
             return self.enter_phase(next, ev);
         }
-        match phase {
-            _ if skipped => {}
-            // The player going first skips their first draw.
-            Phase::Draw if self.turn > 1 => self.draw_phase(tp, ev),
-            Phase::Standby => self.standby(tp, ev),
-            Phase::Battle => {
-                // A second Battle Phase (Weather Report): monsters can
-                // attack again, as ygopro resets their attack counts.
-                let p = &mut self.players[tp];
-                p.battle_phases += 1;
-                if p.battle_phases > 1 {
-                    for m in p.monsters.iter_mut().flatten() {
-                        m.attacked_this_turn = false;
-                        m.attacks = 0;
+        // The Battle Phase ends (Vampire Baby, Goblin Attack Force).
+        if self.phase == Phase::Battle && phase != Phase::Battle {
+            self.leave_battle_phase(tp, ev);
+        }
+        self.phase = phase;
+        self.phase_acted = false;
+        ev.push(Event::PhaseChanged { player: tp, phase });
+        self.entered_phase(tp, phase, ev);
+    }
+
+    /// The Battle Phase's End Step: what ends with it.
+    pub(super) fn leave_battle_phase(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        {
+            // After the Struggle: the monsters that battled.
+            let turn = self.turn;
+            if let Some(&(_, by)) = self.struggles.iter().find(|&&(t, _)| t == turn) {
+                let doomed: Vec<CardRef> = std::mem::take(&mut self.struggle_marks).into_iter().filter_map(|t| self.find(t)).filter(|r| r.loc == Location::Monster).collect();
+                self.struggles.retain(|&(t, _)| t != turn);
+                let was = self.effect_player.replace(by);
+                for r in doomed {
+                    self.destroy(r, false, ev);
+                }
+                self.effect_player = was;
+            }
+            self.phase_triggers(tp, Trigger::BattleEnd);
+            // Fairy Box's ATK lasts till here, and Spirit Ryu's boost.
+            self.battle_atk.clear();
+            for p in &mut self.players {
+                for m in p.monsters.iter_mut().flatten() {
+                    m.boosts.retain(|&(_, _, t)| t != super::script::BATTLE_PHASE_BOOST);
+                    m.by_sigils.retain(|&(_, t)| t != super::script::BATTLE_PHASE_BOOST);
+                }
+            }
+            // Sword of Dragon's Soul's Dragons.
+            for t in std::mem::take(&mut self.doomed_at_battle_end) {
+                if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
+                    self.destroy(r, false, ev);
+                }
+            }
+            // Magical Arm Shield's monster goes back.
+            for t in std::mem::take(&mut self.control_back_at_battle_end) {
+                if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
+                    self.return_control(r, ev);
+                }
+            }
+            // Magical Hats' Spells and Traps go.
+            for p in 0..2 {
+                for z in 0..MONSTER_ZONES {
+                    let r = CardRef::monster(p, z);
+                    if self.field_card(r).is_some_and(|f| f.hat) {
+                        self.destroy(r, false, ev);
                     }
                 }
-                // Sigils at the start of their owner's opponent's Battle
-                // Phase (Gaia's Bulwark).
-                for (r, card) in self.sigil_cards(opponent(tp)) {
-                    self.spawn_trigger(r, card, Trigger::OpponentBattleStart, None);
+            }
+        }
+    }
+
+    /// What starts with `phase`, entered.
+    fn entered_phase(&mut self, tp: PlayerId, phase: Phase, ev: &mut Vec<Event>) {
+        if phase == Phase::Draw {
+            // Thousand-Hand Rite: those that came back to the Deck.
+            let back = self.rituals_to_extra();
+            ev.extend(back.into_iter().map(|(player, card)| Event::ReturnedToExtra { player, card }));
+        }
+        match phase {
+            // The opening hands are dealt: the Duel starts.
+            Phase::Draw if self.turn == 1 => self.sigils_start_duel(),
+            // The first player skips their first draw.
+            // Freed the Matchless General may replace it.
+            Phase::Draw if self.turn > 1 => {
+                // Effects scheduled for its start, before the draw
+                // (Maharaghi), no chain.
+                let turn = self.turn;
+                let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| l.draw && l.whose == tp && turn > l.turn);
+                self.laters = rest;
+                let any = !due.is_empty();
+                self.spawned.extend(due.into_iter().map(Todo::RunLater));
+                // What happens as the Draw Phase starts (Cyber Archfiend).
+                let before = self.spawned.len();
+                self.phase_triggers(tp, Trigger::DrawPhase);
+                let any = any || self.spawned.len() > before;
+                if !self.normal_draw_triggers(tp) {
+                    if any {
+                        self.spawned.push(Todo::NormalDraw { player: tp });
+                    } else {
+                        self.normal_draw(tp, ev);
+                    }
                 }
             }
-            Phase::End => {
-                self.count_end_phase(tp, ev);
-                self.end_phase_effects(ev);
-                self.run_later(LaterAt::EndPhase, tp, ev);
-                self.run_later(LaterAt::OpponentsNextEnd, tp, ev);
-                self.run_later(LaterAt::NextEnd, tp, ev);
-                self.run_later(LaterAt::OwnEnd, tp, ev);
-                self.spawn_end_phase();
-                self.sod_end_phase(ev);
+            Phase::Standby => {
+                self.lasting.sigils.standbys[tp] += 1;
+                for r in self.field_refs(tp).into_iter().collect::<Vec<_>>() {
+                    if let Some(f) = self.field_card_mut(r).filter(|f| f.position.is_face_up()) {
+                        f.own_standbys += 1;
+                    }
+                }
+                self.timed_returns(tp, ev);
+                self.count_standby_phase(tp);
+                self.standby_destroys(tp, ev);
+                self.phase_triggers(tp, Trigger::Standby);
             }
+            Phase::End => {
+                self.end_phase_banish_returns(ev);
+                self.count_end_phase(tp, ev);
+                // Interdimensional Matter Transporter, Magical Scientist.
+                self.end_phase_returns(ev);
+                // Effects scheduled for this End Phase (Sinister Serpent).
+                let turn = self.turn;
+                let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| !l.draw && if l.same_turn { l.turn == turn } else { l.whose == tp && turn > l.turn });
+                let rest: Vec<Later> = rest.into_iter().filter(|l| !l.same_turn || l.turn > turn).collect();
+                self.laters = rest;
+                // A monster's effect about itself comes after the End Phase
+                // triggers that were set off with it (Fiendish Engine Omega).
+                let (own, due): (Vec<Later>, Vec<Later>) = due.into_iter().partition(|l| l.at.is_some());
+                self.spawned.extend(due.into_iter().map(Todo::RunLater));
+                self.phase_triggers(tp, Trigger::EndPhase);
+                self.spawned.extend(own.into_iter().map(Todo::RunLater));
+            }
+            Phase::Battle => self.phase_triggers(tp, Trigger::BattleStart),
+            Phase::Main1 => self.phase_triggers(tp, Trigger::MainStart),
             _ => {}
         }
-        // The opponent may answer in each phase but the Main Phases, as in
-        // ygopro (Thunder of Ruler in the Standby Phase; in the Draw Phase,
-        // after the draw). The window is only shown if they have something.
         if matches!(phase, Phase::Draw | Phase::Standby | Phase::Battle | Phase::End) {
             self.spawned.push(Todo::Window { responder: opponent(tp), cause: WindowCause::Phase(phase) });
         }
     }
 
-    /// The Battle Phase ended: Magical Hats' cards go, and end-of-battle
-    /// effects wait to start.
-    pub(super) fn end_of_battle(&mut self, ev: &mut Vec<Event>) {
-        for m in self.players.iter_mut().flat_map(|p| p.monsters.iter_mut().flatten()) {
-            m.boosts.retain(|b| !b.battle_phase);
-        }
-        let tp = self.turn_player;
-        self.run_later(LaterAt::EndBattlePhase, tp, ev);
-        for p in 0..2 {
-            for z in 0..MONSTER_ZONES {
-                if self.players[p].monsters[z].as_ref().is_some_and(|m| m.doom_battle) {
-                    self.destroy_monster(p, z, ev);
-                }
-            }
-        }
-        for p in [tp, opponent(tp)] {
-            for z in 0..MONSTER_ZONES {
-                let r = CardRef::monster(p, z);
-                if let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) {
-                    let card = m.card;
-                    self.spawn_trigger(r, card, Trigger::EndOfBattle, None);
-                }
-            }
-            // Used from the GY (Helpoemer).
-            for i in 0..self.players[p].graveyard.len() {
-                let card = self.players[p].graveyard[i];
-                if self.effect(card, Trigger::EndOfBattle).is_some_and(|e| e.from == Some(Zone::Grave)) {
-                    self.spawn_trigger(CardRef::grave(p, i), card, Trigger::EndOfBattle, None);
-                }
-            }
-        }
-    }
-
-    /// The turn player's Standby Phase: cards count it, and their Standby
-    /// effects wait to start.
-    pub(super) fn standby(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
-        self.run_later(LaterAt::NextStandby, tp, ev);
-        self.fet_count_standby(tp, ev);
-        // Cards banished for a while come back.
-        let mut back = Vec::new();
-        self.returns.retain_mut(|r| {
-            if r.of != tp {
-                return true;
-            }
-            r.left = r.left.saturating_sub(1);
-            if r.left == 0 {
-                back.push(*r);
-                false
-            } else {
-                true
-            }
-        });
-        self.refresh_locks();
-        for r in back {
-            let pile = &mut self.players[r.owner].banished;
-            let Some(i) = pile.iter().rposition(|&c| c == r.card) else { continue };
-            pile.remove(i);
-            match r.zone {
-                Some((q, z, position)) if self.players[q].monsters[z].is_none() => {
-                    let mut fc = FieldCard::new(r.card, position, self.turn);
-                    fc.owner = (q != r.owner).then_some(r.owner);
-                    self.players[q].monsters[z] = Some(fc);
-                    ev.push(Event::SpecialSummon { player: q, card: r.card, zone: z });
-                }
-                Some(_) => {
-                    self.put_in_grave(r.owner, r.card, false, CardRef::new(r.owner, Location::Banished, i), ev);
-                    ev.push(Event::SentToGrave { player: r.owner, card: r.card });
-                }
-                None => self.put_in_hand(r.owner, r.card, true, ev),
-            }
-        }
-        // Effects of face-up cards in either player's Standby Phase.
-        for p in [tp, opponent(tp)] {
-            let zones: Vec<CardRef> = (0..MONSTER_ZONES)
-                .map(|z| CardRef::monster(p, z))
-                .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
-                .collect();
-            for r in zones {
-                if let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) {
-                    let card = f.card;
-                    self.spawn_trigger(r, card, Trigger::AnyStandby, None);
-                }
-            }
-        }
+    /// `tp`'s face-up monsters whose effect may replace the normal draw
+    /// (Freed the Matchless General) wait to be activated, and the draw
+    /// after them: whether there were any.
+    fn normal_draw_triggers(&mut self, tp: PlayerId) -> bool {
+        let mut any = false;
         for z in 0..MONSTER_ZONES {
             let r = CardRef::monster(tp, z);
-            let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) else { continue };
-            let card = m.card;
-            // Boosts that grow each Standby Phase.
-            let mut count = None;
-            for s in self.own_statics(r) {
-                if let Static::Boost { needs, grows, grow_max, after_flip, .. } = s
-                    && grows != 0
-                {
-                    let ok = needs.as_ref().is_none_or(|f| !self.candidates(f, tp, Some(r)).is_empty())
-                        && (!after_flip || m.flipped);
-                    count = Some(if ok { (m.counter + 1).min(grow_max) } else if needs.is_some() { 0 } else { m.counter });
-                }
-            }
-            if let Some(n) = count {
-                self.players[tp].monsters[z].as_mut().expect("checked").counter = n;
-            }
-            self.spawn_trigger(r, card, Trigger::Standby, None);
-        }
-        for z in 0..SPELL_TRAP_ZONES {
-            let r = CardRef::spell_trap(tp, z);
-            let counts = self.own_statics(r).contains(&Static::CountsStandbys);
-            let Some(st) = self.players[tp].spell_traps[z].as_mut() else { continue };
-            if !st.position.is_face_up() {
-                continue;
-            }
-            // Equip cards count their controller's Standby Phases.
-            if st.equipped_to.is_some() || counts {
-                st.counter += 1;
-            }
-            let card = st.card;
-            self.spawn_trigger(r, card, Trigger::Standby, None);
-        }
-        // Sigils: their owner's Standby Phase, the opponent's, and either.
-        for (r, card) in self.sigil_cards(tp) {
-            self.spawn_trigger(r, card, Trigger::Standby, None);
-        }
-        for p in [tp, opponent(tp)] {
-            for (r, card) in self.sigil_cards(p) {
-                self.spawn_trigger(r, card, Trigger::AnyStandby, None);
+            let Some(card) = self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| m.card) else { continue };
+            if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::NormalDraw)) {
+                self.spawn_trigger(r, card, Trigger::NormalDraw, None);
+                any = true;
             }
         }
-        for (r, card) in self.sigil_cards(opponent(tp)) {
-            self.spawn_trigger(r, card, Trigger::OpponentStandby, None);
-        }
-        // Effects used from the GY (Darklord Marie).
-        for i in 0..self.players[tp].graveyard.len() {
-            let card = self.players[tp].graveyard[i];
-            if self.effect(card, Trigger::Standby).is_some_and(|e| e.from == Some(Zone::Grave)) {
-                self.spawn_trigger(CardRef::grave(tp, i), card, Trigger::Standby, None);
+        for i in 0..self.players[tp].sigils.len() {
+            let r = CardRef::sigil(tp, i);
+            let Some(card) = self.card_at(r) else { continue };
+            let at: Vec<usize> = self.card(card).map(|c| (0..c.effects.len()).filter(|&k| c.effects[k].trigger == Trigger::NormalDraw).collect()).unwrap_or_default();
+            for effect in at {
+                self.spawn_effect(tp, r, card, effect, None);
+                any = true;
             }
         }
-        // The opponent's face-up cards (Aqua Spirit, Snatch Steal).
-        let op = opponent(tp);
-        let zones = (0..MONSTER_ZONES)
-            .map(|z| CardRef::monster(op, z))
-            .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(op, z)));
-        for r in zones {
-            if let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) {
-                let card = m.card;
-                self.spawn_trigger(r, card, Trigger::OpponentStandby, None);
-            }
+        if any {
+            self.spawned.push(Todo::NormalDraw { player: tp });
         }
+        any
     }
 
-    /// End Phase effects of face-up cards (turn player's first) and of cards
-    /// in the GY used from there.
-    pub(super) fn spawn_end_phase(&mut self) {
-        for p in [self.turn_player, opponent(self.turn_player)] {
-            let field = (0..MONSTER_ZONES)
+    /// The Standby Phase (`Trigger::Standby`) or End Phase
+    /// (`Trigger::EndPhase`) of `tp` starts: face-up monsters' effects for
+    /// it trigger (`during(phase($user, standby_phase))`: Blast Juggler;
+    /// `end_phase`: Mushroom Man #2).
+    pub(super) fn phase_triggers(&mut self, tp: PlayerId, trigger: Trigger) {
+        for p in [tp, opponent(tp)] {
+            // Monsters, then face-up Spells and Traps (Minor Goblin
+            // Official, Messenger of Peace).
+            let refs: Vec<CardRef> = (0..MONSTER_ZONES)
                 .map(|z| CardRef::monster(p, z))
                 .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
-                .chain(std::iter::once(CardRef::field_zone(p)));
-            for r in field.collect::<Vec<_>>() {
-                if let Some(fc) = self.field_card(r).filter(|f| f.position.is_face_up()) {
-                    let card = fc.card;
-                    if self.effect(card, Trigger::EndPhase).is_some_and(|e| e.from != Some(Zone::Grave)) {
-                        self.spawn_trigger(r, card, Trigger::EndPhase, None);
+                .chain(std::iter::once(CardRef::field_zone(p)))
+                .chain((0..self.players[p].sigils.len()).map(|i| CardRef::sigil(p, i)))
+                .collect();
+            for r in refs {
+                let there = if self.is_sigil(r) { self.card_at(r) } else { self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| m.card) };
+                let Some(card) = there else { continue };
+                let fires = |e: &EffectDecl| e.trigger == trigger && !e.from_grave && !e.from_banished && e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp));
+                let Some(c) = self.card(card) else { continue };
+                let due: Vec<(usize, bool, bool)> = c.effects.iter().enumerate().filter(|(_, e)| fires(e)).map(|(k, e)| (k, e.maintenance, e.either_player)).collect();
+                for (effect, upkeep, turn_players) in due {
+                    if trigger == Trigger::EndPhase && !self.end_effect_due(r, effect) {
+                        continue;
                     }
+                    // A card's upkeep (Spirit's Invitation's 500 LP): no
+                    // chain.
+                    if upkeep {
+                        if self.is_sigil(r) || !self.activation_negated_at(r) {
+                            let is = self.tracked(r);
+                            self.spawned.push(Todo::Unchained(Pending { player: p, source: r, card, trigger, trigger_card: None, is, trigger_id: None, effect, news: News::default(), order: 0 }));
+                        }
+                        continue;
+                    }
+                    // Ectoplasmer: the turn player's effect, whoever controls
+                    // the card (rule `turn-player-effects`).
+                    self.spawn_effect(if turn_players { tp } else { p }, r, card, effect, None);
                 }
             }
-            for (r, card) in self.sigil_cards(p) {
-                self.spawn_trigger(r, card, Trigger::EndPhase, None);
-            }
+            // The GY's, for the cards that say so (Darklord Marie).
             for i in 0..self.players[p].graveyard.len() {
-                let card = self.players[p].graveyard[i];
-                if self.effect(card, Trigger::EndPhase).is_some_and(|e| e.from == Some(Zone::Grave)) {
-                    self.spawn_trigger(CardRef::grave(p, i), card, Trigger::EndPhase, None);
+                let Some(card) = self.players[p].graveyard.card(i).map(|c| c.id) else { continue };
+                let fires = self
+                    .card(card)
+                    .and_then(|c| c.effects.iter().find(|e| e.trigger == trigger && e.from_grave))
+                    .and_then(|e| e.during)
+                    .is_some_and(|d| players_for(d.whose, p).contains(&tp));
+                if fires && (trigger != Trigger::EndPhase || self.end_effect_due(CardRef::grave(p, i), 0)) {
+                    self.spawn_trigger(CardRef::grave(p, i), card, trigger, None);
+                }
+            }
+            // The banished ones that say so (D.D. Scout Plane).
+            for i in 0..self.players[p].banished.len() {
+                let Some(card) = self.players[p].banished.card(i).map(|c| c.id) else { continue };
+                let at = CardRef::new(p, Location::Banished, i);
+                let Some((k, e)) = self.card(card).and_then(|c| c.effects.iter().cloned().enumerate().find(|(_, e)| e.trigger == trigger && e.from_banished)) else { continue };
+                if e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp))
+                    && !self.banished_face_down(at)
+                    && self.script_conditions_hold(&e, p, Some(at), None)
+                    && (trigger != Trigger::EndPhase || self.end_effect_due(at, k))
+                {
+                    self.spawn_effect(p, at, card, k, None);
                 }
             }
         }
     }
 
-    /// The first `Operation::Watch` of this turn whose conditions hold runs
-    /// (once); the others of past turns are dropped.
-    pub(super) fn run_watch(&mut self, ev: &mut Vec<Event>) -> bool {
-        let turn = self.turn;
-        self.watches.retain(|w| w.turn == turn);
-        let ready = self.watches.iter().position(|w| {
-            let this = w.source.and_then(|r| self.relocate(r, w.card));
-            w.cond.iter().all(|c| self.condition_holds(c, w.player, this, None, &[]))
-        });
-        let Some(i) = ready else { return false };
-        let w = self.watches.remove(i);
-        let this = w.source.and_then(|r| self.relocate(r, w.card));
-        let mut ctx = Ctx::new(w.player, w.card, this);
-        self.run_ops(&w.then, &mut ctx, ev);
+    /// The End Phase effect `effect` of the card at `r` hasn't had its
+    /// chance this End Phase: it has now.
+    fn end_effect_due(&mut self, r: CardRef, effect: usize) -> bool {
+        let Some(t) = self.tracked(r) else { return false };
+        if self.lasting.end_seen.contains(&(t, effect)) {
+            return false;
+        }
+        self.lasting.end_seen.push((t, effect));
         true
     }
 
-    /// Delayed operations due now: `at` the End Phase of this turn, or the
-    /// Standby Phase of `tp` after the turn they were set up.
-    pub(super) fn run_later(&mut self, at: LaterAt, tp: PlayerId, ev: &mut Vec<Event>) {
+    /// What goes in `tp`'s Standby Phase with no chain: Viser Des' monster
+    /// in the third, Bottomless Shifting Sand.
+    fn standby_destroys(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        for z in 0..MONSTER_ZONES {
+            let at = CardRef::monster(tp, z);
+            let Some(c) = self.field_card(at).and_then(|f| f.condemned).filter(|c| c.by == tp) else { continue };
+            let target = self.find(c.target).filter(|r| r.loc == Location::Monster);
+            let left = c.left.saturating_sub(1);
+            if let Some(f) = self.field_card_mut(at) {
+                f.condemned = (target.is_some() && left > 0).then_some(crate::state::Condemned { left, ..c });
+            }
+            if let Some(r) = target.filter(|_| left == 0) {
+                let before = self.effect_player.replace(tp);
+                self.applied_destroy(Some(at), r, ev);
+                self.effect_player = before;
+            }
+        }
         let turn = self.turn;
-        let due = |l: &LaterOp| {
-            l.at == at
-                && match at {
-                    LaterAt::EndPhase | LaterAt::EndBattlePhase => l.turn == turn,
-                    LaterAt::NextStandby | LaterAt::NextDraw | LaterAt::NextEnd => l.player == tp && l.turn < turn,
-                    LaterAt::OpponentsNextDraw | LaterAt::OpponentsNextEnd => l.player != tp && l.turn < turn,
-                    // Set up during this End Phase, after it ran: waits a turn.
-                    LaterAt::OwnEnd => l.player == tp && l.turn <= turn,
-                }
-        };
-        let (now, keep): (Vec<LaterOp>, Vec<LaterOp>) = std::mem::take(&mut self.later).into_iter().partition(due);
-        self.later = keep;
-        for l in now {
-            let chosen = l
-                .chosen
-                .iter()
-                .map(|(n, v)| (n.clone(), v.iter().filter_map(|&(r, id)| self.relocate(r, id)).collect()))
-                .collect();
-            let this = l.this.and_then(|r| self.relocate(r, l.card));
-            let mut ctx = Ctx { chosen, last_ids: l.last.clone(), ..Ctx::new(l.player, l.card, this) };
-            self.run_ops(&l.ops, &mut ctx, ev);
+        let (due, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.lasting.doomed).into_iter().partition(|&(_, p, t)| p == tp && turn > t);
+        self.lasting.doomed = rest;
+        for (t, _, _) in due {
+            if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
+                let before = self.effect_player.replace(tp);
+                self.destroy(r, false, ev);
+                self.effect_player = before;
+            }
+        }
+        for (at, pred) in self.live_rules(rule::DESTROY_IN_STANDBY) {
+            if at.player == tp && self.script_pred_on(at, pred, at) {
+                let before = self.effect_player.replace(tp);
+                self.destroy(at, false, ev);
+                self.effect_player = before;
+            }
         }
     }
 
-    /// Where `id`, last seen at `r`, is now: there, or elsewhere in the same
-    /// hand, GY or banished pile.
-    pub(super) fn relocate(&self, r: CardRef, id: CardId) -> Option<CardRef> {
-        if self.card_at(r) == Some(id) {
-            return Some(r);
-        }
-        let pl = &self.players[r.player];
-        let pile = match r.loc {
-            Location::Hand => &pl.hand,
-            Location::Grave => &pl.graveyard,
-            Location::Banished => &pl.banished,
-            Location::Deck => &pl.deck,
-            _ => return None,
-        };
-        pile.iter().rposition(|&c| c == id).map(|i| CardRef::new(r.player, r.loc, i))
-    }
-
-    /// Lasting cards count `tp`'s End Phase; those whose time is up go.
-    pub(super) fn count_end_phase(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+    /// Equip cards count the Standby Phases of their monster's controller
+    /// (Germ Infection's `standby_phases_equipped()`).
+    fn count_standby_phase(&mut self, tp: PlayerId) {
         for p in 0..2 {
             for z in 0..SPELL_TRAP_ZONES {
-                let Some(st) = &self.players[p].spell_traps[z] else { continue };
-                let Some(lasts) = self.card(st.card).and_then(|c| c.effects.iter().find_map(|e| e.lasts)) else {
-                    continue;
-                };
-                if lasts.standby || !st.position.is_face_up() || !players_for(lasts.of, p).contains(&tp) {
-                    continue;
-                }
-                let st = self.players[p].spell_traps[z].as_mut().expect("checked");
-                st.counter += 1;
-                if st.counter >= lasts.end_phases {
-                    self.destroy_spell_trap(p, z, ev);
+                let r = CardRef::spell_trap(p, z);
+                let Some(to) = self.field_card(r).filter(|f| f.position.is_face_up()).and_then(|_| self.equipped_monster(r)) else { continue };
+                if to.player == tp
+                    && let Some(f) = self.field_card_mut(r)
+                {
+                    f.standbys += 1;
                 }
             }
         }
     }
 
-    /// Monsters doomed for this End Phase are destroyed; borrowed monsters
-    /// go back to their owners.
-    pub(super) fn end_phase_effects(&mut self, ev: &mut Vec<Event>) {
-        // Infinite Dismissal.
-        let dismiss: Vec<(PlayerId, CardRef, CardFilter)> = self
-            .statics()
-            .into_iter()
-            .filter_map(|(owner, src, s)| match s {
-                Static::EndPhaseDestroy { filter } => Some((owner, src, *filter)),
-                _ => None,
-            })
-            .collect();
+    /// A lasting card (`lasts:`) counts the End Phases of the player it
+    /// counts, and is destroyed once they are over. Equip cards count
+    /// their controller's End Phases (Cocoon of Evolution), and monsters
+    /// taken until the End Phase go back (Change of Heart).
+    fn count_end_phase(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        // Timidity ends as this End Phase starts.
+        let now = self.turn;
+        self.set_shields.retain(|s| s.until != tp || s.in_end == Some(now));
+        // Each Equip Card counts its monster's controller's End Phases,
+        // anew once the monster or its controller changes (Ekibyo
+        // Drakmord).
         for p in 0..2 {
-            for z in 0..MONSTER_ZONES {
-                let r = CardRef::monster(p, z);
-                let Some(m) = self.field_card(r) else { continue };
-                let dismissed = m.summoned_turn == Some(self.turn)
-                    && m.position.is_face_up()
-                    && dismiss.iter().any(|(owner, src, f)| self.matches(f, *owner, r, Some(*src)));
-                if m.doom_turn != Some(self.turn) && !dismissed {
-                    continue;
-                }
-                // Ekibyo Drakmord goes back to its owner's hand.
-                if let Some(eq_id) = m.doom_equip
-                    && let Some((_, er)) = self.equips_of(r).into_iter().find(|&(id, _)| id == eq_id)
-                    && let Some(st) = self.players[er.player].spell_traps[er.idx].take()
-                {
-                    self.put_in_hand(er.player, st.card, false, ev);
-                }
-                self.destroy_monster(p, z, ev);
-            }
-        }
-        // Magical Scientist: monsters that go back at the end of the turn.
-        for p in 0..2 {
-            for z in 0..MONSTER_ZONES {
-                let r = CardRef::monster(p, z);
-                if self.field_card(r).is_some_and(|m| m.return_turn == Some(self.turn))
-                    && let Some((card, _, owner)) = self.take(r, ev)
-                {
-                    self.put_in_hand(owner, card, false, ev);
-                }
-            }
-        }
-        // Graverobber: borrowed cards still in hand go to their owner's GY.
-        for p in 0..2 {
-            for card in std::mem::take(&mut self.players[p].borrowed) {
-                if let Some(i) = self.players[p].hand.iter().rposition(|&c| c == card) {
-                    self.players[p].hand.remove(i);
-                    self.put_in_grave(opponent(p), card, false, CardRef::hand(p, i), ev);
-                    ev.push(Event::SentToGrave { player: opponent(p), card });
-                }
-            }
-        }
-        for p in 0..2 {
-            for z in 0..MONSTER_ZONES {
-                let Some(m) = self.players[p].monsters[z].as_ref() else { continue };
-                if !m.borrowed {
-                    continue;
-                }
-                let owner = m.owner.unwrap_or(p);
-                if self.players[owner].free_monster_zone().is_some() {
-                    self.move_control(CardRef::monster(p, z), owner, false, ev);
-                } else {
-                    self.destroy_monster(p, z, ev);
-                }
-            }
-        }
-        // Spirit monsters Normal Summoned or flipped face-up this turn
-        // return to the hand (unless Spiritual Energy Settle Machine; an
-        // Equip Spell with it, Mirror of Yata, keeps only the one it equips).
-        let is_equip = |r: CardRef| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&Subtype::Equip));
-        let all_stay = self.any_static(|_, r, s| *s == Static::SpiritsStay && !is_equip(r));
-        if !all_stay {
-            let turn = self.turn;
-            for p in 0..2 {
-                for z in 0..MONSTER_ZONES {
-                    let r = CardRef::monster(p, z);
-                    let Some(m) = self.field_card(r) else { continue };
-                    let spirit = self.card(m.card).is_some_and(|c| c.subtypes.contains(&Subtype::Spirit));
-                    let this_turn = m.summoned_turn == Some(turn) || m.flipped_turn == Some(turn);
-                    // Good Spirits: its own effect asks which return.
-                    let mirrored = self.equips_of(r).into_iter().any(|(_, er)| self.own_statics(er).contains(&Static::SpiritsStay));
-                    let stays = mirrored || self.sigr_spirits_may_stay(p);
-                    if spirit && this_turn && m.position.is_face_up() && !self.effects_negated(r) && !stays {
-                        self.bounce(r, ev);
+            for z in 0..SPELL_TRAP_ZONES {
+                let at = CardRef::spell_trap(p, z);
+                let Some(t) = self.field_card(at).filter(|f| f.position.is_face_up() && !f.tie.link).and_then(|f| f.equipped_to) else { continue };
+                let Some(m) = self.find(t).filter(|m| m.loc == Location::Monster && m.player == tp) else { continue };
+                if let Some(f) = self.field_card_mut(at) {
+                    if f.host != Some((m.player, t)) {
+                        f.host = Some((m.player, t));
+                        f.host_turns = 0;
                     }
+                    f.host_turns += 1;
+                }
+            }
+        }
+        for st in self.players[tp].spell_traps.iter_mut().flatten() {
+            if st.equipped_to.is_some() && st.position.is_face_up() {
+                st.equip_turns += 1;
+            }
+        }
+        let turn = self.turn;
+        for p in 0..2 {
+            for z in 0..MONSTER_ZONES {
+                let r = CardRef::monster(p, z);
+                if self.field_card(r).is_some_and(|m| m.control_until.is_some_and(|t| t <= turn)) {
+                    self.return_control(r, ev);
+                }
+            }
+        }
+        // Monsters doomed by `destroy_at` (Steel Scorpion).
+        for p in 0..2 {
+            for z in 0..MONSTER_ZONES {
+                let r = CardRef::monster(p, z);
+                let turn = self.turn;
+                let Some(m) = self.field_card_mut(r) else { continue };
+                let Some(d) = m.doom.as_mut().filter(|d| (d.any || d.whose == tp) && turn > d.since) else { continue };
+                d.left = d.left.saturating_sub(1);
+                if d.left == 0 {
+                    self.destroy(r, false, ev);
+                }
+            }
+        }
+        for p in 0..2 {
+            for z in 0..SPELL_TRAP_ZONES {
+                let r = CardRef::spell_trap(p, z);
+                let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
+                let Some(lasts) = self.card(f.card).and_then(|c| c.effects.iter().find_map(|e| e.lasts)) else { continue };
+                if !players_for(lasts.of, p).contains(&tp) {
+                    continue;
+                }
+                let n = f.counter + 1;
+                if let Some(f) = self.field_card_mut(r) {
+                    f.counter = n;
+                }
+                if n >= lasts.end_phases {
+                    self.destroy(r, false, ev);
                 }
             }
         }
     }
 
-    /// The Draw Phase: what happens before the draw (Maharaghi, Freed), then
-    /// the normal draw.
-    pub(super) fn draw_phase(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
-        self.skip_draw = false;
-        self.run_later(LaterAt::NextDraw, tp, ev);
-        let zones: Vec<CardRef> = (0..MONSTER_ZONES)
-            .map(|z| CardRef::monster(tp, z))
-            .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(tp, z)))
-            .collect();
-        for r in zones {
-            if let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) {
-                let card = f.card;
-                self.spawn_trigger(r, card, Trigger::BeforeDraw, None);
-            }
-        }
-        for (r, card) in self.sigil_cards(tp) {
-            self.spawn_trigger(r, card, Trigger::BeforeDraw, None);
-        }
-        self.spawned.push(Todo::NormalDraw { player: tp });
-    }
-
+    /// `player` draws a card; with none left in their Deck, they lose.
     pub(super) fn draw(&mut self, player: PlayerId, ev: &mut Vec<Event>) {
-        self.draw_by(player, false, ev);
-    }
-
-    /// Draw a card: `rule`, the Draw Phase's normal draw (or the opening
-    /// hand), else by a card effect.
-    pub(super) fn draw_by(&mut self, player: PlayerId, rule: bool, ev: &mut Vec<Event>) {
-        // Ashen Droll, amplified: only the normal draw.
-        let only_normal = !rule && self.holds(player, |s| *s == Static::OnlyNormalDraw);
-        if (!rule && self.ast_draw_blocked(player)) || self.fet_draw_blocked(player) || only_normal {
+        // Protector of the Sanctuary: no draw, so no Deck-out either.
+        if self.draw_barred(player) {
             return;
         }
         match self.players[player].deck.pop() {
-            Some(card) => {
-                self.players[player].hand.push(card);
-                ev.push(Event::Draw { player, card });
-                if self.turn > 0 {
-                    self.happen(EventKind::Draw, player, None);
-                    let at = CardRef::hand(player, self.players[player].hand.len() - 1);
-                    self.happen(EventKind::DrewCard, player, Some(at));
-                    if !rule {
-                        self.sod_effect_draw(player);
-                        self.happen(EventKind::DrawOutside, player, None);
-                    } else {
-                        let at = CardRef::hand(player, self.players[player].hand.len() - 1);
-                        self.happen(EventKind::NormalDraw, player, Some(at));
-                    }
+            Some(moved) => {
+                let card = moved.id;
+                self.players[player].hand.push(moved);
+                // Pharaoh's Treasure.
+                if let Some(k) = self.deck_face_up.iter().position(|&u| u == moved.uid) {
+                    self.deck_face_up.remove(k);
+                    self.drawn_face_up.push(moved.uid);
                 }
-                // A card put face-up into the Deck (Parasite Paracide).
-                if let Some(i) = self.players[player].planted.iter().position(|&c| c == card) {
-                    self.players[player].planted.remove(i);
+                ev.push(Event::Draw { player, card });
+                let last = CardRef::hand(player, self.players[player].hand.len() - 1);
+                if let Some(t) = self.tracked(last) {
+                    self.note_group(super::lasting::EventKind::Drawn, player, t);
+                }
+                // Its own effect on being drawn (Parasite Paracide).
+                if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Drawn)) {
                     let at = CardRef::hand(player, self.players[player].hand.len() - 1);
                     self.spawn_trigger(at, card, Trigger::Drawn, None);
                 }
-                let at = CardRef::hand(player, self.players[player].hand.len() - 1);
-                self.fet_drew(player, at, ev);
-                self.check_hand_wins(player, ev);
+                // Once for cards drawn together (Appropriate).
+                let in_draw_phase = self.phase == Phase::Draw && self.chain.is_empty() && self.window.is_none();
+                if !self.happenings[self.happenings_open..].iter().any(|h| *h == Happening::Drew { player, in_draw_phase }) {
+                    self.happenings.push(Happening::Drew { player, in_draw_phase });
+                }
+                // The normal draw (Drop Off): the card drawn.
+                if in_draw_phase && player == self.turn_player {
+                    let at = CardRef::hand(player, self.players[player].hand.len() - 1);
+                    self.happenings.push(Happening::NormalDraw { at, card });
+                }
+                self.drew(player);
+                self.watched_draw(player, card, ev);
             }
             None => self.finish(DuelResult::Win { winner: opponent(player), reason: WinReason::DeckOut }, ev),
         }
     }
 
-    /// `player`'s hand size limit now, if they have one (Infinite Cards
-    /// lifts it; Hieroglyph Lithograph, Deep Pockets, Hand Limiter and
-    /// Enervating Mist move it).
-    pub fn hand_limit_of(&self, player: PlayerId) -> Option<usize> {
-        if self.any_static(|_, _, s| *s == Static::NoHandLimit) {
-            return None;
+    /// Deck Devastation Virus: the card `player` just drew is looked at, and
+    /// destroyed if it is a monster with the ATK it names or less.
+    fn watched_draw(&mut self, player: PlayerId, card: CardId, ev: &mut Vec<Event>) {
+        let turn = self.turn;
+        self.deck_viruses.retain(|v| v.3 >= turn);
+        let watchers: Vec<(PlayerId, i32)> = self.deck_viruses.iter().filter(|v| v.0 == player).map(|v| (v.1, v.2)).collect();
+        for (owner, atk) in watchers {
+            let at = CardRef::hand(player, self.players[player].hand.len().saturating_sub(1));
+            if !self.holds(at, card) {
+                break;
+            }
+            ev.push(Event::Looked { viewer: owner, player, loc: Location::Hand, card });
+            if self.card(card).is_some_and(|c| c.is_monster() && c.atk >= 0 && c.atk <= atk) {
+                let before = self.effect_player.replace(owner);
+                self.destroy(at, false, ev);
+                self.effect_player = before;
+            }
         }
-        let limit = self.players[player].hand_limit.unwrap_or(HAND_LIMIT) + self.sigr_hand_limit_up(player);
-        Some(self.sod_hand_limit(player).map_or(limit, |l| l.min(limit)))
+    }
+
+    /// `player` drew: face-up cards whose effect answers it (Solemn
+    /// Wishes), once for cards drawn together.
+    fn drew(&mut self, player: PlayerId) {
+        let in_draw_phase = self.phase == Phase::Draw && self.chain.is_empty() && self.window.is_none();
+        self.sigils_hear_draw(player, CardRef::hand(player, self.players[player].hand.len() - 1), in_draw_phase);
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            let refs: Vec<CardRef> = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))).collect();
+            for r in refs {
+                let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
+                // `outside = draw_phase` (Appropriate): not the Draw Phase's draw.
+                let in_draw_phase = self.phase == Phase::Draw && self.chain.is_empty() && self.window.is_none();
+                let fires = self
+                    .card(card)
+                    .and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::Drew))
+                    .is_some_and(|e| players_for(e.whose, p).contains(&player) && !(e.from_field && in_draw_phase));
+                let waiting = self.spawned.iter().any(|t| matches!(t, Todo::Effect(c) if c.source == r && c.trigger == Trigger::Drew));
+                if fires && !waiting {
+                    let at = CardRef::hand(player, self.players[player].hand.len() - 1);
+                    self.spawn_trigger(r, card, Trigger::Drew, Some(at));
+                }
+            }
+        }
+    }
+
+    /// `player`'s hand size limit: a card's, or 6, as their sigils and curses
+    /// change it (rule `sigil-hand-size-limit`); none with Infinite Cards.
+    pub fn hand_limit_of(&self, player: PlayerId) -> Option<usize> {
+        // Infinite Cards: no limit for anyone. Enervating Mist: 5 for its
+        // controller's opponent. Both: the last to resolve.
+        let mut last: Option<(usize, Option<usize>)> = None;
+        for (_, at, c) in self.continuous() {
+            let limit = match c {
+                Continuous::NoHandLimit => None,
+                Continuous::OpponentHandLimit { n } if at.player != player => Some(n.max(0) as usize),
+                _ => continue,
+            };
+            let order = self.field_card(at).and_then(|f| self.lasting.resolved_order.iter().position(|&u| u == f.uid)).map_or(0, |i| i + 1);
+            if last.is_none_or(|(o, _)| order >= o) {
+                last = Some((order, limit));
+            }
+        }
+        if let Some((_, limit)) = last {
+            return limit.map(|n| self.sigil_hand_limit(player, Some(n)));
+        }
+        Some(self.sigil_hand_limit(player, self.lasting.hand_limit[player]))
     }
 
     /// The turn is ending: a player over their hand size limit chooses the
@@ -565,19 +564,7 @@ impl Duel {
         }
         let excess = held - limit;
         let cards = if excess == 1 { "1 card".to_string() } else { format!("{excess} cards") };
-        self.picking = Some(Picking {
-            player,
-            card: 0,
-            name: String::new(),
-            prompt: format!("Discard {cards} to end your turn"),
-            good: false,
-            options: (0..held).map(|i| CardRef::hand(player, i)).collect(),
-            up_to: false,
-            min: excess,
-            max: excess,
-            hand_limit: true,
-            picked: Vec::new(),
-        });
+        self.picking = Some(Picking { hand_limit: true, ..Picking::new(player, 0, format!("Discard {cards} to end your turn"), (0..held).map(|i| CardRef::hand(player, i)).collect(), excess, excess) });
         true
     }
 
@@ -600,10 +587,14 @@ impl Duel {
             if r.idx >= self.players[player].hand.len() {
                 continue;
             }
-            let card = self.players[player].hand.remove(r.idx);
-            self.put_in_grave(player, card, false, r, ev);
-            ev.push(Event::Discard { player, card });
-            self.happen(EventKind::Discard, player, None);
+            let moved = self.players[player].hand.remove(r.idx);
+            self.put_in_grave(player, moved, false);
+            ev.push(Event::Discard { player, card: moved.id });
+            self.note_discard(player, moved.id, None);
+        }
+        // Manticore of Darkness among them: the End Phase goes on.
+        if self.late_end_effects() {
+            return;
         }
         self.end_turn(player, ev);
     }
@@ -611,7 +602,35 @@ impl Duel {
     /// The turn player's turn is over: the next one starts (or the turn
     /// limit ends the Duel).
     pub(super) fn end_turn(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        // Graverobber's card not used: back to its owner's GY.
+        for (uid, p) in std::mem::take(&mut self.borrowed) {
+            let Some(i) = self.players[p].hand.find_uid(uid) else {
+                // On the field (Set): still charged when it is activated.
+                if self.players[p].spell_traps.iter().flatten().any(|f| f.uid == uid) {
+                    self.borrowed.push((uid, p));
+                }
+                continue;
+            };
+            let owner = self.owner_of(CardRef::hand(p, i));
+            let moved = self.players[p].hand.remove(i);
+            let card = moved.id;
+            if let Some(k) = self.foreign.iter().position(|&(c, o)| c == uid && o == owner) {
+                self.foreign.remove(k);
+            }
+            self.put_in_grave(owner, moved, false);
+            ev.push(Event::SentToGrave { player: p, card });
+        }
+        if self.countdowns_pass(ev) {
+            return;
+        }
+        self.dragons_end_turn(tp);
         let next_turn = self.turn + 1;
+        // The Agent of Wisdom - Mercury.
+        let (them, turn) = (opponent(tp), self.turn);
+        let empty = self.players[them].hand.is_empty();
+        for m in self.players[them].monsters.iter_mut().flatten() {
+            m.empty_hand_end = (empty && m.position.is_face_up()).then_some((turn, them));
+        }
         if self.cfg.max_turns.is_some_and(|m| next_turn > m) {
             let result = match self.players[0].lp.cmp(&self.players[1].lp) {
                 Ordering::Greater => DuelResult::Win { winner: 0, reason: WinReason::TurnLimit },
@@ -619,6 +638,12 @@ impl Duel {
                 Ordering::Equal => DuelResult::Draw,
             };
             self.finish(result, ev);
+        } else if let Some(i) = self.skip_turns.iter().position(|&p| p == opponent(tp)) {
+            // Gamble: their turn is skipped; this player's comes again.
+            self.skip_turns.remove(i);
+            self.turn += 1;
+            ev.push(Event::TurnSkipped { player: opponent(tp) });
+            self.start_turn(tp, ev);
         } else {
             self.start_turn(opponent(tp), ev);
         }

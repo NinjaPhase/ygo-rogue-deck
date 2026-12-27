@@ -1,0 +1,11 @@
+// Yu-Gi-Oh! Duel Monsters 8 Game Guide 1's promotional card (OCG).
+
+card gernia {
+    // Rule `gernia`.
+    effect {
+        label: "During your next Standby Phase, after this face-up card you control was destroyed and sent to your Graveyard by an opponent's card effect: Special Summon it.";
+        from: graveyard;
+        condition: [ during($user.standby_phase), count(avenged_face_up, this) > 0 ];
+        resolve: [ special_summon(this) ];
+    }
+}

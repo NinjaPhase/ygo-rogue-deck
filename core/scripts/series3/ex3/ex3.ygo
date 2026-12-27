@@ -1,0 +1,27 @@
+// Yu-Gi-Oh! Duel Monsters Expert 3 promotional cards (OCG): 3 cards with
+// effects.
+
+card emes_the_infinity {
+    effect {
+        label: "Each time this card destroys an opponent's monster and sends it to the Graveyard as a result of battle, increase the ATK of this card by 700 points.";
+        condition: [ when(destroys_by_battle(this)) ];
+        resolve: [ boost(this, 700, 0, until = face_up) ];
+    }
+}
+
+// Only when it is destroyed by that battle; both are banished only if
+// still on the field (rule `d-d-assailant`).
+card d_d_assailant {
+    effect {
+        label: "After damage calculation, when this card is destroyed by battle with an opponent's monster: Banish that monster, also banish this card.";
+        condition: [ when(battled(this)), count(battle_destroyed, this) > 0, count(!controlled, $event.card) > 0 ];
+        resolve: [ banish(all(on_field, $event.card)), banish(all(on_field, this)) ];
+    }
+}
+
+card twinheaded_beast {
+    effect {
+        label: "This card can attack twice during the same Battle Phase.";
+        continuous: [ attacks(this, 2) ];
+    }
+}

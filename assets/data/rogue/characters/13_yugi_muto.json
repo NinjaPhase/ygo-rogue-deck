@@ -47,7 +47,15 @@
         74388798,
         25290459
       ],
-      "relic": "evolution_tablet"
+      "relic": "evolution_tablet",
+      "favored": [
+        "level_up",
+        "level_one",
+        "magician_staff",
+        "warrior_blade",
+        "light_orb",
+        "court_audience"
+      ]
     }
   ]
 }

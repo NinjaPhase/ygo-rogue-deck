@@ -1,0 +1,12 @@
+// Extra Pack (OCG 2008-?; EP): 1 card with an effect Rogue Mode uses. Labels
+// are the cards' current text.
+
+card lonefire_blossom {
+    effect {
+        label: "Once per turn: You can Tribute 1 face-up Plant monster; Special Summon 1 Plant monster from your Deck.";
+        limit: once_per_turn;
+        needs_zone: false;
+        cost: [ tribute(select(face_up & race == PLANT, 1, $user.monster_zone)) ];
+        resolve: [ special_summon(select(monster & race == PLANT, 1, $user.deck, select = true)) ];
+    }
+}

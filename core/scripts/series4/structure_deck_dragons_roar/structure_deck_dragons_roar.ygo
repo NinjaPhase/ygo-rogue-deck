@@ -1,0 +1,15 @@
+// Structure Deck: Dragon's Roar (OSD1, OCG): 1 card with an effect.
+
+// Rule `summon-by-name-face-down`: the Tribute may be face-down.
+card red_eyes_darkness_dragon {
+    summon_condition: special_only, own_procedure_only;
+    lists: { red_eyes_black_dragon: mention };
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must be Special Summoned (from your hand) by Tributing 1 \"Red-Eyes Black Dragon\".";
+        cost: [ tribute(select(name == red_eyes_black_dragon, 1, $user.monster_zone)) ];
+    }
+    effect {
+        label: "Gains 300 ATK for each Dragon monster in your GY.";
+        continuous: [ boost(this, 300, 0, per = count(monster & race == DRAGON, $user.graveyard)) ];
+    }
+}

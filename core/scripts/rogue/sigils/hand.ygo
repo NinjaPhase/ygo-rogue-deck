@@ -1,0 +1,22 @@
+// Sigils that change the opening hand or the hand size limit.
+
+sigil millennium_eye {
+    effect {
+        label: "Your opening hand contains 1 additional card.";
+        continuous: [ opening_hand(1) ];
+    }
+}
+
+sigil deep_pockets {
+    effect {
+        label: "Your hand size limit is increased by 3.";
+        continuous: [ hand_limit_change(3) ];
+    }
+}
+
+sigil broke_mans_rulebook {
+    effect {
+        label: "Both players start each Duel with 1 card in their hand, regardless of other opening-hand bonuses.";
+        continuous: [ opening_hands_are(1) ];
+    }
+}

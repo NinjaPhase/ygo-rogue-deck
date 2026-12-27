@@ -9,18 +9,28 @@ pub mod effects;
 pub mod engine;
 pub mod event;
 pub mod log;
+#[cfg(all(any(feature = "upload", feature = "update"), not(target_family = "wasm")))]
+pub mod net;
 pub mod phase;
+pub mod pile;
+pub mod plat;
+pub mod prof;
+pub mod ridden;
 pub mod rogue;
 #[cfg(feature = "scenario")]
 pub mod scenario;
+pub mod script;
 pub mod save;
+pub mod story;
 pub mod settings_file;
 pub mod state;
+#[cfg(feature = "update")]
+pub mod update;
 
 pub use action::{Action, AttackTarget};
 pub use ai::{Agent, Decision, ExecutorKind, PassAgent, RuleAgent};
 pub use card::{CardData, CardDb, CardId, CardSet, DeckFile, DeckList, Link, PackOdds, Rarity, Region, Relation};
-pub use engine::{Duel, DuelConfig, Marks, Timer, Luck, PickProgress, Prompt, PromptKind, SigilCard, TreatAs, SIGIL_ID_BASE};
+pub use engine::{Duel, DuelConfig, DuelSpirit, SigilCard, Marks, Timer, PickProgress, Prompt, PromptKind, SIGIL_ID_BASE, SigilManner, SigilStats, SigilUse};
 pub use event::Event;
 pub use phase::Phase;
 pub use save::{Mode, SaveData, SaveStore, SlotInfo, StartKind};
@@ -32,16 +42,23 @@ pub enum DuelError {
     Io(#[from] std::io::Error),
     #[error("json error: {0}")]
     Json(#[from] serde_json::Error),
+    #[cfg(not(target_family = "wasm"))]
     #[error("card database error: {0}")]
     Sqlite(#[from] rusqlite::Error),
+    #[error("card scripts: {0}")]
+    Scripts(String),
     #[error("unknown card id {0}")]
     UnknownCard(CardId),
+    #[error("sigil or curse {0:?} has no script")]
+    UnknownSigil(String),
     #[error("illegal action {0:?}")]
     IllegalAction(Action),
     #[error("the duel is already over")]
     DuelOver,
     #[error("rogue data: {0}")]
     RogueData(String),
+    #[error("story data: {0}")]
+    StoryData(String),
     #[error("custom pack {0}")]
     CustomPack(String),
     #[error("save file: {0}")]

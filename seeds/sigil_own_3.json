@@ -1,0 +1,26 @@
+{
+  "name": "One sigil each (3): Reversed Remedy, Sacred Phoenix",
+  "desc": "Activate Tremendous Fire: Reversed Remedy turns both players' damage to LP. Activate Dian Keto the Cure Master: it turns your LP to damage. End your turn: Blue-Eyes White Dragon attacks directly, and Sacred Phoenix opens two pairs of wings.",
+  "seed": 7,
+  "round": 1,
+  "character": "yami_yugi",
+  "lp": 3000,
+  "sigils": ["reversed_remedy", "sacred_phoenix"],
+  "curses": [],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": ["Tremendous Fire", "Dian Keto the Cure Master", "Mystical Elf"],
+      "deck": ["Beaver Warrior", "Mystical Elf", "Celtic Guardian", "Giant Soldier of Stone", "Beaver Warrior", "Mystical Elf"]
+    },
+    "them": {
+      "hand": [],
+      "deck": ["Magic Jammer", "Magic Jammer", "Magic Jammer", "Magic Jammer", "Magic Jammer"],
+      "monsters": [{ "card": "Blue-Eyes White Dragon", "pos": "atk" }]
+    }
+  }
+}

@@ -47,7 +47,14 @@
         65622692,
         64500000
       ],
-      "relic": "union_hangar"
+      "relic": "union_hangar",
+      "favored": [
+        "union_dock",
+        "unionize",
+        "ancient_gear",
+        "light_orb",
+        "fusion_chamber"
+      ]
     }
   ],
   "source_pack": "DRAFT-SETO-KAIBA"

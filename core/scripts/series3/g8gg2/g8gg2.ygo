@@ -1,0 +1,14 @@
+// Yu-Gi-Oh! Duel Monsters 8 Game Guide 2's promotional card (OCG).
+
+card goblin_zombie {
+    effect {
+        label: "If this card inflicts battle damage to your opponent: Send the top card of their Deck to the GY.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, 1)) ];
+    }
+    effect {
+        label: "If this card is sent from the field to the GY: Add 1 Zombie monster with 1200 or less DEF from your Deck to your hand.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [ add_to_hand(select(monster & race == ZOMBIE & def <= 1200, 1, $user.deck, select = true)) ];
+    }
+}

@@ -1,0 +1,628 @@
+// Soul of the Duelist (OCG 2004-05-27, TCG 2004-10-01; SOD): 56 cards with
+// effects. Labels are the cards' current text, "LP" for "Life Points". The
+// "LV" monsters' level-ups are Trigger Effects whose cost is the monster
+// itself (rule `level-up-triggers`); "Normal Monster" is `monster & !effect &
+// !ritual & !fusion` (rule `normal-monster-filter`).
+
+// Monsters.
+
+// "Cannot activate ... the turn this card is Normal Summoned, Special
+// Summoned, or flipped face-up": a Set and then flipped one too (rule
+// `level-up-triggers`).
+card ultimate_insect_lv1 {
+    lists: { ultimate_insect_lv3: special_summon };
+    effect {
+        label: "While this card is on the field, it is unaffected by the effects of Spell Cards. During your Standby Phase, by sending this face-up card to the Graveyard, Special Summon 1 \"Ultimate Insect LV3\" from your hand or Deck. (You cannot activate this effect the turn this card is Normal Summoned, Special Summoned, or flipped face-up.)";
+        continuous: [ unaffected_by_spells(this_card) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), count(summoned_or_flipped_this_turn | special_summoned_this_turn, this) == 0 ];
+        optional: true;
+        prompt: "Send \"Ultimate Insect LV1\" to the GY to Special Summon \"Ultimate Insect LV3\" from your hand or Deck?";
+        cost: [ send_to_graveyard(all(face_up, this)) ];
+        resolve: [ special_summon(select(name == ultimate_insect_lv3 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card horus_the_black_flame_dragon_lv4 {
+    lists: { horus_the_black_flame_dragon_lv6: special_summon };
+    effect {
+        label: "Control of this face-up card cannot switch.";
+        continuous: [ control_cannot_switch(this_card) ];
+    }
+    effect {
+        label: "During the End Phase, if this card destroyed a monster by battle this turn: You can send this face-up card to the Graveyard; Special Summon 1 \"Horus the Black Flame Dragon LV6\" from your hand or Deck.";
+        condition: [ during(($user | $opp).end_phase), count(destroyed_by_it, this) > 0 ];
+        optional: true;
+        prompt: "Send \"Horus the Black Flame Dragon LV4\" to the GY to Special Summon \"Horus the Black Flame Dragon LV6\" from your hand or Deck?";
+        cost: [ send_to_graveyard(all(face_up, this)) ];
+        resolve: [ special_summon(select(name == horus_the_black_flame_dragon_lv6 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card horus_the_black_flame_dragon_lv6 {
+    lists: { horus_the_black_flame_dragon_lv8: special_summon };
+    effect {
+        label: "This card is unaffected by Spell effects.";
+        continuous: [ unaffected_by_spells(this_card) ];
+    }
+    effect {
+        label: "During the End Phase, if this card destroyed a monster by battle this turn: You can send this face-up card to the Graveyard; Special Summon 1 \"Horus the Black Flame Dragon LV8\" from your hand or Deck.";
+        condition: [ during(($user | $opp).end_phase), count(destroyed_by_it, this) > 0 ];
+        optional: true;
+        prompt: "Send \"Horus the Black Flame Dragon LV6\" to the GY to Special Summon \"Horus the Black Flame Dragon LV8\" from your hand or Deck?";
+        cost: [ send_to_graveyard(all(face_up, this)) ];
+        resolve: [ special_summon(select(name == horus_the_black_flame_dragon_lv8 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+// As Dark Paladin, with no cost.
+card horus_the_black_flame_dragon_lv8 {
+    summon_condition: special_only(by = horus_the_black_flame_dragon_lv6), no_revival;
+    lists: { horus_the_black_flame_dragon_lv6: mention };
+    effect {
+        label: "Cannot be Normal Summoned/Set. Must be Special Summoned by \"Horus the Black Flame Dragon LV6\", and cannot be Special Summoned by other ways. During either player's turn, when a Spell Card is activated: You can negate the activation, and if you do, destroy it. You must control this face-up card to activate and to resolve this effect.";
+        smart: opponent;
+        speed: quick;
+        damage_step: true;
+        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
+        resolve: [ count(face_up & controlled, this) > 0, negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card dark_mimic_lv1 {
+    lists: { dark_mimic_lv3: special_summon };
+    effect {
+        label: "FLIP: Draw 1 card.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ draw($user, 1) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase: You can send this card to the GY; Special Summon 1 \"Dark Mimic LV3\" from your hand or Deck.";
+        condition: [ during($user.standby_phase) ];
+        limit: once_per_turn;
+        optional: true;
+        prompt: "Send \"Dark Mimic LV1\" to the GY to Special Summon \"Dark Mimic LV3\" from your hand or Deck?";
+        cost: [ send_to_graveyard(this) ];
+        resolve: [ special_summon(select(name == dark_mimic_lv3 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+// From the GY, its owner draws; summoned by Dark Mimic LV1 means by its
+// effect, as it last came to the field face-up (rule `dark-mimic-lv3`).
+card dark_mimic_lv3 {
+    lists: { dark_mimic_lv1: mention };
+    effect {
+        label: "If this card is destroyed by battle and sent to the GY: Draw 1 card, but if this card was Special Summoned by the effect of \"Dark Mimic LV1\", draw 2 cards instead.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ if(count(summoned_by == dark_mimic_lv1, this) > 0, [ draw($user, 2) ], [ draw($user, 1) ]) ];
+    }
+}
+
+card mystic_swordsman_lv2 {
+    lists: { mystic_swordsman_lv4: special_summon };
+    effect destroy_attacked_face_down {
+        label: "At the start of the Damage Step, if this card attacked a face-down Defense Position monster: Destroy that monster.";
+    }
+    effect {
+        label: "During the End Phase, if this card destroyed a monster by battle this turn: You can send this face-up card to the Graveyard; Special Summon 1 \"Mystic Swordsman LV4\" from your hand or Deck.";
+        condition: [ during(($user | $opp).end_phase), count(destroyed_by_it, this) > 0 ];
+        optional: true;
+        prompt: "Send \"Mystic Swordsman LV2\" to the GY to Special Summon \"Mystic Swordsman LV4\" from your hand or Deck?";
+        cost: [ send_to_graveyard(all(face_up, this)) ];
+        resolve: [ special_summon(select(name == mystic_swordsman_lv4 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card mystic_swordsman_lv4 {
+    summon_condition: set_only;
+    lists: { mystic_swordsman_lv6: special_summon };
+    effect destroy_attacked_face_down {
+        label: "Cannot be Normal Summoned (but can be Normal Set). At the start of the Damage Step, if this card attacked a face-down Defense Position monster: Destroy that monster.";
+    }
+    effect {
+        label: "During the End Phase, if this card destroyed a monster by battle this turn: You can send this face-up card to the Graveyard; Special Summon 1 \"Mystic Swordsman LV6\" from your hand or Deck.";
+        condition: [ during(($user | $opp).end_phase), count(destroyed_by_it, this) > 0 ];
+        optional: true;
+        prompt: "Send \"Mystic Swordsman LV4\" to the GY to Special Summon \"Mystic Swordsman LV6\" from your hand or Deck?";
+        cost: [ send_to_graveyard(all(face_up, this)) ];
+        resolve: [ special_summon(select(name == mystic_swordsman_lv6 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card armed_dragon_lv3 {
+    lists: { armed_dragon_lv5: special_summon };
+    effect {
+        label: "During your Standby Phase: You can send this card to the GY; Special Summon 1 \"Armed Dragon LV5\" from your hand or Deck.";
+        condition: [ during($user.standby_phase) ];
+        optional: true;
+        prompt: "Send \"Armed Dragon LV3\" to the GY to Special Summon \"Armed Dragon LV5\" from your hand or Deck?";
+        cost: [ send_to_graveyard(this) ];
+        resolve: [ special_summon(select(name == armed_dragon_lv5 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+// Only a monster with ATK at least some face-up opponent's monster's can be
+// sent; the target's current ATK is checked again as it resolves.
+card armed_dragon_lv5 {
+    lists: { armed_dragon_lv7: special_summon };
+    effect {
+        label: "You can send 1 monster from your hand to the GY, then target 1 monster your opponent controls with ATK less than or equal to the sent monster's ATK; destroy that target.";
+        cost: [ send_to_graveyard(select(monster & atk >= min(atk, face_up, $opp.monster_zone), 1, $user.hand), 1) ];
+        resolve: [
+            target(face_up & atk <= $out.1.atk, 1, $opp.monster_zone, 1),
+            destroy(all(face_up & atk <= $out.1.atk, $target.1))
+        ];
+    }
+    effect {
+        label: "During the End Phase, if this card destroyed a monster by battle this turn: You can send this card to the GY; Special Summon 1 \"Armed Dragon LV7\" from your hand or Deck.";
+        condition: [ during(($user | $opp).end_phase), count(destroyed_by_it, this) > 0 ];
+        optional: true;
+        prompt: "Send \"Armed Dragon LV5\" to the GY to Special Summon \"Armed Dragon LV7\" from your hand or Deck?";
+        cost: [ send_to_graveyard(this) ];
+        resolve: [ special_summon(select(name == armed_dragon_lv7 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card armed_dragon_lv7 {
+    summon_condition: special_only(by = armed_dragon_lv5);
+    lists: { armed_dragon_lv5: mention };
+    effect {
+        label: "Cannot be Normal Summoned/Set. Must be Special Summoned by \"Armed Dragon LV5\". You can send 1 monster from your hand to the GY; destroy all monsters your opponent controls with ATK less than or equal to that sent monster's ATK.";
+        cost: [ send_to_graveyard(select(monster & atk >= min(atk, face_up, $opp.monster_zone), 1, $user.hand), 1) ];
+        resolve: [ destroy(all(face_up & atk <= $out.1.atk, $opp.monster_zone)) ];
+    }
+}
+
+// Only its controller's face-up "Horus the Black Flame Dragon" monsters.
+card horus_servant {
+    effect {
+        label: "Your opponent cannot target face-up \"Horus the Black Flame Dragon\" monsters with Spells, Traps, or card effects.";
+        continuous: [ opponent_cannot_target(monster & face_up & controlled & archetype("Horus the Black Flame Dragon")) ];
+    }
+}
+
+card black_dragons_chick {
+    lists: { red_eyes_black_dragon: special_summon };
+    effect {
+        label: "You can send this face-up card you control to the GY; Special Summon 1 \"Red-Eyes Black Dragon\" from your hand.";
+        cost: [ send_to_graveyard(this) ];
+        resolve: [ special_summon(select(name == red_eyes_black_dragon & summonable, 1, $user.hand)) ];
+    }
+}
+
+// Rule `malice-doll-of-demise`.
+card malice_doll_of_demise {
+    effect {
+        label: "During your next Standby Phase after this card was sent from the field to the Graveyard by the effect of a Continuous Spell Card: Special Summon this card from the Graveyard.";
+        from: graveyard;
+        condition: [ during($user.standby_phase), count(sent_by_continuous_spell, this) > 0 ];
+        resolve: [ special_summon(this) ];
+    }
+}
+
+card ninja_grandmaster_sasuke {
+    effect {
+        label: "At the start of the Damage Step, if this card attacks a face-up Defense Position monster: Destroy that monster.";
+        condition: [ when(attacks_face_up_defense(this)) ];
+        resolve: [ destroy(all(face_up & defense_position, $event.card)) ];
+    }
+}
+
+card rafflesia_seduction {
+    effect {
+        label: "FLIP: Take control of 1 face-up monster on your opponent's side of the field until the end of this turn.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            take_control(all(face_up, $target.1), until = end_phase)
+        ];
+    }
+}
+
+card ultimate_baseball_kid {
+    effect {
+        label: "This card gains 1000 ATK for each face-up FIRE monster on the field, except this card.";
+        continuous: [ boost(this, 1000, 0, per = count(face_up & attribute == FIRE & !this_card, ($user | $opp).monster_zone)) ];
+    }
+    effect {
+        label: "You can send 1 other face-up FIRE monster you control to the Graveyard; inflict 500 damage to your opponent.";
+        cost: [ send_to_graveyard(select(face_up & attribute == FIRE & !this_card, 1, $user.monster_zone)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card mobius_the_frost_monarch {
+    effect {
+        label: "When this card is Tribute Summoned: You can target up to 2 Spells/Traps on the field; destroy those targets.";
+        condition: [ when(summoned(this, TRIBUTE)) ];
+        optional: true;
+        prompt: "Destroy up to 2 Spells/Traps on the field?";
+        resolve: [ target(spell | trap, 2, ($user | $opp).field, 1, up_to = true), destroy($target.1) ];
+    }
+}
+
+// The WIND effect: a Trigger Effect after the battle; the monster may attack
+// again at once, its next attack (rule `chain-attack`).
+card element_dragon {
+    effect {
+        label: "This monster gets the following effect(s) while there is a monster(s) with the following Attribute(s) on the field: ● FIRE: This card gains 500 ATK.";
+        continuous: [ boost(this, 500, 0, while = count(face_up & attribute == FIRE, ($user | $opp).monster_zone) > 0) ];
+    }
+    effect {
+        label: "● WIND: If this card destroyed your opponent's monster by battle, it can attack once again in a row.";
+        condition: [ when(destroys_by_battle(this)), count(face_up & attribute == WIND, ($user | $opp).monster_zone) > 0, count(chain_attackable, this) > 0 ];
+        optional: true;
+        prompt: "Attack again with \"Element Dragon\"?";
+        resolve: [ attack_again(this) ];
+    }
+}
+
+card element_soldier {
+    effect {
+        label: "This monster gets the following effect(s) while there is a monster(s) with the following Attribute(s) on the field: ● WATER: Control of this card cannot switch. ● EARTH: Negate the effect of an Effect Monster that this card destroyed by battle.";
+        continuous: [
+            control_cannot_switch(this_card & count(face_up & attribute == WATER, ($user | $opp).monster_zone) > 0),
+            negate_battle_destroyed(this_card & count(face_up & attribute == EARTH, ($user | $opp).monster_zone) > 0)
+        ];
+    }
+}
+
+card howling_insect {
+    effect {
+        label: "When this card is destroyed by battle and sent to the GY: You can Special Summon 1 Insect monster with 1500 or less ATK from your Deck.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        optional: true;
+        prompt: "Special Summon 1 Insect monster with 1500 or less ATK from your Deck?";
+        resolve: [ special_summon(select(monster & race == INSECT & atk <= 1500 & summonable, 1, $user.deck, select = true)) ];
+    }
+}
+
+card masked_dragon {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 Dragon-Type monster with 1500 or less ATK from your Deck.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        optional: true;
+        prompt: "Special Summon 1 Dragon monster with 1500 or less ATK from your Deck?";
+        resolve: [ special_summon(select(monster & race == DRAGON & atk <= 1500 & summonable, 1, $user.deck, select = true)) ];
+    }
+}
+
+card mind_on_air {
+    effect {
+        label: "Your opponent must play with their hand revealed.";
+        continuous: [ reveal_hand($opp) ];
+    }
+}
+
+card unshaven_angler {
+    effect {
+        label: "This card can be treated as 2 Tributes for the Tribute Summon of a WATER monster.";
+        continuous: [ double_tribute(attribute == WATER) ];
+    }
+}
+
+card the_trojan_horse {
+    effect {
+        label: "This card can be treated as 2 Tributes for the Tribute Summon of an EARTH monster.";
+        continuous: [ double_tribute(attribute == EARTH) ];
+    }
+}
+
+// It targets 2 (OCG rulings): with fewer than 2 monsters on the field it
+// doesn't activate; one target gone, the other is still destroyed.
+card nobleman_eater_bug {
+    effect {
+        label: "FLIP: Destroy 2 monsters on the field.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ target(monster, 2, ($user | $opp).monster_zone, 1), destroy($target.1) ];
+    }
+}
+
+card enraged_muka_muka {
+    effect {
+        label: "Gains 400 ATK/DEF for each card in your hand.";
+        continuous: [ boost(this, 400, 400, per = count(card, $user.hand)) ];
+    }
+}
+
+// It targets (rule `targets-by-ruling`: the OCG text's 選択して, ygopro).
+card hade_hane {
+    effect {
+        label: "FLIP: You can return up to 3 monsters on the field to the owner's hand.";
+        condition: [ when(flipped(this)) ];
+        optional: true;
+        prompt: "Return up to 3 monsters on the field to the hand?";
+        resolve: [ target(monster, 3, ($user | $opp).monster_zone, 1, up_to = true), return_to_hand($target.1) ];
+    }
+}
+
+card penumbral_soldier_lady {
+    effect {
+        label: "If this card battles a LIGHT monster, this card gains 1000 ATK during the Damage Step only.";
+        continuous: [
+            boost(this, 1000, 0, while = damage_step()
+                & (count(attacking, this) > 0 & count(being_attacked & face_up & attribute == LIGHT, ($user | $opp).monster_zone) > 0
+                    | count(being_attacked, this) > 0 & count(attacking & face_up & attribute == LIGHT, ($user | $opp).monster_zone) > 0))
+        ];
+    }
+}
+
+// Fusion Monsters.
+
+// Chosen as it becomes face-up, kept while it stays face-up, with no chain
+// (rule `ojama-king`).
+card ojama_king {
+    materials: [ojama_green, ojama_yellow, ojama_black];
+    effect {
+        label: "\"Ojama Green\" + \"Ojama Yellow\" + \"Ojama Black\" Choose up to 3 of your opponent's unused Monster Zones. Those zones cannot be used.";
+        condition: [ when(becomes_face_up(this)) ];
+        resolve: [ lock_zones(3, $opp, up_to = true) ];
+    }
+}
+
+card master_of_oz { materials: [big_koala, des_kangaroo]; }
+
+card sanwitch { materials: [sangan, witch_of_the_black_forest]; }
+
+// Spells.
+
+card dark_factory_of_mass_production {
+    effect {
+        label: "Target 2 Normal Monsters in your GY; add them to your hand.";
+        resolve: [ target(monster & !effect & !ritual & !fusion, 2, $user.graveyard, 1), add_to_hand($target.1) ];
+    }
+}
+
+card hammer_shot {
+    effect {
+        label: "Destroy the 1 Attack Position monster on the field with the highest ATK (your choice, if tied).";
+        resolve: [
+            select(attack_position & atk == max(atk, attack_position, ($user | $opp).monster_zone), 1, ($user | $opp).monster_zone, 1),
+            destroy($out.1)
+        ];
+    }
+}
+
+card mind_wipe {
+    effect {
+        label: "Activate only if your opponent has 3 or less cards in their hand. Your opponent adds their hand to the Deck and shuffles it, then draws the same number of cards they added to the Deck.";
+        speed: quick;
+        condition: [ count(card, $opp.hand) <= 3 ];
+        resolve: [ to_deck(all(card, $opp.hand), 1), draw($opp, count($out.1)) ];
+    }
+}
+
+// Declared as it is activated: an Attribute, then a Type; the opponent picks
+// from their hand and Deck (rule `abyssal-designator`).
+card abyssal_designator {
+    effect {
+        label: "Pay 1000 LP. Declare a Type and an Attribute. Your opponent must send 1 monster with both the declared Type and Attribute from their hand or Deck to the Graveyard.";
+        cost: [ declare(any_attribute), declare_second(any_race), pay_lp($user, 1000) ];
+        resolve: [
+            send_to_graveyard(select(monster & attribute == declared() & race == declared_second(), 1, $opp.hand | $opp.deck, by = $opp, select = true))
+        ];
+    }
+}
+
+// Rule `level-up`.
+card level_up {
+    effect {
+        label: "Send 1 face-up \"LV\" monster you control to the GY; Special Summon 1 monster from your hand or Deck that is listed in the sent monster's text, ignoring its Summoning conditions.";
+        cost: [
+            send_to_graveyard(select(face_up & archetype("LV") & count(monster & archetype("LV") & listed_by(outer) & free_summonable, $user.hand | $user.deck) > 0, 1, $user.monster_zone), 1)
+        ];
+        resolve: [
+            special_summon(select(monster & archetype("LV") & listed_by($out.1) & free_summonable, 1, $user.hand | $user.deck, select = true), ignore_conditions = true)
+        ];
+    }
+}
+
+// The oath is the user's "Red-Eyes Black Dragon"s, lifted if the activation
+// is negated; the damage needs the target still face-up (rule
+// `inferno-fire-blast`).
+card inferno_fire_blast {
+    effect {
+        label: "Target 1 \"Red-Eyes Black Dragon\" in your Monster Zone; inflict damage to your opponent equal to the original ATK of that \"Red-Eyes Black Dragon\". \"Red-Eyes Black Dragon\" cannot attack the turn you activate this card.";
+        condition: [ !has_attacked($user, red_eyes_black_dragon) ];
+        cost: [ this_turn(cannot_attack(face_up & name == red_eyes_black_dragon & controlled)) ];
+        resolve: [
+            target(face_up & name == red_eyes_black_dragon & original_atk > 0, 1, $user.monster_zone, 1),
+            count(face_up, $target.1) > 0,
+            damage($opp, $target.1.original_atk)
+        ];
+    }
+}
+
+// The turn player's effect, whoever controls the card (rule
+// `turn-player-effects`).
+card ectoplasmer {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Once per turn, during each player's End Phase: The turn player must Tribute 1 face-up monster, and if they do, inflict damage to their opponent equal to half the original ATK of the Tributed monster.";
+        either_player: true;
+        condition: [ during(($user | $opp).end_phase), turn_of($user) ];
+        limit: once_per_turn;
+        resolve: [ tribute(select(face_up, 1, $user.monster_zone), 1), count($out.1) > 0, damage($opp, $out.1.original_atk / 2) ];
+    }
+}
+
+card the_graveyard_in_the_fourth_dimension {
+    effect {
+        label: "Add 2 \"LV\" monsters from your Graveyard to your Deck and shuffle it.";
+        resolve: [ target(monster & archetype("LV"), 2, $user.graveyard, 1), to_deck($target.1) ];
+    }
+}
+
+card two_man_cell_battle {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During each player's End Phase, the turn player can Special Summon 1 Level 4 Normal Monster from their hand.";
+        either_player: true;
+        condition: [ during(($user | $opp).end_phase), turn_of($user) ];
+        limit: once_per_turn;
+        optional: true;
+        prompt: "Special Summon 1 Level 4 Normal Monster from your hand?";
+        resolve: [ special_summon(select(monster & !effect & !ritual & !fusion & level == 4 & summonable, 1, $user.hand)) ];
+    }
+}
+
+card big_wave_small_wave {
+    effect {
+        label: "Destroy as many WATER monsters you control as possible, then you can Special Summon WATER monsters from your hand, up to the number of monsters destroyed by this effect.";
+        resolve: [
+            destroy(all(face_up & attribute == WATER, $user.monster_zone), 1),
+            if(count($out.1) > 0 & count(monster & attribute == WATER & summonable, $user.hand) > 0 & free_zones($user) > 0, [
+                if(ask("Special Summon WATER monsters from your hand?"), [
+                    special_summon(select(monster & attribute == WATER & summonable, count($out.1), $user.hand, up_to = true))
+                ])
+            ])
+        ];
+    }
+}
+
+card fusion_weapon {
+    effect {
+        label: "Equip only to a Level 6 or lower Fusion Monster. It gains 1500 ATK/DEF.";
+        resolve: [ equip_only(fusion & level <= 6, 1500, 1500) ];
+    }
+}
+
+card ritual_weapon {
+    effect {
+        label: "Equip only to a Level 6 or lower Ritual Monster. It gains 1500 ATK/DEF.";
+        resolve: [ equip_only(ritual & level <= 6, 1500, 1500) ];
+    }
+}
+
+// Traps.
+
+// It targets (OCG rulings); the opponent need not attack (rule `taunt`).
+card taunt {
+    effect {
+        label: "Activate only during your opponent's Main Phase 1; select 1 monster on your side of the field. While the selected card remains on the field, if your opponent attacks with a monster(s) this turn, they must select the selected monster as the attack target.";
+        condition: [ turn_of($opp), main_phase_1() ];
+        resolve: [ target(monster, 1, $user.monster_zone, 1), attack_only_this_turn($target.1) ];
+    }
+}
+
+// The attack under way, if any, too (rule `absolute-end`).
+card absolute_end {
+    effect {
+        label: "Activate only during your opponent's turn. This turn, the attacks from your opponent's monsters become direct attacks.";
+        condition: [ turn_of($opp) ];
+        resolve: [ attacks_become_direct($opp) ];
+    }
+}
+
+card spirit_barrier {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "While you control a monster, you take no battle damage.";
+        continuous: [ no_battle_damage_while(this_card & count(monster, $user.monster_zone) > 0) ];
+    }
+}
+
+// The Trap stays when its monster leaves; the monster turned face-down is
+// no longer it (rule `targets-are-cards`).
+card ninjitsu_art_of_decoy {
+    effect {
+        label: "Target 1 face-up \"Ninja\" monster you control; it cannot be destroyed by battle.";
+        resolve: [ target(face_up & archetype("Ninja"), 1, $user.monster_zone, 1), link(all(face_up, $target.1)) ];
+        continuous: [ cannot_be_destroyed_by_battle(equipped) ];
+    }
+}
+
+// The last of it and Infinite Cards to be face-up wins (rule
+// `enervating-mist`).
+card enervating_mist {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Your opponent's hand size limit becomes 5.";
+        continuous: [ opponent_hand_limit(5) ];
+    }
+}
+
+card heavy_slump {
+    effect {
+        label: "If your opponent has 8 or more cards in their hand: They shuffle their entire hand into the Deck, then draw 2 cards.";
+        condition: [ count(card, $opp.hand) >= 8 ];
+        resolve: [ to_deck(all(card, $opp.hand)), draw($opp, 2) ];
+    }
+}
+
+// Draws counted while it is face-up; once each End Phase, both players at
+// once (rule `greed`).
+card greed {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+        continuous: [ counts_effect_draws(this_card) ];
+    }
+    effect {
+        label: "Each time a player draws cards because of a card effect, they take 500 damage during the End Phase for each card drawn by the card effect.";
+        condition: [ during(($user | $opp).end_phase), effect_draws_counted() > 0 ];
+        limit: once_per_turn;
+        resolve: [ greed_damage(500) ];
+    }
+}
+
+// The name is declared as it is activated; with none in their hand, the
+// opponent shows it (rule `mind-crush`).
+card mind_crush {
+    effect {
+        label: "Declare 1 card name; if that card is in your opponent's hand, they must discard all copies of it, otherwise you discard 1 random card.";
+        condition: [ count(card, $opp.hand) > 0, count(card, $user.hand) > 0 ];
+        cost: [ declare_name($user, 0) ];
+        resolve: [
+            if(count(name == declared_name(), $opp.hand) > 0,
+                [ discard(all(name == declared_name(), $opp.hand)) ],
+                [ reveal(all(card, $opp.hand)), discard(random(card, 1, $user.hand)) ])
+        ];
+    }
+}
+
+// Rule `muko`.
+card muko {
+    effect {
+        label: "Activate only when an effect of drawing card(s) is activated. Both players see the cards drawn by the effect and discard them all to the Graveyard.";
+        condition: [ when(activated($user | $opp)), only_draws() ];
+        resolve: [ draws_go_to_graveyard() ];
+    }
+}
+
+card gorgons_eye {
+    effect {
+        label: "Until the end of this turn, all effects of Defense Position monsters are negated.";
+        resolve: [ negate_defense_position_this_turn() ];
+    }
+}
+
+card cemetary_bomb {
+    effect {
+        label: "Inflict 100 damage to your opponent for each card in their Graveyard.";
+        condition: [ count(card, $opp.graveyard) > 0 ];
+        resolve: [ damage($opp, 100 * count(card, $opp.graveyard)) ];
+    }
+}
+
+card hallowed_life_barrier {
+    effect {
+        label: "Discard 1 card; you take no damage from your opponent's cards this turn, also your monsters cannot be destroyed by battle this turn.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ no_damage_from_opponent_this_turn($user), cannot_be_destroyed_by_battle($user, until = end_of_turn) ];
+    }
+}

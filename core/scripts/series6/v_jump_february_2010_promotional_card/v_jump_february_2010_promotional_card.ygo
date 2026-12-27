@@ -1,0 +1,21 @@
+// V Jump February 2010 promotional card (OCG 2009-12-19; VJMP-JP046): 1
+// card with an effect Rogue Mode uses (Yami Marik, Odion).
+
+// The Egyptian Gods (rule `egyptian-gods`): only its own effect answers
+// its Normal Summon, and nothing answers that.
+card the_winged_dragon_of_ra {
+    summon_condition: no_special_summon, must_tribute(3, monster), no_set, unnegatable_summon, no_answers_on_summon(own);
+    effect {
+        label: "Cannot be Special Summoned. Requires 3 Tributes to Normal Summon (cannot be Normal Set). This card's Normal Summon cannot be negated. When Normal Summoned, other cards and effects cannot be activated. When this card is Normal Summoned: You can pay LP so that you only have 100 left; this card gains ATK/DEF equal to the amount of LP paid.";
+        condition: [ when(summoned(this, NORMAL)), lp($user) > 100 ];
+        optional: true;
+        prompt: "Pay LP so that you have 100 left, for \"The Winged Dragon of Ra\" to gain that much ATK/DEF?";
+        cost: [ remember(lp($user) - 100), pay_lp($user, lp($user) - 100) ];
+        resolve: [ boost(all(face_up, this), declared(), declared(), until = negated) ];
+    }
+    effect {
+        label: "You can pay 1000 LP, then target 1 monster on the field; destroy that target.";
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ target(monster, 1, ($user | $opp).monster_zone, 1), destroy($target.1) ];
+    }
+}

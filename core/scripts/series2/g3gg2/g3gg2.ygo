@@ -1,0 +1,15 @@
+// Yu-Gi-Oh! Duel Monsters III: Tri-Holy God Advent Game Guide 2
+// promotional card (G3GG2, August 2000): Time Machine. Labels are the
+// card's current text.
+
+// Either player's monster, when it is the only one a battle destroyed and
+// it went to the GY; activated in the Damage Step too. It doesn't target.
+// Back on the field it was on, in the position it had then, face-down
+// too (rule `time-machine`).
+card time_machine {
+    effect {
+        label: "When a monster is destroyed by battle and sent to the GY: Special Summon that monster to the same field it was on, in the same battle position it was in when destroyed.";
+        condition: [ when(destroyed_by_battle($user | $opp)) ];
+        resolve: [ special_summon($event.card, to = before) ];
+    }
+}

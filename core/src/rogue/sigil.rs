@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::card::{CardData, CardKind, Subtype};
-use crate::effects::EffectDecl;
-use crate::engine::{SigilCard, StartOp};
 
 /// A sigil: a lasting boost for the rest of the run to the player's
 /// face-up monsters (those of some races, attributes, names, Levels...; see
@@ -86,18 +84,17 @@ pub struct SigilDef {
     /// the others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fusion_required: Vec<String>,
-    /// What it does in a duel beyond stats, as card effects (used from its
-    /// owner's sigil zone).
-    #[serde(default)]
-    pub effects: Vec<EffectDecl>,
-    /// What it does as each duel starts (cards to the starting hand or the
-    /// field...), outside any chain.
-    #[serde(default)]
-    pub start: Vec<StartOp>,
-    /// The custom Tokens its effects summon (from `tokens.json`, filled in
-    /// by [`super::RogueData::load`]).
-    #[serde(skip)]
-    pub tokens: Vec<CardData>,
+    /// What it did in a duel beyond stats, as the old JSON effects: kept as
+    /// data, not run (duels run only YGOScript).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<serde_json::Value>,
+    /// What it did as each duel started, as old JSON: kept, not run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub start: Vec<serde_json::Value>,
+    /// Its YGOScript source, for one written in the run (Pure Chaos's rolled
+    /// effect). The others' are in `core/scripts/rogue`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
     /// Those effects in words, after the stat sentences.
     #[serde(default)]
     pub effect_text: Option<String>,
@@ -218,6 +215,64 @@ pub struct SigilDef {
     /// What it does outside the duel (coins, the shop, the card pool...).
     #[serde(default)]
     pub run: Vec<super::RunEffect>,
+    /// Spirit Mode (`docs/spirit/SPIRIT_MODE.md`): what it is there.
+    #[serde(default, skip_serializing_if = "SigilKind::is_sigil")]
+    pub kind: SigilKind,
+    /// The groups a sigil belongs to (ids).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<String>,
+    /// The groups whose effects a sigil only changes (ids): it does nothing
+    /// without them, so the shop seldom sells it until they were active in a
+    /// Duel.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<String>,
+    /// A group's effect at each Rank, I first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranks: Vec<String>,
+    /// What a group does outside the duel at each Rank, I first, one adding
+    /// to the last (Treasury, Pot Luck).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rank_run: Vec<Vec<super::RunEffect>>,
+    /// A buff's or passive's Duel Spirit (`None`: any Spirit's buff).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spirit: Option<String>,
+    /// More sigil slots (Wider Circuit).
+    #[serde(default, skip_serializing_if = "no_slots")]
+    pub slots: usize,
+    /// A buff offered only once this many Shadow Duels are won.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub after_bosses: u32,
+    /// The symbol its icon is drawn with, and its colour
+    /// (`tools/spirit/make_icons.py`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub glyph: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub color: String,
+}
+
+/// What a [`SigilDef`] of Spirit Mode is: only sigils are sold and go in
+/// slots, the rest act for the run's Duel Spirit.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SigilKind {
+    #[default]
+    Sigil,
+    /// Active while enough sigils of it are in slots.
+    Group,
+    /// A Duel Spirit's own effect.
+    Passive,
+    /// Gained after a won Shadow Duel.
+    Buff,
+}
+
+impl SigilKind {
+    pub fn is_sigil(&self) -> bool {
+        *self == SigilKind::Sigil
+    }
+}
+
+fn no_slots(n: &usize) -> bool {
+    *n == 0
 }
 
 fn yes() -> bool {
@@ -252,6 +307,8 @@ impl SigilDef {
             // other times (Sun and Moon Dial) doesn't.
             .chain(self.extra.iter().map(|b| b.sentence(if b.while_.is_empty() { "more " } else { "" })))
             .chain(self.effect_text.clone())
+            // A group of Spirit Mode: each Rank's, one adding to the last.
+            .chain(self.ranks.iter().zip(["I", "II", "III"]).map(|(t, n)| format!("Rank {n}: {t}")))
             .collect::<Vec<_>>()
             .join(" ")
     }
@@ -271,21 +328,54 @@ impl SigilDef {
 
     /// Whether it does something in a duel besides stats.
     pub fn has_effects(&self) -> bool {
-        !self.effects.is_empty() || !self.start.is_empty()
+        !self.effects.is_empty() || !self.start.is_empty() || self.script.is_some()
     }
 
-    /// Its duel effects, to hand to the duel (`None`: it has none).
-    pub fn duel_card(&self) -> Option<SigilCard> {
-        self.has_effects().then(|| SigilCard {
-            name: self.name.clone(),
-            text: match self.parts() {
-                Some(_) => self.text(),
-                None => self.effect_text.clone().unwrap_or_default(),
-            },
-            effects: self.effects.clone(),
-            start: self.start.clone(),
-            tokens: self.tokens.clone(),
-        })
+    /// It in a Duel: `None` with no script (all it does is the run's, or
+    /// Pure Chaos with nothing rolled).
+    /// With what was chosen for it, `RogueRun::duel_card`.
+    pub fn duel_card(&self, db: &crate::card::CardDb) -> Option<crate::engine::SigilCard> {
+        (self.script.is_some() || db.sigil_scripted(&self.id)).then(|| crate::engine::SigilCard { id: self.id.clone(), name: self.name.clone(), choice: None, carried: 0, place: 0, script: self.script.clone() })
+    }
+
+    /// Whether what it does in a Duel is all there: nothing, or scripted.
+    pub fn works_in_duel(&self, db: &crate::card::CardDb) -> bool {
+        !self.duel_half() || db.sigil_scripted(&self.id)
+    }
+
+    /// Whether it needs a script for part of what it does: stat boosts,
+    /// card effects, what it does as a duel starts, the opening hand and
+    /// hand size, Phoenix Feather's save, weighted coins and dice. Duels run
+    /// only YGOScript, so without one such a sigil doesn't work (see
+    /// [`super::RogueData::gate`]). Pure Chaos brings its own, written as it
+    /// is rolled. LP, coins, prices, turn order
+    /// and the shop are the run's, and work.
+    pub fn duel_half(&self) -> bool {
+        self.has_effects()
+            || self.has_boost()
+            || !self.extra.is_empty()
+            || self.opening_less > 0
+            || self.hand_limit.is_some()
+            || self.hand_limit_less > 0
+            || self.consumed_on_save
+            || self.run.iter().any(|r| match r {
+                super::RunEffect::Choose { pick: super::ChoiceKind::Archetype | super::ChoiceKind::Race, .. } => true,
+                super::RunEffect::Choose { weight, .. } => *weight > 0,
+                _ => false,
+            })
+    }
+
+    /// The cards it puts in the card pool or the shop (its `gain_cards` and
+    /// `shop_stock`).
+    pub fn cards_brought(&self) -> Vec<crate::card::CardId> {
+        self.run
+            .iter()
+            .flat_map(|r| match r {
+                super::RunEffect::GainCards { cards, .. } => cards.clone(),
+                super::RunEffect::ShopStock { cards, missing_first, .. } => cards.iter().chain(missing_first).copied().collect(),
+                _ => Vec::new(),
+            })
+            .collect()
     }
 
     /// Whether `card` (with no Equip Card) is one of the monsters its main

@@ -1,0 +1,17 @@
+// Collector's Pack: Duelist of Legend Version (OCG 2014-?; CPD1): 1 card
+// with an effect Rogue Mode uses. Its label is the card's current text.
+
+card soul_charge {
+    effect {
+        label: "Target any number of monsters in your GY; Special Summon them, and if you do, you lose 1000 LP for each monster Special Summoned by this effect. You cannot conduct your Battle Phase the turn you activate this card. You can only activate 1 \"Soul Charge\" per turn.";
+        limit: once_per_turn_by_name;
+        condition: [ !had_battle_phase($user) ];
+        cost: [ no_battle_phase($user) ];
+        resolve: [
+            target(monster & summonable, free_zones($user), $user.graveyard, 1, up_to = true),
+            keep(special_summon($target.1), 1),
+            count(card, $out.1) > 0,
+            lose_lp($user, count(card, $out.1) * 1000)
+        ];
+    }
+}

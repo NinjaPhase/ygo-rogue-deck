@@ -11,6 +11,7 @@ use crate::screens::settings::Section;
 use crate::theme::{self, MENU_LEFT};
 use crate::widgets::cy;
 use crate::widgets::nav::{self, PadNav, Target};
+use crate::files::img;
 
 /// A baked hero card image's size (make_hero.py's CANVAS), the card's
 /// centre at its centre.
@@ -141,18 +142,32 @@ fn glitch_logo(t: f32) -> Div {
 }
 
 /// The modes the title menu offers, first the default: Story Mode only with
-/// the `story` feature.
-pub(crate) const MODES: &[Mode] = if cfg!(feature = "story") { &[Mode::Story, Mode::Rogue] } else { &[Mode::Rogue] };
+/// the `story` feature, Spirit Mode only with `spirit`.
+pub(crate) const MODES: &[Mode] = match (cfg!(feature = "story"), cfg!(feature = "spirit")) {
+    (true, true) => &[Mode::Story, Mode::Rogue, Mode::Spirit],
+    (true, false) => &[Mode::Story, Mode::Rogue],
+    (false, true) => &[Mode::Rogue, Mode::Spirit],
+    (false, false) => &[Mode::Rogue],
+};
+
+/// A mode's icon, on the title menu and over its saves.
+pub(crate) fn mode_icon(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Story => "menu_book",
+        Mode::Rogue => "casino",
+        Mode::Spirit => "auto_awesome",
+    }
+}
 
 impl AppView {
     pub(crate) fn render_title(&self, error: Option<&String>, cx: &mut Context<Self>) -> Div {
+        // Known once the card database is loaded (opening Rogue Mode loads it).
+        let building = |mode: Mode| self.db.is_some() && self.data_for(mode).ok().is_some_and(|d| !d.runs_open());
         let sub = |mode: Mode| match mode {
             Mode::Story => "Collect · Duel · Earn coins",
+            Mode::Rogue | Mode::Spirit if building(mode) => "Under Construction",
             Mode::Rogue => "Lose once, start over",
-        };
-        let icon = |mode: Mode| match mode {
-            Mode::Story => "menu_book",
-            Mode::Rogue => "casino",
+            Mode::Spirit => "Play as a Duel Spirit",
         };
         // The hero fan: three cards baked tilted, with their sheen and glow,
         // by docs/design/ui-themes/make_hero.py (hero_0..2.png, left to right),
@@ -196,6 +211,8 @@ impl AppView {
                     .child(glitch_logo(t))
                     .child(cy::kicker("Card battles · Rogue runs")),
             )
+            // The game's version, in the top right corner.
+            .child(div().absolute().top(px(24.0)).right(px(32.0)).font_family(theme::MONO).text_size(px(14.0)).text_color(theme::muted()).child(crate::updater::version()))
             .child({
                 // "Press A to start", blinking (the mockup's cyBlink: full for
                 // 0.6s, faint for 0.6s).
@@ -220,7 +237,14 @@ impl AppView {
                     .top(px(330.0))
                     .gap_3()
                     .children(MODES.iter().copied().enumerate().map(|(i, mode)| {
-                        nav::menu_entry(Target::new(mode.name()).primary_if(i == 0), icon(mode), mode.name(), sub(mode), false, cx, move |this, _, cx| {
+                        nav::menu_entry(Target::new(mode.name()).primary_if(i == 0), mode_icon(mode), mode.name(), sub(mode), false, cx, move |this, _, cx| {
+                            if mode.is_run()
+                                && let Some(why) = this.rogue_closed(mode)
+                            {
+                                this.screen = Screen::Title { error: Some(why) };
+                                cx.notify();
+                                return;
+                            }
                             this.show_slots(mode, cx)
                         })
                     }))
@@ -229,7 +253,8 @@ impl AppView {
                         this.screen = Screen::Settings(Section::default());
                         cx.notify();
                     }))
-                    .child(nav::menu_item(Target::new("quit"), "Quit", false, cx, |this, _, cx| this.quit_to_desktop(cx)))
+                    // (A page can't close itself.)
+                    .children((!cfg!(target_family = "wasm")).then(|| nav::menu_item(Target::new("quit"), "Quit", false, cx, |this, _, cx| this.quit_to_desktop(cx))))
                     .children(error.map(|e| div().text_color(theme::c(theme::RED)).child(e.clone()))),
             )
     }

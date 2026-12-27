@@ -1,0 +1,70 @@
+{
+  "name": "Premium Pack 3 and Tokyo Dome attendance cards",
+  "desc": "Turn 3, your Main Phase 1. Gate Guardian (hand): Special Summon it by Tributing your Sanga of the Thunder, Kazejin (Set: face-down ones count) and Suijin, one of each; Normal Summoning it isn't offered. Black Magic Ritual Ritual Summons Magician of Black Chaos (Level 8): Tribute monsters from your hand or field whose Levels make 8 (Feral Imp + Celtic Guardian, or Blue-Eyes White Dragon alone). Polymerization: 3 Blue-Eyes White Dragon make Blue-Eyes Ultimate Dragon; the second, Red-Eyes Black Dragon + Meteor Dragon make Meteor Black Dragon. Firewing Pegasus, Tri-Horned Dragon, Sengenjin, Serpent Night Dragon and Meteor Dragon are Normal Monsters.",
+  "seed": 2060,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Gate Guardian",
+        "Black Magic Ritual",
+        "Magician of Black Chaos",
+        "Feral Imp",
+        "Polymerization",
+        "Polymerization",
+        "Blue-Eyes White Dragon",
+        "Blue-Eyes White Dragon",
+        "Blue-Eyes White Dragon",
+        "Red-Eyes Black Dragon",
+        "Meteor Dragon"
+      ],
+      "monsters": [
+        {
+          "card": "Sanga of the Thunder",
+          "pos": "atk"
+        },
+        {
+          "card": "Kazejin",
+          "pos": "set"
+        },
+        {
+          "card": "Suijin",
+          "pos": "def"
+        },
+        {
+          "card": "Celtic Guardian",
+          "pos": "atk"
+        }
+      ],
+      "extra": [
+        "Blue-Eyes Ultimate Dragon",
+        "Meteor Black Dragon"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [],
+      "monsters": [
+        {
+          "card": "Tri-Horned Dragon",
+          "pos": "atk"
+        },
+        {
+          "card": "Serpent Night Dragon",
+          "pos": "def"
+        },
+        {
+          "card": "Sengenjin",
+          "pos": "atk"
+        },
+        {
+          "card": "Firewing Pegasus",
+          "pos": "set"
+        }
+      ]
+    }
+  }
+}

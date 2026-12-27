@@ -1,0 +1,51 @@
+{
+  "id": "joey_wheeler",
+  "name": "Joey Wheeler",
+  "portrait": "JoeyWheeler.png",
+  "stage": 1,
+  "about": "Joey Wheeler is a character in Yu-Gi-Oh! The Eternal Duelist Soul. He is based on Katsuya Jonouchi, from the Yu-Gi-Oh! manga.",
+  "source": "https://yugipedia.com/wiki/Joey_Wheeler_(EDS)",
+  "deck": {
+    "tier": 1,
+    "main": [
+      {"id": 64428736, "count": 3, "name": "Alligator's Sword"},
+      {"id": 48305365, "count": 1, "name": "Axe Raider"},
+      {"id": 88819587, "count": 2, "name": "Baby Dragon"},
+      {"id": 18246479, "count": 1, "name": "Battle Steer"},
+      {"id": 55550921, "count": 1, "name": "Battle Warrior"},
+      {"id": 32452818, "count": 1, "name": "Beaver Warrior"},
+      {"id": 87564352, "count": 1, "name": "Blackland Fire Dragon"},
+      {"id": 4031928, "count": 1, "name": "Change of Heart"},
+      {"id": 66672569, "count": 1, "name": "Dragon Zombie"},
+      {"id": 14977074, "count": 1, "name": "Garoozis"},
+      {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+      {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+      {"id": 89987208, "count": 1, "name": "Hero of the East"},
+      {"id": 76184692, "count": 2, "name": "Hitotsu-Me Giant"},
+      {"id": 80600490, "count": 1, "name": "Kageningen"},
+      {"id": 20394040, "count": 1, "name": "Lava Battleguard"},
+      {"id": 77414722, "count": 1, "name": "Magic Jammer"},
+      {"id": 96008713, "count": 1, "name": "Magical Arm Shield"},
+      {"id": 44095762, "count": 1, "name": "Mirror Force"},
+      {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+      {"id": 68516705, "count": 1, "name": "Mystic Horseman"},
+      {"id": 42035044, "count": 1, "name": "Panther Warrior"},
+      {"id": 24094653, "count": 1, "name": "Polymerization"},
+      {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+      {"id": 12580477, "count": 1, "name": "Raigeki"},
+      {"id": 74677422, "count": 1, "name": "Red-Eyes Black Dragon"},
+      {"id": 126218, "count": 1, "name": "Skull Dice"},
+      {"id": 70781052, "count": 1, "name": "Summoned Skull"},
+      {"id": 40453765, "count": 2, "name": "Swamp Battleguard"},
+      {"id": 61405855, "count": 1, "name": "Sword of Dragon's Soul"},
+      {"id": 32864, "count": 1, "name": "The 13th Grave"},
+      {"id": 49791928, "count": 2, "name": "Tiger Axe"},
+      {"id": 71625222, "count": 1, "name": "Time Wizard"},
+      {"id": 80813021, "count": 1, "name": "Torike"}
+    ],
+    "extra": [
+      {"id": 41462083, "count": 1, "name": "Thousand Dragon"}
+    ],
+    "pending": []
+  }
+}

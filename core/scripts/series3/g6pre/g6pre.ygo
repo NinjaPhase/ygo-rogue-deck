@@ -1,0 +1,14 @@
+// Yu-Gi-Oh! Duel Monsters 6: Expert 2 pre-order promotional card (OCG,
+// 2001-12-20).
+
+card des_volstgalph {
+    effect {
+        label: "If this card destroys an opponent's monster by battle and sends it to the Graveyard: Inflict 500 damage to your opponent.";
+        condition: [ when(destroys_by_battle(this)), count(card, destroyed_by_battle(this)) > 0 ];
+        resolve: [ damage($opp, 500) ];
+    }
+    effect {
+        label: "Each time a Normal or Quick-Play Spell Card resolves, this card gains 200 ATK until the end of this turn.";
+        continuous: [ gains_per_spell(this, 200) ];
+    }
+}

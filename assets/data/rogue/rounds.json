@@ -3,8 +3,8 @@
   { "lp": 4000, "tier": 1 },
   { "lp": 4500, "shadow": true, "tier": 1 },
   { "lp": 6000, "tier": 2 },
-  { "lp": 6000, "shadow": true, "tier": 2 },
-  { "lp": 6500, "tier": 2 },
+  { "lp": 6000, "tier": 2 },
+  { "lp": 6500, "shadow": true, "tier": 2 },
   { "lp": 7500, "tier": 3 },
   { "lp": 7500, "tier": 3 },
   { "lp": 8000, "shadow": true, "tier": 3 }

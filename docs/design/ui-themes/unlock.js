@@ -129,6 +129,96 @@
   S['unlock-feat'] = unlockScreen(D.unlockFeat);
   S['unlock-two'] = unlockScreen(D.unlockTwo);
 
-  window.UNLOCK_SCREENS = ['unlock', 'unlock-feat', 'unlock-two'];
+  // ---- A Duel Spirit unlocked (Spirit Mode): the same timeline and right
+  // column, but the Spirit isn't a portrait in a frame. Its cutout stands on
+  // a summoning gate, blacked out with a thin line of light as Choose a
+  // Spirit shows a locked one. The lock bursts, a pillar of light rises from
+  // the gate and the Spirit is filled in from the feet up; then it floats.
+  // The kit has its focus and passive where a duelist has a relic.
+  const tick = (r, n, len, cls) => Array.from({ length: n }, (_, k) => {
+    const a = (k / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    return `<line class="${cls}" x1="${(c * r).toFixed(1)}" y1="${(s * r).toFixed(1)}" x2="${(c * (r + len)).toFixed(1)}" y2="${(s * (r + len)).toFixed(1)}"/>`;
+  }).join('');
+  const poly = (r, n, turn) => Array.from({ length: n }, (_, k) => {
+    const a = (k / n) * Math.PI * 2 + turn;
+    return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`;
+  }).join(' ');
+  const up = -Math.PI / 2;
+  const nodes = r => Array.from({ length: 6 }, (_, k) => {
+    const a = up + (k / 6) * Math.PI * 2;
+    return `<polygon class="node" points="${poly(13, 6, up)}" transform="translate(${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)})"/>`;
+  }).join('');
+  const gate = () => `<svg class="su-gate" viewBox="-230 -230 460 460" aria-hidden="true">
+      <g class="g-out"><circle r="214"/><circle r="200" class="thin"/>${tick(202, 72, 10, 'thin')}</g>
+      <g class="g-hex"><polygon points="${poly(182, 6, up)}"/>${nodes(182)}</g>
+      <g class="g-star"><polygon points="${poly(158, 3, up)}"/><polygon points="${poly(158, 3, -up)}"/><circle r="79" class="thin"/></g>
+    </svg>`;
+
+  const spiritUnlock = u => () => {
+    const who = u.spirit, pic = cls => `<img class="${cls}" src="${IMG()}/spirits/${who.img}" alt="">`;
+    const fan = who.packs.map((p, k) => `<img class="ul-pack" style="--k:${k}" src="${IMG()}/packs/${p}" alt="">`).join('');
+    return `<div class="scr scr-unlock scr-spirit-unlock">
+    <div class="bgfx"><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></div>
+    <div class="ul-rays"></div>
+    <div class="ul-sparks">${sparks(34)}</div>
+    <div class="ul-flash"></div>
+
+    <div class="su-stage">
+      ${gate()}
+      <div class="su-pillar"></div>
+      <div class="ul-rings"><i></i><i></i><i></i></div>
+      <div class="su-fig">
+        ${pic('su-dark')}
+        <div class="su-reveal">${pic('su-lit')}</div>
+        <i class="su-scan"></i>
+      </div>
+      <div class="ul-lock"><span class="ul-shackle"></span><span class="ul-body">${ico('lock')}</span><div class="ul-shards">${shards()}</div></div>
+      <div class="ul-plate"><b>${who.name}</b><span>${ico('check')}Now playable</span></div>
+    </div>
+
+    <div class="ul-right">
+      <div class="ul-top">
+        <header class="ul-head enter" style="--i:1"><span class="kicker">${u.kicker}</span><h1>New Spirit<br>unlocked</h1></header>
+        <div class="ul-roster enter" style="--i:2">
+          <div class="ul-roster-top"><span>${ico('auto_awesome')}Duel Spirits</span><b>${u.roster[0]}<em> / ${u.roster[1]}</em></b></div>
+          <div class="su-pips">${Array.from({ length: u.roster[1] }, (_, k) => `<i class="${k < u.roster[0] - 1 ? 'was' : k < u.roster[0] ? 'gain' : ''}"></i>`).join('')}</div>
+        </div>
+      </div>
+
+      <div class="ul-how panel enter" style="--i:3">
+        <div class="ul-tick">${ico('check')}</div>
+        <div class="ul-how-txt"><span class="ul-l">Unlocked by</span><b>${u.how}</b></div>
+      </div>
+
+      <section class="ul-kit panel enter" style="--i:4">
+        <h3>${ico('target')}Focus<span class="ul-lo su-focus">${who.focus}</span></h3>
+        <div class="su-passive"><h3>${ico('auto_awesome')}Passive</h3><p>${who.passive}</p></div>
+        <div class="ul-kit-body su-kit">
+          <div class="ul-packs"><div class="ul-fan">${fan}</div><span class="ul-sub">${who.packs.length} starting packs</span></div>
+          <div class="ul-staples enter" style="--i:5"><span class="ul-sub">Staple cards</span><div class="st-row">${who.staples.map(id => card(id)).join('')}</div></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="ul-actions enter" style="--i:10">${btn({ label: 'Continue', icon: 'arrow_forward', sub: u.after, cls: 'primary focus', key: 'a' })}</div>
+    ${ribbon([['a', 'Continue']])}
+    <div class="overlay"></div></div>`;
+  };
+
+  // assets/data/spirit/spirits/02_dark_magician.json, passives.json. The
+  // count is of the Spirits in the game: those to come aren't shown.
+  D.unlockSpirit = {
+    spirit: {
+      name: 'Dark Magician', img: 'dark_magician.png', focus: 'Spellcaster monsters',
+      passive: 'Your first Spell Card activated per turn places 1 Spell Counter on your Duel Spirit. Once per turn, you can remove 3 Spell Counters from your Duel Spirit; add 1 Spell Card from your GY to your hand.',
+      packs: ['ARKANA.jpg', 'ARKANA.jpg', 'MFC-BoosterNA.png', 'MFC-BoosterNA.png'],
+      staples: [46986414, 73752131, 2314238], // Dark Magician, Skilled Dark Magician, Dark Magic Attack
+    },
+    kicker: 'Run complete · access granted', after: 'Back to the title',
+    how: 'Win a run with Command Knight', roster: [3, 3],
+  };
+  S['unlock-spirit'] = spiritUnlock(D.unlockSpirit);
+
+  window.UNLOCK_SCREENS = ['unlock', 'unlock-feat', 'unlock-two', 'unlock-spirit'];
   for (const s of window.UNLOCK_SCREENS) if (!window.SCREEN_ORDER.includes(s)) window.SCREEN_ORDER.push(s);
 })();

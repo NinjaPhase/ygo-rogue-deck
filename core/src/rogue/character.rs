@@ -34,7 +34,7 @@ impl UnlockRule {
     /// Whether `profile` has met the rule.
     pub fn met(&self, profile: &super::Profile) -> bool {
         match self {
-            UnlockRule::WonAs(id) => profile.highest(id).is_some(),
+            UnlockRule::WonAs(id) => profile.won_as(id),
             UnlockRule::Feat { metric, target } => profile.feat(metric) >= *target,
             UnlockRule::Level(level) => profile.character_levels.values().any(|l| l >= level),
         }
@@ -76,6 +76,10 @@ pub struct Loadout {
     /// archetype relics that fit the booster). `packs` is empty.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub booster_relics: std::collections::BTreeMap<String, Vec<String>>,
+    /// Its packs, staples and relic all work (cleared by
+    /// [`super::RogueData::gate`]): one that doesn't is Under Construction.
+    #[serde(skip, default = "super::data::ready_default")]
+    pub ready: bool,
 }
 
 impl Loadout {
@@ -89,7 +93,8 @@ impl Loadout {
 pub struct CharacterDef {
     pub id: String,
     pub name: String,
-    /// A file in the duelist image folder (`assets/img/duelists`).
+    /// A file in the duelist image folder (`assets/img/duelists`); a Duel
+    /// Spirit's, in `assets/img/spirits` (empty: its card's art).
     pub portrait: String,
     #[serde(default)]
     pub status: CharacterStatus,
@@ -97,6 +102,10 @@ pub struct CharacterDef {
     /// start).
     #[serde(default)]
     pub unlock: Option<String>,
+    /// What the unlock screen says they did, where `unlock` keeps it a
+    /// secret ("???").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlocked: Option<String>,
     /// The rule behind `unlock`, checked against the profile (`None`: open
     /// from the start).
     #[serde(default)]
@@ -113,15 +122,47 @@ pub struct CharacterDef {
     /// (it may not be a sigil yet).
     #[serde(default)]
     pub relic_hint: Option<String>,
+    /// Spirit Mode: the Duel Spirit they are, not a duelist.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spirit: Option<SpiritDef>,
     /// Work left on this duelist (shown in `docs/ROADMAP.md`, not the game).
     #[serde(default)]
     pub todo: Vec<String>,
 }
 
+/// A Duel Spirit (Spirit Mode; `docs/spirit/SPIRIT_MODE.md`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpiritDef {
+    /// The monster it is.
+    pub card: CardId,
+    /// Its focus, in words: "Spellcaster monsters" (for one not in the game
+    /// yet, a Type or a group).
+    pub focus: String,
+    /// The Types of its focus monsters.
+    #[serde(default)]
+    pub races: Vec<String>,
+    /// Its focus monsters are those of this Level or lower.
+    #[serde(default)]
+    pub max_level: Option<u8>,
+    /// The id of its passive.
+    #[serde(default)]
+    pub passive: String,
+    /// Its passive places Spell Counters on it.
+    #[serde(default)]
+    pub holds_counters: bool,
+}
+
 impl CharacterDef {
-    /// In the game: their loadout is complete (they may still be locked).
+    /// In the game: a loadout of theirs is complete and ready (they may
+    /// still be locked).
     pub fn playable(&self) -> bool {
-        self.status == CharacterStatus::Playable && !self.loadouts.is_empty()
+        self.status == CharacterStatus::Playable && self.loadouts.iter().any(|l| l.ready)
+    }
+
+    /// In the data, but no loadout of theirs works yet: their cards or
+    /// relic aren't scripted (shown as Under Construction).
+    pub fn under_construction(&self) -> bool {
+        self.status == CharacterStatus::Playable && !self.loadouts.is_empty() && !self.playable()
     }
 
     /// Whether `profile` has met their unlock rule (true with none).
@@ -134,6 +175,11 @@ impl CharacterDef {
         self.playable() && self.unlocked(profile)
     }
 
+    /// How they were unlocked, in words.
+    pub fn how_unlocked(&self) -> &str {
+        self.unlocked.as_deref().or(self.unlock.as_deref()).unwrap_or_default()
+    }
+
     /// Loadout `i` (`None`: they have no such loadout).
     pub fn loadout(&self, i: usize) -> Option<&Loadout> {
         self.loadouts.get(i)
@@ -142,7 +188,9 @@ impl CharacterDef {
     /// Whether `profile` may start a run with loadout `i`: the first
     /// always, the others once a run is won as them at
     /// [`LOADOUT_II_LEVEL`] or above (upstream's alternate loadout).
+    /// Never one that isn't ready.
     pub fn loadout_open(&self, i: usize, profile: &super::Profile) -> bool {
-        i == 0 || (i < self.loadouts.len() && profile.highest(&self.id).is_some_and(|l| l >= LOADOUT_II_LEVEL))
+        self.loadouts.get(i).is_some_and(|l| l.ready)
+            && (i == 0 || profile.highest(&self.id).is_some_and(|l| l >= LOADOUT_II_LEVEL))
     }
 }

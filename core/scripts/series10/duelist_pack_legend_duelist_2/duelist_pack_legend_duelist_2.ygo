@@ -1,0 +1,28 @@
+// Duelist Pack: Legend Duelist 2 (OCG 2017-11-11; DP19): 1 card with an
+// effect Rogue Mode uses (Duke Devlin).
+
+// Face-up as an effect that tosses coins was activated, and still after
+// it resolves: its Heads, with no chain, once per turn (rule
+// `proton-blast`).
+card proton_blast {
+    effect {
+        label: "Once per turn, if an activated card effect tosses coins, immediately after it resolves, apply the following effect(s), depending on the number of heads. ● 1+: Inflict 500 damage to your opponent. ● 2+: Destroy 1 card your opponent controls. ● 3+: Look at your opponent's hand and discard 1 card from their hand. When an effect is activated that tosses a coin 2 or more times: You can banish this card from the GY; treat all results as heads.";
+        continuous: [ after_coin_effects() ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [
+            if(coin_heads() >= 1, [ damage($opp, 500) ]),
+            if(coin_heads() >= 2 & count(card, $opp.field) > 0, [ destroy(select(card, 1, $opp.field)) ]),
+            if(coin_heads() >= 3 & count(card, $opp.hand) > 0, [ look(all(card, $opp.hand)), discard(select(card, 1, $opp.hand)) ])
+        ];
+    }
+    effect {
+        label: same;
+        from: graveyard;
+        condition: [ when(activated($user | $opp)), link_coins($event.card) >= 2 ];
+        cost: [ banish(this) ];
+        resolve: [ all_heads($event.card) ];
+    }
+}

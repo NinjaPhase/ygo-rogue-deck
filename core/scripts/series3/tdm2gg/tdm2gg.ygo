@@ -1,0 +1,11 @@
+// Yu-Gi-Oh! True Duel Monsters II: Inherited Memories guide book
+// promotional card (OCG): 1 card with an effect.
+
+card virus_cannon {
+    effect {
+        label: "Tribute any number of monsters, except Tokens; your opponent sends an equal number of Spells from their Deck to the GY (or all their Spells, if lower than the number of Tributes).";
+        // The opponent picks (its ruling).
+        cost: [ tribute(select(!token, 5, $user.monster_zone, up_to = true), 1) ];
+        resolve: [ send_to_graveyard(select(spell, count($out.1), $opp.deck, by = $opp)) ];
+    }
+}

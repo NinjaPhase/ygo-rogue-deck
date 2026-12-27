@@ -5,6 +5,8 @@
 //! - `DUEL_TELEMETRY_KEY`: its bootstrap key, else `telemetry/keys/telemetry.key`
 //!   (see `telemetry/keys/README.md`).
 //! - `DUEL_SAVE_KEY`: the key save files are signed with (`datfile`).
+//! - `DUEL_UPDATE_REPO`: the GitHub repo (`owner/name`) the game updates from
+//!   (`update`; none: the game's own).
 //!
 //! Each comes from the environment, else from `.env` at the repository root
 //! (`KEY=value` lines; never committed, see `.env.example`).
@@ -12,7 +14,7 @@
 use std::process::Command;
 
 /// The settings built in from the environment or `.env`.
-const BUILT_IN: [&str; 3] = ["DUEL_TELEMETRY_URL", "DUEL_TELEMETRY_KEY", "DUEL_SAVE_KEY"];
+const BUILT_IN: [&str; 4] = ["DUEL_TELEMETRY_URL", "DUEL_TELEMETRY_KEY", "DUEL_SAVE_KEY", "DUEL_UPDATE_REPO"];
 
 fn main() {
     println!("cargo:rerun-if-env-changed=DUEL_GIT_COMMIT");
@@ -34,10 +36,6 @@ fn main() {
     }
     let set = |name: &str| std::env::var(name).ok().or_else(|| dotenv.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())).is_some_and(|v| !v.trim().is_empty());
     telemetry_key(set("DUEL_TELEMETRY_KEY"));
-    let upload = std::env::var_os("CARGO_FEATURE_UPLOAD").is_some();
-    if upload && !set("DUEL_TELEMETRY_URL") {
-        println!("cargo:warning=no DUEL_TELEMETRY_URL: this build won't send duel logs");
-    }
     // A release without it signs saves with the development key: they work,
     // but anyone's other build reads and writes them.
     if std::env::var("PROFILE").as_deref() == Ok("release") && !set("DUEL_SAVE_KEY") {

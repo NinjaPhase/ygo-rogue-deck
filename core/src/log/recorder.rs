@@ -1,9 +1,9 @@
 //! Writes a duel log as the duel is played.
 
-use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use crate::plat::fs::{self, File};
+use crate::plat::time::{Duration, Instant};
 
 use super::describe::{describe_action, describe_actions, describe_event, describe_prompt};
 use super::{Actor, Decision, Header, Line, ResultLine, Snapshot, StepLine, StepTiming};
@@ -26,6 +26,9 @@ pub struct Recorder {
     last: Instant,
     last_turn: u32,
     finished: bool,
+    /// Sending the log as it is written.
+    #[cfg(feature = "upload")]
+    live: Option<super::live::Live>,
 }
 
 /// A step that has been decided but not yet applied.
@@ -62,9 +65,9 @@ impl Recorder {
     /// `header`. A resumed duel continues its file: `n` carries on from
     /// the steps already there.
     pub fn to_dir(mut header: Header, dir: &Path) -> std::io::Result<Self> {
-        std::fs::create_dir_all(dir)?;
+        fs::create_dir_all(dir)?;
         let path = dir.join(format!("{}.jsonl", header.duel_id));
-        let (segment, n) = match std::fs::read_to_string(&path) {
+        let (segment, n) = match fs::read_to_string(&path) {
             Ok(text) => {
                 let lines = super::parse(&text);
                 let headers = lines.iter().filter(|l| matches!(l, Line::Header(_))).count() as u32;
@@ -74,7 +77,7 @@ impl Recorder {
             Err(_) => (0, 0),
         };
         header.segment = segment;
-        let file = OpenOptions::new().create(true).append(true).open(&path)?;
+        let file = crate::plat::append(&path)?;
         let mut r = Self::new(Sink::File { file: BufWriter::new(file), path }, &header);
         r.n = n;
         r.write(&Line::Header(header));
@@ -99,6 +102,8 @@ impl Recorder {
             last: now,
             last_turn: 0,
             finished: false,
+            #[cfg(feature = "upload")]
+            live: None,
         }
     }
 
@@ -111,6 +116,29 @@ impl Recorder {
         match &self.sink {
             Sink::File { path, .. } => Some(path),
             Sink::Memory(_) => None,
+        }
+    }
+
+    /// Send the log as it is written from here on, with what there is of it
+    /// already, as the settings file `telemetry_file` says (see
+    /// [`super::live`]).
+    #[cfg(feature = "upload")]
+    pub fn go_live(&mut self, telemetry_file: PathBuf) {
+        self.flush();
+        let lines = match &self.sink {
+            Sink::Memory(v) => v.clone(),
+            Sink::File { path, .. } => {
+                fs::read_to_string(path).unwrap_or_default().lines().filter(|l| !l.trim().is_empty()).map(str::to_string).collect()
+            }
+        };
+        self.live = Some(super::live::Live::start(telemetry_file, &lines));
+    }
+
+    /// Stop sending it at once, whatever hasn't gone yet.
+    #[cfg(feature = "upload")]
+    pub fn cut_live(&mut self) {
+        if let Some(live) = self.live.take() {
+            live.cut();
         }
     }
 
@@ -207,6 +235,10 @@ impl Recorder {
 
     fn write(&mut self, line: &Line) {
         let Ok(text) = serde_json::to_string(line) else { return };
+        #[cfg(feature = "upload")]
+        if let Some(live) = &self.live {
+            live.line(&text);
+        }
         match &mut self.sink {
             // A log is never worth stopping the game for.
             Sink::File { file, .. } => {

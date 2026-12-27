@@ -1,6 +1,6 @@
 //! Building the board a scenario starts from.
 
-use crate::state::{FieldCard, MONSTER_ZONES, SPELL_TRAP_ZONES};
+use crate::state::{Card, FieldCard, MONSTER_ZONES, SPELL_TRAP_ZONES};
 use crate::{Action, CardDb, CardId, Duel, DuelConfig, Phase, PlayerId, Position, PromptKind};
 
 /// The vanilla monster that fills decks nobody asked for (Silver Fang,
@@ -69,6 +69,13 @@ impl Default for Setup {
 /// board. The duel's record no longer replays to this state, so it must not
 /// be saved.
 pub fn build(db: CardDb, setup: &Setup) -> Result<Duel, String> {
+    build_with(db, setup, DuelConfig::default())
+}
+
+/// [`build`] with the rest of `cfg` (sigils, boosts, starting LP, hand
+/// limits...): its seed, first player and Extra Decks are `setup`'s. A
+/// sigil's start (a Token, a card to the hand) is laid over by the board.
+pub fn build_with(db: CardDb, setup: &Setup, cfg: DuelConfig) -> Result<Duel, String> {
     if setup.turn == 0 {
         return Err("turn must be 1 or more".into());
     }
@@ -84,7 +91,7 @@ pub fn build(db: CardDb, setup: &Setup) -> Result<Duel, String> {
         seed: setup.seed,
         first_player,
         extra: [setup.players[0].extra.clone(), setup.players[1].extra.clone()],
-        ..Default::default()
+        ..cfg
     };
     // Plenty of filler to draw while getting to the turn; replaced below.
     let filler = vec![FILLER; 20 + setup.turn as usize];
@@ -94,7 +101,8 @@ pub fn build(db: CardDb, setup: &Setup) -> Result<Duel, String> {
     Ok(duel)
 }
 
-/// Move through phases (passing any window) until `turn`'s `phase`.
+/// Move through phases (passing any window) until `turn`'s `phase`. What a
+/// sigil asks on the way (Unstable DNA's Type) gets its first answer.
 fn advance(duel: &mut Duel, turn: u32, phase: Phase) -> Result<(), String> {
     for _ in 0..500 {
         let prompt = duel.prompt();
@@ -108,6 +116,7 @@ fn advance(duel: &mut Duel, turn: u32, phase: Phase) -> Result<(), String> {
         let a = [Action::Pass, Action::NextPhase, Action::EndTurn]
             .into_iter()
             .find(|a| legal.contains(a))
+            .or_else(|| legal.first().cloned())
             .ok_or_else(|| format!("stuck getting to turn {turn} {phase:?}: legal {legal:?}"))?;
         duel.apply(a).map_err(|e| e.to_string())?;
     }
@@ -145,15 +154,23 @@ fn lay_out(duel: &mut Duel, setup: &Setup) -> Result<(), String> {
         if let Some(lp) = side.lp {
             pl.lp = lp;
         }
-        pl.hand = side.hand.clone();
-        pl.deck = match &side.deck {
-            Some(d) => d.iter().rev().copied().collect(),
-            None => vec![FILLER; FILLER_DECK],
+        // Each card is its own (rule `targets-are-cards`): dealt to this
+        // player, numbered in the order the seed lays them out, after the
+        // sigils (they stay, and were numbered as the Duel started).
+        let mut serial = pl.sigils.iter().filter(|c| c.dealt_to() == Some(p)).map(|c| (c.uid & 0xff_ffff) as usize + 1).max().unwrap_or(0);
+        let mut deal = |id: CardId| {
+            serial += 1;
+            Card::dealt(p, serial - 1, id)
         };
-        pl.extra = side.extra.clone();
-        pl.graveyard = side.grave.iter().map(|(id, _)| *id).collect();
+        pl.hand = side.hand.iter().map(|&id| deal(id)).collect();
+        pl.deck = match &side.deck {
+            Some(d) => d.iter().rev().map(|&id| deal(id)).collect(),
+            None => (0..FILLER_DECK).map(|_| deal(FILLER)).collect(),
+        };
+        pl.extra = side.extra.iter().map(|&id| deal(id)).collect();
+        pl.graveyard = side.grave.iter().map(|(id, _)| deal(*id)).collect();
         pl.grave_proper = side.grave.iter().filter(|(_, proper)| *proper).map(|(id, _)| *id).collect();
-        pl.banished = side.banished.clone();
+        pl.banished = side.banished.iter().map(|&id| deal(id)).collect();
         pl.monsters = Default::default();
         pl.spell_traps = Default::default();
         pl.field_zone = None;
@@ -163,7 +180,7 @@ fn lay_out(duel: &mut Duel, setup: &Setup) -> Result<(), String> {
         for m in &side.monsters {
             let z = free_zone(&taken, m.zone, "monster")?;
             taken[z] = true;
-            let mut fc = FieldCard::new(m.card, m.position, if m.this_turn { turn } else { 0 });
+            let mut fc = FieldCard::placed(deal(m.card), m.position, if m.this_turn { turn } else { 0 });
             if m.this_turn {
                 fc.summoned_turn = Some(turn);
             }
@@ -176,10 +193,10 @@ fn lay_out(duel: &mut Duel, setup: &Setup) -> Result<(), String> {
             let z = free_zone(&taken, s.zone, "spell/trap")?;
             taken[z] = true;
             let pos = if s.face_up { Position::FaceUpAttack } else { Position::FaceDownDefense };
-            pl.spell_traps[z] = Some(FieldCard::new(s.card, pos, if s.this_turn { turn } else { 0 }));
+            pl.spell_traps[z] = Some(FieldCard::placed(deal(s.card), pos, if s.this_turn { turn } else { 0 }));
         }
         if let Some(id) = side.field {
-            pl.field_zone = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
+            pl.field_zone = Some(FieldCard::placed(deal(id), Position::FaceUpAttack, 0));
         }
     }
     Ok(())

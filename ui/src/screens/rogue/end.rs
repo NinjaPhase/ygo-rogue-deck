@@ -32,7 +32,7 @@ pub(crate) fn end_screen(state: &RogueState, save: &SaveData, db: &CardDb, data:
         .flex_none()
         .w(px(692.0))
         .gap_3()
-        .child(cy::kicker(format!("Rogue mode · Slot {:02}", save.slot + 1)))
+        .child(cy::kicker(format!("{} · Slot {:02}", save.mode.name(), save.slot + 1)))
         .child(
             h_flex()
                 .gap_4()
@@ -205,6 +205,9 @@ fn mvp_panel(run: &RogueRun, db: &CardDb, dirs: &Paths) -> Option<Div> {
 /// stick or the wheel).
 fn sigils_panel(run: &RogueRun, data: &RogueData, dirs: &Paths, scroll: &ScrollHandle) -> Div {
     let owned: Vec<&SigilDef> = run.held(data).collect();
+    // Spirit Mode: the groups they made active, and the Spirit's buffs, too.
+    let groups = run.group_ranks(data).into_iter().filter(|g| g.rank > 0).map(|g| g.group);
+    let more: Vec<&SigilDef> = if run.spirit.is_some() { groups.chain(run.buffs(data)).collect() } else { Vec::new() };
     cy::panel(v_flex())
         .w(px(326.0))
         .h(px(168.0))
@@ -217,11 +220,11 @@ fn sigils_panel(run: &RogueRun, data: &RogueData, dirs: &Paths, scroll: &ScrollH
                 .border_b_1()
                 .border_color(theme::cya(0.2))
                 .child(cy::ico("auto_awesome", 16.0).text_color(theme::mg()))
-                .child(cy::label("Sigils"))
+                .child(cy::label(if run.spirit.is_some() { "Sigils, groups, buffs" } else { "Sigils" }))
                 .child(div().flex_1())
-                .child(div().px_2().bg(theme::cya(0.15)).font_family(theme::DISPLAY).text_xs().child(owned.len().to_string())),
+                .child(div().px_2().bg(theme::cya(0.15)).font_family(theme::DISPLAY).text_xs().child((owned.len() + more.len()).to_string())),
         )
-        .child(if owned.is_empty() {
+        .child(if owned.is_empty() && more.is_empty() {
             div().text_sm().text_color(theme::muted()).child("No sigils this run.").into_any_element()
         } else {
             div()
@@ -230,7 +233,7 @@ fn sigils_panel(run: &RogueRun, data: &RogueData, dirs: &Paths, scroll: &ScrollH
                 .min_h_0()
                 .overflow_y_scroll()
                 .track_scroll(scroll)
-                .child(h_flex().gap_2().flex_wrap().children(owned.iter().map(|s| sigil_icon(&dirs.sigils, s, 40.0))))
+                .child(h_flex().gap_2().flex_wrap().children(owned.iter().chain(&more).map(|s| sigil_icon(&dirs.sigils, s, 40.0))))
                 .into_any_element()
         })
 }

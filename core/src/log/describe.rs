@@ -1,10 +1,9 @@
 //! Readable actions and events (card names instead of ids).
 
-use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 
-use crate::engine::{Link, PromptKind, WindowCause};
+use crate::engine::{Happening, Link, PromptKind, WindowCause};
 use crate::{Action, AttackTarget, CardId, CardRef, Duel, Event, Location};
 
 /// A card's name (`#id` if the database doesn't know it).
@@ -35,22 +34,14 @@ pub fn describe_ref(duel: &Duel, r: CardRef) -> String {
     }
 }
 
+/// [`describe_action`] for each of `actions`.
+pub fn describe_actions<'a>(duel: &Duel, actions: impl IntoIterator<Item = &'a Action>) -> Vec<String> {
+    actions.into_iter().map(|a| describe_action(duel, a)).collect()
+}
+
 /// An action as the prompted player would do it, e.g.
 /// `activate Dark Hole (p0 hand 1)`.
 pub fn describe_action(duel: &Duel, a: &Action) -> String {
-    describe_with(duel, a, &mut None)
-}
-
-/// [`describe_action`] for each of `actions`. The declaration labels are
-/// listed once for all of them: a card name to declare (Great Phantom
-/// Thief) has thousands, and listing them per action took seconds.
-pub fn describe_actions<'a>(duel: &Duel, actions: impl IntoIterator<Item = &'a Action>) -> Vec<String> {
-    let mut labels = None;
-    actions.into_iter().map(|a| describe_with(duel, a, &mut labels)).collect()
-}
-
-/// `labels`: the declaration labels by value, filled on first need.
-fn describe_with(duel: &Duel, a: &Action, labels: &mut Option<HashMap<u32, String>>) -> String {
     let p = duel.prompt().player;
     let hand = |i: usize| {
         duel.players[p].hand.get(i).map(|&id| name(duel, id)).unwrap_or_else(|| format!("hand {i}"))
@@ -67,14 +58,9 @@ fn describe_with(duel: &Duel, a: &Action, labels: &mut Option<HashMap<u32, Strin
     match a {
         Action::NextPhase => "next phase".into(),
         Action::ToEndPhase => "to End Phase".into(),
-        Action::BattleAgain => "battle again".into(),
         Action::EndTurn => "end turn".into(),
         Action::NormalSummon { hand_idx, tributes: t } => format!("summon {}{}", hand(*hand_idx), tributes(t)),
         Action::SetMonster { hand_idx, tributes: t } => format!("set {}{}", hand(*hand_idx), tributes(t)),
-        Action::SummonDefense { hand_idx, tributes: t } => format!("summon in defense {}{}", hand(*hand_idx), tributes(t)),
-        Action::LpSummon { hand_idx, set } => {
-            format!("{} {} paying LP", if *set { "set" } else { "summon" }, hand(*hand_idx))
-        }
         Action::FlipSummon { zone: z } => format!("flip summon {}", zone(*z)),
         Action::ChangePosition { zone: z } => format!("change position {}", zone(*z)),
         Action::SetSpellTrap { hand_idx } => format!("set spell/trap {}", hand(*hand_idx)),
@@ -95,13 +81,12 @@ fn describe_with(duel: &Duel, a: &Action, labels: &mut Option<HashMap<u32, Strin
             format!("attack {} -> {to}", zone(*attacker))
         }
         Action::Pass => "pass".into(),
-        Action::CallCoin { heads } => format!("call {}", if *heads { "heads" } else { "tails" }),
-        Action::Retry { again } => if *again { "toss again" } else { "keep the toss" }.into(),
-        Action::ChooseToss { face } => format!("choose {face}"),
-        Action::Declare { value } => {
-            let labels = labels.get_or_insert_with(|| duel.declare_options().into_iter().collect());
-            format!("declare {}", labels.get(value).cloned().unwrap_or_else(|| value.to_string()))
-        }
+        Action::ChoosePlayer { opponent } => (if *opponent { "choose the opponent" } else { "choose themself" }).to_string(),
+        Action::CallCoin { heads } => format!("call {}", if *heads { "Heads" } else { "Tails" }),
+        Action::Declare { index } => format!("declare option {index}"),
+        Action::DeclareName { card } => format!("declare {}", duel.card(*card).map_or("?", |c| c.name.as_str())),
+        Action::Answer { yes } => (if *yes { "answer yes" } else { "answer no" }).to_string(),
+        Action::ChoosePosition { defense } => format!("summon in {} Position", if *defense { "Defense" } else { "Attack" }),
         Action::Pick { card } => format!("pick {}", describe_ref(duel, *card)),
     }
 }
@@ -176,30 +161,48 @@ pub fn describe_prompt(duel: &Duel) -> String {
         PromptKind::Idle => "Idle".into(),
         PromptKind::Window { cause } => {
             let why = match cause {
-                WindowCause::Summoning(r) => format!("summoning {}", describe_ref(duel, r)),
                 WindowCause::Summon(r) => format!("summoned {}", describe_ref(duel, r)),
+                WindowCause::WouldSummon(r) => format!("summoning {}", describe_ref(duel, r)),
                 WindowCause::Attack { attacker, target } => format!("attack {}", attack(attacker, target)),
                 WindowCause::DamageCalc { attacker, target } => format!("damage calculation {}", attack(attacker, target)),
                 WindowCause::Phase(p) => format!("{} Phase", p.label()),
                 WindowCause::Chain => "chain".into(),
-                WindowCause::Event(h) => format!("{:?} p{} x{}", h.kind, h.player, h.count),
+                WindowCause::Happened { from, to } => {
+                    let what: Vec<String> = duel
+                        .happenings(from, to)
+                        .iter()
+                        .map(|h| match *h {
+                            Happening::Damage { player, .. } => format!("p{player} took damage"),
+                            Happening::ToGrave { card, destroyed_by: Some(b), .. } => format!("{} destroyed by p{b}", name(duel, card)),
+                            Happening::ToGrave { card, .. } => format!("{} to the GY", name(duel, card)),
+                            Happening::Set { at, .. } => format!("Set {}", describe_ref(duel, at)),
+                            Happening::Equipped { at, .. } => format!("equipped {}", describe_ref(duel, at)),
+                            Happening::Drew { player, .. } => format!("p{player} drew"),
+                            Happening::NormalDraw { at, .. } => format!("p{} drew for the normal draw", at.player),
+                            Happening::Returned { player, .. } => format!("p{player}'s monster went back to the hand"),
+                            Happening::HandDiscard { player } => format!("p{player} discarded"),
+                            Happening::BattleDestroyed { card, .. } => format!("{} destroyed by battle", name(duel, card)),
+                            Happening::MonsterDestroyed { card, .. } => format!("{} destroyed", name(duel, card)),
+                            Happening::ToDefense { card, .. } => format!("{} changed to Defense Position", name(duel, card)),
+                            Happening::CounterNegated { player } => format!("p{player}'s Counter Trap negated an activation"),
+                        })
+                        .collect();
+                    what.join(", ")
+                }
             };
             format!("Window ({why})")
         }
         PromptKind::ChooseTargets { source } => format!("ChooseTargets {}", describe_ref(duel, source)),
-        PromptKind::CallCoin { card } => format!("CallCoin {}", name(duel, card)),
-        PromptKind::Declare { card, index } => format!("Declare {} #{index}", name(duel, card)),
         PromptKind::Pick { .. } if duel.hand_limit_discard().is_some() => "Discard for the hand size limit".to_string(),
         PromptKind::Pick { card } => format!("Pick for {}", name(duel, card)),
-        PromptKind::Retry { card } => format!("Retry the toss for {}", name(duel, card)),
-        PromptKind::ChooseToss { card, die } => {
-            format!("Choose the {} for {}", if die { "roll" } else { "toss" }, name(duel, card))
-        }
+        PromptKind::ChoosePlayer { card } => format!("Choose a player for {}", name(duel, card)),
+        PromptKind::Declare { card } => format!("Declare for {}", name(duel, card)),
+        PromptKind::CallCoin { card } => format!("Call the coin toss for {}", name(duel, card)),
+        PromptKind::SummonOrSet { card } => format!("Normal Summon or Set a monster for {}", name(duel, card)),
+        PromptKind::Ask { card } => format!("{} ({})", duel.ask_text().unwrap_or("Yes or no?"), name(duel, card)),
+        PromptKind::ChoosePosition { card, monster } => format!("Choose the position of {} for {}", name(duel, monster), name(duel, card)),
         PromptKind::Replay { attacker } => {
             format!("Replay {}", describe_ref(duel, CardRef::monster(duel.turn_player, attacker)))
-        }
-        PromptKind::AttackTarget { attacker } => {
-            format!("AttackTarget for {}", describe_ref(duel, CardRef::monster(duel.turn_player, attacker)))
         }
     }
 }
@@ -208,7 +211,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
 pub fn describe_link(duel: &Duel, l: &Link) -> String {
     let mut s = format!("p{} {}", l.player, name(duel, l.card));
     if !l.targets.is_empty() {
-        let t: Vec<_> = l.targets.iter().map(|&(_, id)| name(duel, id)).collect();
+        let t: Vec<_> = l.targets.iter().map(|&(_, id, _)| name(duel, id)).collect();
         s += &format!(" -> [{}]", t.join(", "));
     }
     if l.negated {

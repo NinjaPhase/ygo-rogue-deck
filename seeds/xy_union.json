@@ -1,0 +1,147 @@
+{
+  "name": "Unions: X-Head Cannon and Y-Dragon Head on the field, 15 XY-Dragon Cannon in the Extra Deck",
+  "seed": 11,
+  "round": 0,
+  "opponent": "seto_kaiba",
+  "deck": [
+    "X-Head Cannon",
+    "Y-Dragon Head",
+    "Z-Metal Tank",
+    "Pot of Greed",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang"
+  ],
+  "extra": [
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XY-Dragon Cannon",
+    "XZ-Tank Cannon",
+    "YZ-Tank Dragon",
+    "XYZ-Dragon Cannon"
+  ],
+  "board": {
+    "turn": 2,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Z-Metal Tank",
+        "Pot of Greed",
+        "Monster Reborn"
+      ],
+      "monsters": [
+        {
+          "card": "X-Head Cannon"
+        },
+        {
+          "card": "Y-Dragon Head"
+        }
+      ],
+      "grave": [
+        "Feral Imp",
+        "Celtic Guardian",
+        "Mystical Elf",
+        "Giant Soldier of Stone",
+        "Beaver Warrior",
+        "Dark Hole",
+        "Trap Hole",
+        "Monster Reborn",
+        "Silver Fang",
+        "Summoned Skull",
+        "Gaia The Fierce Knight",
+        "Swords of Revealing Light",
+        "Mirror Force",
+        "Kuriboh",
+        "Dark Magician Girl",
+        "Blue-Eyes White Dragon",
+        "Black Luster Soldier",
+        "Curse of Dragon",
+        "Gaia the Dragon Champion",
+        "Harpie Lady",
+        "Harpie's Feather Duster",
+        "Change of Heart",
+        "Pot of Greed",
+        "Graceful Charity",
+        "Mystical Space Typhoon",
+        "Heavy Storm",
+        "Book of Moon",
+        "Magic Cylinder",
+        "Waboku",
+        "Torrential Tribute",
+        "Sangan",
+        "Kuriboh",
+        "Jinzo",
+        "Cyber Jar",
+        "Exodia the Forbidden One",
+        "Right Leg of the Forbidden One",
+        "Left Arm of the Forbidden One",
+        "Thousand Dragon",
+        "Time Wizard",
+        "Baby Dragon",
+        "Flame Swordsman",
+        "Skull Servant",
+        "Big Shield Gardna",
+        "Breaker the Magical Warrior",
+        "Magician of Faith",
+        "Premature Burial",
+        "Call of the Haunted",
+        "Scapegoat",
+        "Ookazi",
+        "Hinotama",
+        "Polymerization",
+        "Celtic Guardian"
+      ],
+      "banished": [
+        "Battle Ox",
+        "Mystic Horseman",
+        "Rabid Horseman",
+        "La Jinn the Mystical Genie of the Lamp",
+        "Blue-Eyes White Dragon",
+        "Raigeki",
+        "Fissure",
+        "Man-Eater Bug",
+        "Hane-Hane",
+        "Sangan",
+        "Witch of the Black Forest"
+      ]
+    },
+    "them": {
+      "grave": [
+        "Blue-Eyes White Dragon",
+        "Saggi the Dark Clown",
+        "Lord of D.",
+        "Battle Ox",
+        "Kaiser Sea Horse",
+        "Vorse Raider",
+        "Swordstalker",
+        "Hitotsu-Me Giant",
+        "Dark Hole",
+        "Crush Card Virus"
+      ],
+      "banished": [
+        "Ryu-Kishin Powered",
+        "Judge Man",
+        "Rude Kaiser",
+        "Pot of Greed",
+        "Monster Reborn",
+        "Mystical Space Typhoon"
+      ]
+    }
+  }
+}

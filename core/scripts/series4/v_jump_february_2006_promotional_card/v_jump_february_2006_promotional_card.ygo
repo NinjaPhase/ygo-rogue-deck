@@ -1,0 +1,11 @@
+// V Jump February 2006 promotional card: 1 card with an effect not scripted
+// before.
+
+card dandylion {
+    lists: { fluff_token: special_summon };
+    effect {
+        label: "If this card is sent to the GY: Special Summon 2 \"Fluff Tokens\" (Plant/WIND/Level 1/ATK 0/DEF 0) in Defense Position. These Tokens cannot be Tributed for a Tribute Summon during the turn they are Special Summoned.";
+        condition: [ when(sent_to_graveyard(this)) ];
+        resolve: [ free_zones($user) >= 2, summon_tokens(fluff_token, 2, position = defense, tribute_summon = not_this_turn) ];
+    }
+}

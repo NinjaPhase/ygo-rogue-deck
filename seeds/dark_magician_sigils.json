@@ -1,0 +1,8 @@
+{
+  "name": "Dark Magician sigils",
+  "desc": "The Rogue shop holding 3 of the 4 sigils of Immortal Dark Magic, the 4th (Black Chaos Rite) for sale: buying it fuses them.",
+  "screen": "shop",
+  "coins": 2000,
+  "sigils": ["magician_staff", "magicians_bond", "master_and_apprentice"],
+  "shop_sigils": ["black_chaos_rite"]
+}

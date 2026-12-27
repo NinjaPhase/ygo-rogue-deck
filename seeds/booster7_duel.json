@@ -1,0 +1,110 @@
+{
+  "name": "Booster 7 vs Booster 7",
+  "desc": "A full duel: each side's 40-card Booster 7 Deck (the set's 38 Main Deck cards once, the rest extra copies of its effect cards). Turn 1, your Main Phase 1, 5 cards each, a fixed shuffle. Each Extra Deck holds the set's 2 Fusion Monsters (Bickuribox, Skull Knight). Gryphon Wing answers only Harpie's Feather Duster, which isn't scripted yet.",
+  "seed": 2026,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Dream Clown",
+        "Megazowler",
+        "Job-Change Mirror",
+        "Paralyzing Potion",
+        "Metal Guardian"
+      ],
+      "deck": [
+        "Ancient Sorcerer",
+        "Share the Pain",
+        "King of Yamimakai",
+        "Gryphon Wing",
+        "Stim-Pack",
+        "Tremendous Fire",
+        "Jellyfish",
+        "Blocker",
+        "Insect Soldiers of the Sky",
+        "Pumpking the King of Ghosts",
+        "Mushroom Man",
+        "Ryu-Kishin Powered",
+        "Thunder Dragon",
+        "Germ Infection",
+        "Crass Clown",
+        "Beautiful Beast Trainer",
+        "Tainted Wisdom",
+        "Ring of Magnetism",
+        "Tremendous Fire",
+        "Princess of Tsurugi",
+        "Ancient Brain",
+        "Grappler",
+        "The Little Swordsman of Aile",
+        "Moon Envoy",
+        "Jirai Gumo",
+        "The Bistro Butcher",
+        "Millennium Golem",
+        "Castle of Dark Illusions",
+        "Yado Karu",
+        "Night Lizard",
+        "The Bistro Butcher",
+        "Stone Dragon",
+        "Koumori Dragon",
+        "Monster Tamer",
+        "Heavy Storm"
+      ],
+      "extra": [
+        "Bickuribox",
+        "Skull Knight"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Ryu-Kishin Powered",
+        "The Little Swordsman of Aile",
+        "The Bistro Butcher",
+        "Night Lizard",
+        "Job-Change Mirror"
+      ],
+      "deck": [
+        "Insect Soldiers of the Sky",
+        "Share the Pain",
+        "Tainted Wisdom",
+        "Monster Tamer",
+        "Castle of Dark Illusions",
+        "Millennium Golem",
+        "Crass Clown",
+        "Blocker",
+        "Pumpking the King of Ghosts",
+        "Koumori Dragon",
+        "Metal Guardian",
+        "Gryphon Wing",
+        "Thunder Dragon",
+        "Tremendous Fire",
+        "Jirai Gumo",
+        "Beautiful Beast Trainer",
+        "Stim-Pack",
+        "Jellyfish",
+        "Mushroom Man",
+        "Ancient Sorcerer",
+        "Ring of Magnetism",
+        "Ancient Brain",
+        "Stone Dragon",
+        "King of Yamimakai",
+        "Grappler",
+        "Heavy Storm",
+        "Germ Infection",
+        "Moon Envoy",
+        "Megazowler",
+        "Tremendous Fire",
+        "Yado Karu",
+        "Dream Clown",
+        "The Bistro Butcher",
+        "Princess of Tsurugi",
+        "Paralyzing Potion"
+      ],
+      "extra": [
+        "Bickuribox",
+        "Skull Knight"
+      ]
+    }
+  }
+}

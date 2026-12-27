@@ -1,0 +1,20 @@
+// Millennium Pack (OCG 2015-?; MIL1): 1 card with an effect Rogue Mode uses.
+
+card card_of_demise {
+    effect {
+        label: "Draw until you have 3 cards in your hand, also for the rest of this turn after this card resolves, your opponent takes no damage. During the End Phase of this turn, send your entire hand to the GY. You can only activate 1 \"Card of Demise\" per turn. You cannot Special Summon during the turn you activate this card.";
+        limit: once_per_turn_by_name;
+        condition: [ !special_summoned($user), count(card & !this_card, $user.hand) < 3 ];
+        cost: [ no_special_summons_this_turn($user) ];
+        resolve: [
+            draw($user, 3 - count(card, $user.hand)),
+            no_damage_this_turn($opp),
+            at_end_phase_this_turn($user)
+        ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ send_to_graveyard(all(card, $user.hand)) ];
+    }
+}

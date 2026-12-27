@@ -1,0 +1,333 @@
+// The buffs a Duel Spirit gains after a Shadow Duel
+// (assets/data/spirit/buffs.json). Wider Circuit is the run's: no script.
+
+// Any Spirit's.
+
+// "Other": with two of them, each is the other's.
+sigil stand_together {
+    effect {
+        label: "While you control a monster with your Duel Spirit's name, other focus monsters you control gain 500 ATK.";
+        continuous: [ boost(focus & controlled, 500, 0, while = count(face_up & spirit_monster, $user.monster_zone) > count(spirit_monster, outer)) ];
+    }
+}
+
+sigil shared_strength {
+    effect {
+        label: "Monsters you control with your Duel Spirit's name gain 200 ATK x the total Ranks of your active groups.";
+        continuous: [ boost(spirit_monster & controlled, 200, 0, per = total_ranks($user)) ];
+    }
+}
+
+sigil unbroken {
+    effect {
+        label: "The first time per turn a monster you control with your Duel Spirit's name would be destroyed, that monster is not destroyed.";
+        limit: once_per_turn;
+        continuous: [
+            cannot_be_destroyed_by_battle(face_up & spirit_monster & controlled),
+            cannot_be_destroyed_by_effects(face_up & spirit_monster & controlled)
+        ];
+    }
+}
+
+sigil loyal_return {
+    effect {
+        label: "Once per Duel, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand (a Fusion Monster returns to your Extra Deck instead).";
+        condition: [ during($user.end_phase), count(spirit_monster & (addable | fusion), $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Take your Duel Spirit's monster back from your GY?";
+        limit: once_per_duel;
+        resolve: [
+            keep(select(spirit_monster & (addable | fusion), 1, $user.graveyard), 1),
+            if(count(fusion, $out.1) > 0, [ to_deck($out.1) ], [ add_to_hand($out.1) ])
+        ];
+    }
+}
+
+sigil always_ready {
+    effect {
+        label: "At the start of the Duel: Draw 1 card.";
+        condition: [ when(duel_start()) ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil lifeline {
+    effect {
+        label: "Once per Duel, if your LP would become 0, your LP become 100 instead.";
+        limit: once_per_duel;
+        continuous: [ saved_at_zero($user, 100) ];
+    }
+}
+
+sigil keen_focus {
+    effect {
+        label: "Once per turn, if you Summon a focus monster: Gain 500 LP.";
+        condition: [ when(summoned($user, NORMAL | FLIP | SPECIAL | TRIBUTE | RITUAL | FUSION)), count(focus, $event.card) > 0 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 500) ];
+    }
+}
+
+// Command Knight's own.
+
+sigil second_order {
+    effect {
+        label: "Your Duel Spirit's passive effect can Special Summon from your hand or GY instead of only your hand.";
+        continuous: [ passive_reaches_graveyard() ];
+    }
+}
+
+// Both counts have the face-down ones.
+sigil outnumbered {
+    effect {
+        label: "While your opponent controls more monsters than you do, Warrior monsters you control gain 500 ATK.";
+        continuous: [ boost(race == WARRIOR & controlled, 500, 0, while = count(monster, $opp.monster_zone) > count(monster, $user.monster_zone)) ];
+    }
+}
+
+sigil reserves {
+    effect {
+        label: "Once per turn, if a Warrior monster you control is destroyed by battle or card effect: You can Special Summon 1 Level 3 or lower Warrior monster from your Deck.";
+        condition: [
+            when(monster_destroyed($user)),
+            count(race == WARRIOR, $event.card) > 0,
+            count(monster & race == WARRIOR & level <= 3 & summonable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 Level 3 or lower Warrior monster from your Deck?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == WARRIOR & level <= 3 & summonable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil victory_march {
+    effect {
+        label: "Once per turn, during your End Phase, if you control 2 or more Warrior monsters: Draw 1 card.";
+        condition: [ during($user.end_phase), count(face_up & race == WARRIOR, $user.monster_zone) >= 2 ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+// Dark Magician's own.
+
+sigil true_form {
+    effect {
+        label: "While you control \"Dark Magician\", each of your active groups is 1 Rank higher (max. Rank III).";
+        continuous: [ raises_ranks(face_up & name == dark_magician & controlled) ];
+    }
+}
+
+sigil quick_recall {
+    effect {
+        label: "Your Duel Spirit's passive effect removes 2 Spell Counters instead of 3.";
+        continuous: [ passive_removes_fewer(1) ];
+    }
+}
+
+sigil knife_storm {
+    effect {
+        label: "Each time a card is destroyed by your group effects, inflict 400 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(destroyed_by_group_effect($user)) ];
+        resolve: [ damage($opp, 400) ];
+    }
+}
+
+sigil masters_lesson {
+    effect {
+        label: "Level 4 or lower Spellcaster monsters you control gain 100 ATK for each Spell Counter on your Duel Spirit.";
+        continuous: [ boost(level <= 4 & race == SPELLCASTER & controlled, 100, 0, per = spirit_counters($user)) ];
+    }
+}
+
+// Blue-Eyes White Dragon's own.
+
+// One that rides another Dragon is on the field too.
+sigil the_legendary_three {
+    effect {
+        label: "Once per Duel, you can add 1 \"Blue-Eyes White Dragon\" from your Deck to your hand.";
+        limit: once_per_duel;
+        condition: [ count(name == blue_eyes_white_dragon, $user.hand | $user.monster_zone | $user.spell_trap_zone | $user.graveyard) >= 1, count(name == blue_eyes_white_dragon & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(name == blue_eyes_white_dragon & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Your opponent cannot target \"Blue-Eyes White Dragon\" you control with card effects.";
+        continuous: [ opponent_cannot_target(name == blue_eyes_white_dragon & controlled & count(name == blue_eyes_white_dragon, $user.hand | $user.monster_zone | $user.spell_trap_zone | $user.graveyard) >= 2) ];
+    }
+    effect {
+        label: "Once per Duel, you can destroy all monsters your opponent controls.";
+        limit: once_per_duel;
+        condition: [ count(name == blue_eyes_white_dragon, $user.hand | $user.monster_zone | $user.spell_trap_zone | $user.graveyard) >= 3, count(monster, $opp.monster_zone) > 0 ];
+        resolve: [ destroy(all(monster, $opp.monster_zone)) ];
+    }
+}
+
+sigil ultimate_fusion {
+    effect {
+        label: "Once per Duel, you can shuffle 3 \"Blue-Eyes White Dragon\" from your hand, field and/or GY into your Deck; Fusion Summon 1 \"Blue-Eyes Ultimate Dragon\" from your Extra Deck.";
+        limit: once_per_duel;
+        cost: [
+            keep(select(name == blue_eyes_white_dragon, 3, $user.hand | $user.monster_zone | $user.spell_trap_zone | $user.graveyard), 1),
+            needs(fusions_by(all(name == blue_eyes_ultimate_dragon, $user.extra_deck), $out.1)),
+            to_deck($out.1),
+            shuffle_deck($user)
+        ];
+        resolve: [ fusion_summon_one_of(all(name == blue_eyes_ultimate_dragon, $user.extra_deck)) ];
+    }
+}
+
+sigil caged_fury {
+    effect {
+        label: "When you use Breath's Rank I effect, you can also reveal \"Blue-Eyes White Dragon\" in your hand to use their ATK as if you controlled them. You cannot Summon the revealed monsters this turn.";
+        continuous: [ can_breathe_from_hand(name == blue_eyes_white_dragon) ];
+    }
+}
+
+// Red-Eyes Black Dragon's own.
+
+sigil hatchery {
+    effect {
+        label: "At the start of the Duel: Add 1 \"Black Dragon's Chick\" from your Deck to your hand.";
+        condition: [ when(duel_start()), count(name == black_dragons_chick & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(name == black_dragons_chick & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}
+
+sigil last_ember {
+    effect {
+        label: "Once per turn, if a Dragon monster you control is destroyed: You can inflict damage to your opponent equal to half its original ATK.";
+        condition: [ when(monster_destroyed($user)), count(race == DRAGON & original_atk > 1, $event.card) > 0 ];
+        optional: true;
+        prompt: "Inflict damage to your opponent equal to half its original ATK?";
+        limit: once_per_turn;
+        resolve: [ damage($opp, $event.card.original_atk / 2) ];
+    }
+}
+
+// Those on the field already gain nothing: only one Summoned after it.
+sigil hidden_potential {
+    effect {
+        label: "Each time a \"Red-Eyes Black Dragon\" you control is destroyed, \"Red-Eyes Black Dragon\" you Summon for the rest of this Duel gain 500 ATK.";
+        maintenance: true;
+        condition: [ when(monster_destroyed($user)), count(name == red_eyes_black_dragon, $event.card) > 0 ];
+        resolve: [ add_to_tally() ];
+    }
+    effect {
+        label: "Each time a \"Red-Eyes Black Dragon\" you control is destroyed, \"Red-Eyes Black Dragon\" you Summon for the rest of this Duel gain 500 ATK.";
+        maintenance: true;
+        condition: [ when(summoned($user, NORMAL | FLIP | SPECIAL | TRIBUTE | RITUAL | FUSION)), count(name == red_eyes_black_dragon, $event.card) > 0, tally() > 0 ];
+        resolve: [ boost(all(name == red_eyes_black_dragon, $event.card), 500 * tally(), 0, until = face_up) ];
+    }
+}
+
+// Gaia the Dragon Champion's own.
+
+sigil born_to_ride {
+    effect {
+        label: "Dragonriders' Rank I effect can equip Level 5 or higher Warrior monsters to Dragon monsters of any Level.";
+        continuous: [ strong_warriors_ride_any() ];
+    }
+}
+
+sigil spiral_charge {
+    effect {
+        label: "Once per turn, if \"Gaia the Dragon Champion\" you control, or a Dragon monster you control equipped with a Warrior monster, destroys a Defense Position monster by battle: That monster can attack once again in a row.";
+        condition: [
+            when(destroys_by_battle($user.monster_zone)),
+            destroyed_in_defense(),
+            count(name == gaia_the_dragon_champion | race == DRAGON & equipped_with_warrior, $event.by) > 0,
+            count(chain_attackable, $event.by) > 0
+        ];
+        optional: true;
+        prompt: "Attack again with that monster?";
+        limit: once_per_turn;
+        resolve: [ attack_again($event.by) ];
+    }
+}
+
+sigil leap_clear {
+    effect {
+        label: "If a Dragon monster you control equipped with a focus monster by Dragonriders would be destroyed, you can send that focus monster to the GY instead.";
+        continuous: [ rider_sent_instead(race == DRAGON & controlled) ];
+    }
+}
+
+// Curse of Dragon's own.
+
+sigil feeding_time {
+    effect {
+        label: "If you Tribute Summon a Dragon monster by removing Spell Counters from your Duel Spirit: You can equip 1 Normal Spell Card from your GY to that monster by Spelleater's Rank I effect.";
+        condition: [
+            when(summoned($user, TRIBUTE)), spelleater_rank() > 0,
+            count(race == DRAGON & summoned_by_spirit_counters & can_swallow, $event.card) > 0,
+            count(normal_spell, $user.graveyard) > 0, free_spell_trap_zones($user) > 0
+        ];
+        optional: true;
+        prompt: "Equip 1 Normal Spell Card from your GY to that monster?";
+        resolve: [ equip_swallowed(select(normal_spell, 1, $user.graveyard), $event.card) ];
+    }
+}
+
+sigil second_stomach {
+    effect {
+        label: "Spelleater's Rank I effect can equip up to 2 Normal Spell Cards to each Dragon monster.";
+        continuous: [ two_swallowed_spells() ];
+    }
+}
+
+sigil never_full {
+    effect {
+        label: "Once per Duel, when you apply a Spell Card's effect with Spelleater's Rank I effect, you can keep that card equipped instead of sending it to the GY.";
+        limit: once_per_duel;
+        continuous: [ applied_spell_can_stay(controlled) ];
+    }
+}
+
+// Baby Dragon's own.
+
+// Beside the passive's first effect, which is for Normal Monsters.
+sigil fast_learner {
+    effect {
+        label: "Your Duel Spirit's passive effect can be used for the Tribute Summon of any monster instead of only a Normal Monster.";
+        continuous: [ counts_as_two_tributes(face_up & level <= 3 & controlled), double_tribute(monster) ];
+    }
+}
+
+sigil a_thousand_years {
+    effect {
+        label: "Once per Duel, you can send 1 \"Baby Dragon\" and 1 \"Time Wizard\" from your hand and/or field to the GY; Special Summon 1 Level 7 or higher monster from your hand, Deck or Extra Deck.";
+        limit: once_per_duel;
+        cost: [
+            send_to_graveyard(select(name == baby_dragon, 1, $user.hand | $user.monster_zone)),
+            send_to_graveyard(select(name == time_wizard, 1, $user.hand | $user.monster_zone))
+        ];
+        resolve: [
+            special_summon(select(monster & level >= 7 & (summonable | extra_summonable), 1, $user.hand | $user.deck | $user.extra_deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil big_sibling {
+    effect {
+        label: "Once per turn, if a Level 3 or lower monster you control is destroyed: You can Special Summon 1 Level 5 or higher Normal Monster from your hand.";
+        condition: [
+            when(monster_destroyed($user)),
+            count(level <= 3, $event.card) > 0,
+            count(monster & normal & level >= 5 & summonable, $user.hand) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 Level 5 or higher Normal Monster from your hand?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & normal & level >= 5 & summonable, 1, $user.hand)) ];
+    }
+}
+
+sigil baby_steps {
+    effect {
+        label: "The first time each turn a Level 3 or lower monster you control would be destroyed by battle, that monster is not destroyed.";
+        limit: once_per_turn;
+        continuous: [ cannot_be_destroyed_by_battle(face_up & level <= 3 & controlled) ];
+    }
+}

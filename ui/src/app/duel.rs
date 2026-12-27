@@ -1,7 +1,7 @@
 //! Starting, resuming, saving and recording duels, and the VS screen before one.
 
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use duel_core::plat::time::{Duration, Instant};
 
 use duel_core::rogue::{self, Stage};
 use duel_core::save::SavedBattle;
@@ -10,11 +10,13 @@ use gpui_kit::*;
 use crate::scale::px;
 
 use crate::battle::{AI_SEAT, Battle};
+use crate::fx::{Medal, SigilCue};
 use crate::paths;
 use crate::scene::{HUMAN, Renderer};
 use crate::screens::vs_intro::{VsInfo, VsIntro};
 use crate::sound::Bgm;
 use super::{AppView, Screen, now_seed};
+use crate::files::Files;
 
 /// Time between automatic steps (AI actions, Draw/Standby/End Phases),
 /// after the effects of the previous one have played.
@@ -43,6 +45,11 @@ impl AppView {
             Screen::Battle(b) if b.sigil_panel && !self.detail_sigils(b).is_empty() => &self.sigil_scroll,
             Screen::Battle(_) => &self.detail_scroll,
             Screen::Rogue(r) if self.save.as_ref().and_then(|s| s.rogue.as_ref()).is_some_and(|run| run.is_over()) => &r.end_sigils,
+            Screen::Rogue(r) if r.fusion.is_some() => &r.fusion_text,
+            // Card Picker: its info pane's text.
+            Screen::Rogue(r) if r.pick_card.is_some() && crate::screens::rogue::choice::picking_card(self) => &r.pick_text,
+            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => &r.pack.text,
+            Screen::Shop(s) if s.pack_view.is_some() => &s.pack.text,
             Screen::Rogue(r) if r.in_shop => &r.shop_text,
             _ => return,
         };
@@ -62,10 +69,13 @@ impl AppView {
         // A draw counts as a loss (and ends a Rogue run).
         let won = result.won_by(HUMAN);
         let stats = b.stats.clone();
+        let deeds = b.duel.spirit_deeds(HUMAN);
         let opponent = b.opponent_name.clone();
+        let duel_id = b.recorder.as_ref().map(|r| r.duel_id().to_string());
         let db = self.db.clone();
         let names = db.clone();
-        let data = self.rogue_data.clone().ok();
+        let data = self.rogue_data().ok();
+        let all = data.clone();
         if let Some(save) = &mut self.save {
             save.battle = None;
             let min_before = save.deck_min();
@@ -87,12 +97,22 @@ impl AppView {
                     let mut score = rogue::scorecard(won, boss, &stats);
                     run.sigil_coins_with(&data, won, &stats, &save.holdings(&db), &mut score);
                     save.record_rogue_result(won, &score, &stats, &db, &data, now_seed());
+                    if let (Some(run), Some(id)) = (save.rogue.as_mut(), &duel_id) {
+                        run.log.name_duel(id);
+                    }
                     score
                 }
-                _ => {
-                    let coins = save.record_result(won);
-                    rogue::Scorecard::flat(if won { "Win" } else { "Loss" }, coins)
-                }
+                _ => match (save.story.as_ref().and_then(|s| s.opponent.clone()), self.story_data.as_ref().ok(), self.db.clone()) {
+                    // Story: coins, and a won duel's card roulette (shown after).
+                    (Some(_), Some(story), Some(db)) => {
+                        let coins = save.record_story_result(won, &db, story, now_seed());
+                        rogue::Scorecard::flat(if won { "Win" } else { "Loss" }, coins)
+                    }
+                    _ => {
+                        let coins = save.record_result(won);
+                        rogue::Scorecard::flat(if won { "Win" } else { "Loss" }, coins)
+                    }
+                },
             };
             let min_after = save.deck_min();
             let run_on = save.rogue.as_ref().is_some_and(|r| !r.is_over());
@@ -109,21 +129,31 @@ impl AppView {
             // for a run won as Yami Yugi; Tea Gardner, for a duel won with
             // 10,000 LP) are queued for their unlock screens.
             let mut challenge_note = None;
+            // A Spirit run has no feats or levels: a won one is noted, and a
+            // few things done in any Duel, which may open another Spirit.
             if let Some(run) = save.rogue.as_mut() {
-                let all = self.rogue_data.as_ref().ok().cloned();
                 let open = |p: &rogue::Profile| -> Vec<String> {
                     all.as_ref().map(|d| d.characters.iter().filter(|c| c.open(p)).map(|c| c.id.clone()).collect()).unwrap_or_default()
                 };
                 let before = open(&self.profile);
-                self.profile.observe(&mut run.feats);
+                let spirit = run.spirit.is_some();
+                if spirit {
+                    self.profile.note_deeds(won, &deeds);
+                } else {
+                    self.profile.observe(&mut run.feats);
+                }
                 if run.stage == Stage::Won
                     && let Some(who) = run.character.clone()
                 {
-                    let level = run.challenge;
-                    challenge_note = Some(match self.profile.award(&who, level) {
-                        Some(next) => format!("Challenge Lv. {level} cleared · Lv. {next} unlocked"),
-                        None => format!("Challenge Lv. {level} cleared"),
-                    });
+                    if spirit {
+                        self.profile.spirits_won.insert(who);
+                    } else {
+                        let level = run.challenge;
+                        challenge_note = Some(match self.profile.award(&who, level) {
+                            Some(next) => format!("Challenge Lv. {level} cleared · Lv. {next} unlocked"),
+                            None => format!("Challenge Lv. {level} cleared"),
+                        });
+                    }
                 }
                 let _ = self.store.save_profile(&self.profile);
                 // Each has a screen of its own (screens::unlock), after this one.
@@ -134,7 +164,7 @@ impl AppView {
                 [boss_note, cards_note, challenge_note].into_iter().flatten().reduce(|a, b| format!("{a} · {b}"));
             self.reward_lp = save.rogue.as_ref().filter(|_| run_on).map(|run| {
                 let mut note = lp_note(run, names.as_deref());
-                if let Some(data) = self.rogue_data.as_ref().ok() {
+                if let Some(data) = &all {
                     note += &systems_note(run, data, had_bounty);
                 }
                 note
@@ -143,6 +173,7 @@ impl AppView {
             self.reward = Some(score);
             self.write_save();
         }
+        self.write_run_log();
         self.send_logs();
     }
 
@@ -163,32 +194,68 @@ impl AppView {
     /// card, with its icon from the Rogue data.
     fn sigil_badges(&self, duel: &Duel) -> Vec<crate::battle::SigilBadge> {
         let data = self.rogue_data().ok();
+        let cfg = &duel.record().cfg;
         [HUMAN, 1 - HUMAN]
             .into_iter()
-            .flat_map(|p| duel.players[p].sigils.iter().map(move |&card| (p, card)))
-            .filter_map(|(owner, card)| {
+            .flat_map(|p| duel.players[p].sigils.iter().zip(&cfg.sigils[p]).map(move |(c, s)| (p, c.id, s)))
+            .filter_map(|(owner, card, s)| {
                 let c = duel.card(card)?;
-                let def = data.as_deref().and_then(|d| d.sigils.iter().find(|s| s.name == c.name));
-                let curse = def.is_none() && data.as_deref().is_some_and(|d| d.curses.iter().any(|x| x.name == c.name));
+                // An opponent's from Challenge level 5 can give something else.
+                let def = data.as_deref().and_then(|d| d.sigil(s.id.trim_end_matches('@'))).map(|d| if s.id.ends_with('@') { rogue::opponent_version(d) } else { d.clone() });
+                let amplified = s.id.ends_with('+');
+                let level = if amplified { rogue::AMPLIFIED_LEVEL } else { 0 };
+                let hex = data.as_deref().and_then(|d| d.curse(s.id.trim_end_matches('+'))).filter(|_| def.is_none());
+                let rolled = s.script.as_ref().and_then(|_| duel.sigil_label(card));
+                let text = rolled.or_else(|| def.as_ref().map(|s| s.text())).or_else(|| hex.map(|x| x.at(level).text.clone())).unwrap_or_default();
                 Some(crate::battle::SigilBadge {
                     card,
                     owner,
                     name: c.name.clone(),
-                    icon: self.paths.sigils.join(def.map_or("", |s| s.icon.as_str())),
-                    text: c.text.clone(),
-                    curse,
+                    icon: self.paths.sigils.join(def.as_ref().map_or("", |s| s.icon.as_str())),
+                    text,
+                    curse: hex.is_some(),
+                    def,
                 })
             })
             .collect()
     }
 
+    /// `battle` is new: it opens with both players' sigils and curses. A
+    /// run's are all shown, with an effect in Duels or not.
+    fn roll_call(&mut self, battle: &mut Battle) {
+        let of = |p| battle.sigils.iter().filter(|s| s.owner == p).map(|s| s.medal()).collect::<Vec<Medal>>();
+        let (mut yours, mut theirs) = (of(HUMAN), of(AI_SEAT));
+        let mut sealed = None;
+        if let (Some(run), Ok(data)) = (self.save.as_ref().and_then(|s| s.rogue.as_ref()), self.rogue_data()) {
+            yours = run
+                .held(&data)
+                .map(|s| Medal { icon: Some(self.paths.sigils.join(&s.icon)), name: s.name.clone(), owner: HUMAN, storm: false, own: None, curse: false, cursed: s.cursed })
+                .collect();
+            let curse = |name: &str| Medal { icon: None, name: name.into(), owner: AI_SEAT, storm: false, own: None, curse: true, cursed: false };
+            theirs.retain(|m| !m.curse);
+            theirs.extend(rogue::tally(&data, &run.duel_curses(&data)).into_iter().map(|(c, _)| curse(&c.name)));
+            let taken = rogue::sealed_now(run, &data);
+            sealed = data.curse("relic_seal").map(|c| (taken, curse(&c.name)));
+        }
+        // Seen in the first moments: loaded now.
+        if let Some(r) = &mut self.renderer {
+            let all: Vec<_> = yours.iter().take(SigilCue::SEAL).chain(theirs.iter().take(SigilCue::ROW)).map(|m| m.icon.clone()).collect();
+            r.preload_medals(&all);
+        }
+        let shut = battle.duel.narrow_gate();
+        battle.fx.roll_call(yours, theirs, sealed, shut);
+    }
+
     /// The picture of the Rogue run's current opponent, if they have one
     /// and its file is there.
     fn run_portrait(&self) -> Option<PathBuf> {
+        if let Some(foe) = self.story_foe() {
+            return foe.portrait.map(|f| self.paths.duelists.join(f)).filter(|p| p.file_on_disk());
+        }
         let run = self.save.as_ref()?.rogue.as_ref()?;
         let data = self.rogue_data().ok()?;
         let file = run.opponent(&data).portrait.as_ref()?;
-        Some(self.paths.duelists.join(file)).filter(|p| p.is_file())
+        Some(self.paths.duelists.join(file)).filter(|p| p.file_on_disk())
     }
 
     /// The run's character: their name, and their picture if it is there.
@@ -196,8 +263,7 @@ impl AppView {
         let run = self.save.as_ref()?.rogue.as_ref()?;
         let data = self.rogue_data().ok()?;
         let c = data.character(run.character.as_deref()?)?;
-        let portrait = Some(self.paths.duelists.join(&c.portrait)).filter(|p| p.is_file());
-        Some((c.name.clone(), portrait))
+        Some((c.name.clone(), self.paths.character(c)))
     }
 
     /// Put the run's character on `battle`'s name plate.
@@ -231,7 +297,14 @@ impl AppView {
                 let r = data.round(run.round);
                 (run.round + 1, data.rounds(), run.enemy_lp(data), r.shadow)
             }
-            _ => (1, 1, 8000, false),
+            // A Story duel: its number against this duelist.
+            _ => {
+                let n = self.story_foe().and_then(|f| {
+                    let (w, l) = save?.story.as_ref()?.record(&f.id);
+                    Some(w + l + 1)
+                });
+                (n.unwrap_or(1), if n.is_some() { 0 } else { 1 }, 8000, false)
+            }
         };
         let info = VsInfo {
             opponent: battle.opponent_name.clone(),
@@ -335,7 +408,7 @@ impl AppView {
     pub(crate) fn autosave_battle(&mut self) {
         let Screen::Battle(b) = &self.screen else { return };
         let steps = b.duel.step_count();
-        if b.duel.is_over() || self.saved_steps == Some(steps) {
+        if b.duel.is_over() || self.saved_steps == Some(steps) || self.no_quicksave {
             return;
         }
         let saved = b.saved();
@@ -362,14 +435,16 @@ impl AppView {
         let mut battle = Battle::resume(db, saved, ai)?;
         battle.opponent_portrait = self.run_portrait();
         self.set_character(&mut battle);
-        battle.sigils = self.sigil_badges(&battle.duel);
+        let sigils = self.sigil_badges(&battle.duel);
+        battle.set_sigils(sigils);
         self.start_log(&mut battle, saved.duel_id.clone(), &ai_path);
         Ok(battle)
     }
 
-    fn new_battle(&mut self) -> Result<Battle, String> {
+    pub(crate) fn new_battle(&mut self) -> Result<Battle, String> {
+        let db = self.card_db()?;
         let save = self.save.as_ref().ok_or("no save is open")?;
-        if let Some(problem) = save.deck_problem() {
+        if let Some(problem) = save.deck_problem(&db).filter(|_| !self.seeded) {
             return Err(problem);
         }
         let player_deck = save.deck.clone();
@@ -387,16 +462,14 @@ impl AppView {
         decks[HUMAN] = player_deck;
         let mut extra: [Vec<CardId>; 2] = Default::default();
         extra[HUMAN] = player_extra;
-        let mut boosts: [Vec<rogue::StatBoost>; 2] = Default::default();
-        let mut sigils: [Vec<duel_core::SigilCard>; 2] = Default::default();
         let mut starting_lp = None;
         let mut opponent_name = "Opponent".to_string();
         // The run's sigil systems before the duel (Magic Mirror's copy...).
-        if let (Some(save), Ok(data)) = (self.save.as_mut(), self.rogue_data.clone()) {
+        let data = self.rogue_data();
+        if let (Some(save), Ok(data)) = (self.save.as_mut(), data) {
             save.begin_rogue_duel(&db, &data, seed);
         }
         let run = self.save.as_ref().and_then(|s| s.rogue.clone());
-        let mut rules: (duel_core::TreatAs, duel_core::Luck) = Default::default();
         match &run {
             Some(run) => {
                 if run.stage != Stage::Ready {
@@ -411,9 +484,6 @@ impl AppView {
                     decks[HUMAN] = main;
                     extra[HUMAN] = more;
                 }
-                boosts[HUMAN] = run.boosts(&data);
-                sigils[HUMAN] = run.duel_sigils(&data);
-                rules = run.duel_rules(&data);
                 // The run's LP carry from duel to duel.
                 let [mine, theirs] = run.duel_lp(&data);
                 let mut lp = [0; 2];
@@ -422,41 +492,66 @@ impl AppView {
                 starting_lp = Some(lp);
                 opponent_name = opp.name.clone();
             }
-            None => {
-                decks[AI_SEAT] = db.random_deck(AI_DECK_SIZE, AI_MAX_COPIES, seed.wrapping_add(1));
-                extra[AI_SEAT] = db.extra_deck_from(db.ids());
-            }
+            None => match self.story_foe() {
+                // The Story duelist picked on the character select.
+                Some(foe) => {
+                    decks[AI_SEAT] = rogue::opponent_deck(&db, &foe.deck);
+                    extra[AI_SEAT] = rogue::opponent_extra(&db, &foe.deck);
+                    opponent_name = foe.name.clone();
+                }
+                None => {
+                    decks[AI_SEAT] = db.random_deck(AI_DECK_SIZE, AI_MAX_COPIES, seed.wrapping_add(1));
+                    extra[AI_SEAT] = db.extra_deck_from(db.ids());
+                }
+            },
         }
         let mut cfg = DuelConfig {
             seed,
             first_player: (seed % 2) as usize,
             max_turns: None,
-            boosts,
             starting_lp,
             extra,
-            sigils,
-            ..Default::default()
+            // The run's: `apply_curses`.
+            sigils: Default::default(),
+            spirits: Default::default(),
         };
-        (cfg.treat_as[HUMAN], cfg.luck[HUMAN]) = rules;
-        // A Shadow Duel's curses.
+        // The run's sigils, and a Shadow Duel's curses.
         if let Some(run) = &run {
             let data = self.rogue_data()?;
             rogue::apply_curses(run, &data, &db, HUMAN, &mut cfg, &mut decks);
             rogue::apply_challenge(run, &data, &db, HUMAN, &mut cfg);
+            // Spirit Mode: the coins Treasury counts and pays with.
+            if let Some(save) = &self.save {
+                save.bring_coins(HUMAN, &mut cfg);
+            }
             run.apply_sigil_rules(&data, HUMAN, &mut cfg);
         }
         if let Some(r) = &mut self.renderer {
             r.preload(decks.iter().chain(&cfg.extra).flatten().copied());
         }
-        let (duel, events) = Duel::new(db, decks, cfg).map_err(|e| e.to_string())?;
+        let board = self.seed_board.take();
+        self.no_quicksave = board.is_some();
+        let (duel, events) = match board {
+            Some(build) => (build(db, decks, cfg)?, Vec::new()),
+            None => Duel::new(db, decks, cfg).map_err(|e| e.to_string())?,
+        };
+        #[cfg(feature = "seed")]
+        if self.no_quicksave
+            && let Some(r) = &mut self.renderer
+        {
+            r.preload(crate::runner::all_cards(&duel));
+        }
         self.reward = None;
-        let mut battle = Battle::new(duel, events, ai, opponent_name);
-        battle.sigils = self.sigil_badges(&battle.duel);
+        let sigils = self.sigil_badges(&duel);
+        let mut battle = Battle::with_sigils(duel, events, ai, opponent_name, sigils);
+        battle.seeded = self.seeded;
+        self.roll_call(&mut battle);
         battle.opponent_portrait = self.run_portrait();
         self.set_character(&mut battle);
         self.start_log(&mut battle, None, &ai_path);
         // Quick-save from the start: quitting mid-duel resumes it later.
-        if let Some(save) = &mut self.save {
+        let quick = !self.no_quicksave;
+        if let Some(save) = self.save.as_mut().filter(|_| quick) {
             save.battle = Some(battle.saved());
             if let Some(e) = self.write_save() {
                 return Err(e);

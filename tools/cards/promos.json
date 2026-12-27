@@ -30,7 +30,7 @@
   {"code": "EP1", "name": "Exclusive Pack", "released": "2004-07-25",
    "cards": [{"id": 52624755, "name": "Peten the Dark Clown"}, {"id": 15013468, "name": "Andro Sphinx"}, {"id": 27174286, "name": "Return from the Different Dimension"}, {"id": 51402177, "name": "Sphinx Teleia"}, {"id": 87997872, "name": "Theinen the Great Sphinx"}, {"id": 89731911, "name": "Familiar Knight"}, {"id": 25236056, "name": "Rare Metal Dragon"}, {"id": 14391920, "name": "Inferno Tempest"}]},
   {"code": "WCS", "name": "Yu-Gi-Oh! World Championship 2004 prize cards", "released": "2004-07-25",
-   "cards": [{"id": 76232340, "name": "Sengenjin"}]},
+   "cards": [{"id": 76232340, "name": "Sengenjin"}, {"id": 501000000, "name": "Ulevo"}, {"id": 501000001, "name": "Meteo the Matchless"}]},
   {"code": "MOV", "name": "Movie Pack", "released": "2004-08-13",
    "cards": [{"id": 87774234, "name": "Watapon"}, {"id": 53347303, "name": "Blue-Eyes Shining Dragon"}, {"id": 53569894, "name": "Pyramid of Light"}, {"id": 88619463, "name": "Sorcerer of Dark Magic"}]},
   {"code": "CT1", "name": "Collectible Tins 2004", "released": "2004-09-01",

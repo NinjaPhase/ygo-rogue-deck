@@ -5,12 +5,13 @@
 //! (`telemetry`). The screens draw in `crate::screens`.
 
 use std::sync::Arc;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use duel_core::log;
 use duel_core::rogue::{self, RogueData};
 use duel_core::save::SaveStore;
 use duel_core::{CardDb, CardRef, Mode, SaveData, StartKind};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use crate::scale::px;
 use gpui_kit::component::ActiveTheme;
@@ -40,11 +41,23 @@ mod flow;
 mod input;
 mod pack;
 mod prefs;
-mod telemetry;
+#[cfg(feature = "seed")]
+mod seed;
+pub(crate) mod telemetry;
 mod transition;
 
 use telemetry::telemetry_file;
+
+/// Builds a duel from the decks and config a duel would start with (see
+/// [`AppView::seed_board`]).
+pub(crate) type BoardBuilder = Box<dyn FnOnce(CardDb, [Vec<duel_core::CardId>; 2], duel_core::DuelConfig) -> Result<duel_core::Duel, String>>;
 use transition::{POP_GAP, WIPE, wipe};
+
+/// Story Mode's data (`paths::story_dir`).
+fn load_story_data() -> Result<Arc<duel_core::story::StoryData>, String> {
+    let dir = paths::story_dir();
+    duel_core::story::StoryData::load(&dir).map(Arc::new).map_err(|e| format!("Story data ({}): {e}", dir.display()))
+}
 
 /// Rogue Mode's data (`paths::rogue_dir`).
 fn load_rogue_data() -> Result<Arc<RogueData>, String> {
@@ -52,15 +65,24 @@ fn load_rogue_data() -> Result<Arc<RogueData>, String> {
     RogueData::load(&dir).map(Arc::new).map_err(|e| format!("Rogue data ({}): {e}", dir.display()))
 }
 
+/// Spirit Mode's data: its own sigils and Spirits on Rogue Mode's run
+/// (`paths::spirit_dir`).
+fn load_spirit_data() -> Result<Arc<RogueData>, String> {
+    let dir = paths::spirit_dir();
+    RogueData::load_spirit(paths::rogue_dir(), &dir).map(Arc::new).map_err(|e| format!("Spirit data ({}): {e}", dir.display()))
+}
+
 /// A seed from the clock.
 pub fn now_seed() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    duel_core::plat::time::SystemTime::now()
+        .duration_since(duel_core::plat::time::UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
         .unwrap_or(0)
 }
 
 pub(crate) enum Screen {
+    /// Checking for, downloading and installing an update, on boot.
+    Update(crate::updater::Job),
     /// Pick Story or Rogue Mode.
     Title { error: Option<String> },
     /// Display options.
@@ -72,8 +94,13 @@ pub(crate) enum Screen {
         confirm_delete: Option<usize>,
         error: Option<String>,
     },
-    /// Choosing how a new save starts.
-    NewSave { mode: Mode, slot: usize, start: StartKind },
+    /// Choosing how a new save starts (Story: `starter`, the Initial
+    /// Deck highlighted).
+    NewSave { mode: Mode, slot: usize, start: StartKind, starter: usize },
+    /// Story Mode's character select: who to duel.
+    StorySelect(screens::story::SelectState),
+    /// Story Mode's card roulette after a won duel.
+    StorySpoils(screens::rogue::spoils::StorySpoilsState),
     /// The open save's menu.
     Hub { notice: Option<String> },
     Trunk(TrunkState),
@@ -92,6 +119,9 @@ pub(crate) type FrameKey = (u64, Option<CardRef>, Option<CardRef>, Vec<CardRef>,
 
 pub struct AppView {
     pub(crate) screen: Screen,
+    /// Toasts asked for where the app isn't to hand (see [`AppView::toast`]),
+    /// shown on the next frame.
+    pub(crate) toasts: Vec<(crate::widgets::toast::ToastKind, String)>,
     pub(crate) store: SaveStore,
     /// The open save (Hub, Trunk, Shop and Battle screens).
     pub(crate) save: Option<SaveData>,
@@ -99,6 +129,11 @@ pub struct AppView {
     pub(crate) db: Option<Arc<CardDb>>,
     /// Rogue Mode's sigils and opponents (or why they could not be read).
     pub(crate) rogue_data: Result<Arc<RogueData>, String>,
+    /// Spirit Mode's. Read either through [`AppView::rogue_data`] (the open
+    /// save's) or [`AppView::data_for`].
+    pub(crate) spirit_data: Result<Arc<RogueData>, String>,
+    /// Story Mode's Initial Decks and duelists (or why they could not be read).
+    pub(crate) story_data: Result<Arc<duel_core::story::StoryData>, String>,
     /// The image folders.
     pub(crate) paths: Paths,
     /// Steps of the duel on screen last written to the save (quick-save).
@@ -144,14 +179,22 @@ pub struct AppView {
     /// The card `detail_scroll` was last scrolled for (a new card's text
     /// starts at the top).
     detail_for: Option<duel_core::CardId>,
+    /// The info panel's name (a marquee when it doesn't fit), and when its
+    /// card came up (a new one starts with the wait).
+    pub(crate) detail_name_scroll: ScrollHandle,
+    pub(crate) detail_since: Option<Instant>,
     pub(crate) renderer: Option<Renderer>,
     pub(crate) frame: Option<(FrameKey, Arc<RenderImage>)>,
+    /// The duel's overlayer, drawn with that frame (see `scene::Frame::over`).
+    pub(crate) over_frame: Option<Arc<RenderImage>>,
     /// The last frame had cards in motion: draw again next frame.
     pub(crate) animating: bool,
     /// Logical window size used for the last frame (for mouse picking).
     pub(crate) view_size: (f32, f32),
     /// Keeps the auto-advance loop alive; dropping it cancels the loop.
     pub(crate) _ticker: Option<Task<()>>,
+    /// Following the update on boot.
+    pub(crate) _update: Option<Task<()>>,
     pub(crate) audio: Audio,
     /// Which screen was drawn last (to start the page wipe on a change)
     /// and when the wipe started.
@@ -161,6 +204,28 @@ pub struct AppView {
     pub(crate) screen_at: Instant,
     /// A scenario's duel is shown as a Shadow Duel.
     pub(crate) scenario_shadow: bool,
+    /// `duel_ui seed`: lays out the board of the next duel to start, in
+    /// place of a fresh deal.
+    pub(crate) seed_board: Option<BoardBuilder>,
+    /// `duel_ui seed`: the duel starts whatever the deck rules say, and one
+    /// on a laid-out board is never quick-saved (its record doesn't
+    /// replay to it).
+    pub(crate) seeded: bool,
+    /// `duel_ui seed`: the seed file (its `seed` filled in when it was left
+    /// out), for the pause menu's Restart.
+    #[cfg(feature = "seed")]
+    pub(crate) seed_file: Option<serde_json::Value>,
+    /// `duel_ui seed`: the seed file's path; the pause menu's Seeds lists
+    /// the seeds beside it.
+    #[cfg(feature = "seed")]
+    pub(crate) seed_path: Option<std::path::PathBuf>,
+    /// The pause menu's Seeds: each seed file there and its name, read when
+    /// the list opens, and why the last one picked couldn't be opened.
+    #[cfg(feature = "seed")]
+    pub(crate) seed_list: Vec<(std::path::PathBuf, String)>,
+    #[cfg(feature = "seed")]
+    pub(crate) seed_error: Option<String>,
+    pub(crate) no_quicksave: bool,
     /// Entrances on this screen already given their pop-in sound, and when
     /// the last one played.
     pub(crate) popped: u32,
@@ -199,10 +264,7 @@ pub struct AppView {
 
 impl AppView {
     pub fn new() -> Self {
-        let view = Self::with_audio(Audio::new(&paths::sound_dir()));
-        // Logs a past session could not send.
-        view.send_logs();
-        view
+        Self::with_audio(Audio::new(&paths::sound_dir()))
     }
 
     /// For `duel_ui scenario --headed`: no sound and no controller.
@@ -222,6 +284,8 @@ impl AppView {
             save: None,
             db: None,
             rogue_data: load_rogue_data(),
+            spirit_data: load_spirit_data(),
+            story_data: load_story_data(),
             paths: Paths::from_env(),
             saved_steps: None,
             settings: Settings::default(),
@@ -244,16 +308,32 @@ impl AppView {
             info_scroll: ScrollHandle::new(),
             log_shown: None,
             detail_for: None,
+            detail_name_scroll: ScrollHandle::new(),
+            detail_since: None,
+            toasts: Vec::new(),
             renderer: None,
             frame: None,
+            over_frame: None,
             animating: false,
             view_size: (1.0, 1.0),
             _ticker: None,
+            _update: None,
             audio,
             last_screen: String::new(),
             wipe_at: None,
             screen_at: Instant::now(),
             scenario_shadow: false,
+            seed_board: None,
+            seeded: false,
+            #[cfg(feature = "seed")]
+            seed_file: None,
+            #[cfg(feature = "seed")]
+            seed_path: None,
+            #[cfg(feature = "seed")]
+            seed_list: Vec::new(),
+            #[cfg(feature = "seed")]
+            seed_error: None,
+            no_quicksave: false,
             popped: 0,
             pop_at: None,
             last_hot: (None, false),
@@ -276,6 +356,18 @@ impl AppView {
         view.apply_settings(settings);
         view
     }
+
+    /// A seeded duel, which the pause menu's Restart takes back to its seed.
+    pub(crate) fn can_restart(&self) -> bool {
+        #[cfg(feature = "seed")]
+        return self.seed_file.is_some();
+        #[cfg(not(feature = "seed"))]
+        false
+    }
+
+    /// Without the `seed` feature there is no seed to go back to.
+    #[cfg(not(feature = "seed"))]
+    pub(crate) fn restart_seed(&mut self, _cx: &mut Context<Self>) {}
 
     pub(crate) fn battle_mut(&mut self) -> Option<&mut Battle> {
         match &mut self.screen {
@@ -323,9 +415,32 @@ impl AppView {
         if db.is_empty() {
             return Err("the card database is empty".into());
         }
+        // The runs offer only what works with these cards.
+        for data in [&mut self.rogue_data, &mut self.spirit_data] {
+            if let Ok(d) = data {
+                let mut gated = (**d).clone();
+                gated.gate(&db);
+                *data = Ok(Arc::new(gated));
+            }
+        }
         let db = Arc::new(db);
         self.db = Some(db.clone());
         Ok(db)
+    }
+
+    /// Why Rogue Mode (or Spirit Mode) can't be opened (`None`: it can): it is Under
+    /// Construction while no duelist's cards and relic all work, or no
+    /// opponent's deck for the first duel does (see `RogueData::gate`).
+    /// Loads the card database.
+    pub(crate) fn rogue_closed(&mut self, mode: Mode) -> Option<String> {
+        if let Err(e) = self.card_db() {
+            return Some(e);
+        }
+        // Unreadable data is reported where it is used, as before.
+        let data = self.data_for(mode).ok()?;
+        (!data.runs_open()).then(|| {
+            format!("{} is Under Construction: no duelist's cards and relic all work in the new duel engine yet.", mode.name())
+        })
     }
 
     /// Rogue Mode's data, or why it could not be read.
@@ -355,13 +470,30 @@ impl AppView {
         run.cursed_offer.as_ref().filter(|_| run.stage == duel_core::rogue::Stage::Ready).map(|o| o.rerolls_left)
     }
 
+    /// The run data of `mode`'s saves.
+    pub(crate) fn data_for(&self, mode: Mode) -> Result<Arc<RogueData>, String> {
+        if mode == Mode::Spirit { self.spirit_data.clone() } else { self.rogue_data.clone() }
+    }
+
+    /// The open save's run data (Rogue Mode's with none open), or why it
+    /// could not be read.
     pub(crate) fn rogue_data(&self) -> Result<Arc<RogueData>, String> {
-        self.rogue_data.clone()
+        self.data_for(self.save.as_ref().map_or(Mode::Rogue, |s| s.mode))
+    }
+}
+
+impl AppView {
+    /// Show a toast (on the next frame).
+    pub(crate) fn toast(&mut self, kind: crate::widgets::toast::ToastKind, text: impl Into<String>) {
+        self.toasts.push((kind, text.into()));
     }
 }
 
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The profiler (F3): the frame before is over; this one is timed.
+        duel_core::prof::end_frame();
+        let _frame = duel_core::prof::span(duel_core::prof::FRAME_SPAN);
         crate::scale::update(window);
         cx.global_mut::<PadNav>().force_glyphs = self.settings.pad_glyphs;
         cx.global_mut::<PadNav>().duel_keys = matches!(self.screen, Screen::Battle(_));
@@ -373,27 +505,44 @@ impl Render for AppView {
         }
         // Sounds of effects that started, and the music for the moment.
         let now = Instant::now();
-        self.record_duel();
+        {
+            let _s = duel_core::prof::span("record_duel");
+            self.record_duel();
+        }
         // The info panel's ATK/DEF for a card the human could play.
         if let Some(b) = self.battle_mut() {
+            let _s = duel_core::prof::span("battle.preview");
             b.refresh_preview();
         }
         if let Screen::Battle(b) = &self.screen
             && b.detail != self.detail_for
         {
             self.detail_for = b.detail;
+            self.detail_since = Some(Instant::now());
             self.detail_scroll.set_offset(point(px(0.0), px(0.0)));
             self.sigil_scroll.set_offset(point(px(0.0), px(0.0)));
+        }
+        // The shop's info panel names another item: its name's marquee
+        // starts over.
+        if let Screen::Rogue(r) = &mut self.screen
+            && r.hovered != r.name_for
+        {
+            r.name_for = r.hovered.clone();
+            r.name_since = Some(Instant::now());
+            r.name_scroll.set_offset(point(px(0.0), px(0.0)));
         }
         if matches!(&self.screen, Screen::Versus(v) if v.done()) {
             self.finish_versus(cx);
         }
         let bgm = match &mut self.screen {
-            Screen::Title { .. }
+            Screen::Update(_)
+            | Screen::Title { .. }
             | Screen::Settings(_)
             | Screen::Slots { .. }
             | Screen::NewSave { .. }
-            | Screen::Hub { .. } => Bgm::Menu,
+            | Screen::Hub { .. }
+            | Screen::StorySelect(_) => Bgm::Menu,
+            Screen::StorySpoils(_) => Bgm::Deck,
             Screen::Trunk(_) => Bgm::Deck,
             // The run's music plays on until the duel's starts.
             Screen::Versus(v) => {
@@ -407,6 +556,9 @@ impl Render for AppView {
                 b.fx.update(now);
                 for s in b.fx.take_sounds() {
                     self.audio.play(s);
+                }
+                for (s, gain, rate) in b.fx.take_mixed() {
+                    self.audio.play_with(s, rate, gain, 0.0, false);
                 }
                 // One looped track for the whole duel (picked at its start).
                 match b.duel.result {
@@ -452,9 +604,11 @@ impl Render for AppView {
             self.wipe_at = None;
         }
         let body = match &self.screen {
+            Screen::Update(job) => screens::update::render(job, age, cx),
             Screen::Title { error } => {
                 let e = error.clone();
-                self.render_title(e.as_ref(), cx)
+                let asks = self.asks_to_send();
+                self.render_title(e.as_ref(), cx).children(asks.then(|| screens::consent::popup(cx)))
             }
             &Screen::Settings(sec) => {
                 screens::settings::settings_screen(sec, &self.settings, window.is_fullscreen(), self.telemetry.enabled, cx)
@@ -463,7 +617,22 @@ impl Render for AppView {
                 let (m, c, e) = (*mode, *confirm_delete, error.clone());
                 self.render_slots(m, c, e.as_ref(), cx)
             }
-            &Screen::NewSave { mode, slot, start } => self.render_new_save(mode, slot, start, cx),
+            &Screen::NewSave { mode: Mode::Story, slot, starter, .. } => self.render_story_new_save(slot, starter, cx),
+            &Screen::NewSave { mode, slot, start, .. } => self.render_new_save(mode, slot, start, cx),
+            Screen::StorySelect(s) => self.render_story_select(s, cx),
+            Screen::StorySpoils(s) => match (&self.save, &self.db) {
+                (Some(save), Some(db)) => screens::rogue::spoils::spoils_screen(
+                    s.roulette.as_deref(),
+                    save,
+                    db,
+                    &self.paths,
+                    self.settings.roulette,
+                    window,
+                    cx,
+                )
+                .children(s.message.clone().map(|m| div().absolute().bottom_4().left_4().text_color(theme::c(theme::RED)).child(m))),
+                _ => div(),
+            },
             Screen::Hub { notice } => {
                 let n = notice.clone();
                 self.render_hub(n.as_ref(), cx)
@@ -480,11 +649,11 @@ impl Render for AppView {
             Screen::Shop(t) => match (&self.save, &self.db) {
                 (Some(save), Some(db)) => {
                     let cover = self.paths.cover();
-                    shop::render(t, save, db, &self.paths.img, &self.paths.packs, &cover, window, cx)
+                    shop::render(t, save, db, &self.paths.img, &self.paths.packs, &self.paths.glyphs, &cover, window, cx)
                 }
                 _ => div(),
             },
-            Screen::Rogue(r) => match (&self.save, &self.db, &self.rogue_data) {
+            Screen::Rogue(r) => match (&self.save, &self.db, &self.rogue_data()) {
                 (Some(save), Some(db), Ok(data)) => {
                     screens::rogue::render(r, &self.profile, save, db, data, &self.paths, self.settings.roulette, window, cx)
                 }
@@ -492,11 +661,14 @@ impl Render for AppView {
                 _ => div(),
             },
             Screen::Versus(v) => div().size_full().child(vs_intro::render(v, window, cx)),
-            Screen::Unlock(u) => match (&self.db, &self.rogue_data) {
+            Screen::Unlock(u) => match (&self.db, &self.data_for(u.mode)) {
                 (Some(db), Ok(data)) => screens::unlock::render(u, &self.profile, db, data, &self.paths, cx),
                 _ => div(),
             },
-            Screen::Battle(_) => self.render_battle(window, cx),
+            Screen::Battle(_) => {
+                let _s = duel_core::prof::span("battle.ui");
+                self.render_battle(window, cx)
+            }
         };
         // A pop as each menu entry enters. Entries starting close together
         // share one, and entries that appear once the screen has settled
@@ -526,7 +698,12 @@ impl Render for AppView {
         // they're up (the duel's scene draws its own frames); not while the
         // window is in the background.
         let battle = matches!(self.screen, Screen::Battle(_));
-        let idle_fx = !battle && window.is_window_active();
+        if !battle {
+            crate::scene::place(None);
+        }
+        // In the duel: the info panel's name sliding (too long to fit).
+        let name_slides = battle && crate::widgets::marquee::overflows(&self.detail_name_scroll);
+        let idle_fx = (!battle || name_slides) && window.is_window_active();
         if nav.animating.get() || wipe_t.is_some() || age < theme::ENTRANCE_SECS || idle_fx {
             window.request_animation_frame();
         }
@@ -566,13 +743,17 @@ impl Render for AppView {
         if !modal_open && !root_focus.is_focused(window) {
             root_focus.focus(window, cx);
         }
+        for (kind, text) in std::mem::take(&mut self.toasts) {
+            crate::widgets::toast::push(cx, kind, text);
+        }
+        let toasts = crate::widgets::toast::layer(window, cx);
         div()
             .size_full()
             .relative()
             .track_focus(&root_focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.on_key(ev, window, cx)))
             .on_key_up(cx.listener(|this, ev: &KeyUpEvent, window, cx| this.on_key_up(ev, window, cx)))
-            .bg(cx.theme().background)
+            .when(!(battle && crate::scene::on_page()), |d| d.bg(cx.theme().background))
             .text_color(cx.theme().foreground)
             .font_family(theme::MONO)
             .children((!battle).then(|| {
@@ -590,8 +771,10 @@ impl Render for AppView {
             )
             .children(marquee.then(|| backdrop::shadow_marquee(nav::RIBBON_H)))
             .children(wipe_t.map(wipe))
+            .children(toasts)
             .child(mouse_watch)
             .child(div().absolute().left_0().right_0().bottom_0().occlude().child(ribbon))
             .children(self.settings.crt.then(backdrop::crt_overlay))
+            .children(crate::widgets::profiler::overlay())
     }
 }

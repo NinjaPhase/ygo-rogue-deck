@@ -14,22 +14,29 @@
 //! (`cargo run -p duel_core --example duel_log -- <file> --open`).
 
 pub mod describe;
+#[cfg(feature = "upload")]
+pub mod live;
 mod recorder;
+pub mod runs;
 mod slowdowns;
 mod snapshot;
 mod summary;
 mod telemetry;
+mod trouble;
 #[cfg(feature = "upload")]
 pub mod upload;
+pub mod wire;
 
 use serde::{Deserialize, Serialize};
 
 pub use crate::ai::Decision;
 pub use recorder::{Pending, Recorder};
+pub use runs::{RunOutcome, RunRecord};
 pub use snapshot::{ChainSnap, FieldSnap, PlayerSnap, Snapshot};
 pub use slowdowns::{Hotspot, SlowStep, Slowdowns, Thresholds};
 pub use summary::{DuelRow, OpponentStat, RuleStat, Summary};
-pub use telemetry::{BUILT_IN_URL, Telemetry, is_uuid, new_uuid};
+pub use trouble::{trouble, trouble_to};
+pub use telemetry::{BUILT_IN_URL, CONSENT, Telemetry, is_uuid, new_uuid};
 
 use std::path::{Path, PathBuf};
 
@@ -84,6 +91,10 @@ pub struct Header {
     #[serde(default)]
     pub rogue: Option<RogueInfo>,
     pub decks: [DeckInfo; 2],
+    /// Each seat's Rogue Mode sigils and curses in the duel, by script id
+    /// (a curse's amplified version ends in `+`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sigils: Vec<Vec<String>>,
     pub seed: u64,
     pub first_player: PlayerId,
     pub starting_lp: [i32; 2],
@@ -140,13 +151,26 @@ impl Seat {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RogueInfo {
     pub round: u32,
     pub opponent: String,
     /// The human's sigils, described.
     #[serde(default)]
     pub boosts: Vec<String>,
+    /// The run's id ([`RunRecord`]); empty in logs from before it was kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub run_id: String,
+    /// The duelist or Duel Spirit it is played as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub character: Option<String>,
+    #[serde(default)]
+    pub challenge: u32,
+    #[serde(default)]
+    pub shadow: bool,
+    /// The sigils, spares, buffs and groups it is fought with.
+    #[serde(default)]
+    pub build: crate::rogue::Build,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -181,6 +205,11 @@ impl Header {
             seats,
             rogue: None,
             decks,
+            sigils: if rec.cfg.sigils.iter().all(Vec::is_empty) {
+                Vec::new()
+            } else {
+                rec.cfg.sigils.iter().map(|l| l.iter().map(|s| s.id.clone()).collect()).collect()
+            },
             seed: rec.cfg.seed,
             first_player: rec.cfg.first_player,
             starting_lp: rec.cfg.starting_lp.unwrap_or([STARTING_LP; 2]),
@@ -320,7 +349,7 @@ pub fn play(duel: &mut Duel, agents: &mut [&mut dyn Agent; 2], mut rec: Option<&
             break;
         }
         let seat = duel.prompt().player;
-        let thinking = std::time::Instant::now();
+        let thinking = crate::plat::time::Instant::now();
         let (action, decision) = if rec.is_some() {
             agents[seat].choose_traced(duel, &legal)
         } else {
@@ -363,15 +392,15 @@ pub fn short_hash(bytes: &[u8]) -> String {
 
 /// Now, UTC, to the millisecond: `2026-12-15T10:42:07.318Z`.
 pub fn utc_now_ms() -> String {
-    let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let d = crate::plat::time::SystemTime::now().duration_since(crate::plat::time::UNIX_EPOCH).unwrap_or_default();
     let s = utc_from_unix(d.as_secs());
     format!("{}.{:03}Z", s.trim_end_matches('Z'), d.subsec_millis())
 }
 
 /// Now, UTC, as `2026-12-15T10:42:07Z`.
 pub fn utc_now() -> String {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    let secs = crate::plat::time::SystemTime::now()
+        .duration_since(crate::plat::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
     utc_from_unix(secs)

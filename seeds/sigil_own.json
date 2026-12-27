@@ -1,0 +1,33 @@
+{
+  "name": "One sigil each (1): Narrow Gate, Chaos Orb, Four Elements, Immortal Dark Magic, Inferno Crown, Solemn Relic, The Third Gate, Doomsday Clock, Eye of the Typhoon",
+  "desc": "Narrow Gate's shutters come down as the Duel starts (select a closed zone: it shakes). Normal Summon Skilled Dark Magician: Chaos Orb closes, and Immortal Dark Magic's circle brings Dark Magician (say Yes) and a card for your hand; Four Elements lights its orbs. Attack Blue-Eyes White Dragon with Flame Manipulator: Inferno Crown. Attack a face-down monster with Skilled Dark Magician: Solemn Relic judges Man-Eater Bug. Attack Blue-Eyes White Dragon with Dark Magician: the third card counted falls through The Third Gate. End your turn: Doomsday Clock strikes in the opponent's Standby Phase, and Eye of the Typhoon destroys the Set card and shows you the face-down monster in their End Phase.",
+  "seed": 7,
+  "round": 1,
+  "character": "yami_yugi",
+  "lp": 8000,
+  "sigils": ["chaos_orb", "four_elements", "immortal_dark_magic", "inferno_crown", "the_third_gate", "doomsday_clock", "solemn_relic", "eye_of_the_typhoon", "narrow_gate"],
+  "curses": [],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": ["Skilled Dark Magician", "Mystical Elf"],
+      "deck": ["Beaver Warrior", "Mystical Elf", 46986414, "Dark Magic Attack", "Celtic Guardian", "Giant Soldier of Stone", "Beaver Warrior", "Mystical Elf", "Celtic Guardian", "Giant Soldier of Stone"],
+      "monsters": [{ "card": "Flame Manipulator", "pos": "atk", "zone": 1 }]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [],
+      "deck": ["Kuriboh", "Kuriboh", "Kuriboh", "Kuriboh", "Kuriboh", "Kuriboh"],
+      "monsters": [
+        { "card": "Blue-Eyes White Dragon", "pos": "atk", "zone": 1 },
+        { "card": "Man-Eater Bug", "pos": "set", "zone": 2 },
+        { "card": "Man-Eater Bug", "pos": "set", "zone": 3 }
+      ],
+      "spell_traps": [{ "card": "Magic Jammer", "zone": 2 }]
+    }
+  }
+}

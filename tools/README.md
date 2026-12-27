@@ -7,12 +7,16 @@ when the game is built or played: the game reads what they write
 `assets/img/`, which is a separate download (see the README). Run them from the repo root;
 each script's header has its full usage.
 
-- `cards/` is how cards get in. Its `sql/effects/*.sql` files are the
-  source of every card's effects, applied into `cards.db`.
+- `cards/` is how cards get in. Its `sql/effects/*.sql` files hold the old
+  JSON effects, kept in `cards.db` as data: duels run only YGOScript
+  (`docs/cards/YGOSCRIPT.md`).
 - `rogue/` and `sigils/` import Rogue Mode's content from
   [ygo-rogue-duelist](https://github.com/Thronior/ygo-rogue-duelist) (CC0).
   They are re-run when upstream changes or a missing card arrives.
 - `dev/` drives a running game, for checking changes by hand or by script.
+- `art.py` keeps the art in a private repo of its own; `art.lock` names the commit there that goes with this
+  one. `check` compares yours with it, `upload` saves yours, `download` fetches it, `merge` puts two branches'
+  new art together, and `tag` makes it the next version (`art-v2`, ...) once its pull request is merged.
 - `release.py` builds the release, `dist/ygo-rogue.zip`, for Windows and Linux (see the README's Building).
 
 ## cards/: the card database (`assets/data/cards/cards.db`)
@@ -23,21 +27,23 @@ each script's header has its full usage.
 | `import_promos.py` | Import promotional cards (`promos.json`: a video game's promos, tins, sneak peeks, prizes) as never-sold `promo` sets, with only the cards listed. `--list partial_sets.json` imports the partial sets the same way. |
 | `import_ocg.py` | Import the early OCG sets (`ocg_sets.json`: Vol.1–7, Booster 1–7, the Starter Boxes) from Yugipedia's OCG-JP lists, as `region = 'ocg'` sets: listed, never sold. Only their Normal Monsters are added for now; a set missing some of its cards is stored with `complete = 0`. |
 | `fetch_images.py` | Download every card's artwork into `assets/img/cards_cropped/` (the game draws the faces from it; `--full` for whole card pictures). |
-| `effects_reference.py` | Write `docs/cards/EFFECTS_REFERENCE.md`: every word of the effect DSL with its doc and the cards and sigils using it (`--write`); `--check` lists keys the DSL doesn't know (typos serde ignores). How to write effects: `docs/cards/EFFECTS.md`. |
 | `relations.py` | Rebuild `card_relations` (the trunk's Related cards) from every card's effects; hand fixes in `sql/relations.sql`. |
 | `apply_sql.py` | Apply a SQL script to the database: `python tools/cards/apply_sql.py <script.sql>`. |
 | `migrate.py` | Bring an older database up to `schema.sql`. |
 | `schema.sql` | The database's schema. |
-| `yugipedia.py` | Yugipedia API helpers, used by `import_set.py` and `fetch_images.py`. |
-| `sql/effects/<set>.sql` | Each set's card effects (see `core/src/effects.rs`), applied with `apply_sql.py`. |
+| `card_info.py` | What Yugipedia says about cards (names or ids): text and stats, TCG and OCG prints (each marked with our set code if `cards.db` has the set; `--dates` orders them by release), rulings by section with their sources, and tips. `--only basic tcg ocg rulings tips`, `--all-regions`, `--json`. |
+| `set_info.py` | What Yugipedia says about a whole set (name or our code), read-only: its type, size, release dates and card lists; one list's cards (OCG-JP by default; `--game tcg`, `--list TCG-NA`) with number, rarity and New/Reprint; each card's status with us (not in `cards.db`, needs a script, needs none, scripted in which file, stats that differ) and a summary of what's left; and every card's `card_info.py` information, fetched in batches. `--list-only`, `--only`, `--dates`, `--json`, `--out <file>`. |
+| `yugipedia.py` | Yugipedia API helpers, used by `import_set.py`, `fetch_images.py`, `card_info.py` and `set_info.py`. |
+| `sql/effects/<set>.sql` | Each set's old JSON card effects, applied with `apply_sql.py`: data only, not run. |
 | `ocg_sets.json` | The OCG sets `import_ocg.py` reads: our set code, Yugipedia's set name and the first Japanese release date. |
 | `promos.json` | The promo products `import_promos.py` reads: our set code, YGOPRODeck's set name, release date and the cards we carry. |
 | `partial_sets.json` | The products the Rogue opponents' cards from The Lost Millennium on were first printed in, with only those cards; also each product's `kind` (`pack`, `deck`, `promo`) and `size` (every card in it). Written by `tools/rogue/import_opponents.py --partial-sets` (codes and kinds edited by hand are kept); `import_promos.py --list` stores a product holding fewer cards than its size with `complete = 0`. |
 | `sql/set_dates.sql` | Each set's first North American release date. |
 | `sql/arts.sql` | Prints with their own art. |
 
-Adding a set: `import_set.py`, then `fetch_images.py`, then its
-`sql/effects/<set>.sql` (see `docs/cards/EFFECTS.md`), then `relations.py`.
+Adding a set: `import_set.py`, then `fetch_images.py`, then its effects in
+YGOScript (`docs/cards/YGOSCRIPT.md`; `ygoc` marks the cards still without
+one Unimplemented), then `relations.py`.
 
 TCG and OCG: every set has a `region`, `tcg` (the default) or `ocg`. A card
 is OCG-only when every set holding it is an OCG one (`CardDb::is_ocg_only`);
@@ -47,6 +53,14 @@ mixed with TCG cards. `complete = 0` marks a set whose card list is only partly
 imported: the OCG sets' Fusions, Effect Monsters, Spells and Traps wait for
 their effects, and the partial TCG sets (`partial_sets.json`) hold only the
 opponents' cards. A partial set is listed but never sold (`CardSet::on_sale`).
+
+## story/: Story Mode's decks
+
+`import_eds.py` imports The Eternal Duelist Soul's Initial Deck pools and
+the character select's duelists from Yugipedia into `assets/data/story/`,
+and lists their missing cards in `docs/story/STORY_CARDS_MISSING.md`.
+`--cache DIR` keeps the pages; `--offline` reads only them. See
+`docs/story/STORY.md`.
 
 ## rogue/: starting characters and opponents
 

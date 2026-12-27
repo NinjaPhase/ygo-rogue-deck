@@ -1,0 +1,47 @@
+// The Valuable Book 6 promotional cards (OCG, 2003): 3 cards with effects.
+
+card maximum_six {
+    effect {
+        label: "When this card is Tribute Summoned: Roll a six-sided die, and this card gains ATK equal to the result x 200.";
+        condition: [ when(summoned(this, TRIBUTE)) ];
+        resolve: [ roll_die(), boost(all(face_up, this), rolled() * 200, 0, until = face_up) ];
+    }
+}
+
+card dangerous_machine_type_6 {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "During each of your Standby Phases: Roll a six-sided die and apply the result. ● 1: Discard 1 card. ● 2: Your opponent discards 1 card. ● 3: Draw 1 card. ● 4: Your opponent draws 1 card. ● 5: Destroy 1 monster your opponent controls. ● 6: Destroy this card.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [
+            roll_die(),
+            if(rolled() == 1, [ discard(select(card, 1, $user.hand)) ]),
+            if(rolled() == 2, [ discard(select(card, 1, $opp.hand, by = $opp)) ]),
+            if(rolled() == 3, [ draw($user, 1) ]),
+            if(rolled() == 4, [ draw($opp, 1) ]),
+            if(rolled() == 5, [ destroy(select(monster, 1, $opp.monster_zone)) ]),
+            if(rolled() == 6, [ destroy(this) ])
+        ];
+    }
+}
+
+card sixth_sense {
+    effect {
+        label: "Declare 2 numbers from 1 to 6, then your opponent rolls a six-sided die, and if the result is one of the numbers you declared, you draw that many cards. Otherwise, send a number of cards from the top of your Deck to the Graveyard equal to the result.";
+        // Six cards in the Deck, whatever is rolled (rule `sixth-sense`).
+        condition: [ count(card, $user.deck) >= 6 ];
+        resolve: [
+            // The pairs in order: 1 and 2, 1 and 3, ... 5 and 6.
+            declare("1 and 2", "1 and 3", "1 and 4", "1 and 5", "1 and 6", "2 and 3", "2 and 4", "2 and 5", "2 and 6", "3 and 4", "3 and 5", "3 and 6", "4 and 5", "4 and 6", "5 and 6"),
+            roll_die(by = $opp),
+            if(rolled() == 1 & declared() <= 4
+                | rolled() == 2 & (declared() == 0 | declared() >= 5 & declared() <= 8)
+                | rolled() == 3 & (declared() == 1 | declared() == 5 | declared() >= 9 & declared() <= 11)
+                | rolled() == 4 & (declared() == 2 | declared() == 6 | declared() == 9 | declared() == 12 | declared() == 13)
+                | rolled() == 5 & (declared() == 3 | declared() == 7 | declared() == 10 | declared() == 12 | declared() == 14)
+                | rolled() == 6 & (declared() == 4 | declared() == 8 | declared() == 11 | declared() == 13 | declared() == 14),
+                [ draw($user, rolled()) ],
+                [ send_to_graveyard(top_of_deck($user, rolled())) ])
+        ];
+    }
+}

@@ -1,0 +1,24 @@
+// V Jump February 2009 promotional card (OCG 2008-12-20; VJMP-JP037): 1
+// card with an effect Rogue Mode uses (Seto Kaiba, Yami Yugi).
+
+// The Egyptian Gods (rule `egyptian-gods`): 3 Tributes, never Set, a
+// Normal Summon nothing negates or answers.
+card obelisk_the_tormentor {
+    summon_condition: must_tribute(3, monster), no_set, unnegatable_summon, no_answers_on_summon;
+    effect {
+        label: "Requires 3 Tributes to Normal Summon (cannot be Normal Set). This card's Normal Summon cannot be negated. When Normal Summoned, cards and effects cannot be activated. Neither player can target this card with card effects.";
+        continuous: [ cannot_be_targeted(this_card) ];
+    }
+    effect {
+        label: "Once per turn, during the End Phase, if this card was Special Summoned: Send it to the GY.";
+        condition: [ during(($user | $opp).end_phase), count(face_up & special_summoned, this) > 0 ];
+        limit: once_per_turn;
+        resolve: [ send_to_graveyard(this) ];
+    }
+    effect {
+        label: "You can Tribute 2 monsters; destroy all monsters your opponent controls. This card cannot declare an attack the turn this effect is activated.";
+        condition: [ count(monster, $opp.monster_zone) > 0, count(attacked, this) == 0 ];
+        cost: [ cannot_attack_this_turn(this), tribute(select(monster, 2, $user.monster_zone), 1) ];
+        resolve: [ destroy(all(monster, $opp.monster_zone)) ];
+    }
+}

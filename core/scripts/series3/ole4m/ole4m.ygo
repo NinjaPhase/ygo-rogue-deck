@@ -1,0 +1,25 @@
+// Duel Monsters Official Card Limited Edition 4, the Marik pack (OLE4M,
+// 2002-05-28).
+
+card relieve_monster {
+    effect {
+        label: "When an opponent's monster declares an attack: Target 1 monster you control; return that target to the hand, then Special Summon 1 Level 4 monster from your hand.";
+        // The returned monster's zone is the one it needs.
+        needs_zone: false;
+        condition: [ when(attack_declared($opp)), count(monster & level == 4 & summonable, $user.hand) > 0 ];
+        resolve: [
+            target(monster, 1, $user.monster_zone, 1),
+            return_to_hand($target.1, 1),
+            count(card, $out.1) > 0,
+            special_summon(select(monster & level == 4 & summonable, 1, $user.hand))
+        ];
+    }
+}
+
+card hidden_soldiers {
+    effect {
+        label: "When your opponent Normal or Flip Summons a monster: Special Summon 1 Level 4 or lower DARK monster from your hand.";
+        condition: [ when(summoned($opp, NORMAL | FLIP)) ];
+        resolve: [ special_summon(select(monster & attribute == DARK & level <= 4 & summonable, 1, $user.hand)) ];
+    }
+}

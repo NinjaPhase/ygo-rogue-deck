@@ -1,0 +1,105 @@
+// Curses that change the damage dealt or taken, LP gained or LP paid.
+
+curse mercy {
+    effect {
+        label: "Your outgoing battle damage is halved.";
+        continuous: [ battle_damage_taken($opp, 1 / 2) ];
+    }
+    amplified {
+        effect {
+            label: "Your outgoing battle damage is reduced to one third.";
+            continuous: [ battle_damage_taken($opp, 1 / 3) ];
+        }
+    }
+}
+
+curse exposed {
+    effect {
+        label: "You take 50% more battle damage during this duel.";
+        continuous: [ battle_damage_taken($user, 3 / 2) ];
+    }
+    amplified {
+        effect {
+            label: "You take twice as much battle damage during this duel.";
+            continuous: [ battle_damage_taken($user, 2) ];
+        }
+    }
+}
+
+curse no_recovery {
+    effect {
+        label: "Your LP recovery is halved during this duel.";
+        continuous: [ lp_gains($user, 1 / 2) ];
+    }
+    amplified {
+        effect {
+            label: "You cannot recover LP during this duel.";
+            continuous: [ lp_gains($user, 0) ];
+        }
+    }
+}
+
+curse fireproof_vest {
+    effect {
+        label: "Effect damage to your opponent is halved during this duel.";
+        continuous: [ effect_damage_taken($opp, 1 / 2) ];
+    }
+    amplified {
+        effect {
+            label: "Your opponent takes no effect damage during this duel.";
+            continuous: [ effect_damage_taken($opp, 0) ];
+        }
+    }
+}
+
+curse spell_jammer {
+    effect {
+        label: "Activating a Spell Card costs 300 LP.";
+        continuous: [ activation_cost(spell, 300) ];
+    }
+    amplified {
+        effect {
+            label: "Activating a Spell Card costs 600 LP.";
+            continuous: [ activation_cost(spell, 600) ];
+        }
+    }
+}
+
+curse trap_jammer {
+    effect {
+        label: "Activating a Trap Card costs 300 LP.";
+        continuous: [ activation_cost(trap, 300) ];
+    }
+    amplified {
+        effect {
+            label: "Activating a Trap Card costs 600 LP.";
+            continuous: [ activation_cost(trap, 600) ];
+        }
+    }
+}
+
+curse monster_jammer {
+    effect {
+        label: "Activating a monster effect costs 300 LP.";
+        continuous: [ activation_cost(monster, 300) ];
+    }
+    amplified {
+        effect {
+            label: "Activating a monster effect costs 600 LP.";
+            continuous: [ activation_cost(monster, 600) ];
+        }
+    }
+}
+
+curse effect_reverser {
+    effect {
+        label: "For both players, effect damage becomes healing and healing becomes damage during this duel.";
+        continuous: [ effects_reversed($user | $opp) ];
+    }
+    amplified {
+        effect {
+            label: "Effect damage you inflict to your opponent becomes healing, and healing you give your opponent becomes damage.";
+            continuous: [ effects_reversed($opp, by = $user) ];
+        }
+    }
+}

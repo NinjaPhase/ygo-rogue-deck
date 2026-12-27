@@ -16,6 +16,7 @@ use crate::app::AppView;
 use crate::battle::{PickGrid, Then, place_tag, split_head};
 use crate::gamepad::PadButton;
 use crate::theme;
+use crate::widgets::tabs;
 use crate::widgets::card_detail;
 use crate::widgets::cy;
 use crate::widgets::nav::{self, PadNav, Target};
@@ -31,6 +32,18 @@ const PEEK: f32 = 60.0;
 const GAP: f32 = 18.0;
 
 /// A place's tag colours (background, text).
+/// A place's icon on its tab (`None`: All).
+fn place_icon(l: Option<Location>) -> &'static str {
+    match l {
+        None => "category",
+        Some(Location::Hand) => "back_hand",
+        Some(Location::Deck) => "style",
+        Some(Location::Extra) => "layers",
+        Some(Location::Banished) => "close",
+        Some(_) => "delete",
+    }
+}
+
 fn tag_colors(l: Location) -> (Hsla, Hsla) {
     let dark = theme::ca(0x001418, 1.0);
     match l {
@@ -52,7 +65,7 @@ fn cell_key(i: usize) -> ElementId {
 pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, cx: &mut Context<AppView>) -> Div {
     let (h, glyphs, renderer) = (ask.h, ask.glyphs(), ask.renderer);
     // As the mockup at 800 px high, larger or smaller with the window.
-    let card_w = (128.0 * h / 800.0).clamp(96.0, 168.0);
+    let card_w = crate::widgets::card_size::flex(h, 128.0 / 800.0, 96.0, 168.0);
     let card_h = card_w * card_detail::CARD_RATIO;
     let shown = grid.shown();
     let n = shown.len();
@@ -63,13 +76,14 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
     let nav_state = cx.global::<PadNav>();
     let focused = (0..n).find(|&i| nav_state.is_focused(&cell_key(i)));
     let (lb, rb) = (nav::glyph(glyphs, nav_state, PadButton::Lb), nav::glyph(glyphs, nav_state, PadButton::Rb));
+    let (ordered, marks, order, needed) = (grid.ordered, grid.ordered || grid.held, grid.order.clone(), grid.needed);
 
     let cells = shown
         .iter()
         .enumerate()
         .map(|(i, c)| {
             let (r, id, count) = (c.card, c.id, c.count);
-            let path = renderer.map(|rd| rd.textures.card_path(id));
+            let path = ask.card_at(r, id);
             let count_badge = (count > 1).then(|| {
                 div()
                     .absolute()
@@ -90,23 +104,64 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
                 let (bg, fg) = tag_colors(r.loc);
                 cy::tag(place_tag(r.loc), bg, fg).absolute().right(px(-6.0)).bottom(px(8.0)).shadow(cy::halo(bg.opacity(0.6), 8.0))
             });
+            // An ordered pick: its number, 1 the first clicked.
+            let nth = order.iter().position(|&o| o == r).map(|k| k + 1);
+            // A lit plate leaning as the UI's tags and counts do, with a
+            // dark rim so it reads over any art, and a frame round the
+            // card.
+            // (One marked for Done: a check.)
+            let number = nth.map(|k| {
+                div()
+                    .absolute()
+                    .top(px(-10.0))
+                    .left(px(-14.0))
+                    .h(px(30.0))
+                    .min_w(px(48.0))
+                    .px(px(14.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(cy::slant(9.0, cy::Paint { edge: theme::ca(theme::BG, 1.0).into(), body: theme::cy().into() }))
+                    .child(
+                        div()
+                            .relative()
+                            .font_family(theme::DISPLAY)
+                            .font_weight(FontWeight::BLACK)
+                            .text_size(px(19.0))
+                            .line_height(px(30.0))
+                            .text_color(theme::c(theme::ON_LIT))
+                            .child(if ordered { format!("{k}").into_any_element() } else { cy::ico("check", 22.0).into_any_element() }),
+                    )
+            });
+            let frame = nth.map(|_| div().absolute().inset_0().border_2().border_color(theme::cy()));
             let el = div()
                 .id(("pick-cell", i))
                 .relative()
                 .flex_none()
                 .cursor_pointer()
                 .children(path.map(|p| card_detail::card_image(p, card_w)))
+                .when(marks && nth.is_none() && order.len() == needed, |d| d.opacity(0.55))
+                .children(frame)
                 .children(count_badge)
-                .children(place);
+                .children(place)
+                .children(number);
             let target = Target::new(("pick-cell", i)).layer(2).primary_if(i == 0).scroll(scroll).on_focus(move |this, _, _| {
                 if let Some(b) = this.battle_mut() {
                     b.detail = Some(id);
                     b.detail_at = Some(r);
                 }
             });
-            let on: nav::Action = Box::new(move |this, _, _| {
+            let on: nav::Action = Box::new(move |this, _, cx| {
+                // Marked: on to Done (a controller's highlight).
+                if marks && !ordered && nth.is_none() && cx.global::<PadNav>().gamepad() {
+                    this.pending_focus = Some("pick-done".into());
+                }
                 if let Some(b) = this.battle_mut() {
-                    b.run(Then::Apply(Action::Pick { card: r }));
+                    if marks {
+                        b.toggle_pick_order(r);
+                    } else {
+                        b.run(Then::Apply(Action::Pick { card: r }));
+                    }
                 }
             });
             nav::tile(target, el, cx, Some(on))
@@ -130,9 +185,13 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
         .text_size(px(12.0))
         .text_color(theme::muted())
         .child(
-            match grid.tab {
-                Some(l) => PickGrid::place_from(shown.first().map_or(crate::scene::HUMAN, |c| c.card.player), &[l]),
-                None => grid.from.clone(),
+            if ordered {
+                format!("{} · click in order, again to take back · {} / {needed}", grid.from, order.len())
+            } else {
+                match grid.tab {
+                    Some(l) => PickGrid::place_from(shown.first().map_or(crate::scene::HUMAN, |c| c.card.player), &[l]),
+                    None => grid.from.clone(),
+                }
             }
             .to_uppercase(),
         );
@@ -148,43 +207,22 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
     // The tabs: All, then each place, with how many cells each holds.
     let tabs = grid.tabs().then(|| {
         let title = grid.title.clone();
-        h_flex()
-            .gap_2()
-            .items_center()
-            .justify_center()
-            .child(lb)
-            .children(grid.tab_list().into_iter().map(|(t, k)| {
-                let on = t == grid.tab;
-                let (bg, fg) = match t {
-                    Some(l) if on => tag_colors(l),
-                    None if on => (theme::cy(), theme::ca(0x001418, 1.0)),
-                    _ => (theme::cya(0.06), theme::muted()),
-                };
+        let row: Vec<_> = grid
+            .tab_list()
+            .into_iter()
+            .map(|(t, k)| {
                 let title = title.clone();
-                h_flex()
-                    .id(SharedString::from(format!("pick-tab-{}", t.map_or("all", place_tag))))
-                    .gap_2()
-                    .items_end()
-                    .px(px(14.0))
-                    .py(px(6.0))
-                    .bg(bg)
-                    .border_1()
-                    .border_color(if on { bg } else { theme::cya(0.25) })
-                    .cursor_pointer()
-                    .font_family(theme::DISPLAY)
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(fg)
-                    .child(div().text_size(px(12.0)).child(t.map_or("All", place_tag).to_uppercase()))
-                    .child(div().text_size(px(14.0)).child(k.to_string()))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        if let Some(b) = this.battle_mut() {
-                            b.set_pick_tab(&title, t);
-                        }
-                        this.pick_scroll.set_offset(point(px(0.0), px(0.0)));
-                        cx.notify();
-                    }))
-            }))
-            .child(rb)
+                let id = SharedString::from(format!("pick-tab-{}", t.map_or("all", place_tag)));
+                tabs::tab(id, Some(place_icon(t)), t.map_or("All", place_tag), Some(k), t == grid.tab).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    if let Some(b) = this.battle_mut() {
+                        b.set_pick_tab(&title, t);
+                    }
+                    this.pick_scroll.set_offset(point(px(0.0), px(0.0)));
+                    cx.notify();
+                }))
+            })
+            .collect();
+        tabs::tab_row(lb, row, rb)
     });
 
     // The grid: two rows, the third peeking in under a fade, then it
@@ -227,13 +265,27 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
         .when(over && offset < max - 1.0, |d| d.child(fade(false)))
         .children(over.then(|| card_detail::scrollbar(scroll)).flatten());
 
-    let done = grid.can_pass.then(|| {
-        ask::button(ask, "pick-done", "Done", false, None, Some(150.0), |t| t.layer(2), cx, |this, _, _| {
-            if let Some(b) = this.battle_mut() {
-                b.run(Then::Apply(Action::Pass));
-            }
+    let done = if marks {
+        // Every card numbered (or the one marked) first; then Done sends
+        // them.
+        let ready = order.len() == needed;
+        Some(
+            ask::button(ask, "pick-done", "Done", ready, None, Some(150.0), |t| t.layer(2), cx, |this, _, _| {
+                if let Some(b) = this.battle_mut() {
+                    b.finish_pick_order();
+                }
+            })
+            .when(!ready, |d| d.opacity(0.4)),
+        )
+    } else {
+        grid.can_pass.then(|| {
+            ask::button(ask, "pick-done", "Done", false, None, Some(150.0), |t| t.layer(2), cx, |this, _, _| {
+                if let Some(b) = this.battle_mut() {
+                    b.run(Then::Apply(Action::Pass));
+                }
+            })
         })
-    });
+    };
 
     ask::modal(
         (grid_w + 12.0 + 48.0).max(560.0),

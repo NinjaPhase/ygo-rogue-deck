@@ -5,10 +5,11 @@
 
 use duel_core::{CardId, CardRef, Phase, PlayerId};
 
-use super::gpu::{DrawItem, TexId};
+use super::clash::{self, ClashView, Figure, Figures};
+use super::gpu::{Blend, DrawItem, TexId};
 use super::text::{Align, Face, Font};
 use super::{HUMAN, Renderer};
-use crate::fx::ShowStyle;
+use crate::fx::{Life, ShowStyle};
 use crate::theme::{BG, DEEP, FG, LIME, ON_LIT, RED};
 use crate::util::grouped;
 
@@ -16,6 +17,8 @@ use crate::util::grouped;
 pub const DETAIL_W: f32 = 270.0;
 /// A name plate: the player's name, the LP bar, the LP count.
 pub const PLATE_W: f32 = 236.0;
+/// A Duel Spirit's colour (Spirit Mode).
+const SPIRIT: u32 = 0xb79bff;
 pub const PLATE_H: f32 = 80.0;
 /// The portrait box beside a name plate (gpui draws the picture).
 pub const AVATAR: f32 = 76.0;
@@ -132,7 +135,7 @@ fn tumble_face(step: u32, result: u8) -> u8 {
 /// narrows it along one axis, the faces swapping when it is thinnest), then
 /// pops on the result.
 fn die_roll(t: f32, result: u8) -> DieRoll {
-    const AIR: f32 = 0.6;
+    const AIR: f32 = crate::fx::DICE_LAND;
     let f = (t / AIR).min(1.0);
     // A fall, then two smaller bounces (parabolic arcs).
     let arc = |a: f32, b: f32, peak: f32| {
@@ -154,7 +157,7 @@ fn die_roll(t: f32, result: u8) -> DieRoll {
     // The face changes halfway through each quarter-turn, when edge-on.
     let face = tumble_face(if s < 0.5 { step } else { step + 1 }, result);
     let thin = if f < 1.0 { 0.55 * (std::f32::consts::PI * s).sin() } else { 0.0 };
-    let pop = 1.0 + 0.15 * bump(t, AIR, 0.12);
+    let pop = 1.0 + 0.15 * bump(t, AIR, 0.08);
     let (mut width, mut height) = (pop, pop);
     if step % 2 == 0 {
         width *= 1.0 - thin;
@@ -167,7 +170,7 @@ fn die_roll(t: f32, result: u8) -> DieRoll {
         lift,
         dx: -(1.0 - f).powi(2) + 0.08 * (f * 25.0).sin() * (1.0 - f),
         face,
-        label: ((t - 0.65) / 0.1).clamp(0.0, 1.0),
+        label: ((t - AIR - 0.03) / 0.06).clamp(0.0, 1.0),
     }
 }
 
@@ -197,6 +200,14 @@ pub struct PlayerHud {
     pub active: bool,
     /// A portrait box beside the plate (gpui draws it).
     pub avatar: bool,
+    /// Its LP alight (effect damage) or filling (a gain): the colour, and
+    /// how much of it.
+    pub glow: Option<(u32, f32)>,
+    /// Spell Counters on its Duel Spirit, and the most it can hold.
+    pub counters: Option<(u32, u32)>,
+    /// The coins they have, and those their sigils promise for a win, when a
+    /// sigil or group in the Duel is about them (Treasury, Prize Belt).
+    pub coins: Option<(u32, u32)>,
 }
 
 /// A monster's ATK/DEF, drawn on a plate the card's width under it.
@@ -253,12 +264,19 @@ pub enum HudEffect {
     Banner { text: String, t: f32 },
     /// A card shown big; `face`: a sigil or curse, drawn as its own face
     /// (it has no card picture).
-    Showcase { card: CardId, style: ShowStyle, t: f32, face: Option<ShowFace> },
+    /// `token_from`: a Token's summoner (`FieldCard::token_from`), for its artwork.
+    Showcase { card: CardId, style: ShowStyle, token_from: Option<(CardId, u8)>, t: f32, face: Option<ShowFace> },
+    /// LP paid or lost.
     Lp { player: PlayerId, delta: i32, t: f32 },
+    /// Effect damage or LP gained, and ms into it (see [`super::clash::life`]).
+    Life(Life, f32),
+    /// A battle: its numbers, the flash and the damage (the cards are on
+    /// the field, see [`super::clash`]).
+    Clash(Box<ClashView>),
     /// Coins flipping onto `results` (see [`crate::fx::CueKind::Coin`]).
     Coin { results: Vec<bool>, t: f32 },
-    /// A die tumbling onto `result`.
-    Dice { result: u8, t: f32 },
+    /// A die tumbling onto `result`; `mine`: the human rolled it.
+    Dice { mine: bool, result: u8, t: f32 },
 }
 
 /// A sigil's or curse's face, shown big in place of a card picture: its
@@ -299,6 +317,8 @@ pub struct Hud {
     pub over: bool,
     /// A Shadow Duel: the red palette and the marquee.
     pub shadow: bool,
+    /// Seconds on the backdrop's clock: where the marquee has scrolled to.
+    pub clock: f32,
     pub phase: Phase,
     /// Buttons that can be clicked now.
     pub enabled: Vec<HudButton>,
@@ -309,8 +329,13 @@ pub struct Hud {
     pub labels: Vec<StatPlate>,
     /// Timers and counters on field cards.
     pub badges: Vec<CardBadges>,
+    /// The links waiting on the chain: their numbers.
+    pub chain: Vec<crate::fx::LinkView>,
     pub effect: Option<HudEffect>,
 }
+
+/// A damage number's red.
+const HURT: u32 = 0xff5c78;
 
 /// The opponent's name plate (top right, its portrait, if any, to the
 /// right of it).
@@ -327,6 +352,11 @@ pub fn human_plate(h: f32, avatar: bool) -> [f32; 4] {
     [x0, y1 - PLATE_H, x0 + PLATE_W, y1]
 }
 
+/// Both players' plates, by player.
+pub fn plates(hud: &Hud, w: f32, h: f32) -> [[f32; 4]; 2] {
+    std::array::from_fn(|p| if p == HUMAN { human_plate(h, hud.players[p].avatar) } else { opponent_plate(w, hud.players[p].avatar) })
+}
+
 /// The duel track's whole width: TURN n, the phase plates, End Turn.
 fn track_width() -> f32 {
     TURN_W + PHASES.len() as f32 * (BTN_W + BTN_GAP) + 8.0 + END_W
@@ -338,6 +368,13 @@ fn track_x(w: f32) -> f32 {
     // Clear of the opponent's plate with a portrait, so it stays put.
     let (l, r) = (DETAIL_W + 16.0, opponent_plate(w, true)[0] - 12.0);
     (l + ((r - l - track_width()) / 2.0).max(0.0)).round()
+}
+
+/// The duel track's box (x0, y0, x1, y1), for what lines up under it (the
+/// FULL CHAIN / NO CHAIN badge).
+pub fn track_rect(w: f32) -> [f32; 4] {
+    let x = track_x(w);
+    [x, TRACK_TOP, x + track_width(), TRACK_TOP + BTN_H]
 }
 
 /// Where each button sits, in logical pixels (x0, y0, x1, y1): one row
@@ -456,6 +493,205 @@ impl Painter<'_> {
         let d = (size / 16.0).max(1.5);
         self.text_in(Face::Display, text, size, x + d, y + d * 0.6, align, ghost);
         self.text_in(Face::Display, text, size, x, y, align, tint);
+    }
+
+    /// `text` centred at (`x`, `y`), swelling smoothly: drawn at `full`
+    /// size and scaled, so growing doesn't fill the glyph atlas.
+    fn swell(&mut self, text: &str, full: f32, f: &Figure, dx: f32, tint: [f32; 4]) {
+        let (k, s) = (f.size / full, self.s);
+        let (cx, cy) = ((f.x + dx) * s, f.y * s);
+        let mut items = self.font.text_in(Face::Display, text, full * s, cx, cy, Align::Center, tint);
+        for i in &mut items {
+            if let DrawItem::Screen { rect, .. } = i {
+                *rect = [cx + (rect[0] - cx) * k, cy + (rect[1] - cy) * k, cx + (rect[2] - cx) * k, cy + (rect[3] - cy) * k];
+            }
+        }
+        self.items.extend(items);
+    }
+
+    /// Red closing in from the edges, in steps too fine to see.
+    fn hurt(&mut self, hurt: f32, w: f32, h: f32) {
+        if hurt <= 0.0 {
+            return;
+        }
+        const STEPS: usize = 24;
+        let step = 6.0 * h / 800.0;
+        for i in 0..STEPS {
+            let (d, a) = (i as f32 * step, 1.0 - i as f32 / STEPS as f32);
+            let c = [1.0, 0.12, 0.24, hurt * 0.75 * a * a];
+            self.rect([d, d, w - d, d + step], c);
+            self.rect([d, h - d - step, w - d, h - d], c);
+            self.rect([d, d + step, d + step, h - d - step], c);
+            self.rect([w - d - step, d + step, w - d, h - d - step], c);
+        }
+    }
+
+    /// A big number, `d`, its colours split.
+    fn big(&mut self, d: &Figure, color: u32, u: f32, pal: Pal) {
+        // Glyphs drawn big enough for its size after the pop.
+        let full = 84.0 * u;
+        let off = 2.5 * u;
+        for (dx, dy) in [(-3.0, 0.0), (3.0, 0.0), (0.0, -3.0), (0.0, 3.0)] {
+            self.swell(&d.text, full, &Figure { y: d.y + dy * u, ..d.clone() }, dx * u, [0.08, 0.0, 0.03, 0.8 * d.alpha]);
+        }
+        self.swell(&d.text, full, d, -off, rgb(pal.lead, d.alpha));
+        self.swell(&d.text, full, d, off, rgb(pal.accent, d.alpha));
+        self.swell(&d.text, full, d, 0.0, rgb(color, d.alpha));
+    }
+
+    /// Effect damage or LP gained: the number beside each plate it is for.
+    fn life(&mut self, l: &Life, ms: f32, plates: [[f32; 4]; 2], w: f32, h: f32, pal: Pal) {
+        let u = h / 800.0;
+        let end = l.dur().as_secs_f32() * 1000.0;
+        for c in l.changes() {
+            let back = l.back() == Some(c);
+            let t = ms - if back { l.returns() } else { l.hit() };
+            let (r, d) = (plates[c.player], c.to - c.from);
+            let weight = (d.abs() as f32 / 3000.0).min(1.0);
+            if l.burn && c.player == HUMAN && d != 0 {
+                self.hurt((0.3 + 0.4 * weight) * (t / 80.0).clamp(0.0, 1.0) * (1.0 - (t - 200.0) / 500.0).clamp(0.0, 1.0), w, h);
+            }
+            // (Over a sigil's shield, its numbers are too.)
+            if t <= 0.0 || l.blocked.is_some() && !back {
+                continue;
+            }
+            let pop = 1.0 + 0.5 * (1.0 - t / 130.0).max(0.0);
+            let size = (38.0 + 22.0 * weight) * u * pop;
+            let fig = Figure {
+                x: (r[0] + r[2]) / 2.0,
+                // Theirs under the plate, yours over it.
+                y: if c.player == HUMAN { r[1] - 40.0 * u } else { r[3] + 40.0 * u },
+                size,
+                alpha: (t / 60.0).min(1.0) * ((end - ms) / 220.0).clamp(0.0, 1.0),
+                text: format!("{}{}", if l.burn { "-" } else { "+" }, d.abs()),
+            };
+            self.big(&fig, if l.burn { HURT } else { LIME }, u, pal);
+        }
+    }
+
+    /// A battle's numbers and flashes.
+    fn clash(&mut self, f: &Figures, w: f32, h: f32, pal: Pal) {
+        let u = h / 800.0;
+        for pl in &f.plates {
+            let (g, side) = (&pl.fig, if pl.mine { pal.lead } else { pal.accent });
+            let edge = if pl.lost { RED } else { side };
+            let k = g.size / 21.0;
+            let half = (self.width_in(Face::Display, &g.text, 21.0) + 50.0 * u) / 2.0 * k;
+            let r = [g.x - half, g.y - 16.0 * k, g.x + half, g.y + 16.0 * k];
+            self.plate(r, 7.0 * k, rgb(edge, g.alpha), rgb(BG, 0.92 * g.alpha));
+            let label = if pl.defense { "DEF" } else { "ATK" };
+            self.swell(label, 9.0 * u, &Figure { x: r[0] + 21.0 * k, size: 9.0 * k, ..g.clone() }, 0.0, rgb(side, g.alpha));
+            self.swell(&g.text, 21.0 * u, g, 13.0 * k, rgb(if pl.lost { RED } else { FG }, g.alpha));
+        }
+        if f.flash > 0.0 {
+            self.rect([0.0, 0.0, w, h], [1.0, 1.0, 1.0, f.flash]);
+        }
+        self.hurt(f.hurt, w, h);
+        if let Some(d) = &f.damage {
+            self.big(d, if f.fresh { 0xffffff } else { HURT }, u, pal);
+        }
+        for n in &f.numbers {
+            self.number(n, w, h);
+        }
+        if let Some(c) = &f.count {
+            self.swell(&c.text, 22.0 * u, c, 0.0, rgb(FG, c.alpha));
+        }
+        if let Some((n, mine)) = &f.note {
+            let edge = if *mine { 0x1fd6a0 } else { RED };
+            let half = self.width_in(Face::Display, &n.text, n.size) / 2.0 + 10.0 * u;
+            self.plate([n.x - half, n.y - 12.0 * u, n.x + half, n.y + 12.0 * u], 5.0 * u, rgb(edge, n.alpha), rgb(BG, 0.94 * n.alpha));
+            self.text_in(Face::Display, &n.text, n.size, n.x, n.y, Align::Center, rgb(FG, n.alpha));
+        }
+        if let Some(word) = &f.word {
+            self.stamp(word, w, h);
+        }
+        if let Some((a, step)) = f.tear {
+            for i in 0..9 {
+                let y = clash::strip(step, i, 1) * h;
+                let c = if i % 2 == 1 { pal.lead } else { RED };
+                self.rect([0.0, y, w, y + (2.0 + clash::strip(step, i, 2) * 16.0) * u], rgb(c, a * 0.3 * clash::strip(step, i, 0)));
+            }
+        }
+    }
+
+    /// A large ATK or DEF: its name to the left, an arrow to the right the
+    /// way it went.
+    fn number(&mut self, n: &clash::alter::Number, w: f32, h: f32) {
+        let (f, full) = (&n.fig, 40.0 * h / 800.0);
+        let col = match n.way {
+            1 => LIME,
+            -1 => RED,
+            _ => FG,
+        };
+        let size = f.size;
+        let half = self.width_in(Face::Display, "0000", full) / 2.0 * size / full;
+        let small = size * 0.38;
+        let name_w = self.width_in(Face::Display, n.name, full) * small / full;
+        let name = Figure { x: f.x - half - size * 0.14 - name_w / 2.0, size: small, text: n.name.into(), ..f.clone() };
+        // A dark edge all round, for it to read over any card.
+        for (g, o) in [(&name, size * 0.06), (f, size * 0.08)] {
+            for i in 0..8 {
+                let (s, c) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                self.swell(&g.text, full, &Figure { y: g.y + s * o, ..g.clone() }, c * o, [0.0, 0.03, 0.05, 0.94 * f.alpha]);
+            }
+        }
+        self.swell(&name.text, full, &name, 0.0, rgb(FG, f.alpha));
+        self.swell(&f.text, full, f, 0.0, rgb(col, f.alpha));
+        if n.way != 0 {
+            let x = f.x + half + size * 0.36;
+            let tri = |g: f32| {
+                let (b, t) = ((size * 0.22 + g * 1.6), (size * 0.24 + g) * n.way as f32);
+                [(x - b, f.y + t), (x + b, f.y + t), (x, f.y - t - g * 0.6 * n.way as f32)]
+            };
+            self.poly(&tri(size * 0.08), [0.0, 0.03, 0.05, 0.94 * f.alpha], w, h);
+            self.poly(&tri(0.0), rgb(col, f.alpha), w, h);
+        }
+    }
+
+    /// A polygon in a `w` x `h` frame.
+    fn poly(&mut self, pts: &[(f32, f32)], tint: [f32; 4], w: f32, h: f32) {
+        self.items.push(DrawItem::Poly {
+            verts: pts.iter().map(|&(x, y)| ([x / w * 2.0 - 1.0, 1.0 - y / h * 2.0, 0.0, 1.0], [0.5; 2])).collect(),
+            tex: None,
+            tint,
+            blend: Blend::Normal,
+        });
+    }
+
+    /// NEGATED, stamped across a card at a slant.
+    fn stamp(&mut self, f: &clash::cast::Word, w: f32, h: f32) {
+        let (sin, cos) = (-0.2f32).sin_cos();
+        let at = |x: f32, y: f32| (f.x + x * cos - y * sin, f.y + x * sin + y * cos);
+        let half = f.size * 0.78;
+        let tall = half * 0.27;
+        let a = f.alpha;
+        let bx = |g: f32| [at(-half + g, -tall + g), at(half - g, -tall + g), at(half - g, tall - g), at(-half + g, tall - g)];
+        let line = half * 0.035;
+        for (g, c) in [(0.0, rgb(RED, a)), (line, rgb(0x1e0008, a)), (line * 2.2, rgb(RED, a)), (line * 2.8, rgb(0x2a0009, a))] {
+            self.poly(&bx(g), c, w, h);
+        }
+        // Drawn at one size and scaled, as it slams down through many.
+        let full = h / 800.0 * 40.0;
+        let k = half * 1.68 / self.width_in(Face::Display, "NEGATED", full).max(1.0);
+        let s = self.s;
+        for i in self.font.text_in(Face::Display, "NEGATED", full * s, 0.0, 0.0, Align::Center, rgb(0xff8c9f, a)) {
+            let DrawItem::Screen { rect: [x0, y0, x1, y1], uv: [u0, v0, u1, v1], tint, .. } = i else { continue };
+            let v = |x: f32, y: f32, u: f32, tv: f32| {
+                let (x, y) = at(x / s * k, y / s * k);
+                ([x / w * 2.0 - 1.0, 1.0 - y / h * 2.0, 0.0, 1.0], [u, tv])
+            };
+            self.items.push(DrawItem::Poly { verts: vec![v(x0, y0, u0, v0), v(x1, y0, u1, v0), v(x1, y1, u1, v1), v(x0, y1, u0, v1)], tex: None, tint, blend: Blend::Normal });
+        }
+    }
+
+    /// A chain link's number, in a hexagon.
+    fn link_badge(&mut self, b: &clash::cast::Badge, w: f32, h: f32) {
+        let hex = |r: f32| -> Vec<(f32, f32)> { (0..6).map(|i| (i as f32 / 3.0 * std::f32::consts::PI + std::f32::consts::FRAC_PI_6).sin_cos()).map(|(s, c)| (b.x + c * r, b.y + s * r)).collect() };
+        self.poly(&hex(b.r + 2.0), rgb(BG, b.alpha), w, h);
+        self.poly(&hex(b.r), rgb(0xffc34d, b.alpha), w, h);
+        self.poly(&hex(b.r * 0.84), rgb(0x171004, b.alpha), w, h);
+        let full = 17.0 * h / 800.0;
+        self.swell(&b.n.to_string(), full, &Figure { x: b.x, y: b.y, size: b.r * 1.15, alpha: b.alpha, text: String::new() }, 0.0, rgb(0xfff0cc, b.alpha));
     }
 
     fn shadow_text(&mut self, text: &str, size: f32, x: f32, y: f32, align: Align, tint: [f32; 4]) {
@@ -635,7 +871,7 @@ impl Painter<'_> {
         }
     }
 
-    fn die(&mut self, result: u8, t: f32, cx: f32, cy: f32, k: f32, tex: &FxTex) {
+    fn die(&mut self, mine: bool, result: u8, t: f32, cx: f32, cy: f32, k: f32, tex: &FxTex, pal: Pal) {
         let size = DIE_SIZE * k;
         let fade = fade_out(t);
         let ground = cy + size * 0.55;
@@ -646,9 +882,21 @@ impl Painter<'_> {
         self.ground_shadow(tex.disc, x, ground, size, roll.lift, alpha);
         let face = tex.die[(roll.face.clamp(1, 6) - 1) as usize];
         self.centred(x, y, size * roll.width, size * roll.height, face, alpha);
+        // Who rolled what, beside the landed die (clear of the monster
+        // rows), on a dark plate edged in their colour so it reads over the
+        // field; it slides out from the die.
         if roll.label > 0.0 {
-            let c = [GOLD[0], GOLD[1], GOLD[2], roll.label * fade];
-            self.shadow_text(&format!("Rolled {result}"), 26.0 * k, cx, ground + 26.0 * k, Align::Center, c);
+            let a = roll.label * fade;
+            let text = format!("{} rolled {result}", if mine { "You" } else { "Opponent" });
+            let size = 26.0 * k;
+            let ly = ground - DIE_SIZE * k / 2.0;
+            let tw = self.width_in(Face::Display, &text, size);
+            let lx = cx + (DIE_SIZE * 0.5 + 18.0 - 12.0 * (1.0 - roll.label)) * k;
+            let pad = 14.0 * k;
+            let r = [lx, ly - size * 0.7, lx + tw + 2.0 * pad, ly + size * 0.7];
+            let edge = if mine { crate::theme::CYAN } else { pal.accent };
+            self.plate(r, 6.0, rgb(edge, a), rgb(BG, 0.9 * a));
+            self.shadow_text(&text, size, lx + pad + tw / 2.0, ly, Align::Center, [GOLD[0], GOLD[1], GOLD[2], a]);
         }
     }
 
@@ -678,30 +926,81 @@ impl Painter<'_> {
         let (lx, rx) = (x0 + 14.0, x1 - 14.0);
         let (ax, align) = if right { (rx, Align::Right) } else { (lx, Align::Left) };
         let name = p.name.to_uppercase();
-        self.text_in(Face::Display, &name, 15.0, ax, y + 15.0, align, rgb(FG, 1.0));
+        // A long one ("Blue-Eyes White Dragon") is drawn smaller.
+        let room = r[2] - r[0] - 2.0 * (ax - if right { r[2] } else { r[0] }).abs();
+        let size = (15.0 * room / self.width_in(Face::Display, &name, 15.0).max(1.0)).clamp(9.0, 15.0);
+        self.text_in(Face::Display, &name, size, ax, y + 15.0, align, rgb(FG, 1.0));
         // Segments: lit up to the LP left of the start (the opponent's
         // empty from the left, so it drains towards its portrait).
         let frac = (p.lp as f32 / p.start_lp.max(1) as f32).clamp(0.0, 1.0);
         let lit = (frac * SEGMENTS as f32).ceil() as usize;
+        let lit_by = |c: [f32; 4]| match p.glow {
+            Some((g, k)) => {
+                let g = rgb(g, c[3]);
+                std::array::from_fn(|i| c[i] + (g[i] - c[i]) * k)
+            }
+            None => c,
+        };
         let (by, bw) = (y + 30.0, rx - lx);
         let seg = bw / SEGMENTS as f32;
         for i in 0..SEGMENTS {
             let on = if right { i >= SEGMENTS - lit } else { i < lit };
             let sx = lx + i as f32 * seg;
-            let tint = if on { rgb(color, 0.95) } else { rgb(color, 0.14) };
+            let tint = if on { lit_by(rgb(color, 0.95)) } else { rgb(color, 0.14) };
             self.rect([sx, by, sx + seg - 2.0, by + 7.0], tint);
         }
         let lp = grouped(p.lp);
         let ly = y + 58.0;
         let lw = self.width_in(Face::Display, &lp, 30.0);
         if right {
-            self.text_in(Face::Display, &lp, 30.0, rx, ly, Align::Right, rgb(FG, 1.0));
+            self.text_in(Face::Display, &lp, 30.0, rx, ly, Align::Right, lit_by(rgb(FG, 1.0)));
             self.text_in(Face::Mono, "LP", 13.0, rx - lw - 8.0, ly + 5.0, Align::Right, pal.muted);
         } else {
             let lpw = self.width_in(Face::Mono, "LP", 13.0);
             self.text_in(Face::Mono, "LP", 13.0, lx, ly + 5.0, Align::Left, pal.muted);
-            self.text_in(Face::Display, &lp, 30.0, lx + lpw + 8.0, ly, Align::Left, rgb(FG, 1.0));
+            self.text_in(Face::Display, &lp, 30.0, lx + lpw + 8.0, ly, Align::Left, lit_by(rgb(FG, 1.0)));
         }
+    }
+
+    /// A Duel Spirit's Spell Counters, on a tab over its player's plate `r`:
+    /// a gem for each it can hold, the ones it has lit, and "4/6".
+    /// Returns where it ends.
+    fn spirit_counters(&mut self, (n, max): (u32, u32), r: [f32; 4], pal: Pal) -> f32 {
+        const H: f32 = 22.0;
+        const STEP: f32 = 15.0;
+        // More than the most are kept when that falls.
+        let gems = max.max(n);
+        let text = format!("{n}/{max}");
+        let wd = 14.0 + gems as f32 * STEP + 6.0 + self.width_in(Face::Mono, &text, 14.0) + 10.0;
+        let (x, y) = (r[0], r[1] - H - 3.0);
+        self.rect([x, y, x + wd, y + H], rgb(pal.body, 0.86));
+        self.rect([x, y, x + 3.0, y + H], rgb(SPIRIT, 1.0));
+        for i in 0..gems {
+            let gx = x + 14.0 + i as f32 * STEP + 5.0;
+            self.gem(gx, y + H / 2.0, 12.0, rgb(SPIRIT, 0.9));
+            if i >= n {
+                self.gem(gx, y + H / 2.0, 8.0, rgb(pal.body, 1.0));
+            }
+        }
+        self.text_in(Face::Mono, &text, 14.0, x + 14.0 + gems as f32 * STEP + 6.0, y + H / 2.0, Align::Left, rgb(FG, 1.0));
+        x + wd
+    }
+
+    /// The coins `n` its player has, from `x` on over their plate `r`, and
+    /// "+10 if you win".
+    fn purse(&mut self, (n, more): (u32, u32), x: f32, r: [f32; 4], pal: Pal) {
+        const H: f32 = 22.0;
+        let gold = rgb(crate::theme::GOLD, 1.0);
+        let text = format!("{n} coins");
+        let bonus = if more > 0 { format!("+{more} if you win") } else { String::new() };
+        let (tw, bw) = (self.width_in(Face::Mono, &text, 14.0), self.width_in(Face::Mono, &bonus, 14.0));
+        let wd = 26.0 + tw + if more > 0 { bw + 10.0 } else { 0.0 } + 10.0;
+        let y = r[1] - H - 3.0;
+        self.rect([x, y, x + wd, y + H], rgb(pal.body, 0.86));
+        self.rect([x, y, x + 3.0, y + H], gold);
+        self.gem(x + 15.0, y + H / 2.0, 12.0, gold);
+        self.text_in(Face::Mono, &text, 14.0, x + 26.0, y + H / 2.0, Align::Left, rgb(FG, 1.0));
+        self.text_in(Face::Mono, &bonus, 14.0, x + 26.0 + tw + 10.0, y + H / 2.0, Align::Left, gold);
     }
 
     /// A badge's number at `x` (left edge), centred on `cy`: rolling up
@@ -827,7 +1126,7 @@ impl Painter<'_> {
         let c = match kind {
             ChipKind::Turn => crate::theme::GOLD,
             ChipKind::SpellCounter | ChipKind::Counter if delta < 0 => crate::theme::GOLD,
-            _ => crate::theme::CYAN,
+            ChipKind::SpellCounter | ChipKind::Counter => crate::theme::CYAN,
         };
         let text = if delta < 0 { format!("\u{2212}{}", -delta) } else { format!("+{delta}") };
         let label = match kind {
@@ -921,13 +1220,18 @@ pub fn build(
         }
     }
 
-    // A Shadow Duel: a marquee across the top.
+    for b in clash::cast::badges(&hud.chain, w, h) {
+        p.link_badge(&b, w, h);
+    }
+
+    // A Shadow Duel: a marquee across the top, scrolling left at the
+    // menus' marquee's speed.
     if hud.shadow {
         p.rect([0.0, 0.0, w, MARQUEE_H], rgb(0x3a0410, 0.92));
         p.rect([0.0, MARQUEE_H - 1.0, w, MARQUEE_H], rgb(pal.lead, 0.9));
         let unit = "SHADOW DUEL  //  BOSS PROTOCOL  //  ";
-        let uw = p.width_in(Face::Mono, unit, 11.0);
-        let mut x = DETAIL_W + 8.0;
+        let uw = p.width_in(Face::Mono, unit, 11.0).max(1.0);
+        let mut x = -((hud.clock * crate::widgets::backdrop::MARQUEE_SPEED) % uw);
         while x < w {
             p.text_in(Face::Mono, unit, 11.0, x, MARQUEE_H / 2.0, Align::Left, rgb(pal.accent, 0.9));
             x += uw;
@@ -938,6 +1242,11 @@ pub fn build(
     let opp = &hud.players[1 - HUMAN];
     p.name_plate(opp, opponent_plate(w, opp.avatar), pal.accent, true, pal);
     p.name_plate(&hud.players[HUMAN], human_plate(h, hud.players[HUMAN].avatar), pal.lead, false, pal);
+    let plate = human_plate(h, hud.players[HUMAN].avatar);
+    let after = hud.players[HUMAN].counters.map_or(plate[0], |c| p.spirit_counters(c, plate, pal) + 4.0);
+    if let Some(c) = hud.players[HUMAN].coins {
+        p.purse(c, after, plate, pal);
+    }
 
     // The duel track: TURN n, the phase plates, End Turn; the result in
     // its place once the duel is over.
@@ -1054,17 +1363,15 @@ pub fn build(
         }
         Some(HudEffect::Lp { player, delta, t }) => {
             let alpha = if *t > 0.7 { (1.0 - t) / 0.3 } else { 1.0 };
-            let (text, color, ghost) = if *delta < 0 {
-                (format!("-{}", grouped(-delta)), rgb(pal.accent, alpha), rgb(pal.lead, 0.7 * alpha))
-            } else {
-                (format!("+{}", grouped(*delta)), rgb(LIME, alpha), rgb(pal.lead, 0.6 * alpha))
-            };
+            let text = format!("-{}", grouped(-delta));
             // Over the losing player's half, as EDOPro.
             let y = if *player == HUMAN { h * 470.0 / EDO_H } else { h * 160.0 / EDO_H };
-            p.chroma(&text, 46.0 * k, cx, y - 20.0 * t * k, Align::Center, color, ghost);
+            p.chroma(&text, 46.0 * k, cx, y - 20.0 * t * k, Align::Center, rgb(pal.accent, alpha), rgb(pal.lead, 0.7 * alpha));
         }
+        Some(HudEffect::Life(l, ms)) => p.life(l, *ms, plates(hud, w, h), w, h, pal),
+        Some(HudEffect::Clash(c)) => p.clash(&clash::figures(c, w, h, [0, 1].map(|i| hud.players[i].avatar)), w, h, pal),
         Some(HudEffect::Coin { results, t }) => p.coins(results, *t, cx, cy, k, tex),
-        Some(HudEffect::Dice { result, t }) => p.die(*result, *t, cx, cy, k, tex),
+        Some(HudEffect::Dice { mine, result, t }) => p.die(*mine, *result, *t, cx, cy, k, tex, pal),
         None => {}
     }
     p.items
@@ -1090,23 +1397,26 @@ mod tests {
                 start_lp: 8000,
                 active: false,
                 avatar: false,
+                glow: None, counters: None, coins: None,
             }),
             center: String::new(),
             turn: 1,
             over: false,
             shadow: false,
+            clock: 0.0,
             phase: Phase::Main1,
             enabled: vec![],
             hover: None,
             pad_focus: None,
             labels: vec![],
             badges: vec![],
+            chain: vec![],
             effect: Some(effect),
         }
     }
 
     fn showcase(style: ShowStyle, t: f32, font: &mut Font) -> Vec<(TexId, f32, f32)> {
-        let hud = hud_with(HudEffect::Showcase { card: 1, style, t, face: None });
+        let hud = hud_with(HudEffect::Showcase { card: 1, token_from: None, style, t, face: None });
         let (card, disc) = (TexId::fake(50), TexId::fake(51));
         build(&hud, 1280.0, 800.0, 1.0, font, Some(card), &fx_tex())
             .into_iter()
@@ -1140,7 +1450,7 @@ mod tests {
         let Ok(mut font) = Font::load() else { return };
         let (icon, disc) = (TexId::fake(50), TexId::fake(51));
         let shown = |f: ShowFace, art: Option<TexId>, font: &mut Font| {
-            let hud = hud_with(HudEffect::Showcase { card: 1, style: ShowStyle::Activate, t: 0.6, face: Some(f) });
+            let hud = hud_with(HudEffect::Showcase { card: 1, token_from: None, style: ShowStyle::Activate, t: 0.6, face: Some(f) });
             build(&hud, 1280.0, 800.0, 1.0, font, art, &fx_tex())
         };
         let uses = |items: &[DrawItem], t: TexId| items.iter().filter(|i| matches!(i, DrawItem::Screen { tex: Some(x), .. } if *x == t)).count();
@@ -1157,7 +1467,7 @@ mod tests {
         assert!(curse.len() > 40);
 
         // Nothing to show: no card picture and no face.
-        let hud = hud_with(HudEffect::Showcase { card: 1, style: ShowStyle::Activate, t: 0.6, face: None });
+        let hud = hud_with(HudEffect::Showcase { card: 1, token_from: None, style: ShowStyle::Activate, t: 0.6, face: None });
         assert_eq!(uses(&build(&hud, 1280.0, 800.0, 1.0, &mut font, None, &fx_tex()), disc), 0);
     }
 
@@ -1167,11 +1477,11 @@ mod tests {
         let (card, disc) = (TexId::fake(50), TexId::fake(51));
         let discs = |v: &[(TexId, f32, f32)]| v.iter().filter(|i| i.0 == disc).count();
 
-        let s = showcase(ShowStyle::Summon, 0.1, &mut font);
+        let s = showcase(ShowStyle::Reveal, 0.1, &mut font);
         assert_eq!(s.len(), 1);
         assert!(s[0].0 == card && s[0].1 < 1.0, "fading in");
-        assert_eq!(showcase(ShowStyle::Summon, 0.5, &mut font)[0].1, 1.0);
-        assert_eq!(discs(&showcase(ShowStyle::Summon, 0.6, &mut font)), 0);
+        assert_eq!(showcase(ShowStyle::Reveal, 0.5, &mut font)[0].1, 1.0);
+        assert_eq!(discs(&showcase(ShowStyle::Reveal, 0.6, &mut font)), 0);
 
         assert_eq!(discs(&showcase(ShowStyle::Activate, 0.3, &mut font)), 2);
         let a = showcase(ShowStyle::Activate, 0.6, &mut font);
@@ -1239,7 +1549,18 @@ mod tests {
         // Landed: each shows its own result.
         let landed = drawn(HudEffect::Coin { results: vec![true, false], t: 0.9 }, &mut font);
         assert_eq!(&landed[..2], &[tex.coin[1], tex.coin[0]]);
-        let die = drawn(HudEffect::Dice { result: 5, t: 0.9 }, &mut font);
+        let die = drawn(HudEffect::Dice { mine: true, result: 5, t: 0.9 }, &mut font);
         assert_eq!(die[0], tex.die[4]);
+    }
+
+    #[test]
+    fn die_lands_then_shows_its_label() {
+        const LAND: f32 = crate::fx::DICE_LAND;
+        let before = die_roll(LAND - 0.02, 4);
+        assert!(before.label == 0.0, "no label in the air");
+        let landed = die_roll(LAND, 4);
+        assert_eq!(landed.face, 4);
+        assert_eq!(landed.lift, 0.0);
+        assert_eq!(die_roll(LAND + 0.1, 4).label, 1.0, "the label is up soon after it lands");
     }
 }

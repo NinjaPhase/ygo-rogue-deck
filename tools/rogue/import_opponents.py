@@ -408,6 +408,11 @@ def doc(duelists: list[dict]) -> None:
             missing = sum(p["count"] for p in deck["pending"])
             if missing:
                 deck_rows.append((d["name"], deck["tier"], have, missing))
+    # Nothing missing: no list (and none left from before).
+    if not info:
+        DOC.unlink(missing_ok=True)
+        print(f"{DOC.relative_to(ROOT)}: no cards missing, removed")
+        return
     groups: dict[str, list[int]] = defaultdict(list)
     set_of: dict[str, str] = {}
     for cid, p in info.items():

@@ -1,0 +1,29 @@
+// V Jump February 2012 promotional card (OCG 2011-12-17; VJMP-JP064): 1
+// card with an effect Rogue Mode uses (Yami Yugi, Marik Ishtar).
+
+// The Egyptian Gods (rule `egyptian-gods`).
+card slifer_the_sky_dragon {
+    summon_condition: must_tribute(3, monster), no_set, unnegatable_summon, no_answers_on_summon;
+    effect {
+        label: "Requires 3 Tributes to Normal Summon (cannot be Normal Set). This card's Normal Summon cannot be negated. When Normal Summoned, cards and effects cannot be activated. Gains 1000 ATK/DEF for each card in your hand.";
+        continuous: [ boost(this, 1000, 1000, per = count(card, $user.hand)) ];
+    }
+    effect {
+        label: "Once per turn, during the End Phase, if this card was Special Summoned: Send it to the GY.";
+        condition: [ during(($user | $opp).end_phase), count(face_up & special_summoned, this) > 0 ];
+        limit: once_per_turn;
+        resolve: [ send_to_graveyard(this) ];
+    }
+    // The monsters in Attack Position as it is activated; those with ATK
+    // above 0 before losing it are destroyed at 0 (rule `egyptian-gods`).
+    effect {
+        label: "If a monster(s) is Normal or Special Summoned to your opponent's field in Attack Position: That monster(s) loses 2000 ATK, then if its ATK has been reduced to 0 as a result, destroy it.";
+        condition: [ when(summoned($opp, NORMAL | SPECIAL)), count(face_up & attack_position, $event.cards) > 0 ];
+        cost: [ keep(all(face_up & attack_position, $event.cards), 1) ];
+        resolve: [
+            keep(all(face_up & atk > 0, $out.1), 2),
+            boost(all(face_up, $out.1), 0 - 2000, 0, until = face_up),
+            destroy(all(face_up & atk == 0, $out.2))
+        ];
+    }
+}

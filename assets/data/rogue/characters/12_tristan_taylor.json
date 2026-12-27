@@ -45,7 +45,17 @@
         4041838,
         70861343
       ],
-      "relic": "ninja_scroll"
+      "relic": "ninja_scroll",
+      "favored": [
+        "warrior_blade",
+        "earth_orb",
+        "dark_orb",
+        "normal_power",
+        "demonic_sword",
+        "vanguard_call",
+        "substitution_jutsu",
+        "earth_transplant"
+      ]
     }
   ]
 }

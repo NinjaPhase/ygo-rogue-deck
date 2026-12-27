@@ -1,0 +1,22 @@
+{
+  "name": "Ace entrances",
+  "desc": "On your turn 3. Each ace cuts in the first time it is Summoned in the Duel, then its own kind of Summon sends a meteor down. Ultimate Offering is face-up: activate it (500 LP) for each further Normal Summon. Tribute: Blue-Eyes White Dragon (2, light) or Thestalos the Firestorm Monarch (1, fire). Fusion: Polymerization with Summoned Skull on the field and Red-Eyes Black Dragon in the hand (Black Skull Dragon, dark). Ritual: Black Luster Ritual (earth). Special: Monster Reborn on Harpie's Pet Dragon (wind), or on one that has cut in already: no cut-in then. Flip: Castle of Dark Illusions, a cut-in and the flip only. End the turn: the opponent holds Mobius the Frost Monarch (water) and a monster to Tribute.",
+  "seed": 7,
+  "round": 1,
+  "board": {
+    "turn": 3, "active": "you", "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Blue-Eyes White Dragon", "Thestalos the Firestorm Monarch", "Polymerization", "Red-Eyes Black Dragon", "Black Luster Ritual", "Black Luster Soldier", "Cosmo Queen", "Monster Reborn"],
+      "monsters": [{ "card": "Mystical Elf", "zone": 0 }, { "card": "Sangan", "zone": 1 }, { "card": "Castle of Dark Illusions", "pos": "set", "zone": 2 }, { "card": "Summoned Skull", "zone": 3 }],
+      "spell_traps": [{ "card": "Ultimate Offering", "up": true, "zone": 0 }],
+      "grave": ["Harpie's Pet Dragon"],
+      "extra": ["Black Skull Dragon"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Mobius the Frost Monarch", "Mobius the Frost Monarch"],
+      "monsters": [{ "card": "Mystical Elf", "zone": 2 }]
+    }
+  }
+}

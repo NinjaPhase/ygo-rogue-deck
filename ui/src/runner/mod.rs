@@ -138,13 +138,21 @@ pub struct HeadlessHost {
     battle: Option<Battle>,
     /// The scenario's clock: jumps ahead instead of waiting.
     now: Instant,
-    /// Where this scenario's pictures go.
-    pub dir: PathBuf,
+    pictures: Pictures,
+}
+
+/// What becomes of the pictures a script takes.
+enum Pictures {
+    /// Saved in this folder (the scenario's own).
+    Saved(PathBuf),
+    /// Checked and dropped, nothing written: what was wrong with them.
+    #[cfg(test)]
+    Checked(Vec<String>),
 }
 
 impl HeadlessHost {
-    pub fn new() -> Result<Self, String> {
-        Ok(Self { renderer: new_renderer()?, battle: None, now: Instant::now(), dir: PathBuf::new() })
+    fn new(renderer: Renderer, pictures: Pictures) -> Self {
+        Self { renderer, battle: None, now: Instant::now(), pictures }
     }
 
     fn battle(&mut self) -> &mut Battle {
@@ -160,12 +168,13 @@ impl HeadlessHost {
         }
         b.fx.update(now);
         for g in b.fx.take_moves() {
-            self.renderer.send_to_grave_at(&g, now);
+            self.renderer.send_to_pile_at(&g, now);
         }
         for d in b.fx.take_draws() {
             self.renderer.draw_card_at(&d, now);
         }
         b.fx.take_sounds();
+        b.fx.take_mixed();
     }
 
     /// Play every queued effect to its end.
@@ -183,12 +192,13 @@ impl HeadlessHost {
         let now = self.now;
         let b = self.battle.as_ref().expect("scenario{} has set up the duel");
         let selectable = b.selectable();
-        let (canvas, moving) = self.renderer.render_at(SIZE.0, SIZE.1, &View {
+        let mut frame = self.renderer.render_at(SIZE.0, SIZE.1, &View {
             duel: &b.duel,
-            hover: None,
+            hover: b.hover,
             selectable: &selectable,
             selected: &[],
             hand_pick: false,
+            hand_flash: false,
             attackers: &[],
             pad_focus: None,
             target_pulse: None,
@@ -196,7 +206,10 @@ impl HeadlessHost {
             hud: Some(build_hud(b, now)),
             scale: 1.0,
         }, now)?;
-        Ok((canvas.px, moving))
+        if let Some(over) = &frame.over {
+            frame.field.lay(over);
+        }
+        Ok((frame.field.px, frame.moving))
     }
 }
 
@@ -229,6 +242,10 @@ impl Host for HeadlessHost {
         self.settle_fx();
     }
 
+    fn hover(&mut self, r: Option<duel_core::CardRef>) {
+        self.battle().hover = r;
+    }
+
     fn screenshot(&mut self, n: usize, name: &str, at: ShotAt) -> Result<Option<PathBuf>, String> {
         if let ShotAt::After(d) = at {
             let end = self.now + d;
@@ -250,10 +267,34 @@ impl Host for HeadlessHost {
             }
         }
         let (px, _) = self.render()?;
-        let path = self.dir.join(format!("{n:02}-{}.png", slug(name)));
-        save_bgra(SIZE.0, SIZE.1, px, &path)?;
-        Ok(Some(path))
+        match &mut self.pictures {
+            Pictures::Saved(dir) => {
+                let path = dir.join(format!("{n:02}-{}.png", slug(name)));
+                save_bgra(SIZE.0, SIZE.1, px, &path)?;
+                Ok(Some(path))
+            }
+            #[cfg(test)]
+            Pictures::Checked(wrong) => {
+                // Kept apart from the script's own failure: one with a
+                // `known_bug` is expected to fail, but not to draw nothing.
+                wrong.extend(picture_fault(&px).map(|w| format!("picture {n} ({name}) {w}")));
+                Ok(None)
+            }
+        }
     }
+}
+
+/// What is wrong with a BGRA picture of the duel screen, if anything.
+#[cfg(test)]
+fn picture_fault(px: &[u8]) -> Option<String> {
+    let (all, rest) = px.as_chunks::<4>();
+    if !rest.is_empty() || all.len() != SIZE.0 * SIZE.1 {
+        return Some(format!("is {} bytes, not {}x{}", px.len(), SIZE.0, SIZE.1));
+    }
+    if all.iter().any(|p| p[3] != 255) {
+        return Some("isn't opaque".into());
+    }
+    all.iter().all(|p| *p == all[0]).then(|| "is blank".into())
 }
 
 /// Run every script under `opts.path` headless, saving pictures under
@@ -265,12 +306,13 @@ pub fn run_headless(opts: &Options) -> Result<Vec<Report>, String> {
         return Err(format!("no .lua scenarios in {}", opts.path.display()));
     }
     let root = if opts.path.is_file() { opts.path.parent().unwrap_or(Path::new("")) } else { &opts.path };
-    let mut host = HeadlessHost::new()?;
+    let mut host = HeadlessHost::new(new_renderer()?, Pictures::Saved(PathBuf::new()));
     let mut reports = Vec::new();
     for file in &scripts {
-        host.dir = opts.out.join(scenario_slug(root, file));
+        let dir = opts.out.join(scenario_slug(root, file));
         // Old pictures of this scenario would mix with the new ones.
-        let _ = std::fs::remove_dir_all(&host.dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        host.pictures = Pictures::Saved(dir);
         let report = scenario::run_file(&db, file, &mut host, &run_options());
         print_line(&report);
         reports.push(report);
@@ -338,6 +380,9 @@ pub fn main(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
     use super::*;
     use duel_core::scenario::Status;
 
@@ -364,45 +409,73 @@ mod tests {
         assert_eq!(scenario_slug(Path::new("scenarios"), Path::new("scenarios/edge/x.lua")), "edge-x");
     }
 
-    /// Every scenario on the duel screen, headless, with real pictures
-    /// (needs a GPU, like the scene's render tests). Pictures and the report
-    /// go to `target/scenario-shots`.
     #[test]
-    fn every_scenario_runs_headless_with_pictures() {
-        // The field is drawn with the art, supplied separately.
-        if !Path::new(&format!("{ROOT}/assets/textures/linkevo/Textures")).is_dir() {
-            return;
+    fn a_bad_picture_is_noticed() {
+        let blank = [1, 2, 3, 255].repeat(SIZE.0 * SIZE.1);
+        assert_eq!(picture_fault(&blank).as_deref(), Some("is blank"));
+        let mut px = blank.clone();
+        px[0] = 9;
+        assert_eq!(picture_fault(&px), None);
+        px[7] = 254;
+        assert_eq!(picture_fault(&px).as_deref(), Some("isn't opaque"));
+        assert!(picture_fault(&blank[4..]).is_some(), "too small");
+    }
+
+    /// A renderer with the art, or, where there is none (it's supplied
+    /// separately), with plain pictures standing in for the field's.
+    fn any_renderer() -> Renderer {
+        let paths = Paths::from_env();
+        if paths.skin.is_dir() {
+            return new_renderer().unwrap();
         }
-        let out = PathBuf::from(format!("{ROOT}/target/scenario-shots"));
-        let opts = Options {
-            path: PathBuf::from(format!("{ROOT}/core/scenarios")),
-            out: out.clone(),
-            headed: false,
-            step_ms: 0,
-            hold: false,
-            open: false,
-        };
-        let reports = run_headless(&opts).unwrap();
-        let info = report::RunInfo { mode: "headless".into(), started: report::now_utc(), commit: None };
-        let page = report::write(&out, &reports, &info).unwrap();
-        let html = std::fs::read_to_string(&page).unwrap();
-        let mut bad = Vec::new();
-        for r in &reports {
-            if r.status.is_bad() {
-                bad.push(format!("{} {}\n{}", r.status.label(), r.file.display(), r.timeline()));
-            }
-            assert!(html.contains(&report::escape(&r.meta.name)), "report lists {}", r.meta.name);
-            for shot in r.steps.iter().filter_map(|s| s.shot.as_ref()) {
-                let img = image::open(shot).unwrap().to_rgba8();
-                assert_eq!((img.width() as usize, img.height() as usize), SIZE);
-                let px: Vec<_> = img.pixels().collect();
-                assert!(px.iter().all(|p| p[3] == 255), "{} is opaque", shot.display());
-                assert!(px.iter().any(|p| *p != px[0]), "{} is not blank", shot.display());
-                let rel = shot.strip_prefix(&out).unwrap().to_string_lossy().replace('\\', "/");
-                assert!(html.contains(&format!("src=\"{rel}\"")), "report shows {rel}");
-            }
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let skin = std::env::temp_dir().join(format!("duel-skin-{}-{}", std::process::id(), NEXT.fetch_add(1, Relaxed)));
+        std::fs::create_dir_all(&skin).unwrap();
+        for (i, name) in ["cover", "bg", "field", "attack", "act", "unknown"].iter().enumerate() {
+            let grey = image::Rgba([40 + 30 * i as u8, 60, 90, 255]);
+            image::RgbaImage::from_pixel(8, 8, grey).save(skin.join(format!("{name}.png"))).unwrap();
         }
-        assert!(reports.iter().any(|r| r.status == Status::Pass));
+        let r = Renderer::new(&skin, &paths.img);
+        let _ = std::fs::remove_dir_all(&skin);
+        r.unwrap()
+    }
+
+    /// Every scenario on the duel screen, headless (needs a GPU, or a driver
+    /// that does without one). Its pictures are checked as they are drawn
+    /// and nothing is written; to look at them, run the `scenario` command
+    /// (see `core/scenarios/README.md`).
+    #[test]
+    fn every_scenario_runs_on_the_duel_screen() {
+        /// Scripts at once, each thread with its own renderer.
+        const THREADS: usize = 4;
+        let db = load_db().unwrap();
+        let scripts = scenario::find_scripts(Path::new(&format!("{ROOT}/core/scenarios"))).unwrap();
+        assert!(!scripts.is_empty(), "no scenarios found");
+        let next = AtomicUsize::new(0);
+        let (passed, bad) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
+        std::thread::scope(|s| {
+            for _ in 0..THREADS {
+                s.spawn(|| {
+                    let mut host = HeadlessHost::new(any_renderer(), Pictures::Checked(Vec::new()));
+                    while let Some(file) = scripts.get(next.fetch_add(1, Relaxed)) {
+                        host.pictures = Pictures::Checked(Vec::new());
+                        let r = scenario::run_file(&db, file, &mut host, &run_options());
+                        if r.status == Status::Pass {
+                            passed.fetch_add(1, Relaxed);
+                        }
+                        let mut bad = bad.lock().unwrap();
+                        if r.status.is_bad() {
+                            bad.push(format!("{} {}\n{}", r.status.label(), file.display(), r.timeline()));
+                        }
+                        if let Pictures::Checked(wrong) = &host.pictures {
+                            bad.extend(wrong.iter().map(|w| format!("{}: {w}", file.display())));
+                        }
+                    }
+                });
+            }
+        });
+        let bad = bad.into_inner().unwrap();
         assert!(bad.is_empty(), "{}", bad.join("\n"));
+        assert!(passed.into_inner() > 0);
     }
 }

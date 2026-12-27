@@ -328,6 +328,11 @@ pub struct RogueRun {
     /// No limit on copies of a card in the Deck (Broken Limiter).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_copy_limit: bool,
+    /// The coins held on leaving the last shop (as the next duel starts):
+    /// each one raises the chance of a deck for sale (`Affinity::deck_chance`;
+    /// "gold_leaving_shop").
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub coins_left_shop: u32,
     /// Cards the sigils added to the card pool after the last won duel
     /// (Absolute Random), for the reward screen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -356,6 +361,12 @@ pub struct RogueRun {
     /// Level 6, first round: the curse each of `offers` brings (by place).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub path_curses: Vec<Vec<String>>,
+    /// A Spirit run's own state (see `spirit.rs`; `None`: a Rogue run).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spirit: Option<super::SpiritRun>,
+    /// What happened in it, for the telemetry server.
+    #[serde(default)]
+    pub log: super::RunLog,
 }
 
 impl RogueRun {
@@ -409,6 +420,7 @@ impl RogueRun {
             free_uses: BTreeMap::new(),
             deck_cut: 0,
             no_copy_limit: false,
+            coins_left_shop: 0,
             last_cards: Vec::new(),
             spoils: None,
             singles_bought: 0,
@@ -417,6 +429,8 @@ impl RogueRun {
             challenge: 0,
             persistent_curses: Vec::new(),
             path_curses: Vec::new(),
+            spirit: data.is_spirit().then(super::SpiritRun::default),
+            log: Default::default(),
         };
         run.roll_offers(None, data, &mut rng);
         run
@@ -622,9 +636,9 @@ impl RogueRun {
         self.spent_sigils.clear();
         // Copycat Mirror chooses again before the next duel.
         self.copy_choice = None;
-        if stats.phoenix_used {
+        if !stats.saved_by.is_empty() {
             let spent: Vec<(String, String)> =
-                self.owned(data).filter(|s| s.consumed_on_save).map(|s| (s.id.clone(), s.name.clone())).collect();
+                self.held(data).filter(|s| s.consumed_on_save && stats.saved_by.contains(&s.id)).map(|s| (s.id.clone(), s.name.clone())).collect();
             self.spent_sigils = spent.iter().map(|(_, name)| name.clone()).collect();
             let ids: Vec<String> = spent.into_iter().map(|(id, _)| id).collect();
             self.sigils.retain(|id| data.sigil(id).is_none_or(|s| !ids.contains(&s.id)));
@@ -861,7 +875,8 @@ impl RogueRun {
             self.queue_choices(s);
             return None;
         }
-        let new = !self.sigils.contains(&id);
+        let new = !self.sigils.contains(&id) && !self.spares().contains(&id);
+        let fits = self.sigils.len() < self.slots(data);
         if new {
             // Diamond Ankh: LP when gained.
             if let Some(s) = data.sigil(&id)
@@ -869,7 +884,11 @@ impl RogueRun {
             {
                 self.lp += s.gain_lp;
             }
-            self.sigils.push(id.clone());
+            // Spirit Mode: with no free slot it is a spare.
+            match self.spirit.as_mut().filter(|_| !fits) {
+                Some(s) => s.spares.push(id.clone()),
+                None => self.sigils.push(id.clone()),
+            }
         }
         self.refresh_deck_rules(data);
         let fusion = self.fuse(data);
@@ -887,7 +906,8 @@ impl RogueRun {
     /// is returned, the rest chained to it. A piece gained after its partial
     /// fusion (Attribute Mutation) is owned joins it quietly.
     pub(super) fn fuse(&mut self, data: &RogueData) -> Option<Fusion> {
-        let mut order: Vec<&SigilDef> = data.sigils.iter().filter(|f| f.is_fusion()).collect();
+        // A fusion that doesn't work yet isn't made (its pieces are kept).
+        let mut order: Vec<&SigilDef> = data.sigils.iter().filter(|f| f.is_fusion() && f.implemented).collect();
         order.sort_by_key(|f| f.fusion_required.is_empty());
         let mut made: Vec<Fusion> = Vec::new();
         for f in order {
@@ -1057,6 +1077,7 @@ impl RogueRun {
         }
         let mut rng = ChaCha8Rng::seed_from_u64(seed ^ 0x7265_726f_6c6c);
         let options = aff.sample(&choices, CURSED_CHOICES, &mut rng, &Default::default(), 1.0);
+        self.log_cursed(last, None);
         let offer = self.cursed_offer.as_mut().ok_or(())?;
         offer.options = options;
         offer.rerolls_left -= 1;
@@ -1079,6 +1100,8 @@ impl RogueRun {
         } else {
             offer.extra_picks.saturating_sub(1)
         };
+        let options = offer.options.clone();
+        self.log_cursed(options, Some(&id.to_string()));
         let fusion = self.add_sigil(data, id);
         // What is left, less any the pick made ineligible (never together).
         let owned: Vec<String> = self.owned(data).map(|s| s.id.clone()).collect();
@@ -1113,9 +1136,9 @@ impl RogueRun {
     }
 
     /// Whether a cursed sigil choice holds the run (the offer, or Set It
-    /// Up's card): no duel or shop until it is made.
+    /// Up's card), or a Duel Spirit's buff: no duel or shop until it is made.
     pub fn choice_pending(&self) -> bool {
-        self.stage == Stage::Ready && (self.cursed_offer.is_some() || self.set_it_up_pending())
+        self.stage == Stage::Ready && (self.cursed_offer.is_some() || self.set_it_up_pending() || self.buff_offer().is_some())
     }
 
     /// Set It Up: the card it adds (one in the deck, not already chosen).
@@ -1147,7 +1170,7 @@ impl RogueRun {
         if !self.has_run_effect(data, |e| *e == super::RunEffect::FreeShopSigil) || self.greed_taken == Some(self.round) {
             return;
         }
-        let obtainable = data.obtainable(&self.sigils);
+        let obtainable = data.obtainable(&self.all_sigils());
         let Some(shop) = self.shop.as_mut() else { return };
         let stock: Vec<usize> = shop
             .sigils
@@ -1217,25 +1240,8 @@ impl RogueRun {
         if let Some(first) = self.goes_first(data) {
             cfg.first_player = if first { you } else { 1 - you };
         }
-        let less: usize = self.owned(data).map(|s| s.opening_less).sum();
-        if less > 0 {
-            let hand = cfg.opening_hand[you].unwrap_or(crate::state::OPENING_HAND);
-            cfg.opening_hand[you] = Some(hand.saturating_sub(less));
-        }
-        // The hand size limit: the sigils' (Starving Library's 3, or 6,
-        // less Empty-Hand Pact's 2 and Crowded Crypt's 4), then Hand
-        // Limiter's cut from that (upstream's relic_hand_limit).
-        let base = self.owned(data).filter_map(|s| s.hand_limit).min();
-        let less: usize = self.owned(data).map(|s| s.hand_limit_less).sum();
-        if base.is_some() || less > 0 {
-            let full = crate::state::HAND_LIMIT;
-            let curse = full - cfg.hand_limit[you].unwrap_or(full).min(full);
-            cfg.hand_limit[you] = Some(base.unwrap_or(full).saturating_sub(less).saturating_sub(curse));
-        }
-        // Set It Up: its card in the opening hand.
-        if let Some(card) = self.set_it_up.filter(|_| self.has(SET_IT_UP)) {
-            cfg.in_hand[you].push(card);
-        }
+        // The opening hand, the hand size limit and Set It Up's card are
+        // their scripts' (`opening_hand`, `hand_limit`, `chosen_card`).
         // Sudden Death, last (after the curses' drain): both players' LP
         // are exactly its, unless Relic Seal seals it (upstream's duel_run).
         let sealed = super::curse::sealed_now(self, data);
@@ -1346,12 +1352,18 @@ impl RogueRun {
                 score.total += coins;
             }
         }
+        // Promised in the Duel (Prize Belt, Pawn Ticket, Wanted Poster).
+        for (id, coins) in &stats.coins_if_won {
+            let name = data.sigil(id).map_or(id.as_str(), |s| &s.name);
+            score.lines.push(line(name, String::new(), *coins as i32));
+            score.total += coins;
+        }
         for s in self.owned(data) {
             if s.clutch_coins > 0 && lp < 2000 {
                 score.lines.push(line(&s.name, format!("won at {lp} LP"), s.clutch_coins as i32));
                 score.total += s.clutch_coins;
             }
-            if s.saved_coins > 0 && stats.phoenix_used {
+            if s.saved_coins > 0 && stats.saved_by.contains(&s.id) {
                 score.lines.push(line(&s.name, "saved you".into(), s.saved_coins as i32));
                 score.total += s.saved_coins;
             }
@@ -1431,18 +1443,6 @@ impl RogueRun {
         out
     }
 
-    /// The owned sigils' duel effects, for the duel's sigil zone.
-    pub fn duel_sigils(&self, data: &RogueData) -> Vec<crate::engine::SigilCard> {
-        let mut cards: Vec<crate::engine::SigilCard> = self.owned(data).filter_map(SigilDef::duel_card).collect();
-        // Ominous Clock counts on from the turns of earlier duels.
-        for op in cards.iter_mut().flat_map(|c| c.effects.iter_mut()).flat_map(|e| e.operation.iter_mut()) {
-            if let crate::effects::Operation::Damage { amount: crate::effects::Amount::Countdown { base, .. }, .. } = op {
-                *base = self.clock_turns;
-            }
-        }
-        cards
-    }
-
     /// The owned sigils that boost `card` off the field (in the Trunk or
     /// the hand: no Equip Cards).
     pub fn sigils_for<'a>(&'a self, data: &'a RogueData, card: &CardData) -> Vec<&'a SigilDef> {
@@ -1467,8 +1467,12 @@ impl RogueRun {
     /// Deck (none without one).
     pub fn transplants(&self, data: &RogueData) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
-        for s in self.owned(data).flat_map(|s| &s.effects).flat_map(|e| &e.statics) {
-            if let crate::effects::Static::TransplantAttribute { attribute } = s {
+        // Read from the sigils' JSON data (`"static": "transplant_attribute"`).
+        let statics = self.owned(data).flat_map(|s| &s.effects).filter_map(|e| e.get("statics")?.as_array()).flatten();
+        for s in statics {
+            if s.get("static").and_then(|v| v.as_str()) == Some("transplant_attribute")
+                && let Some(attribute) = s.get("attribute").and_then(|v| v.as_str())
+            {
                 let a = attribute.to_lowercase();
                 if !out.contains(&a) {
                     out.push(a);

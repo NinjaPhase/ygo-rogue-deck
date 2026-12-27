@@ -4,7 +4,8 @@
 //! cargo run -p duel_core --release --features upload --example selfplay -- \
 //!     [--games 100] [--rules assets/data/ai/2004.json] [--vs assets/data/ai/basic.json] \
 //!     [--decks random|rogue|staples] [--seed N] [--out logs/selfplay/<time>] \
-//!     [--threads N] [--swap] [--no-log] [--only G] [--no-html] [--upload] [--opponent ID]
+//!     [--threads N] [--swap] [--no-log] [--only G] [--no-html] [--upload] [--opponent ID] \
+//!     [--sigils ID,ID,...] [--cards ID,ID]
 //! ```
 //!
 //! Seat 0 plays `--rules`, seat 1 `--vs` (the same rules by default); with
@@ -14,6 +15,10 @@
 //! deck with power cards (those `--rules` has a priority for) mixed in.
 //! `--opponent ID` (implies `--decks rogue`) plays only that Rogue opponent's
 //! decks, each of its tiers in turn, at the LP of a round of that tier.
+//! `--sigils` gives both seats those sigils and curses (ids of
+//! `sigils.dat`: `dark_orb,frailty,frailty+`).
+//! `--cards` puts 3 copies of each of those cards in both Decks: with
+//! `--swap`, how much an AI file's way of playing them is worth.
 //! Duels run on `--threads` (all cores by default); `--no-log` writes no
 //! logs, for speed, and only prints the totals. Each duel is a log in `--out`; at the end it
 //! prints totals and writes `summary.html` (and a page per duel). With
@@ -25,7 +30,7 @@ use std::path::{Path, PathBuf};
 
 use duel_core::log::{self, Header, Recorder, Seat};
 use duel_core::rogue::{self, RogueData};
-use duel_core::{Agent, CardDb, Duel, DuelConfig, DuelResult, RuleAgent, WinReason};
+use duel_core::{Agent, CardDb, CardId, Duel, DuelConfig, DuelResult, RuleAgent, WinReason};
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
@@ -44,6 +49,10 @@ struct Opts {
     /// Play only this duel of the run (to replay one).
     only: Option<usize>,
     opponent: Option<String>,
+    /// Both seats' sigils and curses, by their ids in `sigils.dat`.
+    sigils: Vec<String>,
+    /// 3 copies of each go in both Decks.
+    cards: Vec<CardId>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -68,6 +77,8 @@ fn parse() -> Result<Opts, String> {
         log: true,
         only: None,
         opponent: None,
+        sigils: Vec::new(),
+        cards: Vec::new(),
     };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -94,6 +105,10 @@ fn parse() -> Result<Opts, String> {
             "--opponent" => {
                 o.opponent = Some(val()?);
                 o.decks = Decks::Rogue;
+            }
+            "--sigils" => o.sigils = val()?.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+            "--cards" => {
+                o.cards = val()?.split(',').map(|c| c.trim().parse()).collect::<Result<_, _>>().map_err(|e| format!("--cards: {e}"))?;
             }
             "--only" => o.only = Some(val()?.parse().map_err(|e| format!("--only: {e}"))?),
             "-h" | "--help" => return Err(String::new()),
@@ -122,7 +137,7 @@ fn main() {
             if !e.is_empty() {
                 eprintln!("{e}");
             }
-            eprintln!("{}", include_str!("selfplay.rs").lines().skip(2).take(9).map(|l| l.trim_start_matches("//! ")).collect::<Vec<_>>().join("\n"));
+            eprintln!("{}", include_str!("selfplay.rs").lines().skip(2).take(10).map(|l| l.trim_start_matches("//! ")).collect::<Vec<_>>().join("\n"));
             std::process::exit(2);
         }
     };
@@ -295,9 +310,15 @@ fn play_one(sh: &Shared, agents: &mut [RuleAgent; 2], g: usize) -> Result<Outcom
         extra[1] = rogue::opponent_extra(db, &opp.decks[d]);
         starting_lp = Some([duel_core::state::STARTING_LP, data.round(round - 1).lp]);
         seat1 = opp.name.clone();
-        rogue_info = Some(log::RogueInfo { round, opponent: opp.name.clone(), boosts: Vec::new() });
+        rogue_info = Some(log::RogueInfo { round, opponent: opp.name.clone(), ..Default::default() });
     }
-    let cfg = DuelConfig { seed, first_player: (seed % 2) as usize, max_turns: Some(80), starting_lp, extra, ..Default::default() };
+    for d in &mut decks {
+        let n = d.len().saturating_sub(3 * o.cards.len());
+        d.truncate(n);
+        d.extend(o.cards.iter().flat_map(|&c| [c; 3]));
+    }
+    let sigils = [0, 1].map(|_| o.sigils.iter().map(|id| duel_core::SigilCard { id: id.clone(), name: id.clone(), choice: None, carried: 0, place: 0, script: None }).collect::<Vec<_>>());
+    let cfg = DuelConfig { seed, first_player: (seed % 2) as usize, max_turns: Some(80), starting_lp, extra, sigils, ..Default::default() };
     let (mut duel, _) = Duel::new(db.clone(), decks, cfg).map_err(|e| e.to_string())?;
     let [x, y] = agents;
     let mut seated: [&mut dyn Agent; 2] = if flip { [y, x] } else { [x, y] };
@@ -365,7 +386,7 @@ fn upload(dir: &Path, player_id: &str) -> Result<(), String> {
     if log::Telemetry::key().is_none() {
         return Err("--upload: no telemetry key (telemetry/keys/telemetry.key when built, or DUEL_TELEMETRY_KEY)".into());
     }
-    let mut t = log::Telemetry { player_id: player_id.to_string(), ..log::Telemetry::new() };
+    let mut t = log::Telemetry { player_id: player_id.to_string(), consent: log::CONSENT, ..log::Telemetry::new() };
     let url = t.url().ok_or("--upload: no telemetry server (DUEL_TELEMETRY_URL)")?;
     let (sent, err) = log::upload::Sender { t: &mut t, save_to: None }.send_pending(dir);
     if let Some(e) = err {

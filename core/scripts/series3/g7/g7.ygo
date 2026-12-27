@@ -1,0 +1,23 @@
+// The promos of the Game Boy Advance game "Duel Monsters 7" (G7,
+// 2002-07-04). Viser Des is scripted with The Valuable Book 4 (vb4.ygo).
+
+card spell_shattering_arrow {
+    effect {
+        label: "Destroy as many face-up Spells your opponent controls as possible, and if you do, inflict 500 damage to your opponent for each.";
+        speed: quick;
+        resolve: [
+            destroy(all(spell & face_up, $opp.field), 1),
+            count(card, $out.1) > 0,
+            damage($opp, 500 * count($out.1))
+        ];
+    }
+}
+
+card dragon_master_knight {
+    materials: [black_luster_soldier, blue_eyes_ultimate_dragon];
+    summon_condition: fusion_only;
+    effect {
+        label: "Must be Fusion Summoned. This card gains 500 ATK for each Dragon monster you control, except this card.";
+        continuous: [ boost(this, 500, 0, per = count(face_up & race == DRAGON & other, $user.monster_zone)) ];
+    }
+}

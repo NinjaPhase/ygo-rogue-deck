@@ -17,6 +17,7 @@ use crate::widgets::cy;
 use crate::widgets::nav::{self, Target};
 use super::actions::check;
 use super::{fusions, RogueState};
+use crate::files::img;
 
 const SIDE_ICON: f32 = 40.0;
 const SIDE_W: f32 = 556.0;

@@ -1,0 +1,8 @@
+{
+  "name": "Orbs",
+  "desc": "The Rogue shop with Dark Orb held and Light Orb for sale (buying it fuses them into Chaos Orb).",
+  "screen": "shop",
+  "coins": 2000,
+  "sigils": ["dark_orb"],
+  "shop_sigils": ["light_orb"]
+}

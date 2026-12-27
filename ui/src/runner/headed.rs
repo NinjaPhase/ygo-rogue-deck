@@ -34,6 +34,8 @@ enum Req {
     Begin(Box<Duel>, bool),
     Apply(Action),
     FullChain(PlayerId, bool),
+    /// Point at a card (its info opens).
+    Hover(Option<duel_core::CardRef>),
     Settle,
     Shot { path: PathBuf, at: ShotAt },
     /// Every script has run.
@@ -86,6 +88,10 @@ impl Host for RemoteHost {
         if let Ok(Resp::Duel(d)) = self.ask(Req::FullChain(player, on)) {
             self.duel = Some(*d);
         }
+    }
+
+    fn hover(&mut self, r: Option<duel_core::CardRef>) {
+        let _ = self.ask(Req::Hover(r));
     }
 
     fn apply(&mut self, a: Action) -> Result<Vec<Event>, String> {
@@ -237,6 +243,15 @@ async fn drive(
                     Some((r, d)) => Resp::Applied(r, Box::new(d)),
                     None => Resp::Failed("the duel isn't on screen".into()),
                 }
+            }
+            Req::Hover(r) => {
+                view.update(cx, |v, cx| {
+                    if let Some(b) = v.scenario_battle() {
+                        b.set_hover(r);
+                        cx.notify();
+                    }
+                });
+                Resp::Ok
             }
             Req::FullChain(p, on) => {
                 let d = view.update(cx, |v, _| {

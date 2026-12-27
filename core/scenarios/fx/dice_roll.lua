@@ -1,24 +1,25 @@
 scenario {
-  name = "Blind Destruction rolls a die in the Standby Phase, shown tumbling",
-  desc = "The die animation: a die drops, tumbles through faces and lands on the roll.",
-  active = 1,
-  p0 = { spell_traps = { { "Blind Destruction", "up" } } },
-  p1 = { monsters = { { "Kuriboh" }, { "Celtic Guardian" }, { "Skull Servant" } } },
+  name = "Graceful Dice and Skull Dice: the die tumbles, lands, then the ATK/DEF change",
+  desc = "Pictures through the roll: the die in the air, landed with its label, and the field after.",
+  p0 = {
+    hand = { "Graceful Dice" },
+    monsters = { { "Celtic Guardian" }, { "Mystical Elf", "def" } },
+    spell_traps = { { "Skull Dice" } },
+  },
+  p1 = { monsters = { { "Blue-Eyes White Dragon" }, { "Silver Fang" } } },
 }
-end_turn()
--- Step on until the roll (each step lets the last one's effects finish).
-local rolled = false
-for _ = 1, 10 do
-  for _, e in ipairs(events()) do
-    if e.name == "DiceRolled" then rolled = true end
-  end
-  if rolled then break end
-  if can("Pass") then pass() else next_phase() end
-end
-expect(rolled, "Blind Destruction rolled in the Standby Phase")
--- Pictures through the roll (after the card is shown).
-shot("die 1", { settle = false, ms = 1100 })
-for i = 2, 6 do
-  shot("die " .. i, { settle = false, ms = 250 })
-end
-shot "after"
+shot "before"
+activate "Graceful Dice"
+-- Our own window to chain Skull Dice: passing it resolves the chain.
+pass()
+expect_event { name = "DiceRolled", player = 0 }
+-- The die lands about 1 s in: the ATK/DEF keep their old figures till then.
+shot("graceful tumbling", { settle = false, ms = 100 })
+shot("graceful bouncing", { settle = false, ms = 550 })
+shot("graceful landed", { settle = false, ms = 450 })
+shot("graceful chips", { settle = false, ms = 400 })
+shot "boosted"
+activate(st(0, 0))
+expect_event { name = "DiceRolled", player = 0 }
+shot("skull landed", { settle = false, ms = 1250 })
+shot "lowered"

@@ -48,6 +48,7 @@ mod tests;
 pub use filter::{FilterKind, TrunkFilter};
 pub use sort::{SortBy, sigil_bonus, sort_key_by};
 pub use state::{Popup, SortSide, TrunkEntry, TrunkState, trunk_entries};
+pub(crate) use info::mark_zoomed_golden;
 pub(crate) use state::{close_related, close_zoom, flip_related, open_related, open_zoom, open_zoom_on_selected, step_zoom};
 use filters::sort_boxes;
 use state::with_trunk;
@@ -60,10 +61,10 @@ const SIDE_W: f32 = 336.0;
 const CARD_PANEL_W: f32 = 300.0;
 /// The trunk's small cards: this many to a row, each this wide.
 const MINI_COLS: usize = 4;
-const MINI_W: f32 = 66.0;
+const MINI_W: f32 = crate::widgets::card_size::MD;
 /// The deck grid: this many to a row, each this wide.
 const DECK_COLS: usize = 10;
-const DECK_CARD_W: f32 = 44.0;
+const DECK_CARD_W: f32 = crate::widgets::card_size::SM;
 /// A popup's options: this far apart.
 const GAP: f32 = 10.0;
 

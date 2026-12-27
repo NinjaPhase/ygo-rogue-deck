@@ -4,6 +4,7 @@
 use duel_core::rogue::RogueData;
 use duel_core::{CardDb, SaveData};
 use gpui_kit::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use crate::scale::px;
 use gpui_kit::base::{h_flex, v_flex};
 
@@ -43,18 +44,38 @@ pub(super) fn shown_entries(state: &TrunkState, save: &SaveData, db: &CardDb, ro
 
 /// The panel: the filter buttons over the grid of `trunk` tiles.
 pub(super) fn trunk_panel(view: TrunkView, trunk: &[TrunkEntry], cx: &mut Context<AppView>) -> Div {
-    let TrunkView { state, save, db, img_dir, .. } = view;
+    let TrunkView { state, save, img_dir, db, .. } = view;
     let muted = theme::muted();
+    // Only the rows in view (and a couple each side) show their faces, so
+    // those are drawn first (a face is drawn the first time it is shown:
+    // ~100 ms on the Deck); the rest as they scroll in.
+    let stride = MINI_W * crate::widgets::card_detail::CARD_RATIO + 12.0;
+    let top_row = (-crate::scale::design(state.trunk_scroll.offset().y) / stride).floor().max(0.0) as usize;
+    let near = top_row.saturating_sub(2)..=top_row + 8;
     let tiles: Vec<_> = trunk
         .iter()
-        .map(|(id, art, n)| {
+        .enumerate()
+        .map(|(k, (id, art, n))| {
             let (id, n, art) = (*id, *n, art.clone());
             let ghost = n == 0;
-            let can = save.can_add(db, id).is_ok();
             let key: ElementId = ("trunk", tile_key(id, art.as_deref())).into();
             let t = cx.global::<PadNav>().hot_t(&key);
-            let path = card_art_path(img_dir, id, art.as_deref());
-            let tile = mini_card(key.clone(), path, MINI_W, n, in_deck(save, id), !can, t);
+            let path = near.contains(&(k / MINI_COLS)).then(|| card_art_path(img_dir, id, art.as_deref()));
+            // Owned from before it was gated, its effect not scripted yet:
+            // dimmed and marked, and it can't go in the deck.
+            let building = !db.is_ready(id);
+            let tile = mini_card(key.clone(), path, MINI_W, n, in_deck(save, id), building, t).when(building, |d| {
+                d.relative().child(
+                    div()
+                        .absolute()
+                        .top(px(3.0))
+                        .right(px(3.0))
+                        .p(px(2.0))
+                        .bg(hsla(0.0, 0.0, 0.0, 0.7))
+                        .text_color(rgb(0xff9a3c))
+                        .child(crate::widgets::cy::ico("science", 14.0)),
+                )
+            });
             let key_for_zoom = key.clone();
             let (a1, a2, a3, a4) = (art.clone(), art.clone(), art.clone(), art);
             let target = Target::new(key).group("trunk").scroll(&state.trunk_scroll).on_focus(move |this, _, _| {
@@ -109,7 +130,9 @@ pub(super) fn trunk_panel(view: TrunkView, trunk: &[TrunkEntry], cx: &mut Contex
                 .overflow_y_scroll()
                 .track_scroll(&state.trunk_scroll)
                 .child(v_flex().px(px(8.0)).pt(px(12.0)).pb(px(24.0)).gap(px(12.0)).children(rows))
-                .children(trunk.iter().all(|(_, _, n)| *n == 0).then(|| div().px_2().text_sm().text_color(muted).child(empty_text))),
+                // Only with no tiles at all: ghosts (every copy in the deck)
+                // still fill the grid.
+                .children(trunk.is_empty().then(|| div().px_2().text_sm().text_color(muted).child(empty_text))),
         )
         // The grid fades out at its foot.
         .child(

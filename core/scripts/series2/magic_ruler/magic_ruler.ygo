@@ -1,0 +1,410 @@
+// OCG Magic Ruler (2000-04-20), Series 2: the first of its cards with
+// effects. The others are listed in docs/cards/SERIES2_PORT.md.
+
+// Equip Spells that come back from the GY.
+
+card axe_of_despair {
+    effect {
+        label: "(This card is always treated as an \"Archfiend\" card.)\nThe equipped monster gains 1000 ATK.";
+        resolve: [ equip_spell(1000, 0) ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard: You can Tribute 1 monster; place this card on the top of your Deck.";
+        condition: [ when(sent_to_graveyard(this, from = field)), count(monster, $user.monster_zone) > 0 ];
+        optional: true;
+        prompt: "Tribute 1 monster to place Axe of Despair on top of your Deck?";
+        cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+card black_pendant {
+    effect {
+        label: "The equipped monster gains 500 ATK.";
+        resolve: [ equip_spell(500, 0) ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard: Inflict 500 damage to your opponent.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card horn_of_light {
+    effect {
+        label: "Increase the DEF of a monster equipped with this card by 800 points.";
+        resolve: [ equip_spell(0, 800) ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard, if you pay 500 Life Points, this card returns to the top of your Deck.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        optional: true;
+        prompt: "Pay 500 LP to return Horn of Light to the top of your Deck?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+card malevolent_nuzzler {
+    effect {
+        label: "The equipped monster gains 700 ATK.";
+        resolve: [ equip_spell(700, 0) ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard: You can pay 500 LP; place this card on the top of your Deck.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        optional: true;
+        prompt: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+card maha_vailo {
+    effect {
+        label: "This card gains 500 ATK for each Equip Card equipped to this card.";
+        continuous: [ boost(this, 500, 0, per = this.equips) ];
+    }
+}
+
+// Normal Spells.
+
+card upstart_goblin {
+    effect {
+        label: "Draw 1 card, then your opponent gains 1000 LP.";
+        resolve: [ draw($user, 1), gain_lp($opp, 1000) ];
+    }
+}
+
+card final_destiny {
+    effect {
+        label: "Discard 5 cards from your hand. Destroy all cards on the field.";
+        cost: [ discard(select(card, 5, $user.hand)) ];
+        resolve: [ destroy(all(card, ($user | $opp).field)) ];
+    }
+}
+
+card confiscation {
+    effect {
+        label: "Pay 1000 Life Points. Look at your opponent's hand, select 1 card in it and discard that card.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [
+            look(all(card, $opp.hand)),
+            discard(select(card, 1, $opp.hand))
+        ];
+    }
+}
+
+card the_forceful_sentry {
+    effect {
+        label: "Look at your opponent's hand. Select 1 card among them and return it to his/her Deck. The Deck is then shuffled.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        resolve: [
+            look(all(card, $opp.hand)),
+            to_deck(select(card, 1, $opp.hand))
+        ];
+    }
+}
+
+card darkness_approaches {
+    effect {
+        label: "Discard 2 cards from your hand. Select 1 face-up monster and change it to face-down Defense Position.";
+        cost: [ discard(select(card, 2, $user.hand)) ];
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            change_position($target.1, position = set)
+        ];
+    }
+}
+
+card giant_trunade {
+    effect {
+        label: "Return all Spell and Trap Cards on the field to the hand.";
+        condition: [ count((spell | trap) & !this_card, ($user | $opp).field) > 0 ];
+        resolve: [ return_to_hand(all((spell | trap) & !this_card, ($user | $opp).field)) ];
+    }
+}
+
+// Quick-Play Spells.
+
+card rush_recklessly {
+    effect {
+        label: "Target 1 face-up monster on the field; it gains 700 ATK until the end of this turn.";
+        speed: quick;
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            boost($target.1, 700, 0, until = end_of_turn)
+        ];
+    }
+}
+
+card the_reliable_guardian {
+    effect {
+        label: "Increase 1 face-up monster's DEF by 700 points until the end of this turn.";
+        speed: quick;
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            boost($target.1, 0, 700, until = end_of_turn)
+        ];
+    }
+}
+
+card mystical_space_typhoon {
+    effect {
+        label: "Target 1 Spell/Trap on the field; destroy that target.";
+        speed: quick;
+        // Smart Activation: meant for the opponent's cards (rule
+        // `smart-activation`): it stops its user only for those, but
+        // offers every target.
+        smart: opponent;
+        resolve: [
+            target(spell | trap, 1, ($user | $opp).field, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+// Field and Continuous Spells.
+
+card chorus_of_sanctuary {
+    effect {
+        label: "Increase the DEF of all Defense Position monsters by 500 points.";
+        continuous: [ boost(defense_position, 0, 500) ];
+    }
+}
+
+card toll {
+    effect {
+        label: "Each player must pay 500 Life Points to declare an attack.";
+        continuous: [ attack_cost($user | $opp, 500) ];
+    }
+}
+
+// Traps.
+
+card snake_fang {
+    effect {
+        label: "Decrease 1 selected monster's DEF by 500 points during the turn this card is activated.";
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            boost($target.1, 0, -500, until = end_of_turn)
+        ];
+    }
+}
+
+// Cards tied to one monster: an Equip Spell that takes it, a Continuous
+// Trap linked to it.
+
+card snatch_steal {
+    effect {
+        label: "Equip only to a monster your opponent controls. Take control of the equipped monster.";
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            equip($target.1, 0, 0, control = true)
+        ];
+    }
+    effect {
+        label: "During each of your opponent's Standby Phases: They gain 1000 Life Points.";
+        condition: [ during($opp.standby_phase) ];
+        resolve: [ gain_lp($opp, 1000) ];
+    }
+}
+
+card spellbinding_circle {
+    effect {
+        label: "Activate this card by targeting 1 monster your opponent controls; it cannot attack or change its battle position. When that monster is destroyed, destroy this card.";
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            link($target.1)
+        ];
+        continuous: [ cannot_attack(linked), lock_position(linked) ];
+    }
+}
+
+// A Continuous Spell: attacks cost the top of the Deck.
+
+card gravekeepers_servant {
+    effect {
+        label: "Your opponent must send 1 card from the top of their Deck to the Graveyard to declare an attack.";
+        continuous: [ attack_cost($opp, deck = 1) ];
+    }
+}
+
+// Wave 3: what just happened (a discard by the opponent, control taken).
+
+card electric_snake {
+    effect {
+        label: "When this card is discarded from your hand to the Graveyard by an effect of a card controlled by your opponent, draw 2 cards from your Deck.";
+        condition: [ when(discarded(this, by = $opp)) ];
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+card minar {
+    effect {
+        label: "When this card is discarded directly from your hand to the Graveyard by an effect of a card controlled by your opponent, inflict 1000 damage to your opponent's Life Points.";
+        condition: [ when(discarded(this, by = $opp)) ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}
+
+// Its owner uses it, the opponent controlling it.
+card ameba {
+    effect {
+        label: "When the control of this face-up card on the field shifts to your opponent, inflict 2000 points of damage to your opponent's Life Points. This effect can only be used once as long as this card remains face-up on the field.";
+        condition: [ when(control_changed(this)) ];
+        limit: once_while_face_up;
+        resolve: [ damage($opp, 2000) ];
+    }
+}
+
+card griggle {
+    effect {
+        label: "When the control of this face-up card on the field shifts to your opponent, increase your Life Points by 3000 points. This effect can only be used once as long as this card remains face-up on the field.";
+        condition: [ when(control_changed(this)) ];
+        limit: once_while_face_up;
+        resolve: [ gain_lp($user, 3000) ];
+    }
+}
+
+// Wave 4: lasting rules on the duel.
+
+// Only in your Standby Phase; a Set monster is flipped to Attack Position.
+card curse_of_fiend {
+    effect {
+        label: "Change the battle positions of all Attack Position monsters on the field to Defense Position and vice-versa. These positions cannot be changed during the turn this card is activated except by the effect of a Spell, Trap or Effect Monster Card. You can only activate this card during your Standby Phase.";
+        condition: [ during($user.standby_phase), count(monster, ($user | $opp).monster_zone) > 0 ];
+        resolve: [
+            change_position(all(monster, ($user | $opp).monster_zone), position = other),
+            keep_position(all(monster, ($user | $opp).monster_zone), until = end_of_turn)
+        ];
+    }
+}
+
+// Wave 5: the opponent picks, and the cards drawn.
+
+card hiros_shadow_scout {
+    effect {
+        label: "FLIP: Your opponent draws 3 cards. Both players look at the cards. If there are any Spell Cards among them, discard all those Spell Card(s) to the Graveyard.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ draw($opp, 3, 1), reveal($out.1), discard(all(spell, $out.1)) ];
+    }
+}
+
+card invader_of_the_throne {
+    effect {
+        label: "FLIP: Select 1 monster on your opponent's side of the field and switch control of it with this card. This effect cannot be activated during the Battle Phase.";
+        condition: [ when(flipped(this)), !battle_phase(), count(monster, $opp.monster_zone) > 0 ];
+        resolve: [ switch_control(this, select(monster, 1, $opp.monster_zone)) ];
+    }
+}
+
+card delinquent_duo {
+    effect {
+        label: "Pay 1000 LP; your opponent discards 1 random card, and if they have any other cards in their hand, discard 1 more card of their choice.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [
+            discard(random(card, 1, $opp.hand)),
+            if(count(card, $opp.hand) > 0, [ discard(select(card, 1, $opp.hand, by = $opp)) ])
+        ];
+    }
+}
+
+// The opponent picks from the 5, shown to them.
+card painful_choice {
+    effect {
+        label: "Select 5 cards from your Deck and show them to your opponent. Your opponent selects 1 card among them. Add that card to your hand and discard the remaining cards to the Graveyard.";
+        condition: [ count(card, $user.deck) >= 5 ];
+        resolve: [
+            select(card, 5, $user.deck, 1, select = true),
+            reveal($out.1),
+            select(card, 1, $out.1, 2, by = $opp),
+            send_to_graveyard($out.1 - $out.2),
+            add_to_hand($out.2)
+        ];
+    }
+}
+
+// Wave 6: a monster equipped to a monster as a card.
+
+card relinquished {
+    summon_condition: special_only(by = black_illusion_ritual);
+    effect absorb_monster {
+        label: "Once per turn: You can target 1 monster your opponent controls; equip that target to this card (max. 1). This card's ATK/DEF become equal to that equipped monster's.";
+    }
+    effect {
+        label: "If this card would be destroyed by battle, destroy that equipped monster instead. While equipped with that monster, any battle damage you take from battles involving this card inflicts equal effect damage to your opponent.";
+        continuous: [ battle_substitute(equipped_monster), reflect_battle_damage(this) ];
+    }
+}
+
+// Relinquished's Ritual Spell (not in Magic Ruler, but Relinquished needs it).
+card black_illusion_ritual {
+    lists: { relinquished: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Relinquished\". You must also Tribute a monster from your hand or field whose Level is 1 or more.";
+        resolve: [ ritual_summon(relinquished) ];
+    }
+}
+
+// Wave 8.
+
+card penguin_knight {
+    effect {
+        label: "When this card is sent directly from your Deck to the Graveyard by an effect of a card controlled by your opponent, unite your Graveyard cards and your own Deck, shuffle them and form a new Deck.";
+        condition: [ when(sent_to_graveyard(this, from = deck, by = $opp)) ];
+        resolve: [ to_deck(all(card, $user.graveyard)) ];
+    }
+}
+
+// Wave 9.
+
+card fairys_hand_mirror {
+    effect {
+        label: "When your opponent activates a Spell Card that targets exactly 1 monster (and no other cards) on the field: Target another card that would be an appropriate target; that Spell now targets the new target.";
+        condition: [
+            when(card_activated($opp)), count(spell, $event.card) > 0,
+            count(targets_of($event.card)) == 1, count(monster, targets_of($event.card)) == 1,
+            count(other_targets($event.card)) > 0
+        ];
+        resolve: [
+            target(card, 1, other_targets($event.card), 1),
+            retarget($event.card, $target.1)
+        ];
+    }
+}
+
+card tailor_of_the_fickle {
+    effect {
+        label: "Switch 1 Equip Card equipped to a monster to another correct target.";
+        speed: quick;
+        condition: [ count(face_up & equip_card & can_move_equip, ($user | $opp).spell_trap_zone) > 0 ];
+        resolve: [
+            target(face_up & equip_card & can_move_equip, 1, ($user | $opp).spell_trap_zone, 1),
+            move_equip($target.1, select(monster, 1, other_targets($target.1)))
+        ];
+    }
+}
+
+card chain_energy {
+    effect {
+        label: "Each player must pay 500 Life Points per card to Normal Summon, Special Summon, Set or activate cards from his/her respective hand.";
+        continuous: [ hand_cost(500) ];
+    }
+}
+
+// Wave 11.
+
+card weather_report {
+    effect {
+        label: "FLIP: Destroys all of your opponent's face-up \"Swords of Revealing Light\" on the field. If \"Swords of Revealing Light\" is destroyed, you can perform your Battle Phase twice this turn (or your next turn, if activated during your opponent's turn).";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            destroy(all(face_up & name == swords_of_revealing_light, $opp.field), 1),
+            if(count($out.1) > 0, [ second_battle_phase() ])
+        ];
+    }
+}

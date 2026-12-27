@@ -1,0 +1,19 @@
+{
+  "name": "Relic Seal chains up half of your sigils",
+  "desc": "As the Duel opens the curse's skull slams down over your sigils and chains up four of the seven. Duel Information lists those in grey, Sealed by Relic Seal.",
+  "seed": 7,
+  "round": 2,
+  "character": "yami_yugi",
+  "lp": 6000,
+  "sigils": ["healing_spring", "eternal_flame", "typhoon", "second_wind", "phoenix_feather", "fusion_time", "divine_might"],
+  "curses": ["relic_seal", "tax"],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": { "hand": ["Celtic Guardian"], "monsters": [{ "card": "Summoned Skull", "pos": "atk" }] },
+    "them": { "hand": ["Blue-Eyes White Dragon"], "monsters": [{ "card": "Battle Ox" }] }
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "name": "Later cards Rogue Mode uses (Series 6 to 12) effect cards",
+  "desc": "Turn 3, your Main Phase 1. Every scripted card is in your hand or on the field. On the field: Amazoness Village, The World Tree (no counters yet: destroy a Plant with Dark Hole for one), Forgotten Temple of the Deep (banish a Level 4 or lower Fish, Sea Serpent or Aqua) and Water Hazard (needs no monsters) face-up, Tiki Curse Set (Special Summons itself; Swamp Mirrorer in hand to Set for a second Trap Monster: Tiki Curse destroys what it battles), Amazoness Sage and Trainee (attack), Botanical Girl, Giant Rex (banish it with Fish and Kicks, needs 3 banished Fish/Sea Serpent/Aqua), Lonefire Blossom. The hand has the rest: Toon cards need Toon World (in the hand). Their side has monsters to attack and Spells/Traps to destroy. The Egyptian God Cards, Tiki Soul, Tiki Peace, Ms. Judge, Proton Blast, Cybernetic Fusion Support, Legion the Fiend Jester and The Seal of Orichalcos have no script yet, so they are not here.",
+  "seed": 6106,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Mirror of Yata",
+        "Attack Guidance Armor",
+        "Dicephoon",
+        "Toon Briefcase",
+        "Aegis of the Ocean Dragon Lord",
+        "Dark Renewal",
+        "Tytannial, Princess of Camellias",
+        "Hydro Pressure Cannon",
+        "Half or Nothing",
+        "Toon Dark Magician",
+        "Rose Witch",
+        "DNA Checkup",
+        "Fish and Kicks",
+        "Surface",
+        "Roulette Spider",
+        "Ancient Dragon",
+        "Soul Charge",
+        "Plant Food Chain",
+        "Fish Depth Charge",
+        "Juragedo",
+        "Card of Demise",
+        "Red-Eyes Wyvern",
+        "Twin-Barrel Dragon",
+        "Amazoness Scouts",
+        "Orb of Yasaka",
+        "Toon Mask",
+        "Gigantic Cephalotus",
+        "Comic Hand",
+        "Swamp Mirrorer",
+        "Toon World",
+        "Dark Hole",
+        "Kaiser Sea Horse",
+        "Mystical Elf"
+      ],
+      "monsters": [
+        "Amazoness Sage",
+        "Amazoness Trainee",
+        "Botanical Girl",
+        "Giant Rex",
+        "Lonefire Blossom"
+      ],
+      "spell_traps": [
+        {
+          "card": "Amazoness Village",
+          "zone": 0,
+          "up": true
+        },
+        {
+          "card": "The World Tree",
+          "zone": 1,
+          "up": true
+        },
+        {
+          "card": "Forgotten Temple of the Deep",
+          "zone": 2,
+          "up": true
+        },
+        {
+          "card": "Water Hazard",
+          "zone": 3,
+          "up": true
+        },
+        {
+          "card": "Tiki Curse",
+          "zone": 4
+        }
+      ],
+      "grave": [
+        "Amazoness Archer",
+        "Red-Eyes Black Dragon",
+        "Mystic Tomato",
+        "Water Element"
+      ],
+      "banished": [
+        "Kaiser Sea Horse",
+        "Water Element",
+        "Amazoness Archer"
+      ],
+      "deck": [
+        "Mystic Tomato",
+        "Woodland Sprite",
+        "Red-Eyes Black Dragon",
+        "Toon Mermaid",
+        "Toon Summoned Skull",
+        "Amazoness Blowpiper",
+        "Amazoness Paladin",
+        "Skilled Dark Magician",
+        "Silver Fang",
+        "Silver Fang"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Dark Hole"
+      ],
+      "monsters": [
+        "Blue-Eyes White Dragon",
+        "Summoned Skull",
+        {
+          "card": "Silver Fang",
+          "pos": "def"
+        },
+        {
+          "card": "Mystical Elf",
+          "pos": "set"
+        }
+      ],
+      "spell_traps": [
+        "Mirror Force",
+        {
+          "card": "Toon World",
+          "up": true
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+// Phantom Darkness (OCG 2007-11-23): cards with effects not scripted before.
+// Labels are the cards' current text, "LP" for "Life Points".
+
+// "Select": a pick as it resolves, not a target (rule `target-means-target`).
+// It comes back, not as a Summon, at the start of the End Phase; its ATK
+// then is doubled and what it gains later isn't; destroyed in its
+// controller's next Standby Phase with no chain (Previously Official
+// rulings, rule `cybernetic-zone`).
+card cybernetic_zone {
+    effect {
+        label: "Select 1 face-up Machine-Type Fusion Monster you control and remove it from play until the End Phase of this turn. When that monster is returned to the field, double its ATK. During your next Standby Phase, destroy it.";
+        speed: quick;
+        condition: [ count(face_up & race == MACHINE & fusion, $user.monster_zone) > 0 ];
+        resolve: [ banish_until_end_phase_doubled(select(face_up & race == MACHINE & fusion, 1, $user.monster_zone)) ];
+    }
+}
+
+// Rule `gemini-monsters`: a Normal Monster face-up on the field or in the
+// GY until its controller uses their Normal Summon on it as it is face-up
+// on the field (the Gemini Summon); then an Effect Monster with its
+// effect until it leaves the field or is turned face-down.
+card gigaplant {
+    effect {
+        label: "This card is treated as a Normal Monster while face-up on the field or in the GY. While this card is a Normal Monster on the field, you can Normal Summon it to have it become an Effect Monster with this effect.";
+        continuous: [ gemini() ];
+    }
+    summon {
+        label: same;
+        from: field;
+        condition: [ can_gemini_summon(this) ];
+        cost: [];
+        resolve: [ gemini_summon(this) ];
+    }
+    effect {
+        label: "Once per turn: You can Special Summon 1 Insect or Plant monster from your hand or GY.";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & (race == INSECT | race == PLANT) & summonable, 1, $user.hand | $user.graveyard)) ];
+    }
+}

@@ -1,0 +1,19 @@
+// Yu-Gi-Oh! World Championship 2004 prize cards (2004-07-25): 2 cards with
+// effects, the Match winners. As Victory Dragon (rule `victory-dragon`):
+// a Duel here is the whole Match.
+
+card ulevo {
+    summon_condition: no_special_summon, must_tribute(3, WINGED);
+    effect {
+        label: "This card cannot be Special Summoned. This card must be Tribute Summoned by offering 3 Winged Beast-Type monsters on your side of the field as Tributes. If this card attacks your opponent's Life Points directly and makes them 0, the controller of this card wins the Match.";
+        continuous: [ wins_the_match(this_card) ];
+    }
+}
+
+card meteo_the_matchless {
+    summon_condition: no_special_summon, must_tribute(3, BEAST_WARRIOR);
+    effect {
+        label: "This card cannot be Special Summoned. This card must be Tribute Summoned by offering 3 Beast-Warrior-Type monsters on your side of the field as Tributes. If this card attacks your opponent's Life Points directly and makes them 0, the controller of this card wins the Match.";
+        continuous: [ wins_the_match(this_card) ];
+    }
+}

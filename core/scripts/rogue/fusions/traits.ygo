@@ -1,0 +1,46 @@
+// Fusion sigils that change what monsters are: Types and Attributes.
+
+sigil attribute_mutation {
+    effect {
+        label: "All your monsters are treated as having every Attribute.";
+        continuous: [ attribute_everywhere($user, every) ];
+    }
+}
+
+sigil unstable_dna {
+    effect {
+        label: "At the start of each Duel, declare 1 Type and 1 Attribute.";
+        maintenance: true;
+        condition: [ when(duel_start()) ];
+        resolve: [ declare(race), declare_second(attribute) ];
+    }
+    effect {
+        label: "All monsters of both players, wherever they are, become that Type and Attribute.";
+        continuous: [ race_everywhere($user | $opp, declared()), attribute_everywhere($user | $opp, declared_second()) ];
+    }
+    effect {
+        label: "Monsters you control gain 100 ATK for each face-up monster on the field with that Type and Attribute.";
+        continuous: [ boost(controlled, 100, 0, per = count(face_up & race == declared() & attribute == declared_second(), ($user | $opp).monster_zone)) ];
+    }
+}
+
+sigil genetic_override {
+    effect {
+        label: "All your monsters, wherever they are, are treated as every Type and Attribute.";
+        continuous: [ race_everywhere($user, every), attribute_everywhere($user, every) ];
+    }
+    effect {
+        label: "Monsters you control gain 300 ATK for each monster on the field.";
+        continuous: [ boost(controlled, 300, 0, per = count(monster, ($user | $opp).monster_zone)) ];
+    }
+    effect {
+        label: "At the start of each Duel, declare 1 Type and 1 Attribute.";
+        maintenance: true;
+        condition: [ when(duel_start()) ];
+        resolve: [ declare(race), declare_second(any_attribute) ];
+    }
+    effect {
+        label: "All your opponent's monsters, wherever they are, become that Type and Attribute.";
+        continuous: [ race_everywhere($opp, declared()), attribute_everywhere($opp, declared_second()) ];
+    }
+}

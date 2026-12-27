@@ -11,7 +11,7 @@ static WRITING: Mutex<()> = Mutex::new(());
 
 /// The file's `key=value` pairs, trimmed, in order; none when it is missing.
 pub fn read(path: &Path) -> Vec<(String, String)> {
-    std::fs::read_to_string(path).map(|t| parse(&t)).unwrap_or_default()
+    crate::plat::fs::read_to_string(path).map(|t| parse(&t)).unwrap_or_default()
 }
 
 pub fn parse(text: &str) -> Vec<(String, String)> {
@@ -25,7 +25,7 @@ pub fn parse(text: &str) -> Vec<(String, String)> {
 /// other line as it is. New keys go at the end.
 pub fn update(path: &Path, pairs: &[(&str, Option<String>)]) -> std::io::Result<()> {
     let _turn = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-    let old = std::fs::read_to_string(path).unwrap_or_default();
+    let old = crate::plat::fs::read_to_string(path).unwrap_or_default();
     let mut done = vec![false; pairs.len()];
     let mut out = String::new();
     for line in old.lines() {
@@ -52,11 +52,11 @@ pub fn update(path: &Path, pairs: &[(&str, Option<String>)]) -> std::io::Result<
         }
     }
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+        crate::plat::fs::create_dir_all(dir)?;
     }
     let tmp = path.with_extension("txt.tmp");
-    std::fs::write(&tmp, out)?;
-    std::fs::rename(&tmp, path)
+    crate::plat::fs::write(&tmp, out)?;
+    crate::plat::fs::rename(&tmp, path)
 }
 
 #[cfg(test)]

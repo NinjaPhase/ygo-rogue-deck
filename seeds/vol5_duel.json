@@ -1,0 +1,112 @@
+{
+  "name": "Vol.5 vs Vol.5",
+  "desc": "A turn-1 duel, both players on 40 cards, one each, shuffled: Vol.5's effect cards, Spells, Traps and Fusion Materials, Polymerization, Petit Moth, Cocoon of Evolution, Raigeki, Summoned Skull, Red-Eyes Black Dragon (for its Fusions, Larvae Moth and Anti Raigeki), and its Normal Monsters but Dark Rabbit, Leogun, Yaiba Robo, Magical Ghost, Crow Goblin, Pale Beast, Snakeyashi, The Thing That Hides in the Mud, Armored Rat, Acid Crawler, Disk Magician (VOL5-034 is missing from the card data); its 3 Fusion Monsters in each Extra Deck. You go first, Main Phase 1, 5 cards each.",
+  "seed": 2031,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Hibikime",
+        "Wing Egg Elf",
+        "Larvae Moth",
+        "Cocoon of Evolution",
+        "Mystic Lamp"
+      ],
+      "deck": [
+        "Hyo",
+        "Blast Juggler",
+        "Toad Master",
+        "Dark Shade",
+        "Summoned Skull",
+        "Red-Eyes Black Dragon",
+        "Change of Heart",
+        "Sanga of the Thunder",
+        "Fake Trap",
+        "Masked Sorcerer",
+        "Tribute to the Doomed",
+        "Bio Plant",
+        "Polymerization",
+        "Rude Kaiser",
+        "The Cheerful Coffin",
+        "Raigeki",
+        "Leghul",
+        "White Magical Hat",
+        "Queen's Double",
+        "Dungeon Worm",
+        "Suijin",
+        "Kazejin",
+        "Unknown Warrior of Fiend",
+        "Big Eye",
+        "Master & Expert",
+        "Ooguchi",
+        "Armored Zombie",
+        "Hyosube",
+        "Rainbow Flower",
+        "Feral Imp",
+        "Killer Needle",
+        "Soul Release",
+        "Petit Moth",
+        "Anti Raigeki",
+        "Jinzo #7"
+      ],
+      "extra": [
+        "Black Skull Dragon",
+        "Roaring Ocean Snake",
+        "Empress Judge"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Wing Egg Elf",
+        "Big Eye",
+        "Soul Release",
+        "Rainbow Flower",
+        "Anti Raigeki"
+      ],
+      "deck": [
+        "Jinzo #7",
+        "Sanga of the Thunder",
+        "Masked Sorcerer",
+        "Toad Master",
+        "Rude Kaiser",
+        "Blast Juggler",
+        "Raigeki",
+        "Queen's Double",
+        "Fake Trap",
+        "Hyosube",
+        "Armored Zombie",
+        "Suijin",
+        "Bio Plant",
+        "Killer Needle",
+        "Polymerization",
+        "Summoned Skull",
+        "Change of Heart",
+        "Petit Moth",
+        "Ooguchi",
+        "Red-Eyes Black Dragon",
+        "Hyo",
+        "Feral Imp",
+        "Dungeon Worm",
+        "The Cheerful Coffin",
+        "Mystic Lamp",
+        "Tribute to the Doomed",
+        "Larvae Moth",
+        "Cocoon of Evolution",
+        "Master & Expert",
+        "Dark Shade",
+        "Hibikime",
+        "Unknown Warrior of Fiend",
+        "Leghul",
+        "White Magical Hat",
+        "Kazejin"
+      ],
+      "extra": [
+        "Black Skull Dragon",
+        "Roaring Ocean Snake",
+        "Empress Judge"
+      ]
+    }
+  }
+}

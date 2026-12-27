@@ -49,6 +49,23 @@ def wikitext(title: str) -> str | None:
     return revs[0]["slots"]["main"]["*"]
 
 
+def pages(titles: list[str]) -> dict[str, str]:
+    """Each title's wikitext, the pages that exist only, in one request (at
+    most 50 titles): keyed by the title asked for, through redirects."""
+    data = api(action="query", prop="revisions", rvprop="content", rvslots="main",
+               titles="|".join(titles), redirects=1)
+    back = {t: t for t in titles}
+    for key in ("normalized", "redirects"):
+        for r in data["query"].get(key, []):
+            back[r["to"]] = back.get(r["from"], r["from"])
+    out = {}
+    for page in data["query"]["pages"].values():
+        revs = page.get("revisions")
+        if revs:
+            out[back.get(page["title"], page["title"])] = revs[0]["slots"]["main"]["*"]
+    return out
+
+
 def _entries(text: str) -> list[tuple[str, str, str | None]]:
     """(number, name, rarity or None) from a {{Set list}} / {{Set gallery}} body."""
     out = []

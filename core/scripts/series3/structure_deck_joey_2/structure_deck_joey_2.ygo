@@ -1,0 +1,6 @@
+// Structure Deck: Joey Volume 2 (OCG, 2003): 1 card with an effect first
+// printed here (the rest is reprints).
+
+card foolish_burial {
+    effect { label: "Send 1 monster from your Deck to the GY."; resolve: [ send_to_graveyard(select(monster, 1, $user.deck, select = true)) ]; }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "baby_dragon",
+  "name": "Baby Dragon",
+  "portrait": "baby_dragon.png",
+  "status": "playable",
+  "spirit": {
+    "card": 88819587,
+    "focus": "Level 3 or lower monsters",
+    "max_level": 3,
+    "passive": "untapped_power"
+  },
+  "loadouts": [
+    {
+      "name": "Baby Dragon",
+      "packs": [
+        "MOKUBA-KAIBA",
+        "MOKUBA-KAIBA",
+        "MRD",
+        "MRD"
+      ],
+      "staples": [
+        88819587,
+        74677422,
+        71625222
+      ],
+      "relic": "watering_can"
+    }
+  ]
+}

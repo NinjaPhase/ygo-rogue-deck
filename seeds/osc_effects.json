@@ -1,0 +1,177 @@
+{
+  "name": "Struggle of Chaos effect cards",
+  "desc": "Turn 3, your Main Phase 1. Fiends: Dark Ruler Ha Des (not from the GY) negates what your Fiends destroy; Lesser Fiend banishes them; Twin-Headed Wolf negates a FLIP it destroys beside another Fiend; Possessed Dark Soul takes a Level 3 or lower monster for good; Skull Knight #2 Tributed for a Fiend brings a copy from the Deck; Winged Minion and Ryu-Kishin Clown. The Puppet Magic of Dark Ruler brings Summoned Skull back by banishing monsters whose Levels make exactly 6. Your Set Bark of Dark Ruler pays LP you choose in damage calculation; Fatal Abacus burns 500 for each monster sent from the field; Life Absorbing Machine gains half of last turn's LP costs; Soul Demolition has them target your GY. Warriors: Freed (replaces your draw with a Warrior search, kills Spells that target it), Marauding Captain, Mysterious Guard (2 targets with a Warrior), Frontier Wiseman, Exiled Force, The Hunter with 7 Weapons (declare a Type: +1000 in damage calculation), Throwstone Unit, Shadow Tamer, Dragon Manipulator; Reinforcement of the Army, The Warrior Returning Alive, The A. Forces, Array of Revealing Light (declare a Type as it activates), Emergency Provisions. Dragons: Tyrant Dragon (attacks twice; leaves the GY only by Tributing a Dragon), Spear Dragon, Spirit Ryu (in the Battle Step), Cave Dragon (no Normal Summon beside a monster), Gray Wing (discard in Main Phase 1: 2 attacks), Troop Dragon; A Wingbeat of Giant Dragon, Dragon's Gunfire, Stamping Destruction, Super Rejuvenation (draws at the End Phase for Dragons discarded or Tributed), your Dragon's Rage and Burst Breath. Promos: Amazoness Chain Master, Embodiment of Apophis (Set: a Trap Monster), Masked Beast Des Gardius (Tribute Grand Tiki Elder + 1; its Mask of Remnants is in your Deck), Fairy King Truesdale, Cipher Soldier, Slate Warrior, Electromagnetic Bagworm (their Mechanicalchaser), Rigorous Reaver, and Virus Cannon. Polymerization: Possessed Dark Soul + Frontier Wiseman = Dark Balter the Terrible, Warrior Dai Grepher + Spirit Ryu = Ryu Senshi, Cave Dragon + Lesser Fiend = Fiend Skull Dragon. Traps in your hand need Setting first.",
+  "seed": 2109,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "The Puppet Magic of Dark Ruler",
+        "Double Snare",
+        "Reinforcement of the Army",
+        "The Warrior Returning Alive",
+        "Emergency Provisions",
+        "A Wingbeat of Giant Dragon",
+        "Dragon's Gunfire",
+        "Stamping Destruction",
+        "Super Rejuvenation",
+        "Array of Revealing Light",
+        "The A. Forces",
+        "Polymerization",
+        "Ready for Intercepting",
+        "A Feint Plan",
+        "The Dragon's Bead",
+        "Life Absorbing Machine",
+        "Soul Demolition",
+        "Virus Cannon",
+        "Premature Burial",
+        "Dark Ruler Ha Des",
+        "Lesser Fiend",
+        "Possessed Dark Soul",
+        "Winged Minion",
+        "Skull Knight #2",
+        "Ryu-Kishin Clown",
+        "Twin-Headed Wolf",
+        "Freed the Matchless General",
+        "Throwstone Unit",
+        "Marauding Captain",
+        "Mysterious Guard",
+        "Frontier Wiseman",
+        "Exiled Force",
+        "The Hunter with 7 Weapons",
+        "Shadow Tamer",
+        "Dragon Manipulator",
+        "Tyrant Dragon",
+        "Spear Dragon",
+        "Spirit Ryu",
+        "Cave Dragon",
+        "Gray Wing",
+        "Troop Dragon",
+        "Warrior Dai Grepher",
+        "Amazoness Chain Master",
+        "Masked Beast Des Gardius",
+        "Fairy King Truesdale",
+        "Cipher Soldier",
+        "Slate Warrior",
+        "Electromagnetic Bagworm",
+        "Rigorous Reaver"
+      ],
+      "deck": [
+        "Celtic Guardian",
+        "The Mask of Remnants",
+        "Skull Knight #2",
+        "Swordsman of Landstar",
+        "Troop Dragon",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Dark Balter the Terrible",
+        "Ryu Senshi",
+        "Fiend Skull Dragon"
+      ],
+      "grave": [
+        "Summoned Skull",
+        "Celtic Guardian",
+        "Koumori Dragon",
+        "Feral Imp"
+      ],
+      "monsters": [
+        {
+          "card": "Grand Tiki Elder",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Koumori Dragon",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Celtic Guardian",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Bark of Dark Ruler",
+          "zone": 0
+        },
+        {
+          "card": "Fatal Abacus",
+          "up": true,
+          "zone": 1
+        },
+        {
+          "card": "Dragon's Rage",
+          "up": true,
+          "zone": 2
+        },
+        {
+          "card": "Burst Breath",
+          "zone": 3
+        },
+        {
+          "card": "Embodiment of Apophis",
+          "zone": 4
+        }
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Battle Ox"
+      ],
+      "deck": [
+        "Dark Hole",
+        "Silver Fang",
+        "Monster Reborn",
+        "Silver Fang",
+        "Pot of Greed",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Blue-Eyes White Dragon",
+        "Silver Fang"
+      ],
+      "monsters": [
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Mechanicalchaser",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Man-Eater Bug",
+          "pos": "set",
+          "zone": 2
+        },
+        {
+          "card": "Mystical Elf",
+          "pos": "def",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Trap Hole",
+          "zone": 0
+        }
+      ]
+    }
+  }
+}

@@ -12,13 +12,22 @@
 //!   angle and shrunk by its depth (no renderer);
 //! - **Slot**: a slot machine's reel, cards running down.
 //!
+//! Story Mode shows the same roulette after a won duel, on its own screen
+//! (`Screen::StorySpoils`): the spoils are the save's either way
+//! (`SaveData::spoils`).
+//!
+//! Spirit Mode's Pot Luck adds to it: while the spoils say so
+//! (`Spoils::beside`), a landed reel's cards at the left and right are
+//! buttons, and one of them can be taken instead; and the roulette may spin
+//! a second time (`Spoils::again`).
+//!
 //! Controller: A spins the highlighted reel, X rerolls it, Y spins them
 //! all, Start continues (once every reel has landed).
 
 use std::f32::consts::PI;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use duel_core::rogue::{self, RogueRun, Spoils, Stage};
 use duel_core::{CardDb, CardId, Rarity, SaveData};
@@ -38,7 +47,34 @@ use crate::theme;
 use crate::widgets::card_detail::CARD_RATIO;
 use crate::widgets::cy::{self, Btn};
 use crate::widgets::nav::{self, PadNav, Target};
-use super::RogueState;
+use crate::files::img;
+
+/// The Story roulette's screen: the roulette while up, and a message
+/// (a reroll's error).
+pub(crate) struct StorySpoilsState {
+    pub roulette: Option<Box<Roulette>>,
+    pub message: Option<String>,
+}
+
+impl StorySpoilsState {
+    pub fn new() -> Self {
+        Self { roulette: None, message: None }
+    }
+}
+
+/// The screen's roulette and message, on the Rogue screen or Story's.
+fn slots(screen: &mut Screen) -> Option<(&mut Option<Box<Roulette>>, &mut Option<String>)> {
+    match screen {
+        Screen::Rogue(r) => Some((&mut r.spoils, &mut r.message)),
+        Screen::StorySpoils(s) => Some((&mut s.roulette, &mut s.message)),
+        _ => None,
+    }
+}
+
+/// The roulette on screen, if it is up.
+fn roulette_mut(screen: &mut Screen) -> Option<&mut Roulette> {
+    slots(screen)?.0.as_deref_mut()
+}
 
 /// The window, centred in the screen.
 const WIN_W: f32 = 1080.0;
@@ -71,12 +107,18 @@ const LAND_FX: f32 = 3.0;
 const ULTRA_FLASH: f32 = 0.45;
 const ULTRA_SHAKE: f32 = 0.45;
 const ULTRA_BANNER: f32 = 1.7;
+/// Seconds a reel takes to move on to the card beside its own (Pot Luck).
+const NUDGE_SECS: f32 = 0.7;
 
 /// Navigation keys.
 pub(crate) const ALL_KEY: &str = "spoils-all";
 pub(crate) const CONTINUE_KEY: &str = "spoils-continue";
 fn slot_key(i: usize) -> ElementId {
     ("spoils-slot", i).into()
+}
+/// The card at reel `i`'s left (or right).
+fn side_key(i: usize, left: bool) -> ElementId {
+    (if left { "spoils-left" } else { "spoils-right" }, i).into()
 }
 
 /// A card's rarity as the roulette shows it (Short Prints count as
@@ -155,6 +197,8 @@ pub struct Reel {
     /// The cards along the reel (`None`: the card back); the prize at `win`.
     seq: Vec<Option<CardId>>,
     win: usize,
+    /// Where it set off from (0; the last card, when it only moves on).
+    from: f32,
     /// When it started (on the roulette's clock), how long it spins, and
     /// how far past the prize it swings before settling.
     t0: f32,
@@ -176,6 +220,7 @@ impl Reel {
             tier: Tier::of(rogue::card_rarity(db, card)),
             seq: vec![None],
             win: 0,
+            from: 0.0,
             t0: 0.0,
             dur: 1.0,
             over: 0.0,
@@ -194,12 +239,12 @@ impl Reel {
         let e = clock - self.t0;
         let w = self.win as f32;
         if e <= 0.0 {
-            return (0.0, false);
+            return (self.from, false);
         }
         let main = self.dur * 0.86;
         if e < main {
             let k = 1.0 - (1.0 - e / main).powi(3);
-            return ((w + self.over) * k, false);
+            return (self.from + (w + self.over - self.from) * k, false);
         }
         let u = ((e - main) / (self.dur - main)).min(1.0);
         (w + self.over * (1.0 - u) * (u * PI * 1.5).cos(), e >= self.dur)
@@ -219,6 +264,9 @@ pub struct Roulette {
     pub reels: Vec<Reel>,
     /// The cards it was made for.
     made_for: Vec<CardId>,
+    /// What the reels run through (the beaten Deck): their faces are drawn
+    /// as the roulette opens, not as each card first spins past.
+    source: Vec<CardId>,
     /// Seconds, at the animation speed.
     clock: f32,
     last: Option<Instant>,
@@ -238,6 +286,7 @@ impl Roulette {
         Self {
             reels: spoils.cards.iter().map(|&c| Reel::new(c, db)).collect(),
             made_for: spoils.cards.clone(),
+            source: spoils.source.clone(),
             clock: 0.0,
             last: None,
             ultra: None,
@@ -256,8 +305,9 @@ impl Roulette {
         (self.rng % n.max(1) as u64) as usize
     }
 
-    /// Start reel `i` (idle) spinning onto its card, `stagger` reels along.
-    fn spin(&mut self, i: usize, source: &[CardId], mode: RouletteMode, stagger: usize) {
+    /// Start reel `i` (idle) spinning onto its card, `stagger` reels along;
+    /// `beside`: the cards that stop at its left and right.
+    fn spin(&mut self, i: usize, source: &[CardId], beside: Option<[CardId; 2]>, mode: RouletteMode, stagger: usize) {
         if self.reels.get(i).is_none_or(|r| r.state != ReelState::Idle) {
             return;
         }
@@ -284,12 +334,18 @@ impl Roulette {
         for _ in 0..RUN_OUT {
             pick(&mut seq, self);
         }
+        // Later cards come in from the left (`ring`).
+        if let Some([left, right]) = beside {
+            seq[win + 1] = Some(left);
+            seq[win - 1] = Some(right);
+        }
         let slot = mode == RouletteMode::Slot;
         let per = if slot { STAGGER_SLOT } else { STAGGER };
         let clock = self.clock;
         let r = &mut self.reels[i];
         r.seq = seq;
         r.win = win;
+        r.from = 0.0;
         r.t0 = clock;
         r.dur = SPIN_SECS + stagger as f32 * per;
         r.over = if slot { 0.32 } else { 0.14 };
@@ -297,6 +353,30 @@ impl Roulette {
         r.shown = 0;
         r.last_p = 0.0;
         r.landed = None;
+    }
+
+    /// Landed reel `i` moves on to `card`, the one at its left or right.
+    fn nudge(&mut self, i: usize, left: bool, card: CardId, db: &CardDb) {
+        let (clock, more) = (self.clock, self.source.get(self.rng as usize % self.source.len().max(1)).copied());
+        let Some(r) = self.reels.get_mut(i).filter(|r| r.state == ReelState::Done && r.win > 0) else { return };
+        r.from = r.win as f32;
+        if left {
+            r.win += 1;
+            r.seq.extend(more.map(Some));
+        } else {
+            r.win -= 1;
+        }
+        r.card = card;
+        r.tier = Tier::of(rogue::card_rarity(db, card));
+        r.seq[r.win] = Some(card);
+        r.t0 = clock;
+        r.dur = NUDGE_SECS;
+        r.over = if left { 0.06 } else { -0.06 };
+        r.state = ReelState::Spinning;
+        r.shown = r.from as i64;
+        r.last_p = r.from;
+        r.landed = None;
+        self.made_for[i] = card;
     }
 
     /// Move the reels on to `now`.
@@ -383,7 +463,10 @@ impl Lay {
         match n {
             0 | 1 => Lay { cw: 220.0, ww: 600.0, wh: if slot { 440.0 } else { 360.0 }, gap_x: 40.0, gap_y: 10.0 },
             2 => Lay { cw: 196.0, ww: 420.0, wh: if slot { 400.0 } else { 330.0 }, gap_x: 40.0, gap_y: 10.0 },
-            // 3 wide: 3 + 2, or 3 + 3.
+            3 => Lay { cw: 150.0, ww: 330.0, wh: if slot { 290.0 } else { 252.0 }, gap_x: 20.0, gap_y: 10.0 },
+            // 3 wide: 3 + 2, or 3 + 3; then 4 wide (a Shadow Duel with Better
+            // Odds and Trophy Shelf: 7).
+            7.. => Lay { cw: 104.0, ww: 246.0, wh: if slot { 196.0 } else { 192.0 }, gap_x: 16.0, gap_y: 10.0 },
             _ => Lay { cw: 112.0, ww: 290.0, wh: if slot { 196.0 } else { 192.0 }, gap_x: 24.0, gap_y: 10.0 },
         }
     }
@@ -394,7 +477,8 @@ impl Lay {
 
     /// Reel `i` of `n`'s window in the roulette's window: x, y, w, h.
     fn rect(&self, n: usize, i: usize) -> [f32; 4] {
-        let rows: Vec<usize> = if n <= 3 { vec![n] } else { vec![3, n - 3] };
+        let wide = if n > 6 { 4 } else { 3 };
+        let rows: Vec<usize> = if n <= wide { vec![n] } else { vec![wide, n - wide] };
         let block = self.wh + META_H;
         let total = rows.len() as f32 * block + (rows.len() - 1) as f32 * self.gap_y;
         let top = GRID_Y + (GRID_H - total) / 2.0;
@@ -509,7 +593,9 @@ fn sprites(ro: &Roulette, area: (f32, f32)) -> Vec<Sprite> {
             out.push(Sprite::Card {
                 pose,
                 face: face.unwrap_or(r.card),
-                big: lay.cw > 150.0,
+                // Full size only for the prize, where it stops: the rest go
+                // by too fast to tell.
+                big: lay.cw > 150.0 && k == r.win,
                 tint: [b, b, b, rc.alpha],
                 blend: Blend::Normal,
                 hide_below: 0.0,
@@ -528,7 +614,12 @@ fn sprites(ro: &Roulette, area: (f32, f32)) -> Vec<Sprite> {
 
 /// Draw the 3D layer (3D mode), when something on it has moved.
 pub(crate) fn draw_layer(ro: &mut Roulette, renderer: &mut crate::scene::Renderer, area: (f32, f32), window: &mut Window) {
-    if ro.frame.is_some() && !ro.moving() && ro.frame_area == area {
+    // Every face it may show, drawn off the main thread from the start.
+    let big = Lay::of(ro.reels.len(), RouletteMode::ThreeD).cw > 150.0;
+    let prizes: Vec<CardId> = ro.reels.iter().map(|r| r.card).collect();
+    let small = prizes.iter().chain(&ro.source).chain(ro.reels.iter().flat_map(|r| r.seq.iter().flatten())).copied();
+    let arrived = renderer.prefetch_faces(prizes.iter().copied().filter(|_| big), small);
+    if ro.frame.is_some() && !ro.moving() && ro.frame_area == area && !arrived && !renderer.behind() {
         return;
     }
     // The area is in design pixels.
@@ -536,6 +627,10 @@ pub(crate) fn draw_layer(ro: &mut Roulette, renderer: &mut crate::scene::Rendere
     let (pw, ph) = ((area.0 * scale).round() as usize, (area.1 * scale).round() as usize);
     if pw == 0 || ph == 0 {
         return;
+    }
+    let _s = duel_core::prof::span("spoils.render_3d");
+    if ro.frame.is_none() {
+        renderer.new_layer();
     }
     match renderer.render_sprites(pw, ph, scale, &sprites(ro, area)) {
         Ok(canvas) => {
@@ -560,6 +655,9 @@ pub(crate) fn pending(run: &RogueRun) -> bool {
 
 /// Whether the roulette is on screen (nothing over it).
 pub(crate) fn on_screen(this: &AppView) -> bool {
+    if let Screen::StorySpoils(_) = &this.screen {
+        return this.save.as_ref().is_some_and(|s| s.spoils().is_some());
+    }
     let Screen::Rogue(r) = &this.screen else { return false };
     r.opening.is_none()
         && r.fusion.is_none()
@@ -570,24 +668,25 @@ pub(crate) fn on_screen(this: &AppView) -> bool {
 /// Each frame: keep the roulette in step with the run's spoils, move its
 /// reels, play what they cue and draw the 3D layer.
 pub(crate) fn tick(this: &mut AppView, window: &mut Window) {
+    let _s = duel_core::prof::span("spoils.tick");
     let on = on_screen(this);
     let mode = this.settings.roulette;
     let Some(db) = this.db.clone() else { return };
-    let Screen::Rogue(state) = &mut this.screen else { return };
-    let spoils = this.save.as_ref().and_then(|s| s.rogue.as_ref()).and_then(|r| r.spoils.as_ref()).filter(|_| on);
+    let Some((state, _)) = slots(&mut this.screen) else { return };
+    let spoils = this.save.as_ref().and_then(|s| s.spoils()).filter(|_| on);
     let Some(spoils) = spoils else {
-        if let Some(old) = state.spoils.take().and_then(|r| r.frame) {
+        if let Some(old) = state.take().and_then(|r| r.frame) {
             let _ = window.drop_image(old);
         }
         return;
     };
-    if state.spoils.as_ref().is_none_or(|r| r.made_for.len() != spoils.cards.len()) {
-        if let Some(old) = state.spoils.take().and_then(|r| r.frame) {
+    if state.as_ref().is_none_or(|r| r.made_for.len() != spoils.cards.len()) {
+        if let Some(old) = state.take().and_then(|r| r.frame) {
             let _ = window.drop_image(old);
         }
-        state.spoils = Some(Box::new(Roulette::new(spoils, &db)));
+        *state = Some(Box::new(Roulette::new(spoils, &db)));
     }
-    let ro = state.spoils.as_mut().expect("made above");
+    let ro = state.as_mut().expect("made above");
     let cues = ro.advance(Instant::now());
     if mode == RouletteMode::ThreeD {
         let area = crate::screens::pack_open::area(window);
@@ -631,35 +730,37 @@ pub(crate) fn tick(this: &mut AppView, window: &mut Window) {
 
 // ------------------------------------------------------------------ actions
 
-fn source(this: &AppView) -> Vec<CardId> {
-    this.save.as_ref().and_then(|s| s.rogue.as_ref()?.spoils.as_ref()).map(|s| s.source.clone()).unwrap_or_default()
+/// What the reels run through, and the cards that stop beside each slot's
+/// (Pot Luck; else none).
+fn source(this: &AppView) -> (Vec<CardId>, Vec<[CardId; 2]>) {
+    this.save.as_ref().and_then(|s| s.spoils()).map(|s| (s.source.clone(), s.beside.clone())).unwrap_or_default()
 }
 
 /// A: spin reel `i`.
 pub(crate) fn spin(this: &mut AppView, i: usize) {
-    let (mode, src) = (this.settings.roulette, source(this));
-    if let Screen::Rogue(RogueState { spoils: Some(ro), .. }) = &mut this.screen {
-        ro.spin(i, &src, mode, 0);
+    let (mode, (src, beside)) = (this.settings.roulette, source(this));
+    if let Some(ro) = roulette_mut(&mut this.screen) {
+        ro.spin(i, &src, beside.get(i).copied(), mode, 0);
     }
 }
 
 /// Y: spin every reel not spun yet, one after another.
 pub(crate) fn spin_all(this: &mut AppView) {
-    let (mode, src) = (this.settings.roulette, source(this));
-    let Screen::Rogue(RogueState { spoils: Some(ro), .. }) = &mut this.screen else { return };
+    let (mode, (src, beside)) = (this.settings.roulette, source(this));
+    let Some(ro) = roulette_mut(&mut this.screen) else { return };
     let idle: Vec<usize> = (0..ro.reels.len()).filter(|&i| ro.reels[i].state == ReelState::Idle).collect();
     if idle.is_empty() {
         return;
     }
     for (n, i) in idle.into_iter().enumerate() {
-        ro.spin(i, &src, mode, n);
+        ro.spin(i, &src, beside.get(i).copied(), mode, n);
     }
     this.audio.play_with(Sfx::Whoosh, 1.0, 0.7, 0.0, false);
 }
 
 /// X: reroll landed reel `i`: pay, swap the card in the trunk, spin again.
 pub(crate) fn reroll(this: &mut AppView, i: usize) {
-    let landed = matches!(&this.screen, Screen::Rogue(RogueState { spoils: Some(ro), .. }) if ro.reels.get(i).is_some_and(|r| r.state == ReelState::Done));
+    let landed = roulette_mut(&mut this.screen).is_some_and(|ro| ro.reels.get(i).is_some_and(|r| r.state == ReelState::Done));
     if !landed {
         return;
     }
@@ -669,46 +770,82 @@ pub(crate) fn reroll(this: &mut AppView, i: usize) {
         Ok(card) => {
             this.audio.play_with(Sfx::Coin, 1.0, 0.8, 0.0, false);
             let notice = this.write_save();
-            let (mode, src) = (this.settings.roulette, source(this));
-            if let Screen::Rogue(state) = &mut this.screen {
-                state.message = notice;
-                if let Some(ro) = &mut state.spoils {
+            let (mode, (src, beside)) = (this.settings.roulette, source(this));
+            if let Some((ro, message)) = slots(&mut this.screen) {
+                *message = notice;
+                if let Some(ro) = ro {
                     ro.reels[i] = Reel::new(card, &db);
                     ro.made_for[i] = card;
-                    ro.spin(i, &src, mode, 0);
+                    ro.spin(i, &src, beside.get(i).copied(), mode, 0);
                 }
             }
         }
         Err(e) => {
-            if let Screen::Rogue(state) = &mut this.screen {
-                state.message = Some(e.to_string());
+            if let Some((_, message)) = slots(&mut this.screen) {
+                *message = Some(e.to_string());
             }
         }
     }
 }
 
+/// Pot Luck: landed reel `i` moves on to the card at its left (or right),
+/// which takes the place of its own.
+fn nudge(this: &mut AppView, i: usize, left: bool) {
+    let landed = roulette_mut(&mut this.screen).is_some_and(|ro| ro.reels.get(i).is_some_and(|r| r.state == ReelState::Done));
+    let Some(db) = this.db.clone().filter(|_| landed) else { return };
+    let Some(card) = this.save.as_mut().and_then(|s| s.nudge_spoils(i, left).ok()) else { return };
+    this.audio.play_with(Sfx::Whoosh, 1.2, 0.6, 0.0, false);
+    let notice = this.write_save();
+    if let Some((ro, message)) = slots(&mut this.screen) {
+        *message = notice;
+        if let Some(ro) = ro {
+            ro.nudge(i, left, card, &db);
+        }
+    }
+}
+
 /// Start: take the spoils (once every reel has landed) and go on to the
-/// round screen.
+/// second spin (Pot Luck), or to the round screen (Story: back to the
+/// character select).
 pub(crate) fn accept(this: &mut AppView) {
-    let done = matches!(&this.screen, Screen::Rogue(RogueState { spoils: Some(ro), .. }) if ro.all_done());
+    let done = roulette_mut(&mut this.screen).is_some_and(|ro| ro.all_done());
     if !done {
         return;
     }
-    if let Some(save) = this.save.as_mut() {
-        save.accept_spoils();
-    }
+    let Some(db) = this.db.clone() else { return };
+    let again = this.save.as_mut().is_some_and(|s| s.accept_spoils(&db));
     this.audio.play(Sfx::Button);
     let notice = this.write_save();
+    if again {
+        this.audio.play_with(Sfx::PackSuper, 1.0, 0.8, 0.0, false);
+        if let Some((ro, message)) = slots(&mut this.screen) {
+            *message = notice;
+            // `tick` makes it anew for the second spin's cards.
+            if let Some(ro) = ro {
+                ro.made_for.clear();
+            }
+        }
+        return;
+    }
+    if let Screen::StorySpoils(_) = &this.screen {
+        this.screen = Screen::StorySelect(crate::screens::story::SelectState::new(notice));
+        return;
+    }
     if let Screen::Rogue(state) = &mut this.screen {
         state.message = notice;
     }
+}
+
+/// Whether the controller highlights a card beside a reel's (Pot Luck).
+pub(crate) fn on_side(nav: &PadNav) -> bool {
+    nav.focused.as_ref().is_some_and(|f| (0..8).any(|i| *f == side_key(i, true) || *f == side_key(i, false)))
 }
 
 /// The reel the controller highlights.
 pub(crate) fn focused(cx: &App) -> Option<usize> {
     let nav = cx.global::<PadNav>();
     let f = nav.focused.as_ref()?;
-    (0..6).find(|&i| *f == slot_key(i))
+    (0..8).find(|&i| *f == slot_key(i) || *f == side_key(i, true) || *f == side_key(i, false))
 }
 
 // ------------------------------------------------------------------ the screen
@@ -724,13 +861,18 @@ struct View<'a> {
     lay: Lay,
 }
 
-pub(crate) fn spoils_screen(state: &RogueState, save: &SaveData, db: &CardDb, dirs: &Paths, mode: RouletteMode, window: &mut Window, cx: &mut Context<AppView>) -> Div {
-    let Some(run) = &save.rogue else { return div() };
-    let Some(spoils) = &run.spoils else { return div() };
-    let Some(ro) = state.spoils.as_ref().filter(|r| r.reels.len() == spoils.cards.len()) else { return div() };
+pub(crate) fn spoils_screen(roulette: Option<&Roulette>, save: &SaveData, db: &CardDb, dirs: &Paths, mode: RouletteMode, window: &mut Window, cx: &mut Context<AppView>) -> Div {
+    let Some(spoils) = save.spoils() else { return div() };
+    let Some(ro) = roulette.filter(|r| r.reels.len() == spoils.cards.len()) else { return div() };
     let area = crate::screens::pack_open::area(window);
     let (ox, oy) = origin(area);
     let (sx, sy) = ro.shake();
+    if mode != RouletteMode::ThreeD {
+        // The faces the reels run through, loading before they spin.
+        for &id in ro.reels.iter().map(|r| &r.card).chain(&ro.source) {
+            crate::faces::prefetch(&dirs.img, id, window, cx);
+        }
+    }
     let v = View { ro, save, db, img: dirs.img.clone(), cover: dirs.cover(), mode, lay: Lay::of(ro.reels.len(), mode) };
     let n = ro.reels.len();
 
@@ -744,14 +886,14 @@ pub(crate) fn spoils_screen(state: &RogueState, save: &SaveData, db: &CardDb, di
         .h(px(WIN_H))
         .child(cy::plate(cy::CUT + 2.0, cy::Paint::panel()))
         .child(cy::brackets(theme::cy(), 6.0))
-        .child(heading(spoils, run, save));
+        .child(heading(spoils, save.rogue.as_ref(), save));
     for i in 0..n {
         panel = panel.child(reel_window(&v, i));
     }
     // Over the cards: the windows' furniture, words and buttons.
     let mut over = div().absolute().left(px(ox + sx)).top(px(oy + sy)).w(px(WIN_W)).h(px(WIN_H));
     for i in 0..n {
-        over = over.child(reel_over(&v, i, cx)).child(meta(&v, i, cx));
+        over = over.child(reel_over(&v, i, cx)).children(sides(&v, i, cx)).child(meta(&v, i, cx));
     }
     over = over.child(footer(&v, cx));
 
@@ -767,13 +909,14 @@ pub(crate) fn spoils_screen(state: &RogueState, save: &SaveData, db: &CardDb, di
 }
 
 /// "// Victory · Seto Kaiba", SPOILS, and the LP and wallet chips.
-fn heading(spoils: &Spoils, run: &RogueRun, save: &SaveData) -> Div {
+fn heading(spoils: &Spoils, run: Option<&RogueRun>, save: &SaveData) -> Div {
     let kicker = match (spoils.shadow, spoils.opponent.is_empty()) {
         (true, true) => "Shadow Duel won".to_string(),
         (true, false) => format!("Shadow Duel won \u{b7} {}", spoils.opponent),
         (false, true) => "Victory".to_string(),
         (false, false) => format!("Victory \u{b7} {}", spoils.opponent),
     };
+    let kicker = if spoils.second { format!("{kicker} \u{b7} Second spin") } else { kicker };
     let chip = |label: &'static str, icon: &'static str, color: Hsla, value: String| {
         h_flex()
             .relative()
@@ -795,7 +938,7 @@ fn heading(spoils: &Spoils, run: &RogueRun, save: &SaveData) -> Div {
         .gap_4()
         .child(v_flex().gap_1().child(cy::kicker(kicker)).child(cy::title("Spoils", 26.0)))
         .child(div().flex_1())
-        .child(chip("LP", "favorite", rgb(theme::LIME).into(), run.lp.to_string()))
+        .children(run.map(|run| chip("LP", "favorite", rgb(theme::LIME).into(), run.lp.to_string())))
         .child(chip("WALLET", "monetization_on", theme::c(theme::GOLD), save.coins.to_string()))
 }
 
@@ -1053,6 +1196,54 @@ fn reel_over(v: &View, i: usize, cx: &mut Context<AppView>) -> Div {
     div().absolute().left(px(x)).top(px(y)).w(px(w)).h(px(h)).child(el)
 }
 
+/// Pot Luck: the cards at landed reel `i`'s left and right, each a button
+/// that takes it instead, while no reel was moved yet.
+fn sides(v: &View, i: usize, cx: &mut Context<AppView>) -> Vec<Div> {
+    let r = &v.ro.reels[i];
+    let Some(&beside) = v.save.spoils().and_then(|s| s.beside.get(i)).filter(|_| r.state == ReelState::Done) else { return Vec::new() };
+    let [x, y, w, h] = v.lay.rect(v.ro.reels.len(), i);
+    let (cw, ch) = (v.lay.cw, v.lay.ch());
+    let mut out = Vec::new();
+    for (left, card) in [(true, beside[0]), (false, beside[1])] {
+        // On the carousel they stand there; the slot machine's are above
+        // and below, mostly out of sight, so it shows them small.
+        let slot = v.mode == RouletteMode::Slot;
+        let (mid, cw2, ch2) = if slot {
+            let small = (cw * 0.62).min((w - cw) / 2.0 - 30.0);
+            ((cw + small) / 2.0 + 10.0, small, small * CARD_RATIO)
+        } else {
+            let Some(rc) = ring(1.0, cw, v.mode == RouletteMode::ThreeD) else { continue };
+            (rc.dx.abs(), cw * rc.turn.cos() * rc.k, ch * rc.k)
+        };
+        let mid = w / 2.0 + if left { -mid } else { mid };
+        let (x0, x1) = ((mid - cw2 / 2.0).max(1.0), (mid + cw2 / 2.0).min(w - 1.0));
+        let key = side_key(i, left);
+        let t = cx.global::<PadNav>().hot_t(&key);
+        let tag = h_flex()
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom(px(6.0))
+            .justify_center()
+            .child(div().px(px(6.0)).py(px(2.0)).bg(theme::cy()).text_color(rgb(0x02070d)).text_size(px(10.0)).font_family(theme::DISPLAY).font_weight(FontWeight::BOLD).child("TAKE"));
+        let el = div()
+            .id(key.clone())
+            .size_full()
+            .cursor_pointer()
+            .border_2()
+            .border_color(theme::cy().opacity(0.35 + 0.65 * t))
+            .when(slot, |d| d.child(img(picture(v, Some(card))).size_full()))
+            .child(tag);
+        let el = nav::custom(Target::new(key).group("spoils"), true, el, cx, Some(Box::new(move |this: &mut AppView, _: &mut Window, cx: &mut Context<AppView>| {
+            cx.stop_propagation();
+            nudge(this, i, left);
+            cx.notify();
+        })), None);
+        out.push(div().absolute().left(px(x + x0)).top(px(y + (h - ch2) / 2.0)).w(px(x1 - x0)).h(px(ch2)).child(el));
+    }
+    out
+}
+
 /// Corner brackets round a w × h box centred in a `ww` × `wh` window.
 fn corner_brackets(ww: f32, wh: f32, w: f32, h: f32, c: Hsla) -> Div {
     let (x0, y0) = ((ww - w) / 2.0, (wh - h) / 2.0);
@@ -1104,8 +1295,12 @@ fn meta(v: &View, i: usize, cx: &mut Context<AppView>) -> Div {
             .text_color(rgb(0x02070d))
             .child(r.tier.label())
     });
-    // The reroll: 15 coins (or LP with Blood Toll), once landed.
-    let price = rogue::SPOILS_REROLL_PRICE;
+    // Scrapbook: a second copy of it comes too.
+    let twice = done && v.save.spoils().is_some_and(|s| s.normal_copies) && rogue::is_normal_monster(v.db, r.card);
+    let twice = twice.then(|| div().flex_none().text_size(px(13.0)).font_weight(FontWeight::BOLD).text_color(theme::cy()).child("x2"));
+    // The reroll: 15 coins (or LP with Blood Toll; Free Spin's first is
+    // free), once landed.
+    let price = v.save.spoils().map_or(rogue::SPOILS_REROLL_PRICE, Spoils::reroll_price);
     let lp = v.save.rogue.as_ref().is_some_and(RogueRun::pays_in_lp);
     let (icon, amount) = if lp { ("favorite", (price as i32 * rogue::LP_PER_COIN).to_string()) } else { ("monetization_on", price.to_string()) };
     let can = done && !v.ro.busy_slot(i) && v.save.can_pay(price);
@@ -1132,8 +1327,8 @@ fn meta(v: &View, i: usize, cx: &mut Context<AppView>) -> Div {
             }))
         })
         .child(cy::ico("refresh", 15.0))
-        .child(cy::ico(icon, 13.0))
-        .child(amount);
+        .when(price > 0, |d| d.child(cy::ico(icon, 13.0)))
+        .child(if price > 0 { amount } else { "Free".into() });
     h_flex()
         .absolute()
         .left(px(x))
@@ -1145,6 +1340,7 @@ fn meta(v: &View, i: usize, cx: &mut Context<AppView>) -> Div {
         .gap_2()
         .items_center()
         .child(label)
+        .children(twice)
         .children(tag)
         .child(button)
 }
@@ -1156,26 +1352,48 @@ impl Roulette {
     }
 }
 
+/// While a reel can be moved: what the highlighted side card is, or that
+/// one can be taken.
+fn side_hint(v: &View, cx: &App) -> Option<String> {
+    let beside = &v.save.spoils()?.beside;
+    let nav = cx.global::<PadNav>();
+    let landed = |i: &usize| v.ro.reels.get(*i).is_some_and(|r| r.state == ReelState::Done);
+    let name = |id: CardId| v.db.get(id).map_or_else(|| id.to_string(), |c| c.name.clone());
+    for (i, sides) in beside.iter().enumerate().filter(|(i, _)| landed(i)) {
+        for (left, card) in [(true, sides[0]), (false, sides[1])] {
+            if nav.is_hot(&side_key(i, left)) {
+                let tier = Tier::of(rogue::card_rarity(v.db, card)).label();
+                return Some(format!("Take {} ({tier}) instead of {}", name(card), name(v.ro.reels[i].card)));
+            }
+        }
+    }
+    (!beside.is_empty() && v.ro.all_done()).then(|| "Pot Luck: move 1 wheel to the card at its left or right".into())
+}
+
 /// SPIN ALL, the hint, CONTINUE.
 fn footer(v: &View, cx: &mut Context<AppView>) -> Div {
     let idle = v.ro.idle();
     let busy = v.ro.busy();
+    let again = v.save.spoils().is_some_and(|s| s.again);
     let hint = if busy {
         "Revealing\u{2026}".to_string()
     } else if idle == v.ro.reels.len() {
         if idle == 1 { "Tap the card to spin".into() } else { "Tap a card to spin".into() }
     } else if idle > 0 {
         format!("{idle} left to spin")
+    } else if again {
+        "Pot Luck: the card roulette spins again".into()
     } else {
         "All cards added to your trunk".into()
     };
+    let hint = side_hint(v, cx).unwrap_or(hint);
     let all = nav::button(Target::new(ALL_KEY).group("spoils-foot"), Btn::new(ALL_KEY).icon("casino").label("Spin all"), idle == 0, cx, |this, _, cx| {
         spin_all(this);
         cx.notify();
     });
     let go = nav::button(
         Target::new(CONTINUE_KEY).group("spoils-foot").primary_if(v.ro.all_done()),
-        Btn::new(CONTINUE_KEY).primary().label("Continue").icon("chevron_right"),
+        Btn::new(CONTINUE_KEY).primary().label(if again && v.ro.all_done() { "Spin again" } else { "Continue" }).icon("chevron_right"),
         !v.ro.all_done(),
         cx,
         |this, _, cx| {
@@ -1245,6 +1463,7 @@ mod tests {
             tier: Tier::Common,
             seq: vec![None; win + 1 + RUN_OUT],
             win,
+            from: 0.0,
             t0: 0.0,
             dur: SPIN_SECS,
             over,
@@ -1270,9 +1489,23 @@ mod tests {
     }
 
     #[test]
+    fn a_nudged_reel_goes_from_its_card_to_the_next() {
+        for (win, over) in [(16, 0.06), (14, -0.06)] {
+            let r = Reel { from: 15.0, dur: 0.7, ..reel(win, over) };
+            assert_eq!(r.position(0.0), (15.0, false));
+            for k in 0..=20 {
+                let (p, _) = r.position(0.7 * k as f32 / 20.0);
+                assert!((p - 15.0).abs() < 1.2 && (p - 15.0) * (win as f32 - 15.0) >= 0.0, "{p}");
+            }
+            let (p, done) = r.position(0.7);
+            assert!(done && (p - win as f32).abs() < 1e-4);
+        }
+    }
+
+    #[test]
     fn reels_sit_inside_the_grid_without_overlapping() {
         for mode in [RouletteMode::ThreeD, RouletteMode::Flat, RouletteMode::Slot] {
-            for n in [1, 2, 5, 6] {
+            for n in [1, 2, 3, 5, 6, 7, 8] {
                 let lay = Lay::of(n, mode);
                 let rects: Vec<[f32; 4]> = (0..n).map(|i| lay.rect(n, i)).collect();
                 for (i, &[x, y, w, h]) in rects.iter().enumerate() {

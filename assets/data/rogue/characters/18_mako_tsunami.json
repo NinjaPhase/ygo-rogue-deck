@@ -45,7 +45,17 @@
         81306586,
         295517
       ],
-      "relic": "tiny_courage"
+      "relic": "tiny_courage",
+      "favored": [
+        "tide_orb",
+        "shell_spikes",
+        "ocean_relic",
+        "jar_of_echoes",
+        "field_amplifier",
+        "riptide",
+        "disturbed_sleep",
+        "water_transplant"
+      ]
     }
   ]
 }

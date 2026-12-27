@@ -1,0 +1,16 @@
+// The Thousand Rule Bible promotional card (TRB, December 2000). Labels are
+// the cards' current text.
+
+// A Quick-Play Spell: 1 face-up "Kuriboh" Tributed as its cost, then
+// Kuriboh Tokens in every free Monster Zone of the user's, in Defense
+// Position. Those Tokens can't be Tributed for a Tribute Summon (for
+// anything else they can).
+card multiply {
+    lists: { kuriboh: mention, kuriboh_token: special_summon };
+    effect {
+        label: "Tribute 1 face-up \"Kuriboh\"; Special Summon as many \"Kuriboh Tokens\" (Fiend/DARK/Level 1/ATK 300/DEF 200) as possible, in Defense Position. They cannot be Tributed for a Tribute Summon.";
+        speed: quick;
+        cost: [ tribute(select(face_up & name == kuriboh, 1, $user.monster_zone)) ];
+        resolve: [ summon_tokens(kuriboh_token, free_zones($user), position = defense, tribute_summon = false) ];
+    }
+}

@@ -1,0 +1,180 @@
+// Fusion sigils that answer a Summon.
+
+sigil banner_of_the_vanguard {
+    effect {
+        label: "Warrior and Beast-Warrior monsters you control gain 500 ATK.";
+        continuous: [ boost((race == WARRIOR | race == BEAST_WARRIOR) & controlled, 500, 0) ];
+    }
+    effect {
+        label: "Once per turn, when you Normal Summon a Warrior monster: You can Special Summon 1 Warrior monster from your hand.";
+        condition: [ when(summoned($user, NORMAL)), count(face_up & race == WARRIOR, $event.card) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Warrior monster from your hand?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == WARRIOR & summonable, 1, $user.hand)) ];
+    }
+}
+
+sigil immortal_dark_magic {
+    effect {
+        label: "Spellcaster and \"Dark Magician\" monsters you control gain 600 ATK.";
+        continuous: [ boost((race == SPELLCASTER | archetype("Dark Magician")) & controlled, 600, 0) ];
+    }
+    // It does what it can: with no zone, or none of them in the Deck, the
+    // other half still happens.
+    effect {
+        label: "When you Normal Summon a Spellcaster monster: You can Special Summon 1 \"Dark Magician\" monster from your Deck, and add 1 card that mentions \"Dark Magician\" from your Deck to your hand.";
+        condition: [
+            when(summoned($user, NORMAL)),
+            count(face_up & race == SPELLCASTER, $event.card) > 0,
+            free_zones($user) > 0 & count(monster & archetype("Dark Magician") & summonable, $user.deck) > 0 | count((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl | name == dark_magic_attack | name == dark_magic_curtain | name == dedication_through_light_and_darkness | name == knights_title | name == magic_formula | name == sages_stone | name == thousand_knives | name == miracle_restoring) & addable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 \"Dark Magician\" monster and add 1 card that mentions it, from your Deck?";
+        resolve: [
+            if(free_zones($user) > 0 & count(monster & archetype("Dark Magician") & summonable, $user.deck) > 0, [
+                special_summon(select(monster & archetype("Dark Magician") & summonable, 1, $user.deck, select = true))
+            ]),
+            if(count((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl | name == dark_magic_attack | name == dark_magic_curtain | name == dedication_through_light_and_darkness | name == knights_title | name == magic_formula | name == sages_stone | name == thousand_knives | name == miracle_restoring) & addable, $user.deck) > 0, [
+                add_to_hand(select((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl | name == dark_magic_attack | name == dark_magic_curtain | name == dedication_through_light_and_darkness | name == knights_title | name == magic_formula | name == sages_stone | name == thousand_knives | name == miracle_restoring) & addable, 1, $user.deck, select = true))
+            ]),
+            shuffle_deck($user)
+        ];
+    }
+    effect {
+        label: "When a \"Dark Magician\" monster you control is destroyed and sent to the GY: Special Summon 1 monster that mentions \"Dark Magician\" from your Deck or Extra Deck, ignoring its Summoning conditions.";
+        condition: [
+            when(destroyed_to_graveyard($user, together = true)),
+            count(archetype("Dark Magician"), $event.card) > 0,
+            count((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl) & free_summonable, $user.deck | $user.extra_deck) > 0
+        ];
+        resolve: [
+            special_summon(select((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl) & free_summonable, 1, $user.deck | $user.extra_deck, select = true), ignore_conditions = true),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil agents_of_heaven {
+    effect {
+        label: "Once per turn, when you activate a Field Spell Card: You can Special Summon up to 3 \"Agent\" monsters from your Deck.";
+        condition: [
+            when(card_activated($user)),
+            count(spell & field, $event.card) > 0,
+            free_zones($user) > 0,
+            count(monster & archetype("Agent") & summonable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon up to 3 \"Agent\" monsters from your Deck?";
+        maintenance: true;
+        limit: once_per_turn;
+        resolve: [
+            special_summon(select(monster & archetype("Agent") & summonable, lower_of(3, free_zones($user)), $user.deck, up_to = true, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+    effect {
+        label: "Each time you Normal Summon an \"Agent\" monster: Add 1 \"The Sanctuary in the Sky\" from your Deck to your hand.";
+        condition: [
+            when(summoned($user, NORMAL)),
+            count(face_up & archetype("Agent"), $event.card) > 0,
+            count(name == the_sanctuary_in_the_sky & addable, $user.deck) > 0
+        ];
+        resolve: [ add_to_hand(random(name == the_sanctuary_in_the_sky & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "While \"The Sanctuary in the Sky\" is face-up on the field, \"Agent\" monsters you control are unaffected by your opponent's Spell and Trap effects.";
+        continuous: [ unaffected_by_opponents_spell_traps(controlled & monster & archetype("Agent") & on_field(name == the_sanctuary_in_the_sky)) ];
+    }
+}
+
+sigil apex_predator {
+    effect {
+        label: "Beast and Beast-Warrior monsters you control gain 500 ATK.";
+        continuous: [ boost((race == BEAST | race == BEAST_WARRIOR) & controlled, 500, 0) ];
+    }
+    effect {
+        label: "While you control a face-up Beast monster, each monster your opponent Normal or Special Summons loses 800 ATK/DEF.";
+        condition: [
+            when(summoned($opp, NORMAL | SPECIAL)),
+            count(face_up, $event.cards) > 0,
+            count(face_up & race == BEAST, $user.monster_zone) > 0
+        ];
+        resolve: [
+            mark(all(face_up, $event.cards)),
+            boost(all(face_up, $event.cards), -800, -800, until = face_up)
+        ];
+    }
+    effect {
+        label: "Once per turn, if a Beast monster you control destroys one of those monsters by battle: Gain LP equal to its original ATK.";
+        condition: [
+            when(destroys_by_battle($user.monster_zone)),
+            count(race == BEAST, $event.by) > 0,
+            marked($event.card),
+            $event.amount > 0
+        ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, $event.amount) ];
+    }
+}
+
+sigil cyclone_crown {
+    effect {
+        label: "WIND monsters you control gain 400 ATK.";
+        continuous: [ boost(attribute == WIND & controlled, 400, 0) ];
+    }
+    effect {
+        label: "Each time you Normal or Flip Summon a WIND monster: You can target 1 card your opponent controls; return it to the hand.";
+        condition: [ when(summoned($user, NORMAL | FLIP)), count(face_up & attribute == WIND, $event.card) > 0 ];
+        optional: true;
+        prompt: "Return 1 card your opponent controls to the hand?";
+        resolve: [
+            target(card, 1, $opp.field, 1),
+            return_to_hand($target.1)
+        ];
+    }
+    effect {
+        label: "When an opponent's monster declares an attack on a WIND monster you control, while it is the only monster you control: You can make that attack a direct attack.";
+        condition: [
+            when(attack_declared($opp)),
+            count(face_up & attribute == WIND, $event.by) > 0,
+            count(monster, $user.monster_zone) == 1
+        ];
+        optional: true;
+        prompt: "Make that attack a direct attack?";
+        resolve: [ make_direct_attack() ];
+    }
+}
+
+sigil union_buster {
+    effect {
+        label: "Monsters you control gain 400 ATK for each monster equipped to them.";
+        continuous: [ boost(controlled, 400, 0, per = count(all(monster, equips_of(outer)))) ];
+    }
+    effect {
+        label: "When you Normal Summon a monster whose name is listed on a Union monster in your hand or Deck: Equip 1 of those Union monsters to that monster.";
+        condition: [
+            when(summoned($user, NORMAL)),
+            count(face_up, $event.card) > 0,
+            free_spell_trap_zones($user) > 0,
+            count(monster & union & lists_name_of($event.card), $user.hand | $user.deck) > 0
+        ];
+        resolve: [
+            count(face_up & on_field, $event.card) > 0,
+            free_spell_trap_zones($user) > 0,
+            union_equip(select(monster & union & lists_name_of($event.card), 1, $user.hand | $user.deck, select = true), $event.card),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil copycat_mirror {
+    effect {
+        label: "Once per turn, when your opponent Normal or Special Summons a face-up monster: You can Special Summon 1 copy of that monster from outside the Duel to your field, ignoring its Summoning conditions.";
+        condition: [ when(summoned($opp, NORMAL | SPECIAL)), free_zones($user) > 0, count(face_up & monster & !trap_monster, $event.cards) > 0 ];
+        optional: true;
+        prompt: "Special Summon a copy of that monster?";
+        limit: once_per_turn;
+        resolve: [ summon_copy_from_outside(select(face_up & monster & !trap_monster, 1, $event.cards)) ];
+    }
+}

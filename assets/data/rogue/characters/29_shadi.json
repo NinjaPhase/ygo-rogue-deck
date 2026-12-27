@@ -51,7 +51,16 @@
         81843628,
         38699854
       ],
-      "relic": "hot_deck"
+      "relic": "hot_deck",
+      "favored": [
+        "millennium_eye",
+        "dark_orb",
+        "scorpion_emblem",
+        "necrovalley_tablet",
+        "deck_spyglass",
+        "disturbed_sleep",
+        "dark_scorpion_squad"
+      ]
     }
   ]
 }

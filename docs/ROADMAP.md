@@ -1,8 +1,28 @@
 # Roadmap
 
 What is still to build or check. When something is done, delete it here; git
-has the history. How the cards differ from EDOPro is kept separately, in
-[cards/DIFFERENCES.md](cards/DIFFERENCES.md).
+has the history.
+
+## Card effects in YGOScript
+
+Only YGOScript runs in a duel ([cards/YGOSCRIPT.md](cards/YGOSCRIPT.md)).
+Every other card with an effect is `unimplemented` in `cards.db` (`ygoc`
+keeps the column up to date) and plays without its effect until it has a
+script. Their old JSON effects stay in the `effects` column as data.
+Every sigil, sigil fusion and curse has its duel effect in YGOScript again
+(`core/scripts/rogue/`, [cards/IMPLEMENTING_SIGILS.md](cards/IMPLEMENTING_SIGILS.md)).
+
+Until then the game hands out only what works (`CardDb::gate`,
+`RogueData::gate`; `DUEL_UNGATED=1` shows everything, to play-test): no pack
+with an unscripted card, no opponent deck with one (a round with no ready deck
+plays a lower tier's), no sigil or curse with a duel half, and a duelist's
+loadout only when its packs, staples and relic all work ("Under
+Construction" otherwise). Rogue Mode stays Under Construction until one
+loadout is ready. **The order to script sets in, duelist by duelist, is
+[rogue/PARITY_PATH.md](rogue/PARITY_PATH.md)** (`python tools/rogue/parity_path.py`).
+
+- **Closed zones on the field:** the zones Narrow Gate, Ground Collapse and
+  Ojama King close look like any empty zone.
 
 ## Play-test by hand
 
@@ -27,26 +47,30 @@ with `/run` (or `tools/dev/control.py`), and add what's wrong here.
 
 ## Rogue Mode
 
-- **Re-import the offer weights:**
-  `python tools/rogue/import_weights.py --src <ygo-rogue-duelist clone at f8db079>`.
-  Review the diff against upstream's `relic_affinity.py`, `archetype_relics.py`
-  and `shop_rewards.py`, and set the rarity of the "appears less often" sigils
-  (Dimensional Rift, The Creator). Until then the newer sigils have no Deck
-  rules; archetype stock sigils are gated by their own stock pool
-  (`Affinity::offerable`). See [OFFER_WEIGHTS.md](rogue/OFFER_WEIGHTS.md).
 - **Cursed sigils:** what isn't here yet is listed in
   [CURSED_SIGILS.md](rogue/CURSED_SIGILS.md#not-here-yet) (Relic Mirror's
-  copies for the boss, Copycat's and Dueling Engine's offer rules, Trapbound
-  Idol, Spell Sanctuary with Field Spells).
+  copies for the boss, Copycat's and Dueling Engine's offer rules).
 - **Balance:** card, pack and sigil prices, reward amounts, and the opponents'
   decks per round.
+- **Spirit Mode** ([spirit/SPIRIT_MODE.md](spirit/SPIRIT_MODE.md)): the other
+  Duel Spirits (28 to come, not shown yet), the rest of the common sigils and groups
+  ([spirit/COMMON_SIGILS.md](spirit/COMMON_SIGILS.md)),
+  what Relic Seal and Relic Mirror do to groups, art of its own for the
+  sigils, and trying a sigil on in the shop before buying it.
+- **Endless loops:** after duel 9, more loops with Tier 4 decks and 3 more
+  curses per boss each loop ([CURSES.md](rogue/CURSES.md#future-work)).
+- **Tag Duels:** upstream's two-duelist runs, with their shared shop and
+  offer rules.
+- **World Champion and Copycat's unlock:** Copycat opens upstream by beating
+  the World Champion. Until there is one, a run won at Challenge Lv. 5 opens
+  it ([CHARACTERS.md](rogue/CHARACTERS.md)).
 
 ## Cards
 
 - **Structure Deck: Dragon's Roar (SD1)**, the last set up to Flaming Eternity
   not yet in: `python tools/cards/import_set.py "<set name>" --code SD1 --source yugipedia --image <file>`,
   then `python tools/cards/fetch_images.py --source yugipedia --set SD1`, then
-  an effects SQL file and a test file (see [EFFECTS.md](cards/EFFECTS.md)).
+  its effects in YGOScript (see [YGOSCRIPT.md](cards/YGOSCRIPT.md)).
 
 ## Starting characters
 <!-- characters:begin -->
@@ -60,9 +84,6 @@ see `docs/rogue/CHARACTERS.md` to add one.
 ### Content needed first
 - [ ] **Maximillion Pegasus** booster (`MAXIMILLION-PEGASUS`): 96 cards in, 1 pending (not drawn until imported; then `python tools/rogue/import_character_pack.py --refresh`).
   - [ ] Dragons of Legend 2 (DRL2), 2015-07-16: Comic Hand
-
-### The character screen
-- [ ] Loadout II's `favored` sigils (`import_weights.py` reads only the first loadout).
 <!-- characters:end -->
 
 ## Rule bugs found by scenarios

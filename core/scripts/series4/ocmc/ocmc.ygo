@@ -1,0 +1,29 @@
+// Capsule Monster Coliseum promos (OCG 2004-06-18; OCMC): 3 cards with
+// effects.
+
+card abyss_soldier {
+    effect {
+        label: "Once per turn: You can discard 1 WATER monster to the Graveyard to target 1 card on the field; return it to the hand.";
+        limit: once_per_turn;
+        cost: [ discard(select(monster & attribute == WATER, 1, $user.hand), 1) ];
+        resolve: [ target(card, 1, ($user | $opp).field, 1), return_to_hand($target.1) ];
+    }
+}
+
+card inferno_hammer {
+    effect {
+        label: "When this card destroys your opponent's monster and sends it to the Graveyard as a result of battle, you can select 1 face-up monster on your opponent's side of the field and flip it into face-down Defense Position.";
+        condition: [ when(destroys_by_battle(this)), count(face_up, $opp.monster_zone) > 0 ];
+        optional: true;
+        prompt: "Flip 1 face-up monster on your opponent's side of the field into face-down Defense Position?";
+        resolve: [ target(face_up, 1, $opp.monster_zone, 1), change_position($target.1, position = set) ];
+    }
+}
+
+card teva {
+    effect {
+        label: "When this card is Tribute Summoned successfully, your opponent cannot declare an attack during his/her next turn.";
+        condition: [ when(summoned(this, TRIBUTE)) ];
+        resolve: [ no_attacks_next_turn($opp) ];
+    }
+}

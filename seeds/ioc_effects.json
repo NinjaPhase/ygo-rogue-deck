@@ -1,0 +1,178 @@
+{
+  "name": "Invader of Darkness effect cards",
+  "seed": 2307,
+  "desc": "Turn 3, your Main Phase 1. On your field: Orca Mega-Fortress of Darkness with Torpedo Fish and Cannonball Spear Shellfish (its effect asks which one to use), Umi (Amphibious Bugroth MK-3 attacks directly; Levia-Dragon - Daedalus sends it), Begone, Knave! and Robbin' Zombie face-up, Curse of Darkness (each Spell costs its player 1000). Monster Reborn on Dark Magician of Chaos in your GY gets a Spell back in this End Phase, and it is banished when it leaves. Manticore of Darkness: send it to the GY this turn and it comes back in the End Phase for a Beast. Dimension Fusion: both players have banished monsters. Earth Chant with Performance of Sword: Tributes of exactly 6 Levels. Their field: a Defense Position wall to pierce, an Insect in Defense Position for Insect Princess, Gora Turtle of Illusion (your cards that target it are negated) and a Set Mystical Space Typhoon for Fiend's Hand Mirror. Traps in your hand need Setting first.",
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Burning Algae",
+        "The Thing in the Crater",
+        "Molten Zombie",
+        "Gora Turtle of Illusion",
+        "Stealth Bird",
+        "Sacred Crane",
+        "Enraged Battle Ox",
+        "Don Turtle",
+        "Balloon Lizard",
+        "Dark Driceratops",
+        "Hyper Hammerhead",
+        "Black Tyranno",
+        "Anti-Aircraft Flower",
+        "Prickle Fairy",
+        "Pinch Hopper",
+        "Skull-Mark Ladybug",
+        "Insect Princess",
+        "Amphibious Bugroth MK-3",
+        "Mataza the Zapper",
+        "Guardian Angel Joan",
+        "Manju of the Ten Thousand Hands",
+        "Getsu Fuhma",
+        "Ryu Kokki",
+        "Invader of Darkness",
+        "Gryphon's Feather Duster",
+        "Stray Lambs",
+        "Smashing Ground",
+        "Dimension Fusion",
+        "Dedication through Light and Darkness",
+        "Salvage",
+        "Ultra Evolution Pill",
+        "Multiplication of Ants",
+        "Earth Chant",
+        "Jade Insect Whistle",
+        "Destruction Ring",
+        "Fiend's Hand Mirror",
+        "Compulsory Evacuation Device",
+        "A Hero Emerges",
+        "Self-Destruct Button",
+        "DNA Transplant",
+        "Trap Jammer",
+        "Manticore of Darkness",
+        "Levia-Dragon - Daedalus",
+        "Monster Reborn",
+        "Performance of Sword",
+        "Silver Fang",
+        "Silver Fang",
+        "Battle Ox",
+        46986414,
+        "Black Tyranno"
+      ],
+      "deck": [
+        "Silver Fang",
+        "Dark Magician of Chaos",
+        "Earth Chant",
+        "Performance of Sword",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Dark Magician of Chaos",
+        "Molten Zombie",
+        "Torpedo Fish",
+        "Don Turtle",
+        "Pot of Greed"
+      ],
+      "banished": [
+        "Summoned Skull",
+        "Battle Ox"
+      ],
+      "field": "Umi",
+      "monsters": [
+        {
+          "card": "Orca Mega-Fortress of Darkness",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Torpedo Fish",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Cannonball Spear Shellfish",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Curse of Darkness",
+          "zone": 0,
+          "up": true
+        },
+        {
+          "card": "Begone, Knave!",
+          "zone": 1,
+          "up": true
+        },
+        {
+          "card": "Robbin' Zombie",
+          "zone": 2,
+          "up": true
+        }
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Battle Ox",
+        "Ookazi",
+        "Silver Fang"
+      ],
+      "deck": [
+        "Dark Hole",
+        "Waboku",
+        "Pinch Hopper",
+        "Monster Reborn",
+        "Silver Fang",
+        "Ookazi",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Summoned Skull"
+      ],
+      "banished": [
+        "Summoned Skull",
+        "Battle Ox"
+      ],
+      "monsters": [
+        {
+          "card": "Gora Turtle of Illusion",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Pinch Hopper",
+          "pos": "def",
+          "zone": 1
+        },
+        {
+          "card": "Mystical Elf",
+          "pos": "def",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Mystical Space Typhoon",
+          "zone": 0
+        },
+        {
+          "card": "Waboku",
+          "zone": 1
+        }
+      ]
+    }
+  }
+}

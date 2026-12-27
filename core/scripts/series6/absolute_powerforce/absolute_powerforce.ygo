@@ -1,0 +1,26 @@
+// Absolute Powerforce (OCG 2010-?; ABPF): 1 card with an effect Rogue Mode
+// uses. Its labels are the card's current text.
+
+card forgotten_temple_of_the_deep {
+    lists: { umi: mention };
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "While this card is on the field, this card's name becomes \"Umi\".";
+        continuous: [ name_becomes(umi) ];
+    }
+    effect {
+        label: "Once per turn: You can target 1 Level 4 or lower Fish, Sea Serpent or Aqua-Type monster you control; banish that target.";
+        from: field;
+        speed: quick;
+        limit: once_per_turn;
+        resolve: [
+            target(face_up & level <= 4 & (race == FISH | race == SEA_SERPENT | race == AQUA), 1, $user.monster_zone, 1),
+            banish_kept($target.1)
+        ];
+    }
+    effect {
+        label: "During your End Phase: Special Summon the monster(s) banished by this effect.";
+        condition: [ during($user.end_phase), count(card, kept_by_this()) > 0 ];
+        resolve: [ special_summon(kept_by_this()) ];
+    }
+}

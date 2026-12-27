@@ -492,7 +492,7 @@ pub enum Kind {
     Ghost,
 }
 
-/// A Cyberse button: a chamfered plate holding an optional icon socket, a
+/// A Cyberse button: a chamfered plate holding an optional icon, a
 /// label (Orbitron, upper case) and an optional line under it. Built like
 /// gpui-component's `Button`; `nav::button` makes it reachable.
 #[derive(IntoElement)]
@@ -574,19 +574,12 @@ impl Btn {
         } else {
             (44.0, 15.0, CUT)
         };
+        // The icon bare, before the label (no box round it).
         let icon = self.icon.map(|name| {
-            let socket = if self.small { 0.0 } else { 30.0 };
             div()
                 .flex_none()
-                .when(socket > 0.0, |d| {
-                    d.size(px(socket))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .border_1()
-                        .border_color(theme::mix(theme::cya(0.35), dark.opacity(0.4), lit_t))
-                        .bg(theme::mix(theme::cya(0.1), dark.opacity(0.12), lit_t))
-                })
+                .flex()
+                .items_center()
                 .text_color(if disabled {
                     text
                 } else {

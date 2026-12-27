@@ -1,0 +1,20 @@
+// Shadow of Infinity (OCG 2005): 2 cards with effects not scripted before.
+
+card sand_moth {
+    effect {
+        label: "If this face-down Defense Position card is destroyed and sent to the GY: Special Summon it and switch its original ATK/DEF.";
+        condition: [ when(destroyed_while_set(this)) ];
+        resolve: [ set_base_stats(special_summon(this), 2000, 1000) ];
+    }
+}
+
+card damage_condenser {
+    effect {
+        label: "When you take battle damage: Discard 1 card; Special Summon 1 monster from your Deck with ATK less than or equal to the battle damage you took, in Attack Position.";
+        speed: quick;
+        damage_step: true;
+        condition: [ when(took_damage($user)), last_battle_damage($user) > 0, count(monster & atk <= last_battle_damage($user), $user.deck) > 0 ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ special_summon(select(monster & atk <= last_battle_damage($user), 1, $user.deck, select = true), position = attack) ];
+    }
+}

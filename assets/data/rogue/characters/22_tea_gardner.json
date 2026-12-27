@@ -50,7 +50,18 @@
         39552864,
         27288416
       ],
-      "relic": "kindred_bond"
+      "relic": "kindred_bond",
+      "favored": [
+        "silver_halo",
+        "light_orb",
+        "healing_echo",
+        "healing_spring",
+        "protect_the_weak",
+        "the_divine_knowledge_from_agents",
+        "blessing_of_mars",
+        "herald_of_heaven",
+        "light_transplant"
+      ]
     }
   ]
 }

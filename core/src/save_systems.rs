@@ -38,7 +38,7 @@ impl SaveData {
         }
         // Relic Picker's offer.
         if let Some(p) = run.pending_choice().filter(|p| p.kind == ChoiceKind::Sigil).cloned() {
-            let obtainable = data.obtainable(&run.sigils);
+            let obtainable = data.obtainable(&run.all_sigils());
             let mut options: Vec<String> = p.options.iter().filter(|o| obtainable.contains(o)).cloned().collect();
             let want = p.count.max(1) as usize;
             if options.len() < want
@@ -95,7 +95,7 @@ impl SaveData {
     pub fn take_offered_sigil(&mut self, db: &CardDb, data: &RogueData, id: &str) -> Result<Option<Fusion>, ()> {
         let run = self.rogue.as_mut().ok_or(())?;
         let fusion = run.take_offered_sigil(data, id)?;
-        self.sigil_gained(data, id, fusion.as_ref());
+        self.sigil_acquired(data, id, fusion.as_ref());
         self.prepare_run(db, data);
         Ok(fusion)
     }
@@ -145,7 +145,12 @@ impl SaveData {
     /// duel from the run.
     pub fn begin_rogue_duel(&mut self, db: &CardDb, data: &RogueData, seed: u64) {
         self.prepare_run(db, data);
+        let coins = self.coins;
         if let Some(run) = self.rogue.as_mut() {
+            // Leaving a shop: its coins count towards the next deck offer.
+            if run.shop.is_some() {
+                run.coins_left_shop = coins;
+            }
             run.begin_duel(data, seed);
         }
     }

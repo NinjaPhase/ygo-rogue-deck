@@ -157,8 +157,9 @@ pub(super) fn deck_panel(view: TrunkView, cx: &mut Context<AppView>) -> Div {
                 )
                 .child(div().font_family(theme::DISPLAY).text_size(px(13.0)).text_color(extra_color).child(format!("{} / {EXTRA_MAX}", save.extra.len()))),
         )
-        // Always room for two rows (the most it holds).
-        .child(div().flex_none().mr(px(RAIL_ROOM)).h(px(2.0 * DECK_CARD_W * CARD_RATIO + ROW_GAP)).overflow_hidden().child(rows(extra_cells, ROW_GAP)));
+        // Always room for two rows (the most it holds), and a few px more so
+        // rounding never clips the bottom row's edge.
+        .child(div().flex_none().mr(px(RAIL_ROOM)).h(px(2.0 * DECK_CARD_W * CARD_RATIO + ROW_GAP + 3.0)).overflow_hidden().child(rows(extra_cells, ROW_GAP)));
 
     // The main deck scrolls, fading out at its foot, its rail beside it.
     let (_, fade) = theme::fill();

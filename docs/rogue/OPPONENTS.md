@@ -25,8 +25,7 @@ the decks the opponents play:
   100 ATK/DEF to every opponent monster. We have no loops, so these decks are
   stored and never played.
 
-Upstream's bosses are duels 3, 6 and 9. Ours are the `shadow` rounds:
-duels 3, 5 and 9.
+The bosses are the `shadow` rounds: duels 3, 6 and 9, as upstream.
 
 Before each duel the run offers the opponents to choose from
 (`rogue::roll_offers`):
@@ -94,8 +93,8 @@ python tools/rogue/import_opponents.py --partial-sets
 ```
 
 The import rewrites every opponent file (one card per line), downloads any
-missing NPC portraits, and regenerates
-[OPPONENT_CARDS_MISSING.md](OPPONENT_CARDS_MISSING.md). That file lists every
+missing NPC portraits, and regenerates `OPPONENT_CARDS_MISSING.md` (only
+while cards are missing; none are now). That file lists every
 pending card by first print, with the decks that want it. It also has a table of
 those sets with their release dates, and how many new cards importing each whole
 set would add. The sets' card lists come from YGOPRODeck and are cached in

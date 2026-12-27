@@ -1,0 +1,20 @@
+{
+  "name": "Equips, ATK/DEF, positions and control",
+  "desc": "What changes a monster on the field, on your turn 3. Equip: Axe of Despair, then Malevolent Nuzzler and Horn of the Unicorn on the same monster (its badge counts them); point at the monster, or at an Equip Card, for the wiring. An equip that stops attacks: Paralyzing Potion. ATK/DEF: Rush Recklessly (one), Shield & Sword (all trade). Position: turn any monster by hand; Book of Moon turns one over. Control: Change of Heart (the strings stay till it goes back in the End Phase), Snatch Steal is on the opponent's side for their turn. An equip lost: Mystical Space Typhoon.",
+  "seed": 7,
+  "round": 1,
+  "board": {
+    "turn": 3, "active": "you", "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Axe of Despair", "Malevolent Nuzzler", "Rush Recklessly", "Shield & Sword", "Change of Heart", "Book of Moon", "Paralyzing Potion"],
+      "monsters": [{ "card": 46986414, "zone": 1 }, { "card": "Celtic Guardian", "zone": 2 }, { "card": "Mystical Elf", "pos": "def", "zone": 4 }],
+      "spell_traps": [{ "card": "Mystical Space Typhoon", "zone": 0 }, { "card": "Horn of the Unicorn", "zone": 4 }]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Snatch Steal", "Axe of Despair", "Yami", "Rush Recklessly"],
+      "monsters": [{ "card": "Vorse Raider", "zone": 1 }, { "card": "Summoned Skull", "zone": 3 }]
+    }
+  }
+}

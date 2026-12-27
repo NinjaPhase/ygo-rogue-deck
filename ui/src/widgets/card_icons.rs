@@ -15,6 +15,7 @@ use crate::theme;
 
 #[cfg(test)]
 use crate::paths::ROOT;
+use crate::files::{Files, img};
 
 /// Attribute, type and stat icons.
 const ICON: f32 = 18.0;
@@ -40,6 +41,7 @@ pub fn attribute_icon(c: &CardData) -> Option<String> {
     match c.kind {
         CardKind::Spell => Some("attributes/att_spell.png".into()),
         CardKind::Trap => Some("attributes/att_trap.png".into()),
+        CardKind::Sigil => None,
         CardKind::Monster => c.attribute.as_ref().map(|a| format!("attributes/att_{}.png", a.to_lowercase())),
     }
 }
@@ -79,7 +81,7 @@ pub(crate) fn title(s: &str) -> String {
 /// it still says what it is).
 pub(crate) fn icon(rel: &str, size: f32) -> Option<Img> {
     let path = ygo(rel);
-    path.exists().then(|| img(path).size(px(size)).flex_none())
+    path.on_disk().then(|| img(path).size(px(size)).flex_none())
 }
 
 /// `[icon] label`.
@@ -152,6 +154,7 @@ pub fn card_meta_with(c: &CardData, stats: Option<(i32, i32)>) -> Div {
                         .child(stat_row(false, def.to_string(), stat_color(def, c.def))),
                 )
         }
+        CardKind::Sigil => line().child("SIGIL"),
         CardKind::Spell | CardKind::Trap => {
             let kind = if c.kind == CardKind::Spell { "SPELL" } else { "TRAP" };
             let sub = c.subtypes.first().copied().filter(|s| st_icon(*s).is_some());

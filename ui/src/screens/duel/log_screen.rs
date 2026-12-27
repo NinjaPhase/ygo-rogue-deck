@@ -16,6 +16,7 @@ use crate::app::{AppView, Screen};
 use crate::battle::{AI_SEAT, Battle, DuelLog, LogLine, LogStep, LogTab, Seg, Tone};
 use crate::scene::HUMAN;
 use crate::theme;
+use crate::widgets::tabs;
 use crate::widgets::{card_detail, cy, modal, nav};
 use crate::gamepad::PadButton;
 use crate::widgets::nav::PadNav;
@@ -154,40 +155,19 @@ impl AppView {
         let pad = cx.global::<PadNav>();
         let (lb, rb) = (nav::glyph(&self.paths.glyphs, pad, PadButton::Lb), nav::glyph(&self.paths.glyphs, pad, PadButton::Rb));
         let tab = |t: LogTab, cx: &mut Context<AppView>| {
-            let on = t == open;
             let icon = match t {
                 LogTab::Info => "info",
                 LogTab::Log => "menu_book",
             };
-            let (fg, bg, edge) = if on {
-                (theme::c(theme::ON_LIT), theme::cy(), white())
-            } else {
-                (theme::muted(), theme::ca(0x041c28, 0.6), theme::cya(0.18))
-            };
-            h_flex()
-                .id(("log-tab", t as usize))
-                .flex_1()
-                .h(px(40.0))
-                .gap(px(8.0))
-                .items_center()
-                .justify_center()
-                .bg(bg)
-                .border_1()
-                .border_color(edge)
-                .text_color(fg)
-                .cursor_pointer()
-                .when(on, |d| d.shadow(cy::halo(theme::cya(0.5), 14.0)))
-                .child(cy::ico(icon, 18.0))
-                .child(cy::bold(13.0).child(cy::spaced(&t.label().to_uppercase(), 13.0, 0.12)))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(v) = this.battle_mut().and_then(|b| b.log_view.as_mut()) {
-                        v.tab = t;
-                    }
-                    cx.notify();
-                }))
+            tabs::tab(("log-tab", t as usize), Some(icon), t.label(), None, t == open).on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(v) = this.battle_mut().and_then(|b| b.log_view.as_mut()) {
+                    v.tab = t;
+                }
+                cx.notify();
+            }))
         };
-        let tabs: Vec<_> = LogTab::ALL.into_iter().map(|t| tab(t, cx)).collect();
-        h_flex().flex_none().gap(px(8.0)).items_center().child(lb).children(tabs).child(rb)
+        let row: Vec<_> = LogTab::ALL.into_iter().map(|t| tab(t, cx)).collect();
+        tabs::tab_row(lb, row, rb)
     }
 
     // ------------------------------------------------------------ information
@@ -198,12 +178,17 @@ impl AppView {
         let rogue = run.zip(data.as_deref());
         let sigils = self.info_sigils(b, rogue);
         let curses = self.info_curses(b, rogue);
+        let head = if b.sigils.iter().any(|s| s.owner == AI_SEAT && !s.curse) {
+            ("auto_awesome", "Opponent's sigils & curses")
+        } else {
+            ("skull", "Opponent's curses")
+        };
         let lists = h_flex()
             .w_full()
             .gap(px(16.0))
             .items_start()
             .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head("auto_awesome", "Your sigils")).child(sigils))
-            .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head("skull", "Opponent's curses")).child(curses));
+            .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head(head.0, head.1)).child(curses));
         h_flex()
             .size_full()
             .gap(px(16.0))
@@ -280,13 +265,19 @@ impl AppView {
             if held.is_empty() {
                 return list.child(empty("No sigils yet."));
             }
-            return list.children(held.into_iter().map(|s| super::panels::drawer_row(dir, s, &run.sigil_text(data, None, s))));
+            let sealed = rogue::sealed_now(run, data);
+            return list.children(held.into_iter().enumerate().map(|(i, s)| {
+                let text = run.sigil_text(data, None, s);
+                let used = || b.sigils.iter().any(|x| x.owner == HUMAN && x.def.as_ref().is_some_and(|d| d.id == s.id) && b.sigil_spent(x));
+                let off = if sealed.contains(&i) { Some("Sealed by Relic Seal") } else { used().then_some("Used up") };
+                super::panels::sigil_row(dir, s, &text, None, off)
+            }));
         }
         let mine: Vec<_> = b.sigils.iter().filter(|s| s.owner == HUMAN).collect();
         if mine.is_empty() {
             return list.child(empty("No sigils in this duel."));
         }
-        list.children(mine.into_iter().map(|s| badge_row(&s.name, &s.text, false, None)))
+        list.children(mine.into_iter().map(|s| sigil_row(dir, s, b.sigil_spent(s))))
     }
 
     /// The opponent's curses (a Shadow Duel's), and any sigils of theirs in
@@ -308,7 +299,7 @@ impl AppView {
         // Sigils in the opponent's sigil zone: a sigil of theirs, or a
         // curse's duel card when the curses aren't listed above.
         for s in b.sigils.iter().filter(|s| s.owner == AI_SEAT && !(s.curse && tallied)) {
-            list = list.child(badge_row(&s.name, &s.text, s.curse, None));
+            list = list.child(sigil_row(&self.paths.sigils, s, b.sigil_spent(s)));
             any = true;
         }
         if !any {
@@ -424,6 +415,7 @@ impl AppView {
             .children((!cards.is_empty()).then(|| {
                 v_flex().gap(px(8.0)).child(cy::label("Cards in this step")).children(cards.into_iter().filter_map(|c| {
                     let info = b.card_info(c)?;
+                    let text = b.sigil_badge(c).map_or(info.text, |s| s.text.clone());
                     Some(
                         v_flex()
                             .w_full()
@@ -433,7 +425,7 @@ impl AppView {
                             .border_color(theme::ca(theme::GOLD, 0.6))
                             .bg(theme::ca(theme::GOLD, 0.05))
                             .child(cy::bold(13.0).text_color(theme::c(theme::GOLD)).child(info.name))
-                            .child(div().w_full().text_size(px(12.0)).line_height(px(16.0)).text_color(theme::muted()).child(info.text)),
+                            .child(div().w_full().text_size(px(12.0)).line_height(px(16.0)).text_color(theme::muted()).child(text)),
                     )
                 }))
             }))
@@ -507,8 +499,17 @@ fn line_row(b: &Battle, l: &LogLine) -> Div {
         )
 }
 
-/// A sigil or curse in the information tab.
-fn badge_row(name: &str, text: &str, curse: bool, count: Option<usize>) -> Div {
+/// A sigil or curse in the duel, in the information tab. `spent`: it does
+/// nothing more in this Duel.
+fn sigil_row(dir: &std::path::Path, s: &crate::battle::SigilBadge, spent: bool) -> Div {
+    match &s.def {
+        Some(def) => super::panels::sigil_row(dir, def, &s.text, None, spent.then_some("Used up")),
+        None => badge_row(&s.name, &s.text, s.curse, None),
+    }
+}
+
+/// A curse in the information tab.
+pub(super) fn badge_row(name: &str, text: &str, curse: bool, count: Option<usize>) -> Div {
     let edge = if curse { theme::c(theme::BLOOD) } else { theme::c(theme::LIME) };
     h_flex()
         .w_full()

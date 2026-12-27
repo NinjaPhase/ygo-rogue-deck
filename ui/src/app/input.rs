@@ -22,7 +22,8 @@ use super::{AppView, Screen};
 /// How often controller input is read into the UI.
 const PAD_POLL: Duration = Duration::from_millis(16);
 
-/// Holding Y this long on the trunk opens the list of sorts (a tap cycles).
+/// Holding Y this long on the trunk (or the shop's pack window) opens the
+/// list of sorts (a tap cycles).
 const HOLD: Duration = Duration::from_millis(400);
 
 impl AppView {
@@ -141,12 +142,28 @@ impl AppView {
     pub(crate) fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
         let m = &k.modifiers;
+        // The profiler: F3 shows it (and starts timing), F4 saves its report.
+        match k.key.as_str() {
+            "f3" if !ev.is_held => {
+                crate::widgets::profiler::toggle();
+                return cx.notify();
+            }
+            "f4" if !ev.is_held => {
+                match crate::widgets::profiler::save() {
+                    Ok(p) => self.toast(crate::widgets::toast::ToastKind::Info, format!("Profile saved: {}", p.display())),
+                    Err(e) => self.toast(crate::widgets::toast::ToastKind::Warn, e),
+                }
+                return cx.notify();
+            }
+            _ => {}
+        }
         if m.control || m.alt || m.platform || m.function {
             return;
         }
         let duel = matches!(self.screen, Screen::Battle(_));
-        // A sigil's choice that searches by name takes typed letters.
-        if crate::screens::rogue::choice::type_key(self, k.key.as_str()) {
+        // A sigil's choice that searches by name takes typed letters, as
+        // does a seeded duel's card search.
+        if crate::screens::duel::seed_search::type_key(self, k.key.as_str()) || crate::screens::rogue::choice::type_key(self, k.key.as_str()) {
             return cx.notify();
         }
         let pad = match k.key.as_str() {
@@ -341,7 +358,7 @@ impl AppView {
     pub(crate) fn pad_input(&mut self, ev: PadEvent, window: &mut Window, cx: &mut Context<Self>) {
         // On the trunk, Select (Escape) opens the highlighted card's details
         // and closes them; while they are open, left / right step through
-        // the cards and A or B closes them.
+        // the cards, X marks a Golden Card Sleeve card and A or B closes them.
         if self.trunk_mut().is_some() {
             let open = self.trunk_mut().is_some_and(|(t, _)| t.zoom.is_some());
             let related = self.trunk_mut().is_some_and(|(t, _)| t.related.is_some());
@@ -353,6 +370,12 @@ impl AppView {
                 _ if !open => return self.pad_input_main(ev, window, cx),
                 PadEvent::Nav(gamepad::Dir::Left) => trunk::step_zoom(self, -1),
                 PadEvent::Nav(gamepad::Dir::Right) => trunk::step_zoom(self, 1),
+                // Golden Card Sleeve: mark the card shown.
+                PadEvent::Press(PadButton::X) => {
+                    if trunk::mark_zoomed_golden(self) {
+                        self.audio.play(Sfx::Button);
+                    }
+                }
                 PadEvent::Press(PadButton::A | PadButton::B) => {
                     self.audio.play(Sfx::Button);
                     trunk::close_zoom(self);
@@ -416,6 +439,9 @@ impl AppView {
                     if pane == PausePane::Settings {
                         self.revert_settings();
                         self.set_pause(Some(PausePane::Menu), cx);
+                    } else if pane != PausePane::Menu {
+                        // The seed list: back to the menu.
+                        self.set_pause(Some(PausePane::Menu), cx);
                     } else {
                         self.set_pause(None, cx);
                     }
@@ -454,6 +480,8 @@ impl AppView {
                     None => gamepad::log!("nothing {dir:?} of the highlight ({} element(s) on screen)", entries.len()),
                 }
             }
+            // Spirit Mode's screens' own buttons.
+            PadEvent::Press(b) if screens::spirit::press(self, b, cx) => {}
             // Opening packs: A held speeds the reveal up.
             PadEvent::Press(PadButton::A) if screens::pack_open::press_a(self) => {}
             PadEvent::Press(PadButton::A) => {
@@ -482,6 +510,26 @@ impl AppView {
                     }
                 } else if screens::rogue::choice::on_screen(self) {
                     // Nothing under a sigil's choice.
+                } else if let Some((s, _)) = self.shop_mut() {
+                    // The card shop: X checks the pack highlighted.
+                    if s.pack_view.is_none()
+                        && s.opening.is_none()
+                        && let Some(i) = s.hovered
+                    {
+                        screens::shop::open_pack_view(self, i);
+                        self.audio.play(Sfx::Button);
+                    }
+                } else if let Some((r, _)) = self.rogue_mut()
+                    && r.in_shop
+                {
+                    // The shop: X checks the pack shown.
+                    if r.pack_view.is_none()
+                        && r.opening.is_none()
+                        && let Some(screens::rogue::ShopItem::Pack(i)) = r.hovered.clone()
+                    {
+                        screens::rogue::actions::open_pack_view(self, i);
+                        self.audio.play(Sfx::Button);
+                    }
                 } else if let Some((r, _)) = self.rogue_mut()
                     && r.guiding
                 {
@@ -536,6 +584,15 @@ impl AppView {
                     if self.rogue_mut().is_some_and(|(r, _)| r.opening.is_none() && r.fusion.is_none()) {
                         screens::rogue::actions::reroll_cursed(self);
                     }
+                } else if let Some(v) = screens::pack_view::open_mut(self) {
+                    // The pack window (either shop's): a tap of Y steps its
+                    // sort, a hold opens its list of sorts (no reroll under
+                    // it).
+                    if v.sort_open {
+                        v.sort_open = false;
+                    } else {
+                        self.hold_y(cx);
+                    }
                 } else if let Some((r, _)) = self.rogue_mut()
                     && r.in_shop
                 {
@@ -574,11 +631,15 @@ impl AppView {
             PadEvent::Release(PadButton::Y) => {
                 self._y_timer = None;
                 // Let go before the hold opened the list: a tap.
-                if self.y_hold.take() == Some(false)
-                    && let Some((t, _)) = self.trunk_mut()
-                {
-                    let side = t.sort_side();
-                    t.set_sort(side, t.sort_of(side).next());
+                if self.y_hold.take() == Some(false) {
+                    if let Some((t, _)) = self.trunk_mut() {
+                        let side = t.sort_side();
+                        t.set_sort(side, t.sort_of(side).next());
+                    } else if let Some(v) = screens::pack_view::open_mut(self) {
+                        let next = v.sort.next();
+                        screens::pack_view::set_sort(self, next);
+                        self.audio.play(Sfx::Button);
+                    }
                 }
             }
             PadEvent::Release(button @ (PadButton::A | PadButton::B)) => {
@@ -602,11 +663,12 @@ impl AppView {
                 self.audio.play(Sfx::Button);
                 cx.notify();
             }
-            PadEvent::Press(pb @ (PadButton::Lb | PadButton::Rb)) if self.battle_mut().is_some_and(|b| b.viewer.is_some()) => {
-                // A pile open (a Graveyard, the banished cards, the Extra
-                // Deck): LB / RB the previous / next pile.
-                let d = if pb == PadButton::Lb { -1 } else { 1 };
-                if self.battle_mut().is_some_and(|b| b.step_viewer(d)) {
+            // The sigils the human can use now, in a list.
+            PadEvent::Press(PadButton::Rb) if self.battle_mut().is_some_and(|b| b.open_sigils()) => cx.notify(),
+            PadEvent::Press(PadButton::Lb | PadButton::Rb) if self.battle_mut().is_some_and(|b| !b.list_sides().is_empty()) => {
+                // Picking from both players' piles (Monster Reborn): LB / RB
+                // the other side's cards.
+                if self.battle_mut().is_some_and(|b| b.step_list_side()) {
                     self.list_scroll.set_offset(point(px(0.0), px(0.0)));
                     cx.global_mut::<PadNav>().focused = None;
                     self.audio.play(Sfx::Button);
@@ -707,21 +769,28 @@ impl AppView {
         cx.notify();
     }
 
-    /// Y went down on the trunk: a tap cycles the sort of the side the
-    /// highlight is on (on release), a hold opens its list of sorts.
+    /// Y went down on the trunk (or the shop's pack window): a tap cycles
+    /// the sort (on release; the trunk's of the side the highlight is on),
+    /// a hold opens the list of sorts.
     fn hold_y(&mut self, cx: &mut Context<Self>) {
         self.y_hold = Some(false);
         self._y_timer = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(HOLD).await;
             let _ = this.update(cx, |view, cx| {
-                if view.y_hold == Some(false)
-                    && let Some((t, _)) = view.trunk_mut()
-                {
+                if view.y_hold != Some(false) {
+                    return;
+                }
+                if let Some((t, _)) = view.trunk_mut() {
                     t.filter_bar = false;
                     t.popup = Some(Popup::Sort(t.sort_side()));
-                    view.y_hold = Some(true);
-                    cx.notify();
+                } else if let Some(v) = screens::pack_view::open_mut(view) {
+                    // A shop's pack window: its list of sorts.
+                    v.sort_open = true;
+                } else {
+                    return;
                 }
+                view.y_hold = Some(true);
+                cx.notify();
             });
         }));
     }
@@ -748,6 +817,9 @@ impl AppView {
 
     /// B: close, cancel or go back, by screen.
     fn pad_back(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.screen, Screen::Update(_)) {
+            return self.skip_update(cx);
+        }
         if matches!(self.screen, Screen::Versus(_)) {
             return self.skip_versus(cx);
         }
@@ -783,8 +855,19 @@ impl AppView {
             Screen::Trunk(t) if t.popup.is_some() => t.popup = None,
             Screen::Trunk(t) if t.filter_bar => t.leave_filter_bar(),
             Screen::Trunk(_) => self.leave_trunk(cx),
-            Screen::Shop(_) => self.leave_shop(cx),
+            Screen::Shop(s) if s.pack_view.is_some() && s.pack.sort_open => s.pack.sort_open = false,
+            Screen::Shop(s) if s.pack_view.is_some() => screens::pack_view::close(self),
+            Screen::Shop(s) if s.opening.is_none() => self.leave_shop(cx),
+            Screen::Shop(_) => {}
             Screen::Rogue(r) if r.checking => r.stop_check(),
+            Screen::Rogue(r) if r.spirit.viewing.is_some() => {
+                screens::spirit::leave_build(self);
+            }
+            Screen::Rogue(r) if r.spirit.loadout && r.opening.is_none() => screens::spirit::close_loadout(self),
+            // Card Picker's "Are you sure?": No.
+            Screen::Rogue(r) if r.pick_confirm.is_some() => r.pick_confirm = None,
+            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() && r.pack.sort_open => r.pack.sort_open = false,
+            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => crate::screens::rogue::actions::close_pack_view(self),
             Screen::Rogue(r) if r.in_shop && r.opening.is_none() => crate::screens::rogue::actions::leave_shop(self),
             // The sigil modal closes first, back on its card.
             Screen::Rogue(r) if r.guiding && r.deck_view.is_some() => {
@@ -808,11 +891,15 @@ impl AppView {
                     nav.focused = Some(screens::rogue::character::tile_key(r.duelist));
                 } else {
                     let _ = self.write_save();
-                    self.show_slots(Mode::Rogue, cx);
+                    self.show_slots(self.save.as_ref().map_or(Mode::Rogue, |s| s.mode), cx);
                 }
             }
             Screen::Battle(b) => {
                 if b.result_text().is_some() && !b.fx.busy() {
+                    // Story: on to the roulette or the character select.
+                    if self.save.as_ref().is_some_and(|s| s.rogue.is_none() && s.story.is_some()) {
+                        return self.after_reward(cx);
+                    }
                     self.go_hub(cx);
                 } else if b.phase_overlay {
                     b.phase_overlay = false;
@@ -822,7 +909,17 @@ impl AppView {
                     b.cancel();
                 }
             }
-            Screen::Title { .. } | Screen::Hub { .. } | Screen::Rogue(_) | Screen::Versus(_) | Screen::Unlock(_) => {}
+            Screen::StorySelect(_) => {
+                self.go_hub(cx);
+                self.pending_focus = Some(ElementId::from("duel"));
+            }
+            Screen::Update(_)
+            | Screen::Title { .. }
+            | Screen::Hub { .. }
+            | Screen::Rogue(_)
+            | Screen::Versus(_)
+            | Screen::Unlock(_)
+            | Screen::StorySpoils(_) => {}
         }
     }
 }

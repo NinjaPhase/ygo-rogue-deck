@@ -1,0 +1,54 @@
+// Cursed sigils about coins and dice, and those the run counts for.
+
+sigil jesters_coin {
+    effect {
+        label: "At the start of your Standby Phase, toss a coin.";
+        condition: [ during($user.standby_phase) ];
+        limit: once_per_turn;
+        // 2: Heads. 1: Tails.
+        resolve: [ remember(toss_coins(1) + 1) ];
+    }
+    effect {
+        label: "Heads: Monsters you control gain 300 ATK/DEF until your next Standby Phase.";
+        continuous: [ boost(controlled, 300, 300, while = declared() == 2) ];
+    }
+    effect {
+        label: "Tails: They lose 300 ATK/DEF until then.";
+        continuous: [ boost(controlled, -300, -300, while = declared() == 1) ];
+    }
+}
+
+sigil graceful_skull_dice {
+    effect {
+        label: "The first time you roll a die each turn: Gain LP equal to the result x100. Your face-up monsters lose ATK equal to the result x100 until the end of this turn.";
+        condition: [ when(rolled_die($user)) ];
+        limit: once_per_turn;
+        resolve: [
+            gain_lp($user, $event.amount * 100),
+            boost(all(face_up, $user.monster_zone), 0 - $event.amount * 100, 0, until = end_of_turn)
+        ];
+    }
+}
+
+sigil ritual_scar {
+    effect {
+        label: "Monsters you control gain 100 ATK for each time you Ritual Summon a monster after getting this sigil, across all Duels.";
+        continuous: [ boost(controlled, 100, 0, per = carried() + ritual_summons($user)) ];
+    }
+    effect {
+        label: "Monsters you control lose 300 ATK.";
+        continuous: [ boost(controlled, -300, 0) ];
+    }
+}
+
+sigil ominous_clock {
+    effect {
+        label: "At the start of your opponent's Standby Phase, inflict 600 damage to them. Every 10 turns, across all your Duels, this drops by 100. Below 0, it heals them instead.";
+        condition: [ during($opp.standby_phase) ];
+        limit: once_per_turn;
+        resolve: [
+            if((carried() + turn_count()) / 10 < 6, [ damage($opp, 600 - 100 * ((carried() + turn_count()) / 10)) ]),
+            if((carried() + turn_count()) / 10 > 6, [ gain_lp($opp, 100 * ((carried() + turn_count()) / 10) - 600) ])
+        ];
+    }
+}

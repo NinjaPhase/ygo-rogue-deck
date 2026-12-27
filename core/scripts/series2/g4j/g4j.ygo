@@ -1,0 +1,72 @@
+// Duel Monsters 4: Jonouchi Deck promos (G4J). Labels are the cards'
+// current text, "LP" for "Life Points".
+
+// Spells.
+
+// Answered once the battle is over, the duel open again, like Numinous
+// Healer's damage.
+card sebeks_blessing {
+    effect {
+        label: "If your monster inflicts battle damage to your opponent by a direct attack: Gain the same amount of LP.";
+        speed: quick;
+        condition: [ when(direct_damage($opp)) ];
+        resolve: [ gain_lp($user, last_battle_damage($opp)) ];
+    }
+}
+
+card sword_of_dragons_soul {
+    effect {
+        label: "Equip only to a Warrior monster. It gains 700 ATK. After damage calculation, if the equipped monster battled a Dragon monster: Destroy that monster at the end of that Battle Phase.";
+        resolve: [ equip_only(race == WARRIOR, 700, 0) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(battled(equipped)), count(race == DRAGON, $event.card) > 0 ];
+        resolve: [ destroy_at_battle_end($event.card) ];
+    }
+}
+
+// Traps.
+
+card negate_attack {
+    effect {
+        label: "When an opponent's monster declares an attack: Target the attacking monster; negate the attack, then end the Battle Phase.";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [
+            target(attacking, 1, $opp.monster_zone, 1),
+            negate_attack(),
+            end_battle_phase()
+        ];
+    }
+}
+
+card magical_arm_shield {
+    effect {
+        label: "When your opponent declares an attack while you control a monster: Target 1 face-up monster your opponent controls, except the attacking monster; take control of that target until the end of the Battle Phase, and if you do, it is attacked instead, and you proceed to damage calculation.";
+        condition: [
+            when(attack_declared($opp)), count(monster, $user.monster_zone) > 0,
+            count(face_up & !attacking, $opp.monster_zone) > 0
+        ];
+        resolve: [
+            target(face_up & !attacking, 1, $opp.monster_zone, 1),
+            take_control($target.1, 1, until = battle_phase_end),
+            count(card, $out.1) > 0,
+            redirect_attack($out.1)
+        ];
+    }
+}
+
+// Fusion Monsters.
+
+// Not with no face-up monster there (ygopro's c3366982).
+card alligators_sword_dragon {
+    materials: [baby_dragon, alligators_sword];
+
+    effect {
+        label: "This card can attack your opponent directly if the only face-up monsters they control are EARTH, WATER, or FIRE.";
+        continuous: [
+            direct_attack_if(count(face_up, $opp.monster_zone) > 0
+                & count(face_up & !(attribute == EARTH | attribute == WATER | attribute == FIRE), $opp.monster_zone) == 0)
+        ];
+    }
+}

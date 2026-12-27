@@ -58,7 +58,17 @@
         11549357,
         75347539
       ],
-      "relic": "field_of_attraction"
+      "relic": "field_of_attraction",
+      "favored": [
+        "granite_heart",
+        "earth_orb",
+        "tribute_power",
+        "normal_power",
+        "fusion_chamber",
+        "bedrock",
+        "gate_calling",
+        "jin_trio"
+      ]
     }
   ]
 }

@@ -1,0 +1,14 @@
+{
+  "name": "Elegant Egotist",
+  "desc": "Your Main Phase 1: Harpie Lady on the field, Elegant Egotist in hand, and a Deck holding just one Harpie Lady Sisters (Egotist summons it from the Deck).",
+  "opponent": "seto_kaiba",
+  "board": {
+    "turn": 2,
+    "phase": "main1",
+    "you": {
+      "hand": ["Elegant Egotist"],
+      "deck": ["Harpie Lady Sisters"],
+      "monsters": [{"card": "Harpie Lady", "pos": "atk"}]
+    }
+  }
+}

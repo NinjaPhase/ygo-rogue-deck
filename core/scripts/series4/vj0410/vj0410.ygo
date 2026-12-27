@@ -1,0 +1,22 @@
+// V Jump October 2004 promotional card (VJ0410): 1 card with effects.
+
+// Like "Horus the Black Flame Dragon LV8" for Trap Cards: the activation of
+// a Trap Card only, never a face-up Continuous Trap's own effect (OCG
+// rulings); it must be face-up as it activates and as it resolves.
+card sorcerer_of_dark_magic {
+    summon_condition: special_only, own_procedure_only;
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must be Special Summoned (from your hand) by Tributing 2 Level 6 or higher Spellcaster-Type monsters, and cannot be Special Summoned by other ways.";
+        cost: [ tribute(select(monster & race == SPELLCASTER & level >= 6, 2, $user.monster_zone)) ];
+    }
+    effect {
+        label: "During either player's turn, when a Trap Card is activated: You can negate the activation, and if you do, destroy it. This card must be face-up on the field to activate and to resolve this effect.";
+        smart: opponent;
+        speed: quick;
+        damage_step: true;
+        condition: [ when(card_activated($user | $opp)), count(trap, $event.card) > 0 ];
+        optional: true;
+        prompt: "Negate the activation of the Trap Card and destroy it?";
+        resolve: [ count(face_up & controlled, this) > 0, negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}

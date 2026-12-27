@@ -1,0 +1,30 @@
+// The Dark Illusion (OCG 2016-?; TDIL): 1 card with an effect Rogue Mode uses.
+// Its labels are the card's current text.
+
+card toon_dark_magician {
+    lists: { toon_world: mention };
+    effect {
+        label: "Cannot attack the turn it is Summoned.";
+        continuous: [ cannot_attack(this_card & (summoned_this_turn | special_summoned_this_turn)) ];
+    }
+    effect {
+        label: "While you control \"Toon World\" and your opponent controls no Toon monsters, this card can attack your opponent directly.";
+        continuous: [ direct_attack_if(on_field(name == toon_world, $user) & count(face_up & toon, $opp.monster_zone) == 0) ];
+    }
+    effect {
+        label: "Once per turn: You can discard 1 \"Toon\" card, then activate 1 of these effects; ● Special Summon 1 Toon monster from your Deck, except \"Toon Dark Magician\", ignoring its Summoning conditions. ● Add 1 \"Toon\" Spell/Trap from your Deck to your hand.";
+        limit: once_per_turn;
+        cost: [
+            discard(select(archetype("Toon"), 1, $user.hand)),
+            choose_effect(
+                "Special Summon 1 Toon monster from your Deck, except \"Toon Dark Magician\", ignoring its Summoning conditions", free_zones($user) > 0 & count(toon & name != toon_dark_magician & free_summonable, $user.deck) > 0,
+                "Add 1 \"Toon\" Spell/Trap from your Deck to your hand", count(archetype("Toon") & (spell | trap), $user.deck) > 0
+            )
+        ];
+        resolve: [
+            if(declared() == 0,
+                [ special_summon(select(toon & name != toon_dark_magician & free_summonable, 1, $user.deck, select = true), ignore_conditions = true) ],
+                [ add_to_hand(select(archetype("Toon") & (spell | trap), 1, $user.deck, select = true)) ])
+        ];
+    }
+}

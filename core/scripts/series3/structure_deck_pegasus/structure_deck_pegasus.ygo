@@ -1,0 +1,73 @@
+// Structure Deck: Pegasus (OCG, 2002-03-21): 6 new cards with effects (the
+// seventh, Ominous Fortunetelling, is in Mythological Age).
+
+card toon_goblin_attack_force {
+    lists: { toon_world: mention };
+    effect newer_toon {
+        label: "This card cannot attack the turn it is Summoned. If \"Toon World\" on the field is destroyed, destroy this card. While you control \"Toon World\" and your opponent controls no Toon Monsters, this card can attack your opponent directly.";
+    }
+    effect defense_after_attack {
+        label: "If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and its battle position cannot be changed until the End Phase of your next turn.";
+    }
+}
+
+card toon_cannon_soldier {
+    lists: { toon_world: mention };
+    effect newer_toon {
+        label: "This card cannot attack the turn it is Summoned. If \"Toon World\" on the field is destroyed, destroy this card. While you control \"Toon World\" and your opponent controls no Toon Monsters, this card can attack your opponent directly.";
+    }
+    effect {
+        label: "You can Tribute 1 monster; inflict 500 damage to your opponent.";
+        cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card toon_gemini_elf {
+    lists: { toon_world: mention };
+    effect newer_toon {
+        label: "Cannot attack the turn it is Summoned. If \"Toon World\" on the field is destroyed, destroy this card. While you control \"Toon World\" and your opponent controls no Toon monsters, this card can attack your opponent directly.";
+    }
+    effect {
+        label: "If this card inflicts battle damage to your opponent: Discard 1 random card from your opponent's hand.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card toon_masked_sorcerer {
+    lists: { toon_world: mention };
+    effect newer_toon {
+        label: "Cannot attack the turn it is Summoned. If \"Toon World\" on the field is destroyed, destroy this card. While you control \"Toon World\" and your opponent controls no Toon monsters, this card can attack your opponent directly.";
+    }
+    effect {
+        label: "If this card inflicts battle damage to your opponent: Draw 1 card.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+card toon_table_of_contents {
+    effect {
+        label: "Add 1 \"Toon\" card from your Deck to your hand.";
+        resolve: [ add_to_hand(select(archetype("Toon"), 1, $user.deck, select = true)) ];
+    }
+}
+
+// Rule `toon-defense`.
+card toon_defense {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "When an opponent's monster declares an attack targeting a face-up Level 4 or lower Toon Monster you control: You can make the attack a direct attack instead.";
+        from: field;
+        limit: once_per_chain;
+        condition: [
+            when(attack_declared($opp)),
+            count(toon & level <= 4 & being_attacked, $user.monster_zone) > 0,
+            count(!cannot_attack_directly, $event.card) > 0
+        ];
+        optional: true;
+        prompt: "Make the attack a direct attack?";
+        resolve: [ make_direct_attack() ];
+    }
+}

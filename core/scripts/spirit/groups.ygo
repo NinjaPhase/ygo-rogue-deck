@@ -1,0 +1,484 @@
+// The groups of Spirit Mode's sigils (assets/data/spirit/groups.json). One is
+// in a Duel while it is active; `rank()` is its Rank now, 1 to 3.
+
+// Spell Counters moved from the target to the Duel Spirit, or back: as many
+// as its player says, up to `most`.
+proc conduct_to_spirit(most) [
+    if(most > 1, [
+        declare(count, max = most), remove_spell_counters($target.1, declared()), add_spirit_counters($user, declared())
+    ], [ remove_spell_counters($target.1, 1), add_spirit_counters($user, 1) ])
+];
+proc conduct_to_card(most) [
+    if(most > 1, [
+        declare(count, max = most), remove_spirit_counters($user, declared()), add_spell_counters($target.1, declared())
+    ], [ remove_spirit_counters($user, 1), add_spell_counters($target.1, 1) ])
+];
+
+sigil arcana {
+    effect {
+        label: "Each time you activate a Spell Card, place 1 Spell Counter on your Duel Spirit (max. 3).";
+        maintenance: true;
+        condition: [ when(card_activated($user)), count(spell, $event.card) > 0 ];
+        resolve: [ add_spirit_counters($user, 1) ];
+    }
+    effect {
+        label: "Spellcaster and focus monsters you control gain 100 ATK for each Spell Counter on your Duel Spirit.";
+        continuous: [ boost((race == SPELLCASTER | focus) & controlled, 100, 0, per = spirit_counters($user)) ];
+    }
+    effect {
+        label: "The maximum number of Spell Counters on your Duel Spirit becomes 6.";
+        continuous: [ spirit_holds_six_counters(rank() >= 2) ];
+    }
+    // At Rank III its player picks which as it resolves.
+    effect {
+        label: "Once per turn, you can remove 3 Spell Counters from your Duel Spirit; draw 1 card.";
+        limit: once_per_turn;
+        condition: [ rank() >= 2, spirit_counters($user) >= 3 ];
+        cost: [ remove_spirit_counters($user, 3) ];
+        resolve: [
+            if(rank() >= 3 & count(card, ($user | $opp).field) > 0, [
+                if(ask("Destroy 1 card on the field instead of drawing 1 card?"), [ destroy(select(card, 1, ($user | $opp).field)) ], [ draw($user, 1) ])
+            ], [ draw($user, 1) ])
+        ];
+    }
+}
+
+sigil armory {
+    effect {
+        label: "Warrior and focus monsters you control that are equipped with an Equip Card gain 300 ATK.";
+        continuous: [ boost((race == WARRIOR | focus) & equips > 0 & controlled, 300, 0) ];
+    }
+    effect {
+        label: "Once per turn, during your End Phase, you can add 1 Equip Spell Card from your GY to your hand.";
+        condition: [ during($user.end_phase), rank() >= 2, count(spell & equip_card & addable, $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Add 1 Equip Spell Card from your GY to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(spell & equip_card & addable, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Once per turn, you can equip 1 Equip Spell Card from your Deck to 1 Warrior or focus monster you control.";
+        limit: once_per_turn;
+        condition: [ rank() >= 3, count(spell & equip_card & equips_one_of(all(face_up & (race == WARRIOR | focus), $user.monster_zone)), $user.deck) > 0 ];
+        resolve: [
+            select(spell & equip_card & equips_one_of(all(face_up & (race == WARRIOR | focus), $user.monster_zone)), 1, $user.deck, 1, select = true),
+            select(face_up & (race == WARRIOR | focus) & can_be_equipped_with($out.1), 1, $user.monster_zone, 2),
+            equip_from_deck($out.1, $out.2),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil spellbook {
+    effect {
+        label: "Your first Spell Card activated per turn gives focus monsters you control 300 ATK until the end of this turn.";
+        maintenance: true;
+        condition: [ when(first_spell_activated($user)) ];
+        resolve: [ boost(all(face_up & focus, $user.monster_zone), 300, 0, until = end_of_turn) ];
+    }
+    effect {
+        label: "After your first Spell Card activated per turn resolves, draw 1 card.";
+        maintenance: true;
+        condition: [ when(first_spell_resolved($user)), rank() >= 2 ];
+        resolve: [ draw($user, 1) ];
+    }
+    effect {
+        label: "After your first Spell Card activated per turn resolves, you can Set that Spell Card from your GY to your field.";
+        maintenance: true;
+        condition: [
+            when(first_spell_resolved($user)),
+            rank() >= 3,
+            count(spell & owned, $event.card) > 0,
+            count(field, $event.card) > 0 | free_spell_trap_zones($user) > 0
+        ];
+        resolve: [ if(ask("Set that Spell Card from your GY to your field?"), [ set_card($event.card) ]) ];
+    }
+}
+
+sigil reflection_mirror {
+    // The Rank as it resolves says how many, and of what.
+    effect {
+        label: "Once per turn, if a focus monster you control is sent to the GY: You can destroy 1 Spell/Trap Card on the field.";
+        condition: [ when(field_monster_sent_to_graveyard($user)), count(focus, $event.card) > 0 ];
+        optional: true;
+        prompt: "Destroy cards on the field with Reflection Mirror?";
+        limit: once_per_turn;
+        cost: [ needs(all(spell | trap | rank() >= 3, ($user | $opp).field)) ];
+        resolve: [ destroy(select(spell | trap | rank() >= 3, lower_of(rank(), 2), ($user | $opp).field, up_to = true)) ];
+    }
+}
+
+// Rank I is the run's (`rank_run` in groups.json).
+sigil treasury {
+    effect {
+        label: "Monsters you control gain 100 ATK for each 100 coins you have (max. 300).";
+        continuous: [ boost(rank() >= 2 & controlled, 100, 0, per = lower_of(coins($user) / 100, 3)) ];
+    }
+    effect {
+        label: "Once per Duel, you can pay 50 coins; draw 2 cards.";
+        limit: once_per_duel;
+        condition: [ rank() >= 3, coins($user) >= 50 ];
+        cost: [ pay_coins($user, 50) ];
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+// All of it is the run's: it is here to count as an active group.
+sigil pot_luck {
+}
+
+// `monster & normal`: a Normal Spell is `normal` too. Storybook's prompts are
+// what its player chooses between when both its effects can be used.
+sigil old_guard {
+    effect {
+        label: "Normal Monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(monster & normal & controlled, 200, 200) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase, you can add 1 Normal Monster from your GY to your hand.";
+        condition: [ during($user.standby_phase), rank() >= 2, count(monster & normal & addable, $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Add 1 Normal Monster from your GY to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(monster & normal & addable, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Normal Monsters you control cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & monster & normal & controlled & rank() >= 3) ];
+    }
+}
+
+sigil storybook {
+    effect {
+        label: "Monsters you control gain 100 ATK for each Normal Monster with a different name in your GY (max. 500).";
+        continuous: [ boost(controlled, 100, 0, per = different(name, monster & normal, $user.graveyard), max = 500) ];
+    }
+    effect {
+        label: "Once per turn, you can shuffle 3 Normal Monsters from your GY into your Deck; draw 1 card.";
+        prompt: "Shuffle 3 monsters; draw 1 card";
+        limit: once_per_turn;
+        condition: [ rank() >= 2, count(monster & normal, $user.graveyard) >= 3 ];
+        cost: [ to_deck(select(monster & normal, 3, $user.graveyard)) ];
+        resolve: [ draw($user, 1) ];
+    }
+    effect {
+        label: "Once per Duel, you can Special Summon 1 Normal Monster from your GY.";
+        prompt: "Special Summon 1 from your GY";
+        limit: once_per_duel;
+        condition: [ rank() >= 3, count(monster & normal & summonable, $user.graveyard) > 0 ];
+        resolve: [ special_summon(select(monster & normal & summonable, 1, $user.graveyard)) ];
+    }
+}
+
+// The Rank as it is used says where from: one use a Duel, whatever the Rank.
+sigil manifest {
+    effect {
+        label: "Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand or Extra Deck, ignoring its Summoning conditions.";
+        limit: once_per_duel;
+        condition: [
+            free_zones($user) > 0,
+            count(spirit_monster & free_summonable, $user.hand | $user.extra_deck) > 0
+                | rank() >= 2 & count(spirit_monster & free_summonable, $user.graveyard) > 0
+                | rank() >= 3 & count(spirit_monster & free_summonable, $user.deck) > 0
+        ];
+        resolve: [
+            if(rank() >= 3, [
+                special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.extra_deck | $user.deck | $user.graveyard, select = true), ignore_conditions = true),
+                shuffle_deck($user)
+            ], [
+                if(rank() >= 2, [
+                    special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.extra_deck | $user.graveyard, select = true), ignore_conditions = true)
+                ], [
+                    special_summon(select(spirit_monster & free_summonable, 1, $user.hand | $user.extra_deck, select = true), ignore_conditions = true)
+                ])
+            ])
+        ];
+    }
+}
+
+// "The only monster you control" counts face-down ones: with one of those
+// beside it, a monster isn't alone.
+sigil lone_wolf {
+    effect {
+        label: "While the only monster you control is a Warrior or focus monster, that monster gains 400 ATK.";
+        continuous: [ boost((race == WARRIOR | focus) & controlled, 400, 0, while = count(monster, $user.monster_zone) == 1) ];
+    }
+    effect {
+        label: "While the only monster you control is a Warrior or focus monster, that monster cannot be destroyed by your opponent's card effects.";
+        continuous: [ cannot_be_destroyed_by_opponents_effects(face_up & (race == WARRIOR | focus) & controlled & rank() >= 2 & count(monster, $user.monster_zone) == 1) ];
+    }
+    effect {
+        label: "While the only monster you control is a Warrior or focus monster, that monster can attack all monsters your opponent controls, once each.";
+        continuous: [ attack_all(face_up & (race == WARRIOR | focus) & controlled & rank() >= 3 & count(monster, $user.monster_zone) == 1) ];
+    }
+}
+
+sigil round_table {
+    effect {
+        label: "Each Warrior or focus monster you control gains 200 ATK for each other Warrior or focus monster you control (max. 400).";
+        continuous: [ boost((race == WARRIOR | focus) & controlled, 200, 0, per = count(face_up & (race == WARRIOR | focus), $user.monster_zone) - 1, max = 400) ];
+    }
+    effect {
+        label: "Once per turn, if a Warrior or focus monster you control is destroyed by battle: You can add 1 Level 4 or lower Warrior monster from your Deck to your hand.";
+        condition: [
+            when(monster_destroyed($user, by = battle)),
+            rank() >= 2,
+            count(race == WARRIOR | focus, $event.card) > 0,
+            count(monster & race == WARRIOR & level <= 4 & addable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Add 1 Level 4 or lower Warrior monster from your Deck to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(monster & race == WARRIOR & level <= 4 & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Once per turn, if you Normal Summon a Warrior monster: You can Special Summon 1 Level 4 or lower Warrior monster from your hand or GY.";
+        condition: [ when(summoned($user, NORMAL)), rank() >= 3, count(race == WARRIOR, $event.card) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Level 4 or lower Warrior monster from your hand or GY?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == WARRIOR & level <= 4 & summonable, 1, $user.hand | $user.graveyard)) ];
+    }
+}
+
+sigil rift {
+    effect {
+        label: "Once per turn, if a Warrior or focus monster you control destroys a monster by battle: You can banish up to 2 cards from your opponent's GY.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == WARRIOR | focus, $event.by) > 0 ];
+        optional: true;
+        prompt: "Banish up to 2 cards from your opponent's GY?";
+        limit: once_per_turn;
+        cost: [ needs(all(card, $opp.graveyard)) ];
+        resolve: [ banish(select(card, 2, $opp.graveyard, up_to = true)) ];
+    }
+    effect {
+        label: "Warrior and focus monsters you control gain 100 ATK for each of your opponent's banished cards (max. 500).";
+        continuous: [ boost((race == WARRIOR | focus) & rank() >= 2 & controlled, 100, 0, per = count(card, $opp.banished), max = 500) ];
+    }
+    effect {
+        label: "Once per turn, if a Warrior or focus monster you control is destroyed by battle: You can banish 1 card your opponent controls.";
+        condition: [ when(monster_destroyed($user, by = battle)), rank() >= 3, count(race == WARRIOR | focus, $event.card) > 0 ];
+        optional: true;
+        prompt: "Banish 1 card your opponent controls?";
+        limit: once_per_turn;
+        cost: [ needs(all(card, $opp.field)) ];
+        resolve: [ banish(select(card, 1, $opp.field)) ];
+    }
+}
+
+// Rank II answers the attack as it is declared, before the monster is
+// flipped: it is destroyed face-down.
+sigil dojo {
+    effect {
+        label: "If a Warrior or focus monster you control attacks a Defense Position monster, inflict piercing battle damage to your opponent.";
+        continuous: [ piercing(face_up & (race == WARRIOR | focus) & controlled) ];
+    }
+    effect {
+        label: "Once per turn, if a Warrior or focus monster you control attacks a face-down monster: Destroy that face-down monster.";
+        condition: [ when(attack_declared($user)), rank() >= 2, count(race == WARRIOR | focus, $event.card) > 0, count(face_down, $event.by) > 0 ];
+        limit: once_per_turn;
+        resolve: [ destroy(all(face_down, $event.by)) ];
+    }
+    effect {
+        label: "Once per turn, 1 Warrior or focus monster you control can attack directly.";
+        limit: once_per_turn;
+        continuous: [ can_attack_directly(face_up & (race == WARRIOR | focus) & controlled & rank() >= 3) ];
+    }
+}
+
+// The Level 3 or lower monsters' groups.
+
+// The Rank as it resolves says where from.
+sigil little_army {
+    effect {
+        label: "Once per turn, if you control 1 or fewer monsters, you can Special Summon 1 Level 3 or lower monster from your GY.";
+        limit: once_per_turn;
+        condition: [ rank() == 1, count(monster, $user.monster_zone) <= 1, free_zones($user) > 0 ];
+        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Once per turn, if you control 3 or fewer monsters, you can Special Summon 1 Level 3 or lower monster from your GY.";
+        limit: once_per_turn;
+        condition: [ rank() >= 2, count(monster, $user.monster_zone) <= 3, free_zones($user) > 0 ];
+        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Once per turn, you can Special Summon 1 Level 3 or lower monster from your hand or GY.";
+        limit: once_per_turn;
+        condition: [ rank() >= 3, free_zones($user) > 0 ];
+        resolve: [ special_summon(select(monster & level <= 3 & summonable, 1, $user.hand | $user.graveyard)) ];
+    }
+}
+
+// Whichever of the two attacks. One face-down has no Level until it is
+// flipped.
+sigil giant_slayers {
+    effect {
+        label: "Each Level 3 or lower monster you control gains 500 ATK while battling a Level 5 or higher monster.";
+        continuous: [
+            boost(level <= 3 & attacking & controlled, 500, 0, while = count(face_up & level >= 5 & being_attacked, $opp.monster_zone) > 0),
+            boost(level <= 3 & being_attacked & controlled, 500, 0, while = count(face_up & level >= 5 & attacking, $opp.monster_zone) > 0)
+        ];
+    }
+    effect {
+        label: "If a Level 3 or lower monster you control battles a Level 5 or higher monster, your opponent cannot activate Trap Cards until the end of the Damage Step.";
+        continuous: [ opponent_cannot_activate(trap & rank() >= 2 & battle_level($user) >= 1 & battle_level($user) <= 3 & battle_level($opp) >= 5) ];
+    }
+    effect {
+        label: "Once per turn, you can target 1 Spell/Trap Card your opponent controls; destroy it.";
+        limit: once_per_turn;
+        condition: [ rank() >= 3 ];
+        resolve: [ target(card, 1, $opp.spell_trap_zone, 1), destroy($target.1) ];
+    }
+}
+
+sigil hornet_nest {
+    effect {
+        label: "You can Tribute 1 Level 3 or lower monster you control; inflict damage to your opponent equal to that monster's ATK on the field.";
+        cost: [ tribute(select(face_up & level <= 3, 1, $user.monster_zone), 1) ];
+        resolve: [
+            if(rank() >= 2 & sum(def, $out.1) > sum(atk, $out.1), [ damage($opp, sum(def, $out.1)) ], [ damage($opp, sum(atk, $out.1)) ])
+        ];
+    }
+    // The ATK and DEF it had on the field.
+    effect {
+        label: "Each time a Level 3 or lower monster you control is destroyed by battle, inflict the Rank II damage for that monster to your opponent.";
+        maintenance: true;
+        condition: [ when(monster_destroyed($user, by = battle)), rank() >= 3, count(level <= 3, $event.card) > 0 ];
+        resolve: [ if(event_def() > $event.amount, [ damage($opp, event_def()) ], [ damage($opp, $event.amount) ]) ];
+    }
+}
+
+// Rank I's ATK stays while the monster is face-up on the field, and Rank II's.
+sigil beanstalk {
+    effect {
+        label: "Each time your Standby Phase begins, each Level 3 or lower monster you control gains 100 ATK (max. 300).";
+        maintenance: true;
+        condition: [ during($user.standby_phase), count(face_up & level <= 3, $user.monster_zone) > 0 ];
+        resolve: [ grow(all(face_up & level <= 3, $user.monster_zone), 100, 300) ];
+    }
+    effect {
+        label: "Each time you Tribute Summon a monster, that monster gains ATK equal to the total ATK that the monsters Tributed for its Tribute Summon had gained from the Rank I effect.";
+        maintenance: true;
+        condition: [ when(summoned($user, TRIBUTE)), rank() >= 2, tributed_growth() > 0 ];
+        resolve: [
+            if(rank() >= 3,
+                [ boost(all(face_up, $event.card), tributed_growth() * 2, 0, until = face_up) ],
+                [ boost(all(face_up, $event.card), tributed_growth(), 0, until = face_up) ])
+        ];
+    }
+}
+
+// A monster flipped by an attack is heard of after damage calculation.
+sigil jack_in_the_box {
+    effect {
+        label: "Once per turn, you can target 1 Level 3 or lower monster you control; change that monster to face-down Defense Position.";
+        limit: once_per_turn;
+        resolve: [
+            target(face_up & level <= 3 & !token, 1, $user.monster_zone, 1),
+            change_position(all(face_up, $target.1), position = set),
+            if(rank() >= 3, [ flip_summonable_again($target.1) ])
+        ];
+    }
+    effect {
+        label: "Each time a FLIP monster you control is flipped face-up, inflict 300 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(monster_flipped($user)), rank() >= 2, count(flip, $event.card) > 0 ];
+        resolve: [ damage($opp, 300) ];
+    }
+}
+
+sigil conduit {
+    // Which way (if both can be), then how many, are picked as it resolves.
+    effect {
+        label: "Once per turn, you can target 1 face-up card you control that can hold a Spell Counter; move 1 Spell Counter between that target and your Duel Spirit.";
+        limit: once_per_turn;
+        resolve: [
+            target(face_up & (spell_counters > 0 & spirit_counter_room($user) > 0 | spell_counter_room > 0 & spirit_counters($user) > 0), 1, $user.field, 1),
+            count(face_up, $target.1) > 0,
+            lower_of(sum(spell_counters, $target.1), spirit_counter_room($user)) + lower_of(sum(spell_counter_room, $target.1), spirit_counters($user)) > 0,
+            if(lower_of(sum(spell_counters, $target.1), spirit_counter_room($user)) > 0 & lower_of(sum(spell_counter_room, $target.1), spirit_counters($user)) > 0, [
+                declare("Move from that card to your Duel Spirit", "Move from your Duel Spirit to that card"),
+                if(declared() == 0,
+                    [ conduct_to_spirit(lower_of(rank(), lower_of(sum(spell_counters, $target.1), spirit_counter_room($user)))) ],
+                    [ conduct_to_card(lower_of(rank(), lower_of(sum(spell_counter_room, $target.1), spirit_counters($user)))) ])
+            ], [
+                if(lower_of(sum(spell_counters, $target.1), spirit_counter_room($user)) > 0,
+                    [ conduct_to_spirit(lower_of(rank(), lower_of(sum(spell_counters, $target.1), spirit_counter_room($user)))) ],
+                    [ conduct_to_card(lower_of(rank(), lower_of(sum(spell_counter_room, $target.1), spirit_counters($user)))) ])
+            ])
+        ];
+    }
+}
+
+// The Dragon groups. Which monsters breathe is picked as it resolves; the
+// cost pays nothing, it leaves out what can't be destroyed at this Rank.
+sigil breath {
+    effect {
+        label: "Once per turn, you can target 1 face-up monster your opponent controls with DEF less than or equal to the ATK of 1 Dragon or focus monster you control; destroy that target. Your monster cannot attack this turn.";
+        limit: once_per_turn;
+        cost: [ needs(breathers($target.1)) ];
+        resolve: [ target(face_up, 5, $opp.monster_zone, 1, up_to = true), destroy(breathe($target.1)) ];
+    }
+}
+
+sigil backdraft {
+    effect {
+        label: "Once per turn, if a Dragon or focus monster you control destroys a monster by battle, or your group's effect destroys a monster: You can destroy the Spell/Trap Card behind that monster.";
+        condition: [ when(monster_burnt($user)), count(card, behind_burnt()) > 0 ];
+        optional: true;
+        prompt: "Destroy the Spell/Trap Cards behind that monster?";
+        limit: once_per_turn;
+        resolve: [ if(rank() >= 3, [ close_zones(destroy(burnt_column())) ], [ destroy(burnt_column()) ]) ];
+    }
+}
+
+// The Dragon and its Equip Card: a Normal Spell Card it is equipped with
+// `holds_a_spell`. How the last effect is used is the engine's
+// (engine/spelleater.rs): its targets, costs and conditions are the Spell
+// Card's.
+sigil spelleater {
+    effect {
+        label: "Once per turn, after a Normal Spell Card you activated resolves, you can equip that card to 1 Dragon monster you control instead of sending it to the GY (max. 1 for each monster).";
+        maintenance: true;
+        condition: [ when(normal_spell_resolved($user)) ];
+        limit: once_per_turn;
+        resolve: [ swallow_spell($event.card) ];
+    }
+    effect {
+        label: "Each time you activate a Spell Card, place 1 Spell Counter on each monster equipped this way (max. 3).";
+        maintenance: true;
+        condition: [ when(card_activated($user)), count(spell, $event.card) > 0 ];
+        resolve: [
+            if(rank() >= 3,
+                [ add_spell_counters(all(holds_a_spell & controlled & spell_counters < 4, $user.monster_zone), 1) ],
+                [ add_spell_counters(all(holds_a_spell & controlled & spell_counters < 3, $user.monster_zone), 1) ])
+        ];
+    }
+    effect {
+        label: "Once per turn, you can remove 3 Spell Counters from one of those monsters, send that Equip Card to the GY, and pay that Spell Card's cost; apply that Spell Card's effect.";
+        speed: quick;
+        limit: once_per_turn;
+        condition: [ can_apply_swallowed() ];
+        resolve: [ ];
+    }
+}
+
+// The Dragon and who rides it, the Levels that fit, and what the Dragon
+// gains are the engine's (engine/riders.rs, ridden.rs).
+sigil dragonriders {
+    effect {
+        label: "Once per turn, you can equip 1 focus monster you control to 1 other Dragon monster you control whose Level is equal to or up to 2 higher than its own (max. 1 for each monster).";
+        limit: once_per_turn;
+        condition: [ can_mount() ];
+        resolve: [ mount_rider() ];
+    }
+    effect {
+        label: "If a Dragon monster equipped with a focus monster by the Rank I effect would be destroyed, you can Special Summon that focus monster instead of sending it to the GY.";
+        maintenance: true;
+        condition: [ when(rider_dismounted($user)), rank() >= 3 ];
+        resolve: [
+            if(ask("Special Summon that focus monster instead of sending it to the GY?"), [ special_summon($event.card) ], [ send_to_graveyard($event.card) ])
+        ];
+    }
+}

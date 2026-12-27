@@ -1,0 +1,18 @@
+// V Jump January 2001 promotional card (VJ0101, November 2000): Total
+// Defense Shogun. Labels are the card's current text.
+
+// Normal or Flip Summoned in Attack Position, it turns to Defense Position
+// (a mandatory trigger, not a target); Special Summoned, it doesn't. In
+// face-up Defense Position it attacks with its ATK, which is what battles
+// (rule `total-defense-shogun`).
+card total_defense_shogun {
+    effect {
+        label: "If this card is Normal or Flip Summoned: Change it to Defense Position. This card can attack while in face-up Defense Position. If it does, apply its ATK for damage calculation.";
+        condition: [ when(summoned(this, NORMAL | FLIP)) ];
+        resolve: [ change_position(all(attack_position, this), position = defense) ];
+    }
+    effect {
+        label: same;
+        continuous: [ attack_in_defense(this) ];
+    }
+}

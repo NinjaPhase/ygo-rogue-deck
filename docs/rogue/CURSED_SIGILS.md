@@ -24,7 +24,7 @@ game follows upstream's **base level**. Their "relics" are our sigils.
 ## The offer (as upstream)
 
 - **When:** after a won Shadow Duel, if the run goes on. Our Shadow Duels are
-  rounds 3, 5 and 9, so the offers come after rounds 3 and 5.
+  rounds 3, 6 and 9, so the offers come after rounds 3 and 6.
   The boss's normal rewards stay. The shop waits until a sigil is taken, and
   is then rolled with it, so a sigil that changes the shop counts at once.
   The Duel and the shop can't be used before the pick.
@@ -76,11 +76,6 @@ The fused sigils made from cursed pieces are all in (see
 - Relic Mirror's copies for the boss (Magic Mirror is in; challenge level 5
   gives the opponent a stat boost only, no sigil cards).
 - Copycat and Dueling Engine's offer rules (waits on those duelists).
-- **Trapbound Idol:** the card pool has no Trap Monsters, so its boon never
-  happens in play (its test puts a Trap card in a Monster Zone).
-- **Spell Sanctuary and Field Spells:** the engine never Sets a Field Spell,
-  so with Spell Sanctuary a Field Spell can't be activated at all (as with
-  Anti-Spell Fragrance).
 
 ## The cursed sigils
 
@@ -142,7 +137,7 @@ In the data's order: Glass Shard, then the rest in upstream's order.
 | Sands of Time | At the start of your opponent's End Phase, they send the top 2 cards of their Deck to the GY. | At the start of your End Phase, send the top 2 cards of your Deck to the GY. | yes |
 | Barbarian's Rage | Attack Position monsters your opponent controls must attack, if able. | Attack Position monsters you control must also attack, if able. | yes |
 | Heartstrings | Each time you gain LP, monsters you control gain ATK/DEF equal to half the LP you gained. | Each time you lose LP, monsters you control lose ATK/DEF equal to half the LP you lost. At the start of your End Phase, take 500 damage. | yes |
-| Set It Up | When you gain this sigil, choose 1 card in your Deck. At the start of each Duel, add that card from your Deck to your hand (if it is not in your Deck, nothing happens). | Your starting hand is 3 cards smaller. | yes |
+| Set It Up | When you gain this sigil, choose 1 card in your Deck. Once per Duel, during either player's Standby Phase, if you have that card in your Deck: Add it to your hand. (This applies to all Set It Up sigils.) | Your starting hand is 3 cards smaller. | yes |
 | Speed Duelist | If you win a Duel by turn 8, double that Duel's victory coins. | If you win a Duel after turn 12, halve that Duel's victory coins. | yes |
 
 ## Testing

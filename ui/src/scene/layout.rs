@@ -96,8 +96,7 @@ pub fn grave_zone(p: PlayerId) -> Rect {
     }
 }
 
-/// `vFieldRemove[1][0][p]` (unused until banishing exists).
-#[allow(dead_code)]
+/// `vFieldRemove[1][0][p]`: the banished pile, above the graveyard.
 pub fn banished_zone(p: PlayerId) -> Rect {
     if p == 0 {
         rect(6.9, 0.1, 7.7, 1.3)

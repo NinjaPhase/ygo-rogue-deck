@@ -8,9 +8,16 @@ from YGOPRODeck.
 Only Normal Monsters are added to `cards` for now (they need no effects).
 `set_cards` lists every card of the set that cards.db has, TCG cards it
 already holds included; a set missing some of its cards is stored with
-complete = 0. These sets had no printed numbers, so prints are numbered
-<CODE>-<nnn> in list order. A new card's set_code is the first (oldest) OCG
+complete = 0. Series 1 sets had no printed numbers, so their prints are
+numbered <CODE>-<nnn> in list order; from Series 2 (Magic Ruler: MR-01) the
+printed number is kept. A new card's set_code is the first (oldest) OCG
 set it is in, lowercase (like the existing `vol1`).
+
+A set with `"era": "gx"` in ocg_sets.json is a Yu-Gi-Oh! GX era set
+(Premium Pack 8, The Lost Millennium on): stored with `sets.era = 'gx'`,
+and the cards it adds (those whose set_code is its own) with
+`cards.era = 'gx'`, which the game keeps locked. Cards already in cards.db
+(the old engine's) stay unlocked (rule `gx-cards-locked`).
 
 Usage (from the repo root):
     python tools/cards/import_ocg.py [--code VOL2 B1 ...]
@@ -48,23 +55,47 @@ def rarity(text: str) -> str | None:
     return OCG_RARITY.get(first) or promo_rarity(text)
 
 
-def card_list(name: str) -> list[tuple[str, str]]:
-    """(card name, rarity text) for every card on the set's OCG-JP list, in order."""
+NUMBER = re.compile(r"^[A-Z0-9]+-[A-Z]*\d+$")
+# Rule, FAQ and tip cards have a section of their own in a set's list
+# (Booster R1 to R3): not game cards (as in set_progress.py).
+NOT_CARDS = re.compile(r"\b(rules?|faq|combo|introduction)\b", re.I)
+
+
+def card_list(name: str) -> list[tuple[str, str, str | None]]:
+    """(card name, rarity text, printed number or None) for every card on the
+    set's OCG-JP list, in order: every {{Set list}} on the page (EX Starter
+    Box lists its promotional cards, then each Deck), each card once, but
+    none from a rule, FAQ or tip section."""
     title = f"Set Card Lists:{name} (OCG-JP)"
     text = yugipedia.wikitext(title)
     if text is None:
         raise SystemExit(f"Yugipedia has no page {title!r}")
-    body = text.split("{{Set list", 1)[1].split("}}", 1)[0]
-    head, _, entries = body.partition("\n")
-    default = re.search(r"\|\s*rarities\s*=\s*([^|\n]+)", head)
-    default = default.group(1).strip() if default else "Common"
     out = []
-    for line in entries.splitlines():
-        line = line.split("//", 1)[0].strip()
-        if not line or line.startswith(("|", "{", "}")):
+    seen = set()
+    blocks = text.split("{{Set list")
+    for before, block in zip(blocks, blocks[1:]):
+        # The block's section: the last heading before it.
+        heads = re.findall(r"^=+\s*(.*?)\s*=+\s*$", before.rsplit("}}", 1)[-1], re.M)
+        if heads and NOT_CARDS.search(heads[-1]):
             continue
-        parts = [p.strip() for p in line.split(";")]
-        out.append((parts[0], parts[1] if len(parts) > 1 and parts[1] else default))
+        body = block.split("}}", 1)[0]
+        head, _, entries = body.partition("\n")
+        default = re.search(r"\|\s*rarities\s*=\s*([^|\n]+)", head)
+        default = default.group(1).strip() if default else "Common"
+        for line in entries.splitlines():
+            line = line.split("//", 1)[0].strip()
+            if not line or line.startswith(("|", "{", "}")):
+                continue
+            parts = [p.strip() for p in line.split(";")]
+            number = parts.pop(0) if len(parts) > 1 and NUMBER.match(parts[0]) else None
+            # No number in a numbered list: a ticket card that can't be used in
+            # a Duel (Structure Deck: Pegasus's "Duelist Kingdom").
+            if not parts[0]:
+                continue
+            if parts[0] in seen:
+                continue
+            seen.add(parts[0])
+            out.append((parts[0], parts[1] if len(parts) > 1 and parts[1] else default, number))
     return out
 
 
@@ -107,7 +138,7 @@ def main() -> int:
     if args.code:
         sets = [s for s in sets if s["code"] in args.code]
     lists = {s["code"]: card_list(s["name"]) for s in sets}
-    names = sorted({n for cards in lists.values() for n, _ in cards})
+    names = sorted({n for cards in lists.values() for n, _, _ in cards})
     cards = lookup(names)
     unknown = [n for n in names if n.lower() not in cards]
     if unknown:
@@ -127,7 +158,7 @@ def main() -> int:
                 return own.get(name) or (c["id"] if c["id"] in have else by_name.get(name))
 
             rows, left_out = [], Counter()
-            for name, _ in lists[s["code"]]:
+            for name, _, _ in lists[s["code"]]:
                 c = cards[name.lower()]
                 if ours(c) is not None or any(r[0] == c["id"] for r in rows):
                     continue
@@ -146,7 +177,7 @@ def main() -> int:
             own.update({r[1].lower(): r[0] for r in rows})
 
             members, seen = [], set()
-            for n, (name, written) in enumerate(lists[s["code"]], 1):
+            for n, (name, written, number) in enumerate(lists[s["code"]], 1):
                 c = cards[name.lower()]
                 cid = ours(c)
                 if cid is None or cid in seen:
@@ -155,15 +186,22 @@ def main() -> int:
                 if r is None:
                     raise SystemExit(f"{s['code']}: {name}: unknown rarity {written!r}")
                 seen.add(cid)
-                members.append((s["code"], f"{s['code']}-{n:03}", cid, r))
+                members.append((s["code"], number or f"{s['code']}-{n:03}", cid, r))
             complete = len(members) == len(lists[s["code"]])
+            # A video game's promo cards (G4, the Duel Monsters 4 Yugi Deck's)
+            # are a promo, not a pack.
+            kind = s.get("kind", "pack")
+            era = s.get("era")
             db.execute(
-                """INSERT INTO sets (code, name, pack_image, price, pack_size, kind, released, region, complete)
-                   VALUES (?, ?, '', 0, 0, 'pack', ?, 'ocg', ?)
-                   ON CONFLICT (code) DO UPDATE SET name = excluded.name, kind = 'pack', released = excluded.released,
-                       region = 'ocg', complete = excluded.complete, price = 0, pack_size = 0""",
-                (s["code"], s["name"], s["released"], int(complete)),
+                """INSERT INTO sets (code, name, pack_image, price, pack_size, kind, released, region, complete, era)
+                   VALUES (?, ?, '', 0, 0, ?, ?, 'ocg', ?, ?)
+                   ON CONFLICT (code) DO UPDATE SET name = excluded.name, kind = excluded.kind, released = excluded.released,
+                       region = 'ocg', complete = excluded.complete, price = 0, pack_size = 0, era = excluded.era""",
+                (s["code"], s["name"], kind, s["released"], int(complete), era),
             )
+            # A GX set's own cards are GX cards: locked in the game.
+            if era == "gx":
+                db.execute("UPDATE cards SET era = 'gx' WHERE set_code = ?", (s["code"].lower(),))
             arts = dict(db.execute("SELECT card_id, art FROM set_cards WHERE set_code = ? AND art IS NOT NULL", (s["code"],)))
             db.execute("DELETE FROM set_cards WHERE set_code = ?", (s["code"],))
             db.executemany(

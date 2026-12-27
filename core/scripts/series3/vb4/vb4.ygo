@@ -1,0 +1,26 @@
+// The Valuable Book 4 promotional cards (OCG, 2002-01-25): 2 cards with
+// effects.
+
+// Rule `viser-des`.
+card viser_des {
+    effect {
+        label: "If this card is Normal Summoned: Target 1 monster your opponent controls; during your third Standby Phase after this effect's activation, destroy that monster.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            destroy_at_standby($target.1, 3)
+        ];
+    }
+    effect {
+        label: "This card cannot be destroyed by battle while the targeted monster is on the field.";
+        continuous: [ cannot_be_destroyed_by_battle(count(holds_condemned, this) > 0) ];
+    }
+}
+
+card legendary_fiend {
+    effect {
+        label: "Once per turn, during your Standby Phase: This card gains 700 ATK.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [ boost(this, 700, 0, until = face_up) ];
+    }
+}

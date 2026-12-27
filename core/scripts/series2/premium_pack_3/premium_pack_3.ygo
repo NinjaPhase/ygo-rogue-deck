@@ -1,0 +1,19 @@
+// OCG Premium Pack 3 (PP3, August 2000): its 5 cards with scripts. Gate
+// Guardian and Magician of Black Chaos are in the Tokyo Dome attendance
+// cards' (series1/dltd); the other 5 are Normal Monsters. Labels are the
+// cards' current text.
+
+// The Ritual Spell for Magician of Black Chaos.
+card black_magic_ritual {
+    lists: { magician_of_black_chaos: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Magician of Black Chaos\". You must also Tribute monsters from your hand or field whose total Levels equal 8 or more.";
+        resolve: [ ritual_summon(magician_of_black_chaos) ];
+    }
+}
+
+// Fusion Monsters: their materials.
+
+card blue_eyes_ultimate_dragon { materials: [blue_eyes_white_dragon, blue_eyes_white_dragon, blue_eyes_white_dragon]; }
+card meteor_black_dragon { materials: [red_eyes_black_dragon, meteor_dragon]; }

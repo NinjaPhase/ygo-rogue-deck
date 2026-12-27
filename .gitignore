@@ -1,5 +1,7 @@
 /target
 /saves
+# Card faces drawn once and kept (ui/src/faces.rs)
+/cache
 /.claude/worktrees/
 __pycache__/
 /logs
@@ -22,6 +24,7 @@ __pycache__/
 /assets/img/duelists/
 /assets/img/packs/
 /assets/img/sigils/
+/assets/img/spirits/
 /assets/img/ui/
 /assets/sound/
 /assets/textures/

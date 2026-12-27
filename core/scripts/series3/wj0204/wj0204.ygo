@@ -1,0 +1,12 @@
+// Weekly Shonen Jump 2002, Issue 4-5 promotional card (OCG, 2001-12-28).
+
+// Rule `exchange-of-the-spirit`.
+card exchange_of_the_spirit {
+    effect {
+        label: "If both players have 15 or more cards in their Graveyards: Pay 1000 LP; each player swaps the cards in their Graveyard with the cards in their Deck, then shuffles their Deck. You can only activate 1 \"Exchange of the Spirit\" per Duel.";
+        limit: once_per_duel_by_name;
+        condition: [ count(card, $user.graveyard) >= 15, count(card, $opp.graveyard) >= 15 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ swap_deck_and_graveyard() ];
+    }
+}

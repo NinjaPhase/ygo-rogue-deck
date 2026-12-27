@@ -1,0 +1,36 @@
+{
+  "name": "Series 2 effect cards: wave 8",
+  "desc": "Turn 3, your Main Phase 1. Insect Imitation: Tribute your Silver Fang (Level 3) for a Level 4 Neo Bug from your Deck (only monsters with an Insect 1 Level up can be Tributed). Earthshaker: declare 2 Attributes, they pick 1, its face-up monsters are destroyed. Lightforce Sword: a random card of their hand is banished till their 4th Standby Phase. Dimensionhole: banish your own monster till your next Standby Phase; its zone can't be used. Flip Summon Cyber Jar: every monster is destroyed, then each reveals 5 and summons the Level 4 or lower monsters (face-up Attack or face-down Defense), the rest to the hand. Flip Summon Spear Cretin, then destroy it (Dark Hole): each player revives 1 monster from their GY. Their face-up Mirror Wall halves each monster that attacks; their Set Magic Drain answers your Spells: discard a Spell to stop it.",
+  "seed": 2308,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Insect Imitation", "Earthshaker", "Lightforce Sword", "Dimensionhole", "Dark Hole", "Mystical Space Typhoon"],
+      "monsters": [
+        {"card": "Silver Fang", "pos": "atk", "zone": 0},
+        {"card": "Cyber Jar", "pos": "set", "zone": 1},
+        {"card": "Spear Cretin", "pos": "set", "zone": 2},
+        {"card": "Battle Ox", "pos": "atk", "zone": 3}
+      ],
+      "grave": ["Mystic Horseman"],
+      "deck": ["Neo Bug", "Silver Fang", "Battle Ox", "Dark Hole", "Neo Bug", "Mystic Horseman", "Silver Fang", "Battle Ox", "Penguin Knight", "Silver Fang", "Battle Ox", "Neo Bug"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Silver Fang", "Dark Hole", "Battle Ox"],
+      "monsters": [
+        {"card": "Battle Ox", "pos": "atk", "zone": 0},
+        {"card": "Mechanicalchaser", "pos": "atk", "zone": 1}
+      ],
+      "spell_traps": [
+        {"card": "Mirror Wall", "up": true, "zone": 0},
+        {"card": "Magic Drain", "zone": 1}
+      ],
+      "grave": ["Silver Fang"],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

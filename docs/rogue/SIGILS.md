@@ -18,8 +18,20 @@ Sigil text follows Problem-Solving Card Text, and says "LP", never "Life Points"
   price, art and fusion pieces (`python tools/sigils/import_relics.py`).
   The art is in `assets/img/sigils/` (`python tools/sigils/fetch_art.py`).
 - **Out-of-duel effects:** `RunEffect` (`core/src/rogue/sigil_run.rs`).
-- **Duel effects:** the card effect DSL ([EFFECTS.md](../cards/EFFECTS.md)),
-  plus per-theme engine modules (`core/src/engine/sigil_*.rs`, `start.rs`).
+- **Duel effects:** `core/scripts/rogue/` (`sigils/`, `fusions/`, `cursed/`,
+  a file for each kind of effect), in YGOScript
+  ([YGOSCRIPT.md](../cards/YGOSCRIPT.md), section 9b), compiled to
+  `assets/data/cards/sigils.dat`. Their old JSON effects (`effects`,
+  `start`) stay in the sigil files as data and do nothing. `ygoc --check sigils`
+  lists what has no script yet. One whose duel half has none is never offered
+  (`RogueData::gate`). To script one, follow
+  [IMPLEMENTING_SIGILS.md](../cards/IMPLEMENTING_SIGILS.md).
+- **In the Duel:** `apply_curses` puts the scripted ones in force in
+  `DuelConfig::sigils`, less those Relic Seal seals, and each is in its
+  holder's `Player::sigils` (`Location::Sigil`), which is no zone of cards.
+- **Using one:** while a sigil can be used, the Duel screen has a Sigils
+  button above Menu (RB on a controller, W on the keyboard). It lists those
+  sigils to pick from (`Battle::open_sigils`).
 
 ## Fusions
 
@@ -40,17 +52,11 @@ Sigil text follows Problem-Solving Card Text, and says "LP", never "Life Points"
   slot of its own. The exception is Oblivion Fusion Destruction, which keeps
   Fusion Chamber's slot as well as the weight, as upstream does.
 - **Custom Tokens:** upstream has Tokens that the card database lacks (Moth
-  Token, Dandelion Token). They live in `assets/data/rogue/tokens.json`,
-  with their artwork in `assets/img/cards_cropped/`, never in cards.db. A sigil that
-  summons one carries it (`SigilCard.tokens`) into the Duel's card list.
-  Everywhere else the real Tokens are used: Sheep (Scapegoat Pasture, `plain`:
-  without the Sheep Token's own restrictions), Lamb and Clone.
-
-## Engine limit
-
-A card's effects are told apart by their trigger, so one sigil can't have two
-effects with the same trigger: both would run the first. Put them in one
-effect, using `if` operations.
+  Token, Dandelion Token, the Machine Clone Token). They live in `assets/data/rogue/tokens.json`,
+  with their artwork in `assets/img/cards_cropped/`, never in cards.db. A
+  sigil's script names one like a card (`moth_token`), and every Duel with a sigil or
+  curse knows them all. Everywhere else the real Tokens are used: Sheep
+  (Scapegoat Pasture, without Scapegoat's restrictions) and Lamb.
 
 ## Differences from upstream
 
@@ -62,8 +68,22 @@ Each is also an `// Upstream: ... Here: ...` comment on its test. Among them:
   Clone Token (a DARK Fiend), where upstream has a custom DARK Machine Token.
   The copy makes it a Machine with the copied Level and Attribute, so only
   the printed Type differs.
-- Chimera Sphinx's Summon from the Deck follows the normal Summoning
-  conditions; upstream ignores them.
+- Effects upstream gives a monster as a summon procedure (Herald of Heaven,
+  Dragon Lord's Decree, Silent Rite and others) are the sigil's own effect
+  here, most resolving at once with no chain.
+
+Brought in line with upstream (December 2026): Almighty (halving gets
+through), Spring Growth (ends face-down), Cold Blood (the Types count for
+every effect), Waning Star (the Level stays low on the field), Jin Trio (one
+negation per trio monster), My Pride and Soul (any destruction), Blue-Eyes
+Radiance and Level Up Chain (continuous effects don't reach them), Chimera
+Sphinx (ignores Summoning conditions), Parasite Infestation (the holder owns
+Paracide), Court Audience (either order), Sun's Judgment (each payment
+halved on its own) and Demonic Pact (only waived costs). Also Scorpion
+Emblem, Ninja Scroll, Guardian Arsenal and Destiny Hourglass (their card
+comes however they're acquired, by rarity, not as a starting sigil), Tribute
+Free (a God's 3 Tributes become 2) and Spell Sanctuary (Field Spells can be
+Set, as they always can now).
 
 ## Not ported
 
@@ -78,5 +98,8 @@ Each is also an `// Upstream: ... Here: ...` comment on its test. Among them:
   singles drop the guided card type, and the duelist's booster isn't
   restocked. The guided pack stays until it is bought. The guided sigil stays
   only with Resupply (upstream: "Rerolls don't keep it").
-- **Starter and Structure Decks** are sold in the shop only with Structured
-  Approach (a flat 20%).
+- **Starter and Structure Decks** are sold in a new shop 2% of the time, plus
+  1 point per 100 coins held on leaving the last shop, up to 20%
+  (`RogueRun::coins_left_shop`). Structured Approach makes it at least 20%.
+  A deck the coins can't pay for isn't offered, and Copycat is never offered
+  one.

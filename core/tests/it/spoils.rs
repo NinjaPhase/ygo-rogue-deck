@@ -122,7 +122,7 @@ fn a_reroll_needs_the_price_and_an_open_offer() {
     assert_eq!(s, kept, "nothing changes");
     s.coins = 50;
     assert!(matches!(s.reroll_spoils(1), Err(ShopError::SoldOut)), "no such slot");
-    s.accept_spoils();
+    s.accept_spoils(&db);
     assert!(s.rogue.as_ref().unwrap().spoils.is_none());
     assert!(matches!(s.reroll_spoils(0), Err(ShopError::SoldOut)));
     assert_eq!(s.coins, 50);
@@ -150,7 +150,7 @@ fn spoils_are_saved_and_older_saves_have_none() {
     let back: SaveData = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
     assert_eq!(back.rogue.as_ref().unwrap().spoils, s.rogue.as_ref().unwrap().spoils);
     // Saved without spoils: no field at all, as in older saves.
-    s.accept_spoils();
+    s.accept_spoils(&db);
     let json = serde_json::to_string(&s).unwrap();
     assert!(!json.contains("spoils"));
     let back: SaveData = serde_json::from_str(&json).unwrap();

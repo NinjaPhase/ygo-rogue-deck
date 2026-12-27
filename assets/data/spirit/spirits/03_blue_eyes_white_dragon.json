@@ -1,0 +1,36 @@
+{
+  "id": "blue_eyes_white_dragon",
+  "name": "Blue-Eyes White Dragon",
+  "portrait": "blue_eyes_white_dragon.png",
+  "status": "playable",
+  "unlock": "Win a run with Dark Magician",
+  "unlock_by": {
+    "won_as": "dark_magician"
+  },
+  "spirit": {
+    "card": 89631139,
+    "focus": "Dragon monsters",
+    "races": [
+      "dragon"
+    ],
+    "passive": "burst_of_white"
+  },
+  "loadouts": [
+    {
+      "name": "Blue-Eyes White Dragon",
+      "packs": [
+        "SETO-KAIBA",
+        "SETO-KAIBA",
+        "LOB",
+        "LOB"
+      ],
+      "staples": [
+        89631139,
+        89631139,
+        89631139,
+        23995346
+      ],
+      "relic": "gold_dragon_whistle"
+    }
+  ]
+}

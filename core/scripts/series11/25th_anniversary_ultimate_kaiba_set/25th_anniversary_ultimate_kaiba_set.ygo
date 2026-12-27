@@ -1,0 +1,16 @@
+// 25th Anniversary Ultimate Kaiba Set (OCG 2023): 1 card with an effect Rogue
+// Mode uses.
+
+card attack_guidance_armor {
+    effect {
+        label: "When a monster declares an attack: Activate 1 of these effects; ● Destroy the attacking monster. ● Target 1 monster on either field, except the attacking monster; change the attack target to it and perform damage calculation. You can only activate 1 \"Attack Guidance Armor\" per turn.";
+        limit: once_per_turn_by_name;
+        condition: [ when(attack_declared($user | $opp)) ];
+        resolve: [
+            target(monster & !attacking, 1, ($user | $opp).monster_zone, 1, optional = "Target 1 monster on either field to change the attack target to it? (No: destroy the attacking monster)"),
+            if(targets_chosen() > 0,
+                [ if(count(card, $target.1 & $opp.monster_zone) > 0, [ battle_own_monster($target.1) ], [ redirect_attack($target.1) ]) ],
+                [ destroy(all(attacking, $user.monster_zone | $opp.monster_zone)) ])
+        ];
+    }
+}

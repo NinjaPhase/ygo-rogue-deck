@@ -1,0 +1,142 @@
+{
+  "name": "Vol.1 effect cards in hand",
+  "desc": "Turn 3, your Main Phase 1, mid-duel, both Vol.1 Decks. Your hand: all 9 Vol.1 Spells and Hitotsu-Me Giant; every one has something to do. Equips (+300 ATK/DEF, face-up monster of its Type, either side): Legendary Sword on Kagemusha (Warrior), Beast Fangs on Silver Fang (Beast), Book of Secret Arts on Nemuriko (Spellcaster), Violet Crystal on their Fire Reaper (Zombie), Power of Kaishin on their Furious Sea King (Aqua). Fissure: their Thunder Kid and Fire Reaper tie at 700 (a Zombie with Violet Crystal is 1000, then Thunder Kid is alone); the set Petit Dragon doesn't count. Red Medicine +500 LP, Sparks 200 damage, Dark Hole clears the field. Summon Hitotsu-Me Giant (1200) into their set Trap Hole; end your turn and they summon a 1000+ monster into yours.",
+  "seed": 2026,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 6600,
+      "hand": [
+        "Legendary Sword",
+        "Beast Fangs",
+        "Violet Crystal",
+        "Book of Secret Arts",
+        "Power of Kaishin",
+        "Fissure",
+        "Red Medicine",
+        "Sparks",
+        "Dark Hole",
+        "Hitotsu-Me Giant"
+      ],
+      "monsters": [
+        {
+          "card": "Kagemusha of the Blue Flame",
+          "pos": "atk"
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "atk"
+        },
+        {
+          "card": "Nemuriko",
+          "pos": "atk"
+        },
+        {
+          "card": "Kurama",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [
+        "Trap Hole"
+      ],
+      "grave": [
+        "Dark Gray"
+      ],
+      "deck": [
+        "Eyearmor",
+        "Gaia The Fierce Knight",
+        "Meotoko",
+        "Dark Gray",
+        "Mammoth Graveyard",
+        "Hitotsu-Me Giant",
+        "Kagemusha of the Blue Flame",
+        "Silver Fang",
+        "Eyearmor",
+        "Trap Hole",
+        "Hitotsu-Me Giant",
+        "Kagemusha of the Blue Flame",
+        "Kurama",
+        "Eyearmor",
+        "Trap Hole",
+        "Mammoth Graveyard",
+        "Meotoko",
+        "Gaia The Fierce Knight",
+        "Kurama",
+        "Dark Gray",
+        "Silver Fang",
+        "Meotoko",
+        "Nemuriko",
+        "Mammoth Graveyard"
+      ],
+      "extra": []
+    },
+    "them": {
+      "lp": 3500,
+      "hand": [
+        "Silver Fang",
+        "Hitotsu-Me Giant",
+        "Nemuriko"
+      ],
+      "monsters": [
+        {
+          "card": "Thunder Kid",
+          "pos": "atk"
+        },
+        {
+          "card": "Fire Reaper",
+          "pos": "atk"
+        },
+        {
+          "card": "The Furious Sea King",
+          "pos": "atk"
+        },
+        {
+          "card": "Petit Dragon",
+          "pos": "set"
+        }
+      ],
+      "spell_traps": [
+        "Trap Hole"
+      ],
+      "grave": [
+        "Fissure",
+        "Sparks",
+        "Red Medicine"
+      ],
+      "deck": [
+        "Power of Kaishin",
+        "The Drdek",
+        "Fissure",
+        "Kurama",
+        "Petit Dragon",
+        "Violet Crystal",
+        "Legendary Sword",
+        "Fire Reaper",
+        "Fire Reaper",
+        "Thunder Kid",
+        "Sparks",
+        "Hitotsu-Me Giant",
+        "The Drdek",
+        "Kurama",
+        "Hitotsu-Me Giant",
+        "Book of Secret Arts",
+        "Silver Fang",
+        "Silver Fang",
+        46986414,
+        "Nemuriko",
+        "The Furious Sea King",
+        "Dark Hole",
+        "Nemuriko",
+        "Thunder Kid",
+        "Kurama",
+        "The Furious Sea King",
+        "Beast Fangs",
+        46986414,
+        "Petit Dragon"
+      ],
+      "extra": []
+    }
+  }
+}

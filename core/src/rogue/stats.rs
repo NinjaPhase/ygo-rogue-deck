@@ -135,12 +135,18 @@ pub struct DuelStats {
     /// LP the player lost to their own card effects and costs (Ring of
     /// Defense), as last seen.
     pub self_lp_lost: i32,
-    /// Phoenix Feather saved the player.
-    pub phoenix_used: bool,
+    /// The player's sigils that kept them in the Duel at 0 LP, by their id
+    /// (Phoenix Feather, Sacred Phoenix).
+    pub saved_by: Vec<String>,
     /// Monsters in the player's GY, as last seen (Golden Grave).
     pub grave_monsters: u32,
     /// The player's Ritual Summons this duel (Ritual Scar).
     pub rituals: u32,
+    /// Coins the player paid during the duel, as last seen (Treasury).
+    pub coins_paid: u32,
+    /// Coins their sigils give them if they win, by the sigil's id, as last
+    /// seen (Prize Belt, Pawn Ticket, Wanted Poster).
+    pub coins_if_won: Vec<(String, u32)>,
     /// Dice rolled and coins tossed for the player's effects (Duke
     /// Devlin's unlock).
     pub dice_rolled: u32,
@@ -258,6 +264,7 @@ impl DuelStats {
                     player,
                     attacker,
                     target,
+                    ..
                 } => {
                     let c = self
                         .zones
@@ -287,7 +294,7 @@ impl DuelStats {
                         Some(CardKind::Spell) => self.spells += 1,
                         Some(CardKind::Trap) => self.traps += 1,
                         Some(CardKind::Monster) => self.monster_effects += 1,
-                        None => {}
+                        Some(CardKind::Sigil) | None => {}
                     }
                 }
                 Event::FieldActivated { player, .. } if *player == me => self.spells += 1,
@@ -299,11 +306,24 @@ impl DuelStats {
                     }
                 }
                 Event::Banished { by, .. } if *by == me => self.banished += 1,
+                // The blow wasn't the last one.
+                Event::SavedAtZero { player, sigil, lp, .. } => {
+                    if *player == me {
+                        self.saved_by.push(sigil.clone());
+                        self.final_blow = None;
+                        self.my_lp = Some(*lp);
+                    } else {
+                        self.overkill = 0;
+                        self.one_turn_kill = false;
+                        self.opponent_lp = *lp;
+                    }
+                }
                 Event::LpChanged {
                     player,
                     delta,
                     lp,
                     battle,
+                    ..
                 } if *player == me => {
                     if *delta < 0 {
                         self.took_damage = true;
@@ -470,11 +490,10 @@ impl DuelStats {
         self.monsters = (count(me), count(opponent(me)));
         self.most_monsters = self.most_monsters.max(self.monsters.0);
         self.my_lp = Some(duel.players[me].lp);
-        self.self_lp_lost = duel.players[me].self_lp_lost;
-        self.phoenix_used |= duel.players[me].survived;
         self.went_second = duel.first_player() != me;
+        self.coins_paid = duel.coins_paid(me);
+        self.coins_if_won = duel.coins_if_won(me);
         self.grave_monsters = duel.players[me].graveyard.iter().filter(|&&id| duel.card(id).is_some_and(|c| c.is_monster())).count() as u32;
-        self.rituals = duel.players[me].rituals;
     }
 
     pub fn cards_set(&self) -> u32 {

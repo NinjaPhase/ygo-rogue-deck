@@ -1,172 +1,224 @@
-//! Rogue luck: weighted coins and dice (sigils Weighted Coins and Weighted
-//! Dice, `DuelConfig::luck`) and tossing again (Let's Go Gambling,
-//! `Static::RetryToss`). Every coin a player tosses and every die they
-//! roll goes through here.
+//! Coins tossed and dice rolled: every one goes through [`Duel::toss`],
+//! which weighs them (Weighted Coins, Weighted Dice), lets their player
+//! choose the results (Divine Gambler), and asks who may have them tossed or
+//! rolled again (Let's Go Gambling; the cards Second Coin Toss and Dice
+//! Re-Roll). Rules `coin-and-die-sigils`, `dice-re-roll`
+//! (CARD_INTERPRETATIONS.md).
 
 use super::*;
+use crate::script::op::{event, players_rule};
 
-/// A toss Let's Go Gambling may redo, kept in the resolving effect's
-/// `Ctx` while its player decides (`PromptKind::Retry`).
+/// Coins or dice of one toss or roll, waiting on a player.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Gamble {
-    pub(super) coins: Vec<bool>,
-    pub(super) dice: Vec<u8>,
-    /// Whether the result wins the effect, where that is known (a coin
-    /// toss that is won or lost): what the AI goes by.
-    pub(super) good: Option<bool>,
-    /// The decision: toss again (true) or keep (false).
-    pub(super) again: Option<bool>,
+pub(super) struct Rolling {
+    die: bool,
+    /// Whose each of them is, and how it landed (a coin: 1 heads, 0 tails).
+    by: Vec<PlayerId>,
+    results: Vec<Option<u8>>,
+    /// What each player said theirs show (Divine Gambler).
+    pub(super) chosen: [Option<u8>; 2],
+    /// Who is being asked to have them tossed again and what lets them, and
+    /// what they said.
+    asked: Option<(PlayerId, Again)>,
+    pub(super) answer: Option<bool>,
+    declined: Vec<(PlayerId, Again)>,
+}
+
+/// What lets a player have them tossed or rolled again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Again {
+    /// Let's Go Gambling: those the player's own effect tossed.
+    Sigil,
+    /// Second Coin Toss, Dice Re-Roll: anyone's.
+    Card,
 }
 
 impl Duel {
-    /// One coin tossed by `p`: heads is true. Without luck, exactly the
-    /// draw it always was; with a favoured face of weight `w`, that face
-    /// counts as `w` faces against the other's 1 (upstream's
-    /// `Duel.SetRogueWeight`).
-    pub(super) fn toss_coin(&mut self, p: PlayerId) -> bool {
-        match self.cfg.luck[p].coin {
-            None => self.rng.gen_bool(0.5),
-            Some((face, w)) => {
-                let w = w.max(1);
-                if self.rng.gen_range(0..w + 1) < w { face } else { !face }
-            }
+    /// The first of `p`'s sigils with the rule `kind` (`op::players_rule`),
+    /// and its number.
+    fn luck_rule(&self, p: PlayerId, kind: i32) -> Option<(CardRef, i32)> {
+        self.sigil_effects(p).find_map(|(at, c)| match *c {
+            Continuous::PlayersRule { kind: k, n } if k == kind => Some((at, n)),
+            _ => None,
+        })
+    }
+
+    /// One coin of `p`'s: the face they chose for Weighted Coins counts as
+    /// that many faces.
+    fn toss_coin(&mut self, p: PlayerId) -> u8 {
+        let favoured = self.luck_rule(p, players_rule::WEIGHTED_COINS).and_then(|(at, w)| Some((self.sigil_choice(at)?, w)));
+        let heads = match favoured {
+            None => rand::Rng::gen_bool(&mut self.rng, 0.5),
+            Some((face, w)) => (rand::Rng::gen_range(&mut self.rng, 0..w + 1) < w) == face.eq_ignore_ascii_case("heads"),
+        };
+        heads as u8
+    }
+
+    /// One die of `p`'s: the number they chose for Weighted Dice counts as
+    /// that many sides.
+    fn roll_die(&mut self, p: PlayerId) -> u8 {
+        let favoured = self.luck_rule(p, players_rule::WEIGHTED_DICE).and_then(|(at, w)| Some((self.sigil_choice(at)?.parse::<u8>().ok().filter(|n| (1..=6).contains(n))?, w)));
+        let Some((n, w)) = favoured else { return rand::Rng::gen_range(&mut self.rng, 1..=6u8) };
+        match rand::Rng::gen_range(&mut self.rng, 0..w + 5) - w {
+            // The other five, in order.
+            k @ 0.. => (k as u8 + 1) + u8::from(k as u8 + 1 >= n),
+            _ => n,
         }
     }
 
-    /// One die rolled by `p` (1 to 6): the favoured number counts as `w`
-    /// numbers against each other's 1.
-    pub(super) fn roll_d6(&mut self, p: PlayerId) -> u8 {
-        match self.cfg.luck[p].die {
-            Some((n, w)) if (1..=6).contains(&n) => {
-                let w = w.max(1);
-                let x = self.rng.gen_range(0..w + 5);
-                if x < w {
-                    return n;
+    /// `n` dice rolled together by `me`, final; `None` while a player is
+    /// asked about them (as [`Self::toss`]).
+    pub(super) fn rolls_kept(&mut self, me: PlayerId, n: usize, ev: &mut Vec<Event>) -> Option<Vec<u8>> {
+        self.toss(true, &vec![me; n], ev)
+    }
+
+    /// `n` coins tossed together by `me` (Heads: true), final; `None` as
+    /// [`Self::toss`].
+    pub(super) fn coins_kept(&mut self, me: PlayerId, n: usize, ev: &mut Vec<Event>) -> Option<Vec<bool>> {
+        Some(self.toss(false, &vec![me; n], ev)?.into_iter().map(|c| c == 1).collect())
+    }
+
+    /// Coins or dice (`die`) tossed together by an effect of the first player
+    /// of `by`, one for each of them (Dice Jar: the other's too). Only that
+    /// player's sigils choose them, toss them again or answer them. It gives
+    /// how they landed, once no player wants them tossed again. `None` while
+    /// one must answer (`lasting.rolling`): the same call goes on from there.
+    pub(super) fn toss(&mut self, die: bool, by: &[PlayerId], ev: &mut Vec<Event>) -> Option<Vec<u8>> {
+        let turn = self.turn;
+        let order = [self.turn_player, opponent(self.turn_player)];
+        let mut t = self.lasting.rolling.take().unwrap_or_else(|| Rolling { die, by: by.to_vec(), results: vec![None; by.len()], ..Default::default() });
+        if let Some((q, again)) = t.asked.take() {
+            if t.answer.take() == Some(true) {
+                match again {
+                    Again::Sigil => self.lasting.sigils.gambled[q] = Some(turn),
+                    Again::Card if !die => self.coin_redos.push((q, turn)),
+                    Again::Card => {
+                        if let Some(k) = self.lasting.dice_redo.iter().position(|&(p, at)| (p, at) == (q, turn)) {
+                            self.lasting.dice_redo.remove(k);
+                        }
+                    }
                 }
-                // The other five numbers, in order.
-                let k = (x - w) as u8 + 1;
-                if k >= n { k + 1 } else { k }
-            }
-            _ => self.rng.gen_range(1..=6),
-        }
-    }
-
-    /// The toss the prompted player may redo (`PromptKind::Retry`): the
-    /// coins tossed (heads true), the dice rolled, and whether that wins
-    /// the effect where that is known.
-    pub fn retry_toss(&self) -> Option<(&[bool], &[u8], Option<bool>)> {
-        self.gambling?;
-        let g = self.suspended.as_ref()?.1.gamble.as_ref()?;
-        Some((&g.coins, &g.dice, g.good))
-    }
-
-    /// Whether `p` holds an unused Let's Go Gambling this turn.
-    pub(super) fn can_retry(&self, p: PlayerId) -> bool {
-        self.retried[p] != Some(self.turn) && self.statics().iter().any(|(o, _, s)| *o == p && *s == Static::RetryToss)
-    }
-
-    /// Spend `p`'s Let's Go Gambling for this turn.
-    pub(super) fn spend_retry(&mut self, p: PlayerId) {
-        self.retried[p] = Some(self.turn);
-    }
-
-    /// After a toss: whether `me` is asked to toss again (the effect then
-    /// stops until they answer). Only inside a resolving chain link, which
-    /// can wait; elsewhere the toss stands.
-    /// Upstream: EVENT_TOSS_COIN_NEGATE / EVENT_TOSS_DICE_NEGATE ask with
-    /// Duel.SelectYesNo after any toss by player 0. Here: tosses of a
-    /// resolving effect, for either player holding the sigil; dice rolled
-    /// until they differ or until not a 6 (Dice Jar, `DieDestroyZone`)
-    /// aren't retried, and Archfiend protection dice retry by themselves
-    /// (see `protected_from`).
-    fn offer_retry(&mut self, me: PlayerId, ctx: &Ctx) -> bool {
-        if ctx.link.is_none() || !self.can_retry(me) {
-            return false;
-        }
-        self.gambling = Some((me, ctx.card));
-        true
-    }
-
-    /// `me` tosses `n` coins for the resolving effect (one `CoinToss`
-    /// event). `None`: they may toss again and are asked first; the
-    /// operation stops and runs again once they answer.
-    /// `wins` tells whether a result wins the effect, if that is known.
-    pub(super) fn toss_coins(&mut self, me: PlayerId, n: u32, wins: Option<&dyn Fn(&[bool]) -> bool>, ctx: &mut Ctx, ev: &mut Vec<Event>) -> Option<Vec<bool>> {
-        // Divine Gambler: every coin shows the face chosen.
-        if ctx.gamble.is_none() {
-            let heads_win = wins.map(|w| w(&vec![true; n as usize]));
-            let default = if heads_win == Some(false) { 0 } else { 1 };
-            match self.sigf_choose_face(me, false, default, ctx) {
-                None => return None,
-                Some(Some(face)) => {
-                    let results = vec![face == 1; n as usize];
-                    self.tlm_chosen_toss(&results, ctx.link);
-                    ev.push(Event::CoinToss { player: me, results: results.clone() });
-                    return Some(results);
-                }
-                Some(None) => {}
+                t.results.fill(None);
+            } else {
+                t.declined.push((q, again));
             }
         }
-        if let Some(g) = ctx.gamble.take() {
-            if g.again != Some(true) {
-                return Some(g.coins);
+        // Divine Gambler: what theirs show, the same on all of them.
+        for q in order {
+            let waits = t.by.first() == Some(&q) && t.chosen[q].is_none() && t.results.contains(&None);
+            if let Some((at, _)) = self.luck_rule(q, players_rule::CHOOSES_RESULTS).filter(|_| waits) {
+                let (labels, values) = if die { ((1..=6).map(|n: u16| n.to_string()).collect(), (1..=6).collect()) } else { (vec!["Heads".to_string(), "Tails".to_string()], vec![1, 0]) };
+                self.declaring = Some((q, self.card_at(at).unwrap_or_default(), DeclareKind::Option, labels, values));
+                self.lasting.rolling = Some(t);
+                return None;
             }
-            self.spend_retry(me);
-            let results = self.tlm_toss(me, n, ctx.link, true, ev);
-            ev.push(Event::CoinToss { player: me, results: results.clone() });
-            return Some(results);
         }
-        let results = self.tlm_toss(me, n, ctx.link, false, ev);
-        ev.push(Event::CoinToss { player: me, results: results.clone() });
-        if self.offer_retry(me, ctx) {
-            let good = wins.map(|w| w(&results));
-            ctx.gamble = Some(Gamble { coins: results, good, ..Default::default() });
-            return None;
+        let mut coins: Vec<(PlayerId, Vec<bool>)> = Vec::new();
+        for i in 0..t.by.len() {
+            if t.results[i].is_some() {
+                continue;
+            }
+            let p = t.by[i];
+            let result = match t.chosen[p] {
+                Some(n) => n,
+                // The other player's in a Dice Jar whose user chooses: just
+                // random.
+                None if die && t.chosen.iter().any(|c| c.is_some()) => rand::Rng::gen_range(&mut self.rng, 1..=6u8),
+                None if die => self.roll_die(p),
+                None => self.toss_coin(p),
+            };
+            t.results[i] = Some(result);
+            if die {
+                ev.push(Event::DiceRolled { player: p, result });
+            } else if let Some((_, all)) = coins.iter_mut().find(|(q, _)| *q == p) {
+                all.push(result == 1);
+            } else {
+                coins.push((p, vec![result == 1]));
+            }
+        }
+        ev.extend(coins.into_iter().map(|(player, results)| Event::CoinToss { player, results }));
+        t.chosen = [None; 2];
+        let results: Vec<u8> = t.results.iter().map(|r| r.unwrap_or_default()).collect();
+        for q in order {
+            for again in [Again::Sigil, Again::Card] {
+                let Some(card) = self.tosses_again(q, again, &t).filter(|_| !t.declined.contains(&(q, again))) else { continue };
+                let shown: Vec<String> = results.iter().map(|&r| if die { r.to_string() } else { if r == 1 { "Heads" } else { "Tails" }.to_string() }).collect();
+                let shown = shown.join(" and ");
+                let question = match (again, die) {
+                    (Again::Sigil, true) => format!("The die roll is {shown}. Roll again?"),
+                    (Again::Sigil, false) => format!("The coin toss is {shown}. Toss again?"),
+                    (Again::Card, true) => format!("The die roll is {shown}. Negate it and roll again?"),
+                    (Again::Card, false) => "Redo the coin toss?".to_string(),
+                };
+                t.asked = Some((q, again));
+                self.asking = Some((q, card, question));
+                self.lasting.rolling = Some(t);
+                return None;
+            }
+        }
+        // It stands: Graceful & Skull Dice hears of it, once for those
+        // rolled together, by the first.
+        if die && let (Some(&q), Some(&n)) = (t.by.first(), results.first()) {
+            self.sigils_hear(event::ROLLED_DIE, q, 0, None, News::amount(i32::from(n)));
         }
         Some(results)
     }
 
-    /// `me` rolls `count` dice for the resolving effect (one `DiceRolled`
-    /// event each; with `rerollable`, Dice Re-Roll may roll each again, see
-    /// `roll_die`). `None` as for [`Duel::toss_coins`].
-    pub(super) fn roll_dice_for(&mut self, me: PlayerId, count: usize, rerollable: bool, ctx: &mut Ctx, ev: &mut Vec<Event>) -> Option<Vec<u8>> {
-        let roll = |d: &mut Self, ev: &mut Vec<Event>| -> Vec<u8> {
-            (0..count)
-                .map(|_| {
-                    if rerollable {
-                        d.roll_die(me, ev)
-                    } else {
-                        let r = d.roll_d6(me);
-                        ev.push(Event::DiceRolled { player: me, result: r });
-                        r
-                    }
-                })
-                .collect()
-        };
-        if let Some(g) = ctx.gamble.take() {
-            if g.again != Some(true) {
-                return Some(g.dice);
+    /// The card or sigil that lets `q` have `t` tossed or rolled again now.
+    fn tosses_again(&self, q: PlayerId, again: Again, t: &Rolling) -> Option<CardId> {
+        let turn = self.turn;
+        match again {
+            Again::Sigil if t.by.first() == Some(&q) && self.lasting.sigils.gambled[q] != Some(turn) => self.luck_rule(q, players_rule::TOSSES_AGAIN).and_then(|(at, _)| self.card_at(at)),
+            Again::Card if t.die => self.lasting.dice_redo.contains(&(q, turn)).then_some(self.lasting.redo_card),
+            Again::Card if !self.coin_redos.contains(&(q, turn)) => {
+                self.continuous().into_iter().find(|(p, _, c)| *p == q && matches!(c, Continuous::RedoCoinToss)).and_then(|(_, r, _)| self.card_at(r))
             }
-            self.spend_retry(me);
-            return Some(roll(self, ev));
+            _ => None,
         }
-        // Divine Gambler: every die shows the number chosen.
-        match self.sigf_choose_face(me, true, 6, ctx) {
-            None => return None,
-            Some(Some(n)) => {
-                let dice = vec![n; count];
-                for &d in &dice {
-                    ev.push(Event::DiceRolled { player: me, result: d });
-                }
-                return Some(dice);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const N: usize = 6000;
+
+    /// Player 0's `N` coins or dice, holding the sigil `id` chosen so (and
+    /// player 1 holding `theirs`).
+    fn tossed(die: bool, id: &str, choice: &str, theirs: bool) -> Vec<u8> {
+        let db = CardDb::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards/cards.db")).unwrap();
+        let s = vec![SigilCard { id: id.into(), name: id.into(), choice: Some(choice.into()), carried: 0, place: 0, script: None }];
+        let sigils = if theirs { [Vec::new(), s] } else { [s, Vec::new()] };
+        let deck = vec![90357090; 40];
+        let (mut d, _) = Duel::new(db, [deck.clone(), deck], DuelConfig { sigils, ..Default::default() }).unwrap();
+        d.toss(die, &[0; N], &mut Vec::new()).expect("nobody is asked")
+    }
+
+    /// `n` of `N` is `num` in `den`, within 4 standard deviations.
+    fn near(n: usize, num: f64, den: f64) -> bool {
+        let (p, all) = (num / den, N as f64);
+        (n as f64 - all * p).abs() < 4.0 * (all * p * (1.0 - p)).sqrt()
+    }
+
+    #[test]
+    fn weighted_dice_are_three_times_as_likely_to_show_the_chosen_number() {
+        for chosen in 1..=6u8 {
+            let rolls = tossed(true, "weighted_dice", &chosen.to_string(), false);
+            for n in 1..=6u8 {
+                let count = rolls.iter().filter(|&&r| r == n).count();
+                assert!(near(count, if n == chosen { 3.0 } else { 1.0 }, 8.0), "{n} with {chosen} chosen: {count}");
             }
-            Some(None) => {}
         }
-        let dice = roll(self, ev);
-        if self.offer_retry(me, ctx) {
-            ctx.gamble = Some(Gamble { dice, ..Default::default() });
-            return None;
-        }
-        Some(dice)
+        let rolls = tossed(true, "weighted_dice", "4", true);
+        assert!((1..=6u8).all(|n| near(rolls.iter().filter(|&&r| r == n).count(), 1.0, 6.0)), "the opponent's are theirs");
+    }
+
+    #[test]
+    fn weighted_coins_are_twice_as_likely_to_show_the_chosen_face() {
+        let heads = |choice: &str, theirs: bool| tossed(false, "weighted_coins", choice, theirs).iter().filter(|&&c| c == 1).count();
+        assert!(near(heads("Heads", false), 2.0, 3.0));
+        assert!(near(heads("Tails", false), 1.0, 3.0));
+        assert!(near(heads("Heads", true), 1.0, 2.0));
     }
 }

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::DuelError;
 use crate::card::{CardData, CardId};
+use crate::plat::Files;
 
 use super::affinity::{SigilTiers, WeightIndex, WeightsDef};
 use super::character::CharacterDef;
@@ -38,9 +39,10 @@ pub struct OpponentDef {
 }
 
 impl OpponentDef {
-    /// Their decks for duels of `tier` (indices into `decks`).
+    /// Their ready decks for duels of `tier` (indices into `decks`; see
+    /// [`OpponentDeck::ready`]).
     pub fn decks_for(&self, tier: u32) -> impl Iterator<Item = usize> + '_ {
-        self.decks.iter().enumerate().filter(move |(_, d)| d.tier == tier).map(|(i, _)| i)
+        self.decks.iter().enumerate().filter(move |(_, d)| d.tier == tier && d.ready).map(|(i, _)| i)
     }
 
     /// Whether their deck for `tier` is a stall deck.
@@ -65,6 +67,15 @@ pub struct OpponentDeck {
     /// never played.
     #[serde(default)]
     pub pending: Vec<DeckEntry>,
+    /// Every card in it plays as printed (cleared by [`RogueData::gate`]):
+    /// a deck that isn't is never met.
+    #[serde(skip, default = "ready_default")]
+    pub ready: bool,
+}
+
+/// Content is ready until [`RogueData::gate`] says otherwise.
+pub(crate) fn ready_default() -> bool {
+    true
 }
 
 impl OpponentDeck {
@@ -250,6 +261,10 @@ pub struct RogueData {
     /// How a run opens and prices packs (`packs.json`; missing: as in
     /// free play, at [`super::PACK_PRICE`]).
     pub packs: super::PackRules,
+    /// Upstream's own Tokens, only for sigils (`tokens.json`).
+    pub tokens: Vec<CardData>,
+    /// The names scripts call them by.
+    token_names: Vec<(CardId, String)>,
 }
 
 /// The shop singles' tables (`shop.json`, from ygo-rogue-duelist's shop;
@@ -279,10 +294,10 @@ fn bad(msg: impl Into<String>) -> DuelError {
 
 /// The `.json` files in `dir`, sorted (none: it is missing).
 fn json_files(dir: &Path) -> Result<Vec<std::path::PathBuf>, DuelError> {
-    if !dir.is_dir() {
+    if !dir.dir_on_disk() {
         return Ok(Vec::new());
     }
-    let mut files: Vec<_> = std::fs::read_dir(dir)?
+    let mut files: Vec<_> = crate::plat::fs::read_dir(dir)?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|x| x == "json"))
         .collect();
@@ -293,11 +308,25 @@ fn json_files(dir: &Path) -> Result<Vec<std::path::PathBuf>, DuelError> {
 /// Upstream's custom Tokens (`dir/tokens.json`; none if it's missing):
 /// cards the card database lacks, summoned by sigils.
 pub fn custom_tokens(dir: impl AsRef<Path>) -> Result<Vec<CardData>, DuelError> {
+    Ok(tokens_file(dir)?.into_iter().map(|t| t.card).collect())
+}
+
+/// An entry of `tokens.json`. `script`: the name scripts call it by, when
+/// its own is another Token's too ("Ojamagic Token" for an "Ojama Token").
+#[derive(Deserialize)]
+pub(crate) struct TokenEntry {
+    #[serde(flatten)]
+    pub card: CardData,
+    #[serde(default)]
+    pub script: Option<String>,
+}
+
+pub(crate) fn tokens_file(dir: impl AsRef<Path>) -> Result<Vec<TokenEntry>, DuelError> {
     let path = dir.as_ref().join("tokens.json");
-    if !path.is_file() {
+    if !path.file_on_disk() {
         return Ok(Vec::new());
     }
-    let text = std::fs::read_to_string(&path).map_err(|e| bad(format!("tokens.json: {e}")))?;
+    let text = crate::plat::fs::read_to_string(&path).map_err(|e| bad(format!("tokens.json: {e}")))?;
     serde_json::from_str(&text).map_err(|e| bad(format!("tokens.json: {e}")))
 }
 
@@ -306,12 +335,12 @@ impl RogueData {
     pub fn load(dir: impl AsRef<Path>) -> Result<Self, DuelError> {
         let dir = dir.as_ref();
         let read = |name: &str| -> Result<String, DuelError> {
-            std::fs::read_to_string(dir.join(name)).map_err(|e| bad(format!("{name}: {e}")))
+            crate::plat::fs::read_to_string(dir.join(name)).map_err(|e| bad(format!("{name}: {e}")))
         };
         // `sigils/*.json` in file order, each a list (ids unique across them).
         let mut sigils: Vec<SigilDef> = Vec::new();
         for f in json_files(&dir.join("sigils"))? {
-            let text = std::fs::read_to_string(&f)?;
+            let text = crate::plat::fs::read_to_string(&f)?;
             let list: Vec<SigilDef> =
                 serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", f.display())))?;
             sigils.extend(list);
@@ -319,61 +348,54 @@ impl RogueData {
         let rounds: Vec<RoundDef> = serde_json::from_str(&read("rounds.json")?)
             .map_err(|e| bad(format!("rounds.json: {e}")))?;
         let mut opponents = Vec::new();
-        let mut files: Vec<_> = std::fs::read_dir(dir.join("opponents"))?
+        let mut files: Vec<_> = crate::plat::fs::read_dir(dir.join("opponents"))?
             .filter_map(|e| e.ok().map(|e| e.path()))
             .filter(|p| p.extension().is_some_and(|x| x == "json"))
             .collect();
         files.sort();
         for f in files {
-            let text = std::fs::read_to_string(&f)?;
+            let text = crate::plat::fs::read_to_string(&f)?;
             let opp: OpponentDef =
                 serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", f.display())))?;
             opponents.push(opp);
         }
-        let categories: CategoriesFile = match dir.join("categories.json").is_file() {
+        let categories: CategoriesFile = match dir.join("categories.json").file_on_disk() {
             true => serde_json::from_str(&read("categories.json")?).map_err(|e| bad(format!("categories.json: {e}")))?,
             false => CategoriesFile::default(),
         };
         let mut characters = Vec::new();
         let char_dir = dir.join("characters");
-        if char_dir.is_dir() {
-            let mut files: Vec<_> = std::fs::read_dir(&char_dir)?
+        if char_dir.dir_on_disk() {
+            let mut files: Vec<_> = crate::plat::fs::read_dir(&char_dir)?
                 .filter_map(|e| e.ok().map(|e| e.path()))
                 .filter(|p| p.extension().is_some_and(|x| x == "json"))
                 .collect();
             files.sort();
             for f in files {
-                let text = std::fs::read_to_string(&f)?;
+                let text = crate::plat::fs::read_to_string(&f)?;
                 characters.push(serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", f.display())))?);
             }
         }
-        let curses: Vec<CurseDef> = match dir.join("curses.json").is_file() {
+        let curses: Vec<CurseDef> = match dir.join("curses.json").file_on_disk() {
             true => serde_json::from_str(&read("curses.json")?).map_err(|e| bad(format!("curses.json: {e}")))?,
             false => Vec::new(),
         };
-        let junk: Vec<CardId> = match dir.join("junk.json").is_file() {
+        let junk: Vec<CardId> = match dir.join("junk.json").file_on_disk() {
             true => serde_json::from_str(&read("junk.json")?).map_err(|e| bad(format!("junk.json: {e}")))?,
             false => Vec::new(),
         };
-        let weights: WeightsDef = match dir.join("weights.json").is_file() {
+        let weights: WeightsDef = match dir.join("weights.json").file_on_disk() {
             true => serde_json::from_str(&read("weights.json")?).map_err(|e| bad(format!("weights.json: {e}")))?,
             false => WeightsDef::default(),
         };
-        let shop: ShopDef = match dir.join("shop.json").is_file() {
+        let shop: ShopDef = match dir.join("shop.json").file_on_disk() {
             true => serde_json::from_str(&read("shop.json")?).map_err(|e| bad(format!("shop.json: {e}")))?,
             false => ShopDef::default(),
         };
-        let packs: super::PackRules = match dir.join("packs.json").is_file() {
+        let packs: super::PackRules = match dir.join("packs.json").file_on_disk() {
             true => serde_json::from_str(&read("packs.json")?).map_err(|e| bad(format!("packs.json: {e}")))?,
             false => super::PackRules::default(),
         };
-        // Custom Tokens (upstream's own, not real cards): each sigil
-        // carries those its `token` operations summon.
-        let tokens = custom_tokens(dir)?;
-        for s in &mut sigils {
-            let used = token_ids(&serde_json::to_value(&s.effects).unwrap_or_default());
-            s.tokens = tokens.iter().filter(|t| used.contains(&t.id)).cloned().collect();
-        }
         let mut data = Self::new(sigils, rounds, opponents)?
             .with_categories(categories)?
             .with_characters(characters)?
@@ -381,7 +403,78 @@ impl RogueData {
             .with_weights(weights)?;
         data.shop = shop;
         data.packs = packs;
+        for t in tokens_file(dir)? {
+            data.token_names.push((t.card.id, t.script.unwrap_or_else(|| t.card.name.clone())));
+            data.tokens.push(t.card);
+        }
         Ok(data)
+    }
+
+    /// Spirit Mode's data: its sigils, groups, buffs, passives and Spirits
+    /// from `spirit`, all the rest (rounds, opponents, curses, the shop and
+    /// packs) as Rogue Mode has it in `rogue`.
+    pub fn load_spirit(rogue: impl AsRef<Path>, spirit: impl AsRef<Path>) -> Result<Self, DuelError> {
+        let from = Self::load(rogue)?;
+        let dir = spirit.as_ref();
+        fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, DuelError> {
+            let text = crate::plat::fs::read_to_string(path).map_err(|e| bad(format!("{}: {e}", path.display())))?;
+            serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", path.display())))
+        }
+        let mut sigils: Vec<SigilDef> = Vec::new();
+        for f in ["sigils.json", "groups.json", "passives.json", "buffs.json"] {
+            sigils.extend(read::<Vec<SigilDef>>(&dir.join(f))?);
+        }
+        // One script file holds both modes' sigils, by id.
+        if let Some(s) = sigils.iter().find(|s| from.sigil(&s.id).is_some() || from.curse(&s.id).is_some()) {
+            return Err(bad(format!("spirit: {:?} is a sigil or curse of Rogue Mode too", s.id)));
+        }
+        let kind = |id: &str| sigils.iter().find(|s| s.id == id).map(|s| s.kind);
+        if let Some((s, g)) = sigils.iter().flat_map(|s| s.groups.iter().chain(&s.needs).map(move |g| (s, g))).find(|(_, g)| kind(g) != Some(super::SigilKind::Group)) {
+            return Err(bad(format!("{}: {g:?} is not a group", s.id)));
+        }
+        let mut spirits: Vec<CharacterDef> = Vec::new();
+        for f in json_files(&dir.join("spirits"))? {
+            spirits.push(read(&f)?);
+        }
+        spirits.extend(read::<Vec<CharacterDef>>(&dir.join("soon.json"))?);
+        for c in &spirits {
+            let Some(s) = &c.spirit else { return Err(bad(format!("{}: not a Duel Spirit", c.id))) };
+            if c.status == super::CharacterStatus::Playable && kind(&s.passive) != Some(super::SigilKind::Passive) {
+                return Err(bad(format!("{}: {:?} is not a passive", c.id, s.passive)));
+            }
+        }
+        if let Some(b) = sigils.iter().find(|s| s.spirit.as_ref().is_some_and(|id| !spirits.iter().any(|c| &c.id == id))) {
+            return Err(bad(format!("{}: unknown Spirit", b.id)));
+        }
+        // Rogue's sigils are not here: nothing suits them.
+        let categories = from.categories.into_iter().map(|c| CategoryDef { sigils: SigilTiers::default(), ..c }).collect();
+        // What Relic Seal and Relic Mirror do to groups isn't ruled yet.
+        let mut curses = from.curses;
+        curses.retain(|c| c.id != "relic_seal" && c.id != "relic_mirror");
+        for c in &mut curses {
+            c.clashes.retain(|x| x != "relic_seal" && x != "relic_mirror");
+        }
+        // Its own: how rarely a sigil is offered.
+        let own: WeightsDef = read(&dir.join("weights.json"))?;
+        let weights = WeightsDef { dampen: from.weights.dampen, card_sets: from.weights.card_sets, ..own };
+        let mut data = Self::new(sigils, from.rounds, from.opponents)?
+            .with_categories(CategoriesFile { retired: from.retired_categories, categories })?
+            .with_characters(spirits)?
+            .with_curses(curses, from.junk)?
+            .with_weights(weights)?;
+        data.shop = from.shop;
+        data.packs = from.packs;
+        data.tokens = from.tokens;
+        data.token_names = from.token_names;
+        Ok(data)
+    }
+
+    /// The ids both modes' `sigil` and `curse` blocks may name: this set's
+    /// and `other`'s.
+    pub fn script_ids_with(&self, other: &Self) -> crate::script::SigilIds {
+        let mut ids = self.script_ids();
+        ids.sigils.extend(other.sigils.iter().map(|s| s.id.clone()));
+        ids
     }
 
     /// Add the offer weighting tables: every sigil they name must exist.
@@ -442,7 +535,7 @@ impl RogueData {
                 return Err(bad(format!("{}: playable, but has no loadout", c.id)));
             }
             for l in &c.loadouts {
-                if !(l.one_booster() && l.relic.is_empty()) && self.sigil(&l.relic).is_none() {
+                if !((l.one_booster() || c.spirit.is_some()) && l.relic.is_empty()) && self.sigil(&l.relic).is_none() {
                     return Err(bad(format!("{}: relic {:?} is not a sigil", c.id, l.relic)));
                 }
                 if let Some(s) = l.booster_relics.values().flatten().find(|s| self.sigil(s).is_none()) {
@@ -594,6 +687,8 @@ impl RogueData {
             weight_index: WeightIndex::default(),
             shop: ShopDef::default(),
             packs: super::PackRules::default(),
+            tokens: Vec::new(),
+            token_names: Vec::new(),
         }
         .indexed())
     }
@@ -613,13 +708,115 @@ impl RogueData {
         self.rounds[(round as usize).min(self.rounds.len() - 1)]
     }
 
-    /// Every opponent's decks for duels of `tier`: (opponent, deck) indices.
+    /// Every opponent's ready decks for duels of `tier`: (opponent, deck)
+    /// indices. With none at `tier`, those of the highest lower tier that
+    /// has some (a round whose decks aren't scripted yet is played at a
+    /// lower tier; none at all: empty).
     pub fn candidates(&self, tier: u32) -> Vec<(usize, usize)> {
-        self.opponents
-            .iter()
-            .enumerate()
-            .flat_map(|(o, opp)| opp.decks_for(tier).map(move |d| (o, d)))
-            .collect()
+        (0..=tier)
+            .rev()
+            .map(|t| {
+                self.opponents
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(o, opp)| opp.decks_for(t).map(move |d| (o, d)))
+                    .collect::<Vec<_>>()
+            })
+            .find(|c| !c.is_empty())
+            .unwrap_or_default()
+    }
+
+    /// Give the sigils and curses of a duel about to start their places
+    /// (`SigilCard::place`): the curses' list, then the sigils'. The last on
+    /// a chain resolves first, so a player's sigils work before what a curse
+    /// does to them.
+    pub fn place_sigils(&self, cfg: &mut crate::engine::DuelConfig) {
+        for s in cfg.sigils.iter_mut().flatten() {
+            let id = s.id.trim_end_matches(['+', '@']);
+            let curse = self.curses.iter().position(|c| c.id == id);
+            let at = curse.or_else(|| self.sigils.iter().position(|d| d.id == id).map(|i| self.curses.len() + i));
+            s.place = at.map_or(0, |i| i as u32 + 1);
+        }
+    }
+
+    /// The ids `sigil` and `curse` blocks of YGOScript may name.
+    pub fn script_ids(&self) -> crate::script::SigilIds {
+        crate::script::SigilIds {
+            sigils: self.sigils.iter().map(|s| s.id.clone()).collect(),
+            curses: self.curses.iter().map(|c| c.id.clone()).collect(),
+            tokens: self.token_names.clone(),
+        }
+    }
+
+    /// Leave out what doesn't work yet, as the game does (`db` gated: see
+    /// [`CardDb::gate`]; ungated, nothing changes). An opponent deck with a
+    /// card that isn't scripted is never met; a sigil or curse whose duel
+    /// half isn't scripted, or that brings such a card, is never offered,
+    /// drawn or fused (`implemented` cleared); the Junk curse leaves such
+    /// cards out; a loadout is ready only when its packs and staples are
+    /// whole and its relic works. A character with no ready loadout is
+    /// Under Construction.
+    pub fn gate(&mut self, db: &crate::card::CardDb) {
+        if !db.is_gated() {
+            return;
+        }
+        for o in &mut self.opponents {
+            for d in &mut o.decks {
+                d.ready = db.all_ready(d.main.iter().chain(&d.extra).map(|e| e.id));
+            }
+        }
+        for s in &mut self.sigils {
+            s.implemented &= s.works_in_duel(db) && db.all_ready(s.cards_brought());
+        }
+        for c in &mut self.curses {
+            c.implemented &= c.works_in_duel(db);
+        }
+        self.junk.retain(|&id| db.is_ready(id));
+        let pack_ready = |code: &str| db.set(code).is_some_and(|s| !s.cards.is_empty() && db.set_ready(s));
+        let sigil_ok = |id: &str| id.is_empty() || self.sigils.iter().any(|s| s.id == id && s.implemented);
+        let boosters = db
+            .ready_sets()
+            .filter(|s| s.kind == crate::card::SetKind::Character && !s.cards.is_empty())
+            .count();
+        let decks_ready = self.opponents.iter().any(|o| o.decks.iter().any(|d| d.ready));
+        let mut ready: Vec<Vec<bool>> = Vec::new();
+        for c in &self.characters {
+            ready.push(
+                c.loadouts
+                    .iter()
+                    .map(|l| {
+                        let packs = if l.one_booster() {
+                            l.booster_relics.iter().any(|(code, relics)| pack_ready(code) && relics.iter().any(|r| sigil_ok(r)))
+                        } else if l.random_packs {
+                            boosters as u32 >= super::START_PACKS
+                        } else if l.copies_deck {
+                            decks_ready
+                        } else {
+                            l.packs.iter().all(|p| pack_ready(p))
+                        };
+                        packs && db.all_ready(l.staples.iter().copied()) && sigil_ok(&l.relic)
+                    })
+                    .collect(),
+            );
+        }
+        for (c, r) in self.characters.iter_mut().zip(ready) {
+            for (l, r) in c.loadouts.iter_mut().zip(r) {
+                l.ready = r;
+            }
+        }
+    }
+
+    /// Whether a run can be started: a duelist with a ready loadout (or no
+    /// duelists at all: a run starts with a choice of sigils), and
+    /// [`RogueData::runs_possible`].
+    pub fn runs_open(&self) -> bool {
+        (self.characters.is_empty() || self.characters.iter().any(|c| c.playable())) && self.runs_possible()
+    }
+
+    /// Whether a run can be played to its end: a ready opponent deck for
+    /// the first round (later rounds fall back to lower tiers).
+    pub fn runs_possible(&self) -> bool {
+        !self.candidates(self.round(0).tier).is_empty()
     }
 
     /// The opponent with `id`.
@@ -664,7 +861,7 @@ impl RogueData {
         self.sigils
             .iter()
             .filter(|s| {
-                s.implemented && !s.is_fusion() && !owned.contains(&s.id.as_str()) && !self.absorbed(&owned, &s.id)
+                s.implemented && s.kind.is_sigil() && !s.is_fusion() && !owned.contains(&s.id.as_str()) && !self.absorbed(&owned, &s.id)
             })
             .map(|s| s.id.clone())
             .collect()
@@ -691,24 +888,4 @@ impl RogueData {
                         && !f.fusion_required.iter().all(|r| owned.contains(&r.as_str())))
             })
     }
-}
-
-
-/// The ids of the cards the `token` operations in `v` (effects as JSON)
-/// summon.
-pub fn token_ids(v: &serde_json::Value) -> Vec<CardId> {
-    let mut out = Vec::new();
-    match v {
-        serde_json::Value::Object(m) => {
-            if m.get("op").and_then(|o| o.as_str()) == Some("token")
-                && let Some(id) = m.get("id").and_then(|i| i.as_u64())
-            {
-                out.push(id as CardId);
-            }
-            m.values().for_each(|x| out.extend(token_ids(x)));
-        }
-        serde_json::Value::Array(a) => a.iter().for_each(|x| out.extend(token_ids(x))),
-        _ => {}
-    }
-    out
 }

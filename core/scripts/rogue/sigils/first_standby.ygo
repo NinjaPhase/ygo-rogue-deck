@@ -1,0 +1,29 @@
+// Sigils that act in their player's first Standby Phase.
+
+sigil twin_eyes {
+    effect {
+        label: "Once per Duel, during your first Standby Phase: Special Summon 1 \"Blue-Eyes\" or \"Red-Eyes\" monster from your hand or Deck in Attack Position.";
+        condition: [
+            during($user.standby_phase),
+            first_standby_phase(),
+            free_zones($user) > 0,
+            count(monster & (archetype("Blue-Eyes") | archetype("Red-Eyes")) & summonable, $user.hand | $user.deck) > 0
+        ];
+        limit: once_per_duel;
+        resolve: [
+            special_summon(select(monster & (archetype("Blue-Eyes") | archetype("Red-Eyes")) & summonable, 1, $user.hand | $user.deck, select = true), position = attack),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil dark_lotus {
+    effect {
+        label: "Once per Duel, at the start of your first Standby Phase: You can Special Summon 1 monster from your Deck or Extra Deck, ignoring its Summoning conditions.";
+        optional: true;
+        prompt: "Special Summon 1 monster from your Deck or Extra Deck?";
+        condition: [ during($user.standby_phase), first_standby_phase(), free_zones($user) > 0, count(monster & free_summonable, $user.deck | $user.extra_deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ special_summon(select(monster & free_summonable, 1, $user.deck | $user.extra_deck, select = true), ignore_conditions = true), shuffle_deck($user) ];
+    }
+}

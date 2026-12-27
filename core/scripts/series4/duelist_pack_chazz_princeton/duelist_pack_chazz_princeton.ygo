@@ -1,0 +1,12 @@
+// Duelist Pack: Chazz Princeton (OCG 2005): 1 card with an effect not
+// scripted before.
+
+card magical_mallet {
+    effect {
+        label: "Shuffle any number of cards from your hand into the Deck, then draw that same number of cards.";
+        resolve: [
+            to_deck(select(card, count(card, $user.hand), $user.hand, up_to = true), 1),
+            draw($user, count($out.1))
+        ];
+    }
+}

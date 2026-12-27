@@ -1,0 +1,163 @@
+{
+  "name": "Mythological Age effect cards",
+  "desc": "Turn 3, your Main Phase 1. Spirits (no Special Summons; back to the hand in the End Phase of the turn they were Normal Summoned or flipped): Maharaghi (your next Draw Phase: the top card to the bottom or left), Inaba White Rabbit (only direct attacks), Yata-Garasu, Susa Soldier (half battle damage), Yamata Dragon, Great Long Nose, Otohime, Hino-Kagu-Tsuchi (their next Draw Phase: their hand discarded first), Asura Priest (attacks each monster once), Fushi No Tori. Your face-up Spiritual Energy Settle Machine keeps them (discard 1 each End Phase), Spring of Rebirth gains 500 whenever monsters go back to the hand, Spirit's Invitation (500 LP each Standby Phase) bounces one of theirs when your Spirit returns. Monsters: Fiber Jar, Serpentine Princess, Thunder Nyan Nyan, Gradius' Option (summon it beside your Gradius), Injection Fairy Lily (2000 LP in damage calculation: +3000), Woodland Sprite, Airknight Parshath, Twin-Headed Behemoth (back once with 1000 ATK/DEF), Super Robolady/Super Roboyarou (swap through the Extra Deck). Spells: Fengsheng Mirror, Heart of Clear Water, A Legendary Ocean (WATER Levels down 1), Fusion Sword Murasame Blade, Smoke Grenade of the Thief, Creature Swap, Second Coin Toss, Convulsion of Nature (Deck tops shown), The Secret of the Bandit and After the Struggle (Main Phase 1 only), Magic Reflector. Traps (Set ones are ready): Blast with Chain, Disappear, Bubble Crash, Royal Oppression (either player pays 800), Bottomless Trap Hole, Bad Reaction to Simochi, Ominous Fortunetelling, Nutrient Z, Drop Off, Fiend Comedian, Last Turn (Set it: in their turn at 1000 LP or less, a battle of 2 monsters decides the duel). Structure Deck: Joey: Luminous Soldier, Command Knight. Their Patrician of Darkness picks your attack targets.",
+  "seed": 2111,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Maharaghi",
+        "Inaba White Rabbit",
+        "Yata-Garasu",
+        "Susa Soldier",
+        "Yamata Dragon",
+        "Great Long Nose",
+        "Otohime",
+        "Hino-Kagu-Tsuchi",
+        "Asura Priest",
+        "Fushi No Tori",
+        "Fiber Jar",
+        "Serpentine Princess",
+        "Thunder Nyan Nyan",
+        "Gradius' Option",
+        "Injection Fairy Lily",
+        "Woodland Sprite",
+        "Airknight Parshath",
+        "Twin-Headed Behemoth",
+        "Fengsheng Mirror",
+        "Heart of Clear Water",
+        "A Legendary Ocean",
+        "Fusion Sword Murasame Blade",
+        "Smoke Grenade of the Thief",
+        "Creature Swap",
+        "Second Coin Toss",
+        "Convulsion of Nature",
+        "The Secret of the Bandit",
+        "After the Struggle",
+        "Magic Reflector",
+        "Blast with Chain",
+        "Disappear",
+        "Bubble Crash",
+        "Royal Oppression",
+        "Bottomless Trap Hole",
+        "Bad Reaction to Simochi",
+        "Ominous Fortunetelling",
+        "Nutrient Z",
+        "Drop Off",
+        "Fiend Comedian",
+        "Last Turn",
+        "Luminous Soldier",
+        "Command Knight",
+        "Kairyu-Shin",
+        "Mystical Space Typhoon",
+        "Polymerization",
+        "Robolady",
+        "Roboyarou"
+      ],
+      "deck": [
+        "Silver Fang",
+        "Penguin Soldier",
+        "Giant Soldier of Stone",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Super Robolady",
+        "Super Roboyarou",
+        "Black Skull Dragon"
+      ],
+      "grave": [
+        "Summoned Skull",
+        "Celtic Guardian"
+      ],
+      "monsters": [
+        {
+          "card": "Gradius",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Celtic Guardian",
+          "pos": "atk",
+          "zone": 1
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Spiritual Energy Settle Machine",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "Spring of Rebirth",
+          "up": true,
+          "zone": 1
+        },
+        {
+          "card": "Spirit's Invitation",
+          "up": true,
+          "zone": 2
+        },
+        {
+          "card": "Nutrient Z",
+          "zone": 3
+        },
+        {
+          "card": "Drop Off",
+          "zone": 4
+        }
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Yata-Garasu",
+        "Battle Ox"
+      ],
+      "deck": [
+        "Dark Hole",
+        "Silver Fang",
+        "Monster Reborn",
+        "Silver Fang",
+        "Pot of Greed",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Blue-Eyes White Dragon",
+        "Silver Fang"
+      ],
+      "monsters": [
+        {
+          "card": "Patrician of Darkness",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Mystical Elf",
+          "pos": "def",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Trap Hole",
+          "zone": 0
+        }
+      ]
+    }
+  }
+}

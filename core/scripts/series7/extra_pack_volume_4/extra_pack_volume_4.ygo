@@ -1,0 +1,15 @@
+// Extra Pack Volume 4 (OCG 2011-?; EP4... Duelist Revolution reprint): 1 card
+// with an effect Rogue Mode uses.
+
+card amazoness_scouts {
+    effect {
+        label: "(Quick Effect): You can Tribute this card; this turn, neither player can target \"Amazoness\" monsters you currently control with monster effects, also they cannot be destroyed by card effects.";
+        speed: quick;
+        condition: [ count(face_up & archetype("Amazoness") & other, $user.monster_zone) > 0 ];
+        cost: [ tribute(this) ];
+        resolve: [
+            this_turn(cannot_be_targeted_by_monster_effects(face_up & archetype("Amazoness") & controlled), current),
+            this_turn(cannot_be_destroyed_by_effects(face_up & archetype("Amazoness") & controlled), current)
+        ];
+    }
+}

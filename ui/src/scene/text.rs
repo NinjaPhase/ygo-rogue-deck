@@ -58,7 +58,7 @@ pub struct Font {
 impl Font {
     pub fn load() -> Result<Self, String> {
         let face = |bytes: Vec<u8>| fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default());
-        let display = std::env::var("DUEL_FONT").ok().and_then(|p| std::fs::read(p).ok()).unwrap_or_else(|| DISPLAY.to_vec());
+        let display = std::env::var("DUEL_FONT").ok().and_then(|p| duel_core::plat::fs::read(p).ok()).unwrap_or_else(|| DISPLAY.to_vec());
         Ok(Self {
             faces: [face(display)?, face(MONO.to_vec())?, face(ICONS.to_vec())?],
             atlas: RgbaImage::from_pixel(ATLAS, ATLAS, Rgba([255, 255, 255, 0])),
@@ -189,6 +189,12 @@ impl Font {
         for item in items {
             if let DrawItem::Screen { tex: tex @ None, uv, .. } = item
                 && *uv != [0.0; 4]
+            {
+                *tex = Some(id);
+            }
+            // Slanted text (a solid polygon's corners are all mid-texture).
+            if let DrawItem::Poly { tex: tex @ None, verts, .. } = item
+                && verts.iter().any(|(_, uv)| *uv != [0.5; 2])
             {
                 *tex = Some(id);
             }

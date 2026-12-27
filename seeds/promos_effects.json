@@ -1,0 +1,97 @@
+{
+  "name": "Promos: VB1, G3, G4J, G5",
+  "desc": "Turn 3, your Main Phase 1. Time Wizard: call it right with Dark Magician on the field to Tribute it for Dark Sage from your Deck, which then adds a Spell from your Deck to your hand. Revival of Dokurorider: Tribute Monsters of Level 6 or more (from your hand or field) for Dokurorider. Change of Heart on their Set Big Shield Gardna: it flips and negates it; attack it and it turns to Attack Position after the battle. Exchange: you each take a card from the other's hand. Sword of Dragon's Soul on Celtic Guardian (a Warrior, +700): attack their Crawling Dragon (a Dragon) and it is destroyed as the Battle Phase ends. Alligator's Sword Dragon attacks directly: their face-up monsters are all EARTH. Sebek's Blessing: after a direct attack, gain the damage it did. Panther Warrior attacks only by Tributing another of your monsters as it declares. End your turn: your Set Negate Attack (negate an attack, end their Battle Phase) and Magical Arm Shield (take their other face-up monster to be attacked instead, until the Battle Phase ends) answer their attacks. Graceful Dice and Skull Dice roll a die.",
+  "seed": 2026,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Revival of Dokurorider",
+        "Dokurorider",
+        "Blue-Eyes White Dragon",
+        "Change of Heart",
+        "Exchange",
+        "Sword of Dragon's Soul",
+        "Sebek's Blessing",
+        "Graceful Dice",
+        "Skull Dice"
+      ],
+      "monsters": [
+        {
+          "card": "Panther Warrior",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Celtic Guardian",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Time Wizard",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": 46986414,
+          "pos": "atk",
+          "zone": 3
+        },
+        {
+          "card": "Alligator's Sword Dragon",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Negate Attack",
+          "zone": 0
+        },
+        {
+          "card": "Magical Arm Shield",
+          "zone": 1
+        }
+      ],
+      "deck": [
+        "Silver Fang",
+        "Silver Fang",
+        "Dark Sage",
+        "Pot of Greed",
+        "Dark Hole",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Alligator's Sword Dragon"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Battle Ox",
+        "Mystical Elf"
+      ],
+      "monsters": [
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Big Shield Gardna",
+          "pos": "set",
+          "zone": 2
+        },
+        {
+          "card": "Crawling Dragon",
+          "pos": "def",
+          "zone": 3
+        }
+      ]
+    }
+  }
+}

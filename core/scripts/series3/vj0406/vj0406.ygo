@@ -1,0 +1,14 @@
+// V Jump June 2004 promotional card (OCG): 1 card with an effect.
+
+// The 3000 ATK needs all three face-up on its controller's field (rule
+// `stronghold`).
+card stronghold_the_moving_fortress {
+    lists: { green_gadget: mention, red_gadget: mention, yellow_gadget: mention };
+    effect {
+        label: "Special Summon this card in Defense Position as an Effect Monster (Machine/EARTH/Level 4/ATK 0/DEF 2000). (This card is also still a Trap.) While you control \"Green Gadget\", \"Red Gadget\", and \"Yellow Gadget\", this card gains 3000 ATK.";
+        resolve: [ as_trap_monster(MACHINE, EARTH, 4, 0, 2000, effect = true), special_summon(this, position = defense) ];
+        continuous: [
+            boost(this, 3000, 0, while = on_field(name == green_gadget, $user) & on_field(name == red_gadget, $user) & on_field(name == yellow_gadget, $user))
+        ];
+    }
+}

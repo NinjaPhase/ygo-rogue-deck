@@ -46,7 +46,17 @@
         25262697,
         47355498
       ],
-      "relic": "necrovalley_tablet"
+      "relic": "necrovalley_tablet",
+      "favored": [
+        "gravekeepers_union",
+        "dark_orb",
+        "terraforming",
+        "field_amplifier",
+        "magician_staff",
+        "the_divine_knowledge_from_agents",
+        "blessing_of_mars",
+        "herald_of_heaven"
+      ]
     }
   ]
 }

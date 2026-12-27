@@ -3,7 +3,7 @@
 //! turn cards in 3D or add light; see `screens::pack_open`).
 
 use std::sync::Arc;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use gpui_kit::*;
 
@@ -48,6 +48,14 @@ impl AppView {
             }
         }
         let Some(renderer) = self.renderer.as_mut() else { return };
+        // The pack's faces, drawn off the main thread before they turn.
+        if let Some(cards) = o.packs.get(o.pack) {
+            let ids: Vec<_> = cards.iter().map(|c| c.id).collect();
+            renderer.prefetch_faces(ids.iter().copied(), ids.iter().copied());
+        }
+        if o.frame.is_none() {
+            renderer.new_layer();
+        }
         let sprites = o.sprites(area, now);
         match renderer.render_sprites(pw, ph, scale, &sprites) {
             Ok(canvas) => {

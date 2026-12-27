@@ -1,0 +1,7 @@
+{
+  "name": "Card Picker",
+  "desc": "The Rogue shop with the Card Picker sigil for sale: buying it opens the pick of any card for the card pool.",
+  "screen": "shop",
+  "coins": 2000,
+  "shop_sigils": ["card_picker"]
+}

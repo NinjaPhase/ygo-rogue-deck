@@ -56,6 +56,9 @@ fn panel_target(key: &'static str) -> Target {
 pub enum PausePane {
     Menu,
     Settings,
+    /// Seeds only: the seed files to switch to.
+    #[cfg(feature = "seed")]
+    Seeds,
 }
 
 /// A part of the Settings screen.
@@ -66,14 +69,18 @@ pub enum Section {
     Sound,
     /// Duel logs: sent to the telemetry server or not.
     Data,
+    /// Updates on boot: pre-releases or not, and the version.
+    Updates,
 }
 
 impl Section {
     /// Duel Logs only in builds that can send them.
-    pub const ALL: &[Section] = if cfg!(feature = "telemetry") {
-        &[Section::Display, Section::Sound, Section::Data]
-    } else {
-        &[Section::Display, Section::Sound]
+    /// Updates only in builds that update.
+    pub const ALL: &[Section] = match (cfg!(feature = "telemetry"), cfg!(feature = "updater")) {
+        (true, true) => &[Section::Display, Section::Sound, Section::Data, Section::Updates],
+        (true, false) => &[Section::Display, Section::Sound, Section::Data],
+        (false, true) => &[Section::Display, Section::Sound, Section::Updates],
+        (false, false) => &[Section::Display, Section::Sound],
     };
 
     pub fn name(self) -> &'static str {
@@ -81,6 +88,7 @@ impl Section {
             Section::Display => "Display",
             Section::Sound => "Sound",
             Section::Data => "Duel Logs",
+            Section::Updates => "Updates",
         }
     }
 
@@ -90,6 +98,7 @@ impl Section {
             Section::Display => "section-display",
             Section::Sound => "section-sound",
             Section::Data => "section-data",
+            Section::Updates => "section-updates",
         }
     }
 
@@ -99,6 +108,7 @@ impl Section {
             Section::Display => "display-window",
             Section::Sound => Slider::Music.key(),
             Section::Data => "logs-send",
+            Section::Updates => "updates-pre",
         }
     }
 
@@ -107,7 +117,7 @@ impl Section {
             // Animation Speed is a button like the rest of the section's.
             Section::Display => &[],
             Section::Sound => &[Slider::Music, Slider::Sound],
-            Section::Data => &[],
+            Section::Data | Section::Updates => &[],
         }
     }
 }
@@ -115,7 +125,7 @@ impl Section {
 /// Whether `key` is a setting on the Settings screen's right side (B from
 /// there goes back to the sections).
 pub fn in_panel(key: &str) -> bool {
-    Slider::from_key(key).is_some() || key.starts_with("display-") || key.starts_with("logs-")
+    Slider::from_key(key).is_some() || key.starts_with("display-") || key.starts_with("logs-") || key.starts_with("updates-")
 }
 
 /// `value` of `max` as pips, with the number.
@@ -183,7 +193,11 @@ pub fn slider_row(slider: Slider, s: &Settings, layer: u8, w: f32, cx: &mut Cont
 }
 
 /// The duel's pause menu (or its settings pane) over a dimmed duel.
-pub fn pause_modal(pane: PausePane, s: &Settings, cx: &mut Context<AppView>) -> Div {
+/// `restart`: a seeded duel, which Restart takes back to its seed (and
+/// Seeds switches to another). `seeds`: the Seeds pane's body.
+pub fn pause_modal(pane: PausePane, s: &Settings, restart: bool, seeds: Option<Div>, cx: &mut Context<AppView>) -> Div {
+    #[cfg(not(feature = "seed"))]
+    let _ = seeds;
     let item = |key: &'static str, label: &'static str, primary: bool, cx: &mut Context<AppView>, on: fn(&mut AppView, &mut Window, &mut Context<AppView>)| {
         nav::menu_item(Target::new(key).layer(PAUSE_LAYER).primary_if(primary), label, false, cx, on)
     };
@@ -194,12 +208,16 @@ pub fn pause_modal(pane: PausePane, s: &Settings, cx: &mut Context<AppView>) -> 
             .child(heading("Paused"))
             .child(div().h(px(8.0)))
             .child(item("pause-resume", "Resume", true, cx, |this, _, cx| this.set_pause(None, cx)))
+            .when(restart, |d| d.child(item("pause-restart", "Restart", false, cx, |this, _, cx| this.restart_seed(cx))))
+            .when(restart, |d| d.children(seeds_item(cx)))
             .child(item("pause-settings", "Settings", false, cx, |this, _, cx| {
                 this.set_pause(Some(PausePane::Settings), cx)
             }))
             .child(item("pause-title", "Title Screen", false, cx, |this, _, cx| this.quit_to_title(cx)))
-            .child(item("pause-desktop", "Desktop", false, cx, |this, _, cx| this.quit_to_desktop(cx)))
+            .children((!cfg!(target_family = "wasm")).then(|| item("pause-desktop", "Desktop", false, cx, |this, _, cx| this.quit_to_desktop(cx))))
             .child(div().mt_2().text_sm().text_color(theme::muted()).child("The duel is saved: it carries on next time.")),
+        #[cfg(feature = "seed")]
+        PausePane::Seeds => seeds.unwrap_or_else(v_flex),
         PausePane::Settings => v_flex()
             .gap_2()
             .items_center()
@@ -242,6 +260,17 @@ pub fn pause_modal(pane: PausePane, s: &Settings, cx: &mut Context<AppView>) -> 
                         .child(body),
                 ),
         )
+}
+
+/// The pause menu's Seeds entry (seeds only): the list of seed files.
+fn seeds_item(cx: &mut Context<AppView>) -> Option<Stateful<Div>> {
+    #[cfg(feature = "seed")]
+    return Some(nav::menu_item(Target::new("pause-seeds").layer(PAUSE_LAYER), "Seeds", false, cx, |this, _, cx| this.open_seed_list(cx)));
+    #[cfg(not(feature = "seed"))]
+    {
+        let _ = cx;
+        None
+    }
 }
 
 /// A choice of two or more: a dot, a title and a line about it.
@@ -477,15 +506,36 @@ pub fn settings_screen(section: Section, s: &Settings, fullscreen: bool, send_lo
             })
         };
         panel = panel
-            .child(option(true, "Send duel logs", "Finished duels go to the developer, to improve the AI.", cx))
-            .child(option(false, "Keep them here", "Duels are still logged on this computer only.", cx));
+            .child(option(true, "Share my Duels", "Real Duels help us fix cards, improve the AI and balance runs.", cx))
+            .child(if cfg!(target_family = "wasm") {
+                option(false, "Don't share", "Nothing about your Duels leaves this browser.", cx)
+            } else {
+                option(false, "Don't share", "Duels are logged on this device only.", cx)
+            });
+    }
+    if section == Section::Updates {
+        panel = panel.child(toggle(
+            "updates-pre",
+            s.update_prereleases,
+            "Pre-release Updates",
+            "On boot, update to test releases too, not only full ones.",
+            cx,
+            |this, _, cx| {
+                this.settings.update_prereleases = !this.settings.update_prereleases;
+                this.save_settings();
+                cx.notify();
+            },
+        ));
     }
     panel = panel.children(section.sliders().iter().map(|&sl| slider_row(sl, s, 0, PANEL_W, cx).w_full()));
     let note = match section {
         Section::Display => None,
         Section::Sound => Some("Left / Right to change. 0 is off."),
         Section::Data => Some("A log has every move of the duel, both decks and this install's random id; nothing else."),
+        Section::Updates => None,
     };
+    let version = (section == Section::Updates).then(|| format!("This is {}. The game checks for a newer one each time it starts.", crate::updater::version()));
+    panel = panel.children(version.map(|v| div().text_sm().text_color(theme::muted()).child(v)));
     panel = panel.children(note.map(|n| div().text_sm().text_color(theme::muted()).child(n)));
 
     crate::widgets::text::menu_screen()

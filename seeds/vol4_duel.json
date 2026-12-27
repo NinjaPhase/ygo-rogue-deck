@@ -1,0 +1,110 @@
+{
+  "name": "Vol.4 vs Vol.4",
+  "desc": "A turn-1 duel, both players on 40 of Vol.4's 42 Main Deck cards (one each, shuffled; no Right Leg of the Forbidden One or Kattapillar), its 2 Fusion Monsters in each Extra Deck. You go first, Main Phase 1, 5 cards each.",
+  "seed": 2030,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Tao the Chanter",
+        "Harpie Lady Sisters",
+        "Doma The Angel of Silence",
+        "Ground Attacker Bugroth",
+        "Electric Lizard"
+      ],
+      "deck": [
+        "Water Girl",
+        "Hunter Spider",
+        "Great Bill",
+        "Trakodon",
+        "Armored Lizard",
+        "Destroyer Golem",
+        "Ocubeam",
+        "D. Human",
+        "Ancient Lizard Warrior",
+        "Crawling Dragon",
+        "Cocoon of Evolution",
+        "Dokuroizo the Grim Reaper",
+        "Dark Assailant",
+        "Magician of Faith",
+        "Nekogal #1",
+        "Kojikocy",
+        "Petit Moth",
+        "Summoned Skull",
+        "Water Omotics",
+        "Elegant Egotist",
+        "Rock Ogre Grotto #1",
+        "Mask of Darkness",
+        "Steel Scorpion",
+        "Trent",
+        "Harpie Lady",
+        "Barrel Lily",
+        "Flame Viper",
+        "Morinphen",
+        "Mega Thunderball",
+        "Tongyo",
+        "Winged Dragon, Guardian of the Fortress #1",
+        "Fiend Reflection #1",
+        "Ancient Elf",
+        "Bottom Dweller",
+        "Ogre of the Black Shadow"
+      ],
+      "extra": [
+        "Deepsea Shark",
+        "Kaminari Attack"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Bottom Dweller",
+        "Water Girl",
+        "Mega Thunderball",
+        "Harpie Lady",
+        "Steel Scorpion"
+      ],
+      "deck": [
+        "Petit Moth",
+        "Water Omotics",
+        "Rock Ogre Grotto #1",
+        "Nekogal #1",
+        "Barrel Lily",
+        "Mask of Darkness",
+        "Electric Lizard",
+        "Tongyo",
+        "Ancient Elf",
+        "Winged Dragon, Guardian of the Fortress #1",
+        "D. Human",
+        "Ogre of the Black Shadow",
+        "Destroyer Golem",
+        "Morinphen",
+        "Great Bill",
+        "Harpie Lady Sisters",
+        "Summoned Skull",
+        "Dokuroizo the Grim Reaper",
+        "Fiend Reflection #1",
+        "Armored Lizard",
+        "Flame Viper",
+        "Magician of Faith",
+        "Kojikocy",
+        "Hunter Spider",
+        "Ground Attacker Bugroth",
+        "Doma The Angel of Silence",
+        "Dark Assailant",
+        "Crawling Dragon",
+        "Elegant Egotist",
+        "Trakodon",
+        "Tao the Chanter",
+        "Ancient Lizard Warrior",
+        "Trent",
+        "Cocoon of Evolution",
+        "Ocubeam"
+      ],
+      "extra": [
+        "Deepsea Shark",
+        "Kaminari Attack"
+      ]
+    }
+  }
+}

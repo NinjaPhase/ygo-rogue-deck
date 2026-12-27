@@ -46,7 +46,17 @@
         79852326,
         26905245
       ],
-      "relic": "trap_weaver"
+      "relic": "trap_weaver",
+      "favored": [
+        "earth_orb",
+        "granite_heart",
+        "arcane_resonance",
+        "life_shield",
+        "millennium_shield",
+        "bedrock",
+        "sword_and_shield",
+        "returning_tide"
+      ]
     }
   ]
 }

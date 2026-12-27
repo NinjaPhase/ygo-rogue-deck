@@ -1,0 +1,21 @@
+// Duel Monsters 4: Battle of Great Duelist Game Guide 2 promotional card
+// (G4GG2). Labels are the cards' current text.
+
+// A Fusion Monster whose own effect starts in the GY once it is destroyed,
+// by battle or by an effect (`destroyed(this)`), face-up or not. "Always
+// treated as a \"Phantom Beast\" card" needs no script: nothing in the game
+// reads that archetype.
+card chimera_the_flying_mythical_beast {
+    materials: [gazelle_the_king_of_mythical_beasts, berfomet];
+
+    effect {
+        label: "When this card is destroyed: You can target 1 \"Berfomet\" or 1 \"Gazelle the King of Mythical Beasts\" in your GY; Special Summon that target.";
+        condition: [ when(destroyed(this)) ];
+        optional: true;
+        prompt: "Special Summon 1 \"Berfomet\" or \"Gazelle the King of Mythical Beasts\" from your GY?";
+        resolve: [
+            target(name == berfomet | name == gazelle_the_king_of_mythical_beasts, 1, $user.graveyard, 1),
+            special_summon($target.1)
+        ];
+    }
+}

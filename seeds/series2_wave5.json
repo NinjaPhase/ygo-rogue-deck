@@ -1,0 +1,37 @@
+{
+  "name": "Series 2 effect cards: wave 5",
+  "desc": "Turn 3, your Main Phase 1. The opponent picks, hands kept revealed, and draws. Their face-up Ceremonial Bell keeps both hands revealed. Delinquent Duo (1000 LP): they discard 1 at random and 1 of their choice. Painful Choice: pick 5 from your Deck, they pick the 1 you add; the rest go to the GY. The Shallow Grave: you target a monster in your GY, they pick one in theirs; both are Set. Flip Summon Invader of the Throne: it switches control with their Mechanicalchaser. Flip Summon Hiro's Shadow Scout: they draw 3, and any Spells among them are discarded; your Set Appropriate answers a draw outside the Draw Phase (then draws you 2 for each later one). With 2 or fewer cards in your hand (and their 6), your Set Gamble: call the coin, draw to 5 or skip your next turn. Drill Bug's battle damage puts Parasite Paracide on top of your Deck. In their Standby Phase, your face-up Inspection (500 LP) looks at a random card in their hand, and your face-up The Eye of Truth gives them 1000 LP if they hold a Spell.",
+  "seed": 2206,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Delinquent Duo", "Painful Choice", "The Shallow Grave"],
+      "monsters": [
+        {"card": "Invader of the Throne", "pos": "set", "zone": 0},
+        {"card": "Hiro's Shadow Scout", "pos": "set", "zone": 1},
+        {"card": "Drill Bug", "pos": "atk", "zone": 2}
+      ],
+      "spell_traps": [
+        {"card": "Inspection", "up": true, "zone": 0},
+        {"card": "The Eye of Truth", "up": true, "zone": 1},
+        {"card": "Gamble", "zone": 2},
+        {"card": "Appropriate", "zone": 3}
+      ],
+      "grave": ["Silver Fang"],
+      "deck": ["Parasite Paracide", "Silver Fang", "Battle Ox", "Mystic Horseman", "Pot of Greed", "Upstart Goblin", "Mystical Space Typhoon", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Pot of Greed", "Silver Fang", "Battle Ox", "Mystical Space Typhoon", "Upstart Goblin", "Mystic Horseman"],
+      "monsters": [
+        {"card": "Mechanicalchaser", "pos": "atk", "zone": 0},
+        {"card": "Ceremonial Bell", "pos": "def", "zone": 1}
+      ],
+      "grave": ["Battle Ox"],
+      "deck": ["Upstart Goblin", "Silver Fang", "Pot of Greed", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Mystical Space Typhoon", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

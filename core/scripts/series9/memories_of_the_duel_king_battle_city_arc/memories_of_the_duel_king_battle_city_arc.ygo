@@ -1,0 +1,22 @@
+// Memories of the Duel King: Battle City Arc (OCG 2014-?; MDKB): 1 card with
+// an effect Rogue Mode uses.
+
+card dark_renewal {
+    effect {
+        label: "When your opponent Normal or Special Summons a monster(s): Target 1 of those monsters and 1 Spellcaster monster you control; send both monsters to the GY, then you can Special Summon 1 DARK Spellcaster monster from your Deck or GY.";
+        condition: [ when(summoned($opp, NORMAL | SPECIAL)), count(monster, $event.cards) > 0, count(face_up & race == SPELLCASTER, $user.monster_zone) > 0 ];
+        resolve: [
+            target(all(monster, $event.cards), 1),
+            target(face_up & race == SPELLCASTER, 1, $user.monster_zone, 2),
+            count(card, $target.1) > 0,
+            count(card, $target.2) > 0,
+            send_to_graveyard($target.1),
+            send_to_graveyard($target.2),
+            if(count(monster & attribute == DARK & race == SPELLCASTER & summonable, $user.deck | $user.graveyard) > 0 & free_zones($user) > 0, [
+                if(ask("Special Summon 1 DARK Spellcaster monster from your Deck or GY?"), [
+                    special_summon(select(monster & attribute == DARK & race == SPELLCASTER & summonable, 1, $user.deck | $user.graveyard, select = true))
+                ])
+            ])
+        ];
+    }
+}

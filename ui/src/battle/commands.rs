@@ -13,6 +13,12 @@ pub enum Then {
     Select(Selection),
     /// Ask whether to give up the duel.
     Surrender,
+    /// List the cards of a pile (your Extra Deck).
+    Check(CardRef),
+    /// Seeds only: search every card for one to add to this player's hand.
+    SeedAdd(PlayerId),
+    /// Seeds only: show (or hide again) this player's hand.
+    ToggleHand(PlayerId),
 }
 
 #[derive(Debug, Clone)]
@@ -46,10 +52,18 @@ pub struct Menu {
     pub items: Vec<MenuItem>,
 }
 
+/// Sigils that Summon from the Extra Deck, or reveal a card in it: its menu
+/// has a "Sigil" button for them.
+const EXTRA_DECK_SIGILS: &[&str] = &["fusion_time", "soul_fusion", "oblivion_fusion_destruction", "dragon_blood_fusion", "tainted_goddess_blessing"];
+
+/// Sigils with a button where they belong that the Sigils list (RB) leaves
+/// out.
+const MOVED: &[&str] = &["fusion_time"];
+
 impl Battle {
     /// The commands the human can give for the card/zone `r`.
     pub(crate) fn commands_for(&self, r: CardRef) -> Vec<MenuItem> {
-        let legal = self.duel.legal_actions();
+        let legal = self.legal();
         let mine: Vec<Action> = legal
             .into_iter()
             .filter(|a| action_subject(a) == Some(r))
@@ -63,57 +77,51 @@ impl Battle {
                 .unwrap_or_default()
         };
 
-        // Summon / Set monster (possibly with tributes); Summon in face-up
-        // Defense Position with the Anime Rule #1 sigil.
-        for (label, kind) in [("Summon", 0), ("Set", 1), ("Summon in DEF", 2)] {
+        // Summon / Set monster (possibly with tributes).
+        for (label, kind) in [("Summon", 0), ("Set", 1)] {
             let group: Vec<Action> = mine
                 .iter()
                 .filter(|a| match a {
                     Action::NormalSummon { .. } => kind == 0,
                     Action::SetMonster { .. } => kind == 1,
-                    Action::SummonDefense { .. } => kind == 2,
                     _ => false,
                 })
                 .cloned()
                 .collect();
-            let Some(first) = group.first() else { continue };
-            let n = match first {
-                Action::NormalSummon { tributes, .. }
-                | Action::SetMonster { tributes, .. }
-                | Action::SummonDefense { tributes, .. } => tributes.len(),
+            let tributes = |a: &Action| match a {
+                Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. } => tributes.len(),
                 _ => 0,
             };
-            // Illusionary Tribute: Spells/Traps may be among them.
-            let spell_traps = group.iter().any(|a| match a {
-                Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. } => {
-                    tributes.iter().any(|&z| z >= duel_core::action::SPELL_TRAP_TRIBUTE)
-                }
-                _ => false,
-            });
-            let what = if spell_traps { "card(s)" } else { "monster(s)" };
-            let then = if n == 0 {
-                Then::Apply(first.clone())
-            } else {
-                Then::Select(Selection::new(
-                    format!("Choose {n} {what} to tribute for {}", name(r)),
-                    SelKind::Tributes(n),
-                    group,
-                ))
-            };
-            items.push(MenuItem {
-                label: label.into(),
-                then,
-            });
-        }
-
-        // Mausoleum of the Emperor: without Tributing, paying LP.
-        for a in &mine {
-            if let Action::LpSummon { hand_idx, set } = a {
-                let lp = self.duel.lp_summon_cost(HUMAN, *hand_idx).unwrap_or(0);
-                items.push(MenuItem {
-                    label: format!("{} (pay {lp} LP)", if *set { "Set" } else { "Summon" }),
-                    then: Then::Apply(a.clone()),
-                });
+            // One command per number of Tributes (Gilford the Lightning
+            // with 2 or 3, a LIGHT monster with Kaiser Sea Horse or two
+            // others).
+            // Those that remove Spell Counters from the Duel Spirit in place
+            // of Tributes apart.
+            let ways_of = |a: &Action| (tributes(a), self.duel.counters_for_tributes(HUMAN, a));
+            let mut counts: Vec<(usize, u32)> = group.iter().map(ways_of).collect();
+            counts.sort_unstable();
+            counts.dedup();
+            for &(n, counters) in &counts {
+                let ways: Vec<Action> = group.iter().filter(|a| ways_of(a) == (n, counters)).cloned().collect();
+                let then = if n == 0 {
+                    Then::Apply(ways[0].clone())
+                } else {
+                    Then::Select(Selection::new(
+                        format!("Choose {n} monster(s) to tribute for {}", name(r)),
+                        SelKind::Tributes(n),
+                        ways,
+                    ))
+                };
+                let label = match n {
+                    0 if counters > 0 => format!("{label} (remove {counters} Spell Counters)"),
+                    1 if counters > 0 => format!("{label} (1 Tribute, remove {counters} Spell Counters)"),
+                    _ if counters > 0 => format!("{label} ({n} Tributes, remove {counters} Spell Counters)"),
+                    _ if counts.len() == 1 => label.into(),
+                    0 => format!("{label} (no Tribute)"),
+                    1 => format!("{label} (1 Tribute)"),
+                    n => format!("{label} ({n} Tributes)"),
+                };
+                items.push(MenuItem { label, then });
             }
         }
 
@@ -147,11 +155,31 @@ impl Battle {
             .filter(|a| matches!(a, Action::Activate { .. }))
             .cloned()
             .collect();
-        if let Some(then) = activation(r, acts) {
+        // A summon procedure (Larvae Moth) is a summon, not an activation.
+        let procedure = self.duel.is_summon_procedure(r);
+        if let Some(then) = activation(r, acts, self.always_select(r), self.duel.window_card()) {
             items.insert(0, MenuItem {
-                label: "Activate".into(),
+                label: if procedure { "Special Summon" } else { "Activate" }.into(),
                 then,
             });
+        }
+
+        // A summon procedure from the Deck (Metalzoa): on the monster it
+        // Tributes.
+        if r.loc == Location::Monster {
+            let mut named: Vec<duel_core::card::CardId> = Vec::new();
+            for a in self.legal() {
+                let Action::Activate { source, targets } = &a else { continue };
+                if source.player != HUMAN || source.loc != Location::Deck || targets.first() != Some(&r) {
+                    continue;
+                }
+                let Some(id) = self.duel.card_at(*source).filter(|id| !named.contains(id)) else { continue };
+                named.push(id);
+                items.insert(0, MenuItem {
+                    label: format!("Special Summon {}", name(*source)),
+                    then: Then::Apply(a.clone()),
+                });
+            }
         }
 
         // Attack.
@@ -187,7 +215,7 @@ impl Battle {
         if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
             return None;
         }
-        let legal = self.duel.legal_actions();
+        let legal = self.legal();
         let d = &self.duel;
         let a = match (d.phase, target) {
             (Phase::Draw, Phase::Standby) => Action::NextPhase,
@@ -196,8 +224,6 @@ impl Battle {
             (Phase::Battle, Phase::Main2) => Action::NextPhase,
             (Phase::Main1, Phase::End) if d.turn == 1 => Action::NextPhase,
             (Phase::Main2, Phase::End) => Action::NextPhase,
-            // Weather Report: a second Battle Phase.
-            (Phase::Main2, Phase::Battle) => Action::BattleAgain,
             (Phase::Main1 | Phase::Battle, Phase::End) => Action::ToEndPhase,
             _ => return None,
         };
@@ -209,7 +235,7 @@ impl Battle {
         if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
             return None;
         }
-        self.duel.legal_actions().contains(&Action::EndTurn).then_some(Action::EndTurn)
+        self.legal().contains(&Action::EndTurn).then_some(Action::EndTurn)
     }
 
     /// The action `choice` stands for, if legal now.
@@ -220,11 +246,92 @@ impl Battle {
         }
     }
 
+    /// The human's sigils' effects they can activate now, as they act
+    /// freely.
+    fn sigil_acts(&self) -> Vec<Action> {
+        if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
+            return Vec::new();
+        }
+        self.legal()
+            .into_iter()
+            .filter(|a| matches!(a, Action::Activate { source, .. } if source.player == HUMAN && source.loc == Location::Sigil))
+            .collect()
+    }
+
+    /// Whether `a` is an effect of one of the sigils `ids`.
+    fn sigil_in(&self, a: &Action, ids: &[&str]) -> bool {
+        matches!(a, Action::Activate { source, .. } if self.duel.card_at(*source).and_then(|c| self.duel.sigil_id(c)).is_some_and(|id| ids.contains(&id)))
+    }
+
+    /// The human's sigils with an effect to activate now, but for those
+    /// used from elsewhere ([`MOVED`]): which of them is picked in a list,
+    /// then what it asks for.
+    pub fn usable_sigils(&self) -> Option<Then> {
+        if self.selection.is_some() || self.menu.is_some() || self.viewer.is_some() {
+            return None;
+        }
+        let acts: Vec<Action> = self.sigil_acts().into_iter().filter(|a| !self.sigil_in(a, MOVED)).collect();
+        (!acts.is_empty()).then(|| Then::Select(Selection::new("Choose a sigil to use".into(), SelKind::Activation, acts)))
+    }
+
+    /// Open the list of them (the Sigils button, RB). Whether there was
+    /// one.
+    pub fn open_sigils(&mut self) -> bool {
+        let open = !self.phase_overlay && !self.confirm_surrender && self.pause.is_none() && self.log_view.is_none() && self.window_prompt().is_none();
+        let Some(then) = self.usable_sigils().filter(|_| open) else { return false };
+        self.run(then);
+        true
+    }
+
+    /// The menu of your Extra Deck, GY or banished cards: Activate (when
+    /// one of its cards can be, now: pick which, then what it asks for, such
+    /// as XY-Dragon Cannon's materials or Last Will's summon), Sigil (the
+    /// Extra Deck's, when one of [`EXTRA_DECK_SIGILS`] can be used: at once
+    /// when it is the only one), then Check (list its cards).
+    pub(crate) fn pile_menu(&self, loc: Location) -> Vec<MenuItem> {
+        let pile = CardRef::new(HUMAN, loc, 0);
+        let mut items = Vec::new();
+        if self.human_to_act() && self.duel.prompt().kind == PromptKind::Idle {
+            let acts: Vec<Action> = self
+                .legal()
+                .into_iter()
+                .filter(|a| matches!(a, Action::Activate { source, .. } if source.player == HUMAN && source.loc == loc))
+                .collect();
+            if !acts.is_empty() {
+                items.push(MenuItem {
+                    label: "Activate".into(),
+                    then: Then::Select(Selection::new("Choose a card to activate".into(), SelKind::Activation, acts)),
+                });
+            }
+        }
+        if loc == Location::Extra {
+            let acts: Vec<Action> = self.sigil_acts().into_iter().filter(|a| self.sigil_in(a, EXTRA_DECK_SIGILS)).collect();
+            let mut sources = acts.iter().filter_map(super::action_subject);
+            let only = sources.next().filter(|r| sources.all(|s| s == *r));
+            let then = match only {
+                Some(r) => super::activation(r, acts, self.always_select(r), None),
+                None => (!acts.is_empty()).then(|| Then::Select(Selection::new("Choose a sigil to use".into(), SelKind::Activation, acts))),
+            };
+            items.extend(then.map(|then| MenuItem { label: "Sigil".into(), then }));
+        }
+        items.push(MenuItem { label: "Check".into(), then: Then::Check(pile) });
+        items
+    }
+
     /// Close the card menu when its card is gone or has no commands now
-    /// (the Surrender menu on the deck stays).
+    /// (the Surrender menu on the deck stays; the Extra Deck's follows what
+    /// can be activated).
     pub fn drop_stale_menu(&mut self) {
         let Some(m) = &self.menu else { return };
         let deck = CardRef::new(HUMAN, Location::Deck, 0);
+        if m.at.player == HUMAN && matches!(m.at.loc, Location::Extra | Location::Grave | Location::Banished) {
+            let items = self.pile_menu(m.at.loc);
+            if !items.iter().map(|i| &i.label).eq(m.items.iter().map(|i| &i.label)) {
+                self.menu = Some(Menu { at: m.at, items });
+                self.version += 1;
+            }
+            return;
+        }
         if m.at != deck && self.commands_for(m.at).is_empty() {
             self.menu = None;
             self.version += 1;

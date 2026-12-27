@@ -1,0 +1,38 @@
+{
+  "name": "Series 2 effect cards: wave 9",
+  "desc": "Turn 3, your Main Phase 1. Their face-up Chain Energy: each card you play from the hand costs 500 LP. Their face-up Kotodama: Normal Summon your second Silver Fang and it is destroyed (one is already there). Activate Axe of Despair on your Silver Fang: their Set Fairy's Hand Mirror can move it to another monster. Tailor of the Fickle moves an Equip Card to another face-up monster. Flip Summon Jigen Bakudan; at your next Standby Phase you can Tribute it to destroy your monsters and burn half their ATK. Your Set Shift moves their attack (or their Spell/Trap's target) to another of your monsters. Your Set Major Riot answers their Hane-Hane bouncing your monster: every monster goes back, then each player Sets as many from the hand.",
+  "seed": 2408,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Silver Fang", "Axe of Despair", "Tailor of the Fickle", "Mystical Space Typhoon", "Battle Ox"],
+      "monsters": [
+        {"card": "Silver Fang", "pos": "atk", "zone": 0},
+        {"card": "Jigen Bakudan", "pos": "set", "zone": 1},
+        {"card": "Battle Ox", "pos": "atk", "zone": 2}
+      ],
+      "spell_traps": [
+        {"card": "Shift", "zone": 0},
+        {"card": "Major Riot", "zone": 1}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Mystic Horseman", "Silver Fang"],
+      "monsters": [
+        {"card": "Kotodama", "pos": "atk", "zone": 0},
+        {"card": "Mechanicalchaser", "pos": "atk", "zone": 1},
+        {"card": "Hane-Hane", "pos": "set", "zone": 2}
+      ],
+      "spell_traps": [
+        {"card": "Chain Energy", "up": true, "zone": 0},
+        {"card": "Fairy's Hand Mirror", "zone": 1}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

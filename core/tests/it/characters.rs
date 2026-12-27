@@ -316,7 +316,7 @@ fn every_duelists_booster_holds_its_cards() {
         ("BANDIT-KEITH", 101),
         ("LUMIS-AND-UMBRA", 94),
         ("YAMI-BAKURA", 89),
-        ("MAXIMILLION-PEGASUS", 96),
+        ("MAXIMILLION-PEGASUS", 97),
         ("REX-RAPTOR", 85),
         ("BONZ", 71),
         ("WEEVIL-UNDERWOOD", 82),
@@ -424,6 +424,7 @@ fn fortune_favorite_opens_one_booster_four_times_with_its_relic() {
         random_packs: false,
         copies_deck: false,
         booster_relics: table.clone(),
+        ready: true,
     });
     let mut profile = Profile::default();
     profile.feats.insert("normal_win".into(), 1);
@@ -480,7 +481,7 @@ fn copycat_duels_with_the_opponents_deck() {
     }
     theirs.push(COPYCAT);
     assert_eq!(main, theirs);
-    assert_eq!(s.deck_problem(), None, "its own Deck doesn't matter");
+    assert_eq!(s.deck_problem(&db), None, "its own Deck doesn't matter");
 }
 
 #[test]

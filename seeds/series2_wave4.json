@@ -1,0 +1,47 @@
+{
+  "name": "Series 2 effect cards: wave 4",
+  "desc": "Turn 3, the start of your Main Phase 1. Lasting rules on the duel. Cold Wave now: no one can activate or Set Spells/Traps till your next turn. Or: Tribute Silver Fang for Jinzo, and their Set Mirror Force can't be activated (their face-up Light of Intervention is negated too). Light of Intervention: Set Man-Eater Bug and it is Normal Summoned face-up in Defense Position instead (no FLIP). Their Banisher of the Light banishes anything sent to the GY, yours too. Activate Messenger of Peace (a Continuous Spell): their Set Mystic Probe negates it for the turn. Axe of Despair on a monster: their Set Armored Glass negates every Equip Card for the turn. Forest (a Field Spell): their Set World Suppression negates it for the turn. Set Imperial Order: from next turn it negates every Spell on the field and costs 700 LP each Standby Phase. Your Set Curse of Fiend can only be activated in your Standby Phase: every monster changes position and can't change it again that turn.",
+  "seed": 2205,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Cold Wave",
+        "Jinzo",
+        "Man-Eater Bug",
+        "Messenger of Peace",
+        "Axe of Despair",
+        "Forest",
+        "Imperial Order",
+        "Mystical Space Typhoon"
+      ],
+      "monsters": [
+        {"card": "Silver Fang", "pos": "atk", "zone": 0},
+        {"card": "Battle Ox", "pos": "atk", "zone": 1}
+      ],
+      "spell_traps": [
+        {"card": "Curse of Fiend", "zone": 0}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Silver Fang"],
+      "monsters": [
+        {"card": "Banisher of the Light", "pos": "atk", "zone": 0},
+        {"card": "Summoned Skull", "pos": "def", "zone": 1}
+      ],
+      "spell_traps": [
+        {"card": "Mirror Force", "zone": 0},
+        {"card": "Mystic Probe", "zone": 1},
+        {"card": "Armored Glass", "zone": 2},
+        {"card": "World Suppression", "zone": 3},
+        {"card": "Light of Intervention", "up": true, "zone": 4}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

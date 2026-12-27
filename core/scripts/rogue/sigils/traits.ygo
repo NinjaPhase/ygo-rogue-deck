@@ -1,0 +1,68 @@
+// Sigils that change what monsters are: Types, Attributes, archetypes.
+
+sigil light_transplant {
+    effect {
+        label: "Your monsters in your hand, Deck, GY and on the field become LIGHT. With other Transplant sigils, they have all of those Attributes.";
+        continuous: [ attribute_everywhere($user, LIGHT, except = extra_deck | banished) ];
+    }
+}
+
+sigil dark_transplant {
+    effect {
+        label: "Your monsters in your hand, Deck, GY and on the field become DARK. With other Transplant sigils, they have all of those Attributes.";
+        continuous: [ attribute_everywhere($user, DARK, except = extra_deck | banished) ];
+    }
+}
+
+sigil fire_transplant {
+    effect {
+        label: "Your monsters in your hand, Deck, GY and on the field become FIRE. With other Transplant sigils, they have all of those Attributes.";
+        continuous: [ attribute_everywhere($user, FIRE, except = extra_deck | banished) ];
+    }
+}
+
+sigil water_transplant {
+    effect {
+        label: "Your monsters in your hand, Deck, GY and on the field become WATER. With other Transplant sigils, they have all of those Attributes.";
+        continuous: [ attribute_everywhere($user, WATER, except = extra_deck | banished) ];
+    }
+}
+
+sigil wind_transplant {
+    effect {
+        label: "Your monsters in your hand, Deck, GY and on the field become WIND. With other Transplant sigils, they have all of those Attributes.";
+        continuous: [ attribute_everywhere($user, WIND, except = extra_deck | banished) ];
+    }
+}
+
+sigil earth_transplant {
+    effect {
+        label: "Your monsters in your hand, Deck, GY and on the field become EARTH. With other Transplant sigils, they have all of those Attributes.";
+        continuous: [ attribute_everywhere($user, EARTH, except = extra_deck | banished) ];
+    }
+}
+
+sigil dna_rewrite {
+    effect {
+        label: "All your monsters become that Type, wherever they are, including Extra Deck monsters and cards you gain later.";
+        continuous: [ race_everywhere($user, chosen()) ];
+    }
+}
+
+sigil name_changer {
+    effect {
+        label: "Monsters in your hand, Deck, Extra Deck, GY, banishment and on the field are also treated as that archetype. Choosing \"Toon\" also makes them Toon monsters.";
+        continuous: [ archetype_everywhere($user, chosen()) ];
+    }
+}
+
+sigil cold_blood {
+    effect {
+        label: "Reptile monsters you control gain 300 ATK/DEF";
+        continuous: [ boost(race == REPTILE & controlled, 300, 300, while = count(face_up, ($user | $opp).field_zone) > 0) ];
+    }
+    effect {
+        label: "While a Field Spell is face-up on the field, Reptile monsters you control are also treated as each Type that Field Spell gives ATK/DEF to.";
+        continuous: [ field_spell_types(race == REPTILE & controlled) ];
+    }
+}

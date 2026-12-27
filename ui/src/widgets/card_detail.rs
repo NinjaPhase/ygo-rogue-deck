@@ -14,6 +14,7 @@ use crate::scale::px;
 use crate::widgets::card_icons;
 use crate::widgets::cy;
 use crate::theme;
+use crate::files::img;
 
 /// Card height / width.
 pub const CARD_RATIO: f32 = 1.457;
@@ -98,11 +99,6 @@ fn icon(rel: &str, size: f32) -> Option<Img> {
     card_icons::icon(rel, size)
 }
 
-/// Stars, Attribute and Type (a monster), or "SPELL · QUICK-PLAY", each
-/// with its icon.
-pub fn meta_line(c: &CardData) -> Div {
-    meta_line_sized(c, 13.0, 16.0, 14.0, false)
-}
 
 /// A monster's kind word: Fusion, Ritual, Toon, Spirit, Union, Flip,
 /// Effect or Normal.
@@ -146,6 +142,7 @@ pub fn meta_line_sized(c: &CardData, text: f32, icon_px: f32, star: f32, kind: b
                 .when(kind, |d| d.child(sep()).child(div().text_color(theme::muted()).child(monster_kind(c).to_uppercase())));
             v_flex().gap_1().child(h_flex().gap(px(1.0)).children(stars)).child(line)
         }
+        CardKind::Sigil => line.child(div().text_color(theme::muted()).child("SIGIL")),
         CardKind::Spell | CardKind::Trap => {
             let (kind_word, color) = if c.kind == CardKind::Spell { ("SPELL", 0x3ddc97) } else { ("TRAP", 0xff5fb0) };
             let first = c.subtypes.first().copied();

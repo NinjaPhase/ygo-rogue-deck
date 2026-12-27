@@ -21,10 +21,15 @@
       "favored": [
         "dark_orb",
         "tribute_power",
+        "boss_monster",
         "eclipse_locket",
+        "tribute_free",
         "magicians_bond",
         "master_and_apprentice",
-        "black_chaos_rite"
+        "black_chaos_rite",
+        "court_audience",
+        "silent_rite",
+        "ritual_archive"
       ]
     },
     {
@@ -41,7 +46,18 @@
         78193831,
         24094653
       ],
-      "relic": "fusion_time"
+      "relic": "fusion_time",
+      "favored": [
+        "fusion_chamber",
+        "fusion_dividend",
+        "magician_staff",
+        "dark_orb",
+        "magicians_bond",
+        "master_and_apprentice",
+        "black_chaos_rite",
+        "court_audience",
+        "tainted_goddess_blessing"
+      ]
     }
   ],
   "source_pack": "DRAFT-YAMI-YUGI"

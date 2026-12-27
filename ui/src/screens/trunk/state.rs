@@ -4,11 +4,13 @@
 use std::collections::BTreeSet;
 
 use duel_core::rogue::RogueData;
+use duel_core::save::DeckError;
 use duel_core::{CardDb, CardId, SaveData};
 use gpui_kit::*;
 use crate::scale::px;
 
 use crate::app::AppView;
+use crate::widgets::toast::ToastKind;
 use super::{FilterKind, SortBy, TrunkFilter, sigil_bonus, sort_key_by};
 
 /// A popup open on the trunk screen.
@@ -43,7 +45,7 @@ pub struct TrunkState {
     /// Measures the shown card's name (it slides when too long).
     pub name_scroll: ScrollHandle,
     /// When the shown card came up, for its name to start still.
-    pub shown_since: Option<std::time::Instant>,
+    pub shown_since: Option<duel_core::plat::time::Instant>,
     /// The shown card's text (the right stick scrolls it).
     pub desc_scroll: ScrollHandle,
     /// The trunk's order.
@@ -190,11 +192,35 @@ pub fn trunk_entries(save: &SaveData) -> Vec<TrunkEntry> {
 /// Move one copy of `id` with art `art` into the deck, or say why not.
 pub(crate) fn add(this: &mut AppView, id: CardId, art: Option<String>) {
     let Some(db) = this.db.clone() else { return };
+    let mut text = None;
     if let Some((t, save)) = this.trunk_mut() {
         t.selected = Some(id);
-        t.message = save.add_to_deck_as(&db, id, art.as_deref()).err().map(|e| e.to_string());
+        t.message = None;
+        // Refused (the copy limit, a full deck): said in a toast.
+        if let Err(e) = save.add_to_deck_as(&db, id, art.as_deref()) {
+            text = Some(match e {
+                DeckError::TooManyCopies => match (save.copy_limit(), db.get(db.name_key(id))) {
+                    (Some(n), Some(c)) => format!("Your deck can hold only {n} {} named \"{}\".", if n == 1 { "card" } else { "cards" }, c.name),
+                    _ => sentence(&e.to_string()),
+                },
+                e => sentence(&e.to_string()),
+            });
+        }
         t.selected_art = art;
     }
+    if let Some(text) = text {
+        this.toast(ToastKind::Warn, text);
+    }
+}
+
+/// An error's text as a sentence: capital first, full stop at the end.
+fn sentence(s: &str) -> String {
+    let mut c = s.chars();
+    let mut out: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
+    if !out.ends_with('.') {
+        out.push('.');
+    }
+    out
 }
 
 /// Move one copy of `id` with art `art` back to the trunk.
@@ -213,7 +239,7 @@ pub(crate) fn select(this: &mut AppView, id: CardId, art: Option<&str>) -> bool 
             t.selected = Some(id);
             t.selected_art = art.map(str::to_string);
             t.message = None;
-            t.shown_since = Some(std::time::Instant::now());
+            t.shown_since = Some(duel_core::plat::time::Instant::now());
             t.desc_scroll.set_offset(point(px(0.0), px(0.0)));
             true
         }
@@ -350,7 +376,7 @@ pub(crate) fn open_related(this: &mut AppView, from: Option<ElementId>) -> bool 
 pub(crate) fn close_related(this: &mut AppView) {
     let Some((t, _)) = this.trunk_mut() else { return };
     let Some(r) = t.related.as_mut().filter(|r| !r.is_closing()) else { return };
-    r.closing = Some(std::time::Instant::now());
+    r.closing = Some(duel_core::plat::time::Instant::now());
     let (card, from) = (r.card, r.from.clone());
     t.selected = Some(card);
     t.selected_art = None;

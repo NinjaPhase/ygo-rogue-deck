@@ -1,0 +1,126 @@
+// Cursed sigils that change the damage dealt or taken, LP gained or LP paid.
+
+sigil duelists_wager {
+    effect {
+        label: "Battle damage you inflict is increased by 50%.";
+        continuous: [ battle_damage_taken($opp, 3 / 2) ];
+    }
+    effect {
+        label: "Battle damage you take is increased by 50%.";
+        continuous: [ battle_damage_taken($user, 3 / 2) ];
+    }
+}
+
+sigil defense_proficiency {
+    effect {
+        label: "Halve all damage you take (rounded down).";
+        continuous: [ damage_taken($user, 1 / 2) ];
+    }
+    effect {
+        label: "Halve all battle damage your opponent takes (rounded down).";
+        continuous: [ battle_damage_taken($opp, 1 / 2) ];
+    }
+}
+
+sigil scorching_strikes {
+    effect {
+        label: "Battle damage your opponent would take is inflicted as effect damage instead. Halve that damage (rounded down). Effects that change damage into LP gain do not apply to that damage.";
+        continuous: [ battle_damage_becomes_effect_damage($opp, 1 / 2) ];
+    }
+}
+
+sigil fusion_fever {
+    effect {
+        label: "Fusion Monsters you control gain 1000 ATK and inflict piercing battle damage.";
+        continuous: [ boost(fusion & controlled, 1000, 0), piercing(face_up & fusion & controlled) ];
+    }
+    effect {
+        label: "You cannot Tribute Summon or Tribute Set monsters.";
+        continuous: [ cannot_tribute_summon() ];
+    }
+}
+
+sigil hollow_chalice {
+    effect {
+        label: "Once per turn, at the start of your Standby Phase, gain 600 LP.";
+        condition: [ during($user.standby_phase) ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 600) ];
+    }
+    effect {
+        label: "Increase all damage you receive by 50% (rounded down).";
+        continuous: [ damage_taken($user, 3 / 2) ];
+    }
+}
+
+sigil anime_rule_2 {
+    effect {
+        label: "Each time you destroy an opponent's monster by card effect, inflict damage to your opponent equal to half its ATK.";
+        condition: [ when(monster_destroyed($opp, by = $user, together = true)), $event.amount >= 2 ];
+        resolve: [ damage($opp, $event.amount / 2) ];
+    }
+    effect {
+        label: "Monsters you control cannot attack directly.";
+        continuous: [ no_direct_attacks(controlled) ];
+    }
+}
+
+sigil zombies_bargain {
+    effect {
+        label: "Monsters you control gain 800 ATK.";
+        continuous: [ boost(controlled, 800, 0) ];
+    }
+    effect {
+        label: "You cannot gain LP.";
+        continuous: [ cannot_gain_lp($user) ];
+    }
+}
+
+sigil reversed_remedy {
+    effect {
+        label: "Each time either player would take effect damage or pay LP, they gain that much LP instead. (This applies to all Reversed Remedy sigils.) Each time either player would gain LP during a Duel, they take that much damage instead. (This applies to all Reversed Remedy sigils.)";
+        continuous: [ lp_changes_reversed($user | $opp) ];
+    }
+}
+
+sigil vampiric_contact {
+    effect {
+        label: "Each time you destroy a monster by battle, gain 500 LP.";
+        condition: [ when(monster_destroyed($opp, by = battle)) ];
+        resolve: [ gain_lp($user, 500) ];
+    }
+    effect {
+        label: "Each time a monster you control is destroyed by battle, you lose LP equal to its ATK.";
+        condition: [ when(monster_destroyed($user, by = battle)), $event.amount > 0 ];
+        resolve: [ lose_lp($user, $event.amount) ];
+    }
+}
+
+sigil heartstrings {
+    effect {
+        label: "Each time you gain LP, monsters you control gain ATK/DEF equal to half the LP you gained.";
+        condition: [ when(lp_gained($user)), $event.amount >= 2, count(face_up, $user.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up, $user.monster_zone), $event.amount / 2, $event.amount / 2, until = face_up) ];
+    }
+    effect {
+        label: "Each time you lose LP, monsters you control lose ATK/DEF equal to half the LP you lost.";
+        condition: [ when(lp_lost($user)), $event.amount >= 2, count(face_up, $user.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up, $user.monster_zone), 0 - $event.amount / 2, 0 - $event.amount / 2, until = face_up) ];
+    }
+    effect {
+        label: "At the start of your End Phase, take 500 damage.";
+        condition: [ during($user.end_phase) ];
+        resolve: [ damage($user, 500) ];
+    }
+}
+
+sigil trapbound_idol {
+    effect {
+        label: "Your Trap Monsters cannot be destroyed by battle.";
+        continuous: [ cannot_be_destroyed_by_battle(face_up & trap & controlled) ];
+    }
+    effect {
+        label: "You pay 300 LP to activate each Spell Card.";
+        continuous: [ activation_cost(spell, 300) ];
+    }
+}

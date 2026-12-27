@@ -1,0 +1,31 @@
+// The Valuable Book 5 promotional cards (OCG, 2002-10-04): 2 cards with
+// effects, and Fiend's Sanctuary's Token.
+
+card fiends_sanctuary {
+    lists: { metal_fiend_token: special_summon };
+    effect {
+        label: "Special Summon 1 \"Metal Fiend Token\" (Fiend/DARK/Level 1/ATK 0/DEF 0). It cannot attack, also the opponent takes any battle damage its controller would have taken from battles involving it. Once per turn, during its controller's Standby Phase, they pay 1000 LP or destroy this Token.";
+        resolve: [ summon_tokens(metal_fiend_token, 1, position = choose) ];
+    }
+}
+
+// Rule `battle-damage-redirect`. Its LP is a maintenance cost.
+card metal_fiend_token {
+    effect {
+        label: "Special Summoned with the effect of \"Fiend's Sanctuary\". It cannot attack, also the opponent takes any battle damage its controller would have taken from battles involving it. Once per turn, during its controller's Standby Phase, they pay 1000 LP or destroy this Token.";
+        continuous: [ cannot_attack(this_card), battle_damage_to_opponent(this_card) ];
+    }
+    effect pay_to_keep(1000, "Pay 1000 LP to keep \"Metal Fiend Token\"?") {
+        label: same;
+        maintenance: true;
+    }
+}
+
+// A Trap Monster (rule `trap-monsters`), an Effect Monster.
+card metal_reflect_slime {
+    effect {
+        label: "Special Summon this card in Defense Position as an Effect Monster (Aqua/WATER/Level 10/ATK 0/DEF 3000) (this card is also still a Trap). If Summoned this way, this card cannot attack.";
+        resolve: [ as_trap_monster(AQUA, WATER, 10, 0, 3000, effect = true), special_summon(this, position = defense) ];
+        continuous: [ cannot_attack(this_card) ];
+    }
+}

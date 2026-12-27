@@ -1,0 +1,25 @@
+{
+  "name": "Card clash",
+  "desc": "Every way an attack can end. Your turn 3, Battle Phase next: attack with each monster. Dark Magician over Gemini Elf (it breaks, damage), Celtic Guardian into Summoned Skull (yours breaks), Summoned Skull into Summoned Skull (both), Flame Swordsman into Giant Soldier of Stone (DEF holds), anything into the Set Mystical Elf (it turns over first). The opponent has Mirror Force Set (an attack stopped before the clash; use Harpie's Feather Duster first to be rid of it). Clear their side for direct attacks and the last blow: Raigeki is in your hand, their LP are 5000.",
+  "seed": 7,
+  "round": 1,
+  "board": {
+    "turn": 3, "active": "you", "phase": "main1",
+    "you": {
+      "hand": ["Raigeki", "Harpie's Feather Duster", "Monster Reborn"],
+      "monsters": [
+        { "card": 46986414, "zone": 0 }, { "card": "Celtic Guardian", "zone": 1 }, { "card": "Summoned Skull", "zone": 2 },
+        { "card": "Flame Swordsman", "zone": 3 }, { "card": "Harpie Lady", "zone": 4 }
+      ]
+    },
+    "them": {
+      "lp": 5000,
+      "monsters": [
+        { "card": "Gemini Elf", "zone": 4 }, { "card": "Summoned Skull", "zone": 2 },
+        { "card": "Giant Soldier of Stone", "pos": "def", "zone": 1 }, { "card": "Mystical Elf", "pos": "set", "zone": 0 },
+        { "card": "Vorse Raider", "zone": 3 }
+      ],
+      "spell_traps": ["Mirror Force"]
+    }
+  }
+}

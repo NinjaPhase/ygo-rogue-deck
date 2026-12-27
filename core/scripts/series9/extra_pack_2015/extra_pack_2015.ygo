@@ -1,0 +1,13 @@
+// Extra Pack 2015 (OCG): 1 card Rogue Mode's packs use.
+
+// A Trap Monster (rule `trap-monsters`) whose Type and Attribute are
+// declared as it is activated, among every Type and Attribute, Divine-Beast
+// and DIVINE too, as ygopro's RACE_ALL / ATTRIBUTE_ALL (rule `swamp-mirrorer`).
+card swamp_mirrorer {
+    effect {
+        label: "Activate this card by declaring 1 Monster Type and 1 Attribute; Special Summon this card as a Normal Monster (Level 4/ATK 1800/DEF 1000) with that Type and Attribute. (This card is also still a Trap Card.)";
+        condition: [ free_zones($user) > 0 ];
+        cost: [ declare(any_race), declare_second(any_attribute) ];
+        resolve: [ as_trap_monster(declared(), declared_second(), 4, 1800, 1000), special_summon(this) ];
+    }
+}

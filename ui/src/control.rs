@@ -9,7 +9,9 @@
 //! ```text
 //! {"cmd":"state"}                         what's on screen (see below)
 //! {"cmd":"press","button":"a"}            a, b, x, y, start, select, lb, rb
-//!                                         ("hold_ms":600: held that long)
+//!                                         ("hold_ms":600: held that long;
+//!                                         "settle":false: answers right away,
+//!                                         for shots of what follows)
 //! {"cmd":"nav","dir":"down","times":2}    up, down, left, right
 //! {"cmd":"focus","target":"Rogue Mode"}   highlight a target by its id
 //!                                         ("press":"a" also presses it)
@@ -19,6 +21,8 @@
 //! {"cmd":"shot","path":"out/x.png"}       a PNG of the window, once still
 //!                                         ("settle":false: right away)
 //! {"cmd":"end_duel","won":true}           end the duel on screen
+//! {"cmd":"seed","path":"seeds/x.json"}   open a seed's duel (docs/SEEDS.md;
+//!                                         with the `seed` feature too)
 //! {"cmd":"quit"}
 //! ```
 //!
@@ -222,11 +226,13 @@ fn deck_up_runs(saves: &Path) -> Result<(), String> {
     let db = crate::paths::load_db()?;
     let store = SaveStore::new(saves);
     for slot in 0..duel_core::save::SLOTS {
-        let Some(mut save) = store.load(Mode::Rogue, slot).map_err(|e| e.to_string())? else { continue };
-        let trunk: Vec<_> = save.trunk.iter().flat_map(|(&id, &n)| std::iter::repeat_n(id, n as usize)).collect();
-        let moved = trunk.into_iter().filter(|&id| save.add_to_deck(&db, id).is_ok()).count();
-        store.save(&save).map_err(|e| e.to_string())?;
-        eprintln!("rogue slot {}: {moved} cards into the deck ({} main, {} extra)", slot + 1, save.deck.len(), save.extra.len());
+        for mode in Mode::ALL.into_iter().filter(|m| m.is_run()) {
+            let Some(mut save) = store.load(mode, slot).map_err(|e| e.to_string())? else { continue };
+            let trunk: Vec<_> = save.trunk.iter().flat_map(|(&id, &n)| std::iter::repeat_n(id, n as usize)).collect();
+            let moved = trunk.into_iter().filter(|&id| save.add_to_deck(&db, id).is_ok()).count();
+            store.save(&save).map_err(|e| e.to_string())?;
+            eprintln!("{} slot {}: {moved} cards into the deck ({} main, {} extra)", mode.name(), slot + 1, save.deck.len(), save.extra.len());
+        }
     }
     Ok(())
 }
@@ -343,6 +349,12 @@ async fn serve(window: AnyWindowHandle, view: Entity<AppView>, rx: Receiver<Cmd>
                         sleep(cx, Duration::from_millis(ms)).await;
                         input(window, &view, vec![PadEvent::Release(b)], cx).await
                     }
+                    None if cmd.get("settle").and_then(Value::as_bool) == Some(false) => {
+                        let pressed = [PadEvent::Press(b), PadEvent::Release(b)]
+                            .into_iter()
+                            .try_for_each(|ev| cx.update_window(window, |_, w, cx| view.update(cx, |v, cx| v.control_pad(ev, w, cx))));
+                        pressed.map(|()| json!({ "state": state(&view, cx) })).map_err(|e| e.to_string())
+                    }
                     None => {
                         let evs = (0..times).flat_map(|_| [PadEvent::Press(b), PadEvent::Release(b)]).collect();
                         input(window, &view, evs, cx).await
@@ -395,6 +407,22 @@ async fn serve(window: AnyWindowHandle, view: Entity<AppView>, rx: Receiver<Cmd>
                 let won = cmd.get("won").and_then(Value::as_bool).unwrap_or(true);
                 match view.update(cx, |v, cx| v.control_end_duel(won, cx)) {
                     Ok(()) => {
+                        let still = idle(window, &view, IDLE_DEFAULT, cx).await;
+                        Ok(json!({ "still": still, "state": state(&view, cx) }))
+                    }
+                    Err(e) => Err(e),
+                }
+            }
+            #[cfg(feature = "seed")]
+            "seed" => {
+                let path = PathBuf::from(cmd.get("path").and_then(Value::as_str).unwrap_or_default());
+                let read = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()));
+                match read.and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())) {
+                    Ok(seed) => {
+                        view.update(cx, |v, cx| {
+                            v.seed_path = Some(path);
+                            v.start_seed(&seed, cx)
+                        });
                         let still = idle(window, &view, IDLE_DEFAULT, cx).await;
                         Ok(json!({ "still": still, "state": state(&view, cx) }))
                     }

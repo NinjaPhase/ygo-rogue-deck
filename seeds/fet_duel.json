@@ -1,0 +1,110 @@
+{
+  "name": "Flaming Eternity vs the same",
+  "desc": "A turn-1 duel, both players on 40 of the set's scripted Main Deck cards (and common filler), Gatling Dragon and King Dragun in each Extra Deck. You go first, Main Phase 1, 5 cards each. Fusion materials: Lord of D. + Divine Dragon Ragnarok, Barrel Dragon + Blowback Dragon.",
+  "seed": 1005,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Poison Fangs",
+        "Good Goblin Housekeeping",
+        "Firebird",
+        "Spell Absorption",
+        "Maji-Gire Panda"
+      ],
+      "deck": [
+        "Big-Tusked Mammoth",
+        "Sorcerer of Dark Magic",
+        "Phoenix Wing Wind Blast",
+        "Gearfried the Swordmaster",
+        "Abare Ushioni",
+        "Element Valkyrie",
+        "Release Restraint",
+        "Castle Gate",
+        "Flame Ruler",
+        "Meteor of Destruction",
+        "Elemental Burst",
+        "Granmarg the Rock Monarch",
+        "A Feather of the Phoenix",
+        "Brain Jacker",
+        "Assault on GHQ",
+        "Silent Swordsman LV5",
+        "Chiron the Mage",
+        "Shadowslayer",
+        "Beast Soul Swap",
+        "D.D. Dynamite",
+        "Lightning Vortex",
+        "Hand of Nephthys",
+        "Hyena",
+        "Golem Sentry",
+        "Mecha-Dog Marron",
+        "Armed Samurai - Ben Kei",
+        "Kangaroo Champ",
+        "Blue-Eyes Shining Dragon",
+        "Rescue Cat",
+        "Pyramid of Light",
+        "Zoma the Spirit",
+        "Catnipped Kitty",
+        "Threatening Roar",
+        "Sacred Phoenix of Nephthys",
+        "Element Doom"
+      ],
+      "extra": [
+        "Gatling Dragon",
+        "King Dragun"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Meteor of Destruction",
+        "Poison Fangs",
+        "The Big March of Animals",
+        "Golem Sentry",
+        "Big-Tusked Mammoth"
+      ],
+      "deck": [
+        "Brain Jacker",
+        "Whirlwind Prodigy",
+        "Owner's Seal",
+        "Release Restraint",
+        "Shadowslayer",
+        "Spell Absorption",
+        "Sacred Phoenix of Nephthys",
+        "Castle Gate",
+        "Mecha-Dog Marron",
+        "Element Valkyrie",
+        "Beast Soul Swap",
+        "Sorcerer of Dark Magic",
+        "Armed Samurai - Ben Kei",
+        "Good Goblin Housekeeping",
+        "A Feather of the Phoenix",
+        "Pyramid of Light",
+        "Rescue Cat",
+        "Hand of Nephthys",
+        "Elemental Burst",
+        "Hyena",
+        "Blue-Eyes Shining Dragon",
+        "Lightning Vortex",
+        "D.D. Dynamite",
+        "Chiron the Mage",
+        "Silent Swordsman LV5",
+        "Catnipped Kitty",
+        "Phoenix Wing Wind Blast",
+        "Kangaroo Champ",
+        "Threatening Roar",
+        "Ultimate Insect LV5",
+        "Flame Ruler",
+        "Gearfried the Swordmaster",
+        "Assault on GHQ",
+        "Abare Ushioni",
+        "Element Doom"
+      ],
+      "extra": [
+        "Gatling Dragon",
+        "King Dragun"
+      ]
+    }
+  }
+}

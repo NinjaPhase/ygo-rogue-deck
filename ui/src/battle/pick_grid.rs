@@ -39,6 +39,16 @@ pub struct PickGrid {
     pub tab: Option<Location>,
     /// The pick may stop here ("up to", "any number of").
     pub can_pass: bool,
+    /// The order matters (Big Eye): clicking numbers the cards 1, 2, 3...
+    /// and Done sends them.
+    pub ordered: bool,
+    /// One card is marked by a click (another takes its place), and Done
+    /// sends it (see [`Battle::pick_held`]).
+    pub held: bool,
+    /// An ordered pick's cards so far, first first; a held one's card.
+    pub order: Vec<CardRef>,
+    /// How many cards it takes.
+    pub needed: usize,
 }
 
 impl PickGrid {
@@ -105,6 +115,20 @@ pub fn place_tag(l: Location) -> &'static str {
 }
 
 impl Battle {
+    /// The pick asked for now is one a sigil makes from the human's Extra
+    /// Deck (Fusion Time's Fusion Monster): it is always shown, even with
+    /// one card, and waits for Done.
+    pub fn pick_held(&self) -> bool {
+        let prompt = self.duel.prompt();
+        let PromptKind::Pick { card } = prompt.kind else { return false };
+        let options = self.duel.pick_options();
+        prompt.player == HUMAN
+            && self.duel.sigil_id(card).is_some()
+            && self.duel.pick_progress().is_some_and(|p| (p.min, p.max) == (1, 1))
+            && !options.is_empty()
+            && options.iter().all(|r| r.player == HUMAN && r.loc == Location::Extra)
+    }
+
     /// The grid the human picks from, if the engine is asking them to pick
     /// from piles whose cards they can see (anything else stays a hand
     /// pick, or a window prompt's list).
@@ -115,8 +139,9 @@ impl Battle {
             return None;
         }
         let options = self.duel.pick_options();
+        let shown = self.duel.pick_shown();
         let seen = |r: &CardRef| match r.loc {
-            Location::Hand | Location::Deck | Location::Extra => r.player == HUMAN,
+            Location::Hand | Location::Deck | Location::Extra => r.player == HUMAN || shown,
             Location::Grave | Location::Banished => true,
             _ => false,
         };
@@ -124,11 +149,13 @@ impl Battle {
         if options.is_empty() || !options.iter().all(seen) || options.iter().any(|r| r.player != options[0].player) {
             return None;
         }
-        // Copies in one place share a cell.
+        // Copies in one place share a cell (not when ordering them: each
+        // gets its own number, in the order they are now).
+        let (ordered, held) = (self.duel.pick_ordered(), self.pick_held());
         let mut cells: Vec<PickCell> = Vec::new();
         for r in options.iter().copied() {
             let Some(id) = self.duel.card_at(r) else { continue };
-            match cells.iter_mut().find(|c| c.id == id && c.card.loc == r.loc) {
+            match cells.iter_mut().find(|c| !ordered && c.id == id && c.card.loc == r.loc) {
                 Some(c) => c.count += 1,
                 None => cells.push(PickCell { card: r, id, count: 1 }),
             }
@@ -141,7 +168,9 @@ impl Battle {
             let atk = d.map_or(0, |d| d.atk);
             (!monster, -level, -atk, d.map(|d| d.name.clone()).unwrap_or_default(), c.card.loc as u8)
         };
-        cells.sort_by_key(key);
+        if !ordered {
+            cells.sort_by_key(key);
+        }
         let places: Vec<Location> = PLACES.into_iter().filter(|&l| cells.iter().any(|c| c.card.loc == l)).collect();
         let title = self
             .duel
@@ -156,13 +185,50 @@ impl Battle {
             cells,
             tab: None,
             title,
-            can_pass: self.duel.legal_actions().contains(&Action::Pass),
+            can_pass: self.legal().contains(&Action::Pass),
             places,
+            ordered,
+            held,
+            order: if ordered || held { self.pick_order.iter().copied().filter(|r| options.contains(r)).collect() } else { Vec::new() },
+            needed: self.duel.pick_progress().map_or(0, |p| p.max),
         };
         if grid.tabs() {
             grid.tab = tab;
         }
         Some(grid)
+    }
+
+    /// An ordered pick's card clicked: numbered next, or (numbered
+    /// already) taken back, those after it moving down one. A held pick's:
+    /// marked in place of the one before, or taken back.
+    pub fn toggle_pick_order(&mut self, r: CardRef) {
+        let options = self.duel.pick_options();
+        self.pick_order.retain(|o| options.contains(o));
+        if let Some(i) = self.pick_order.iter().position(|&o| o == r) {
+            self.pick_order.remove(i);
+        } else if self.pick_held() {
+            self.pick_order = vec![r];
+        } else if self.pick_order.len() < self.duel.pick_progress().map_or(0, |p| p.max) {
+            self.pick_order.push(r);
+        }
+        self.version += 1;
+    }
+
+    /// An ordered (or held) pick's Done: its cards, in order, once all are
+    /// numbered.
+    pub fn finish_pick_order(&mut self) {
+        let options = self.duel.pick_options();
+        let order: Vec<CardRef> = self.pick_order.iter().copied().filter(|r| options.contains(r)).collect();
+        if order.len() < self.duel.pick_progress().map_or(usize::MAX, |p| p.max) {
+            return;
+        }
+        self.pick_order.clear();
+        for r in order {
+            if !self.duel.pick_options().contains(&r) {
+                break;
+            }
+            self.apply(Action::Pick { card: r });
+        }
     }
 
     /// LB / RB: the tab before or after the one showing (wrapping round).

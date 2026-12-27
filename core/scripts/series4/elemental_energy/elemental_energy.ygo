@@ -1,0 +1,19 @@
+// Elemental Energy (OCG 2005): 2 cards with effects not scripted before.
+
+card hydrogeddon {
+    effect {
+        label: "When this card destroys an opponent's monster by battle and sends it to the GY: You can Special Summon 1 \"Hydrogeddon\" from your Deck.";
+        condition: [ when(destroys_by_battle(this)), count(name == hydrogeddon, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 \"Hydrogeddon\" from your Deck?";
+        resolve: [ special_summon(select(name == hydrogeddon, 1, $user.deck, select = true)) ];
+    }
+}
+
+card oxygeddon {
+    effect {
+        label: "If this card is destroyed by battle with a Pyro monster and sent to the GY: Each player takes 800 damage.";
+        condition: [ when(destroyed_by_battle(this)), count(race == PYRO, $event.card) > 0 ];
+        resolve: [ damage($user | $opp, 800) ];
+    }
+}

@@ -1,0 +1,177 @@
+{
+  "name": "The Sanctuary in the Sky effect cards",
+  "seed": 2308,
+  "desc": "Turn 3, your Main Phase 1. The Sanctuary in the Sky is on your field and you lead by 2500 LP: The Agent of Judgment - Saturn Tributes itself for the difference, The Agent of Force - Mars grows by it, Light of Judgment works (Set it first), and Warrior of Zera can become Archlord Zerato (in your hand; discard a LIGHT monster to destroy their monsters). Weapon Change (switch Gear Golem in your next Standby Phase), Backfire and Dangerous Machine Type-6 are face-up. In your hand: Enemy Controller (it asks whether to Tribute), Mystik Wok (ATK or DEF), Amplifier for a Jinzo, Opti-Camouflage Armor for a Level 1 monster, Monster Reborn on The Kick Man (it equips Axe of Despair from your GY), Blue-Eyes White Dragon and Burst Stream, the Talismans with Sealmaster Meisei, Magical Dimension with a Spellcaster, Ninjitsu Art of Transformation with Lady Ninja Yae. Their field has Defense Position walls for Disc Fighter and Stone Statue of the Aztecs, and The Unhappy Girl, who holds what battles her. Traps in your hand need Setting first.",
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Archlord Zerato",
+        "The Agent of Creation - Venus",
+        "The Agent of Force - Mars",
+        "The Unhappy Girl",
+        "Soul-Absorbing Bone Tower",
+        "The Kick Man",
+        "Vampire Lady",
+        "Stone Statue of the Aztecs",
+        "Rocket Jumper",
+        "Avatar of The Pot",
+        "Legendary Jujitsu Master",
+        "KA-2 Des Scissors",
+        "Needle Burrower",
+        "Sonic Jammer",
+        "Blowback Dragon",
+        "Zaborg the Thunder Monarch",
+        "Atomic Firefly",
+        "Mermaid Knight",
+        "Piranha Army",
+        "Two Thousand Needles",
+        "Disc Fighter",
+        "Arcane Archer of the Forest",
+        "Lady Ninja Yae",
+        "Goblin King",
+        "Solar Flare Dragon",
+        "White Magician Pikeru",
+        "Mazera DeVille",
+        "Opti-Camouflage Armor",
+        "Mystik Wok",
+        "Enemy Controller",
+        "Burst Stream of Destruction",
+        "Monster Gate",
+        "Amplifier",
+        "Earthquake",
+        "Talisman of Trap Sealing",
+        "Goblin Thief",
+        "Micro Ray",
+        "Light of Judgment",
+        "Talisman of Spell Sealing",
+        "Wall of Revealing Light",
+        "Solar Ray",
+        "Ninjitsu Art of Transformation",
+        "Beckoning Light",
+        "Draining Shield",
+        "Armor Break",
+        "Maximum Six",
+        "Sixth Sense",
+        "Foolish Burial",
+        "Magical Dimension",
+        "Warrior of Zera",
+        "Jinzo",
+        "Sealmaster Meisei",
+        "Blue-Eyes White Dragon",
+        "Monster Reborn",
+        "Mystical Shine Ball",
+        "Pot of Greed",
+        46986414,
+        "Pandemonium"
+      ],
+      "deck": [
+        "Silver Fang",
+        "Mystical Shine Ball",
+        "Skull Servant",
+        "Silver Fang",
+        "Battle Ox",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "The Kick Man",
+        "Axe of Despair",
+        "Mystical Shine Ball",
+        "Vampire Lady"
+      ],
+      "field": "The Sanctuary in the Sky",
+      "monsters": [
+        {
+          "card": "The Agent of Judgment - Saturn",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Warrior of Zera",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Gear Golem the Moving Fortress",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Weapon Change",
+          "zone": 0,
+          "up": true
+        },
+        {
+          "card": "Backfire",
+          "zone": 1,
+          "up": true
+        },
+        {
+          "card": "Dangerous Machine Type-6",
+          "zone": 2,
+          "up": true
+        }
+      ]
+    },
+    "them": {
+      "lp": 5500,
+      "hand": [
+        "Pot of Greed",
+        "Battle Ox",
+        "Ookazi",
+        "Silver Fang"
+      ],
+      "deck": [
+        "Dark Hole",
+        "Waboku",
+        "Pinch Hopper",
+        "Monster Reborn",
+        "Silver Fang",
+        "Ookazi",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Summoned Skull"
+      ],
+      "monsters": [
+        {
+          "card": "The Unhappy Girl",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Stone Statue of the Aztecs",
+          "pos": "def",
+          "zone": 1
+        },
+        {
+          "card": "Giant Soldier of Stone",
+          "pos": "set",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Solar Ray",
+          "zone": 0
+        },
+        {
+          "card": "Axe of Despair",
+          "zone": 1
+        }
+      ]
+    }
+  }
+}

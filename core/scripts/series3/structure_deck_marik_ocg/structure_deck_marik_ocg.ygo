@@ -1,0 +1,19 @@
+// Structure Deck: Marik (OCG): the 2 cards of it that Rogue Mode's packs and
+// decks use (rule `later-cards-rogue-uses`). Labels are the cards' current
+// text.
+
+card malevolent_catastrophe {
+    effect {
+        label: "When an opponent's monster declares an attack: Destroy all Spells and Traps on the field.";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [ destroy(all((spell | trap) & !this_card, ($user | $opp).field)) ];
+    }
+}
+
+card magical_stone_excavation {
+    effect {
+        label: "Discard 2 cards, then target 1 Spell in your GY; add it to your hand.";
+        cost: [ discard(select(card, 2, $user.hand)) ];
+        resolve: [ target(spell, 1, $user.graveyard, 1), add_to_hand($target.1) ];
+    }
+}

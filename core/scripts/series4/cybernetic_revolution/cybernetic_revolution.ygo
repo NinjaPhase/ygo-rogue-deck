@@ -1,0 +1,56 @@
+// Cybernetic Revolution (OCG 2005): cards with effects not scripted before.
+
+card fire_darts {
+    effect {
+        label: "Activate only while you have no cards in your hand. Roll a six-sided die 3 times, and inflict damage to your opponent equal to the sum of the die rolls × 100.";
+        condition: [ count(card, $user.hand) == 0 ];
+        resolve: [ damage($opp, (roll_die() + roll_die() + roll_die()) * 100) ];
+    }
+}
+
+// Each copy gives 500, so each "Batteryman C" you control adds 500 (rule
+// `batteryman-boosts`): 1 in Attack Position, or in Defense Position when
+// all are, and none while they differ.
+card batteryman_c {
+    effect {
+        label: "If all \"Batteryman C\"(s) you control are in Attack Position, all Machine-Type monsters you control gain 500 ATK for each \"Batteryman C\" you control. If all \"Batteryman C\"(s) you control are in Defense Position, all Machine-Type monsters you control gain 500 DEF for each \"Batteryman C\" you control.";
+        continuous: [
+            boost(face_up & race == MACHINE & controlled, 500, 0, per = 1 / (1 + count(face_up & name == batteryman_c & defense_position, $user.monster_zone))),
+            boost(face_up & race == MACHINE & controlled, 0, 500, per = 1 / (1 + count(face_up & name == batteryman_c & attack_position, $user.monster_zone)))
+        ];
+    }
+}
+
+// Rule `prepare-to-strike-back-caller`: its controller calls the coin.
+card prepare_to_strike_back {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time your opponent declares a face-up Defense Position monster as an attack target, toss a coin and call it. If you call it right, change the targeted monster to Attack Position. If you call it wrong, the controller of this card takes damage equal to the amount that the ATK of the attacking monster is higher than the DEF of the attack target.";
+        from: field;
+        condition: [ when(attack_declared($opp)), count(face_up & defense_position & being_attacked, $user.monster_zone) > 0 ];
+        resolve: [
+            if(call_coin(),
+                [ change_position(all(face_up & defense_position & being_attacked, $user.monster_zone), position = attack) ],
+                [
+                    if(sum(atk, attacking, $opp.monster_zone) > sum(def, being_attacked, $user.monster_zone),
+                        [ damage($user, sum(atk, attacking, $opp.monster_zone) - sum(def, being_attacked, $user.monster_zone)) ])
+                ])
+        ];
+    }
+}
+
+card cyber_archfiend {
+    effect {
+        label: "At the beginning of your Draw Phase, if you have no cards in your hand, draw 1 more card in addition to your normal draw.";
+        condition: [ during($user.draw_phase), count(card, $user.hand) == 0, count(face_up, this) > 0 ];
+        resolve: [ draw($user, 1) ];
+    }
+    effect {
+        label: "During your End Phase, if you have 1 or more card(s) in your hand, destroy this card.";
+        condition: [ during($user.end_phase), count(card, $user.hand) > 0, count(face_up, this) > 0 ];
+        resolve: [ destroy(all(face_up, this)) ];
+    }
+}

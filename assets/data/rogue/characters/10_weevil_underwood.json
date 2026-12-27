@@ -49,7 +49,17 @@
         53257892,
         20546916
       ],
-      "relic": "pollinator"
+      "relic": "pollinator",
+      "favored": [
+        "photosynthesis",
+        "spring_growth",
+        "wildwood_charm",
+        "earth_orb",
+        "chitin_carapace",
+        "moth_brood",
+        "parasite_infestation",
+        "earth_transplant"
+      ]
     }
   ]
 }

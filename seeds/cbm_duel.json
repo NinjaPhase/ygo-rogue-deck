@@ -1,0 +1,110 @@
+{
+  "name": "Champion of Black Magic vs Champion of Black Magic",
+  "desc": "A turn-1 duel, both players on 40 cards, up to two of each, shuffled: Champion of Black Magic's Main Deck cards. Dark Paladin in each Extra Deck. You go first, Main Phase 1, 5 cards each.",
+  "seed": 303,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Old Vindictive Magician",
+        "Senri Eye",
+        "Magical Plant Mandragola",
+        "Jar Robber",
+        "Skilled White Magician"
+      ],
+      "deck": [
+        "Magical Marionette",
+        "Des Koala",
+        "Armor Exe",
+        "Miracle Restoring",
+        "Diffusion Wave-Motion",
+        "Miracle Restoring",
+        "Magical Scientist",
+        "Spellbook Organization",
+        "Koitsu",
+        "Aitsu",
+        "Koitsu",
+        "Dark Scorpion - Cliff the Trap Remover",
+        "Tribe-Infecting Virus",
+        "Breaker the Magical Warrior",
+        "Hidden Spellbook",
+        "Dark Cat with White Tail",
+        "Dark Cat with White Tail",
+        "Amazoness Swords Woman",
+        "Amazoness Paladin",
+        "Spellbook Organization",
+        "Mega Ton Magical Cannon",
+        "Exhausting Spell",
+        "Luster Dragon",
+        "Remove Brainwashing",
+        "Pixie Knight",
+        "Amazoness Fighter",
+        "Aitsu",
+        "Disarmament",
+        "Big Bang Shot",
+        "Magical Scientist",
+        "Apprentice Magician",
+        "The Spell Absorbing Life",
+        "Amazoness Tiger",
+        "Amazoness Fighter",
+        "Mega Ton Magical Cannon"
+      ],
+      "extra": [
+        "Dark Paladin"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Disarmament",
+        "Ultimate Obedient Fiend",
+        "Pitch-Black Power Stone",
+        "Dark Scorpion - Cliff the Trap Remover",
+        "Amazoness Blowpiper"
+      ],
+      "deck": [
+        "Spellbook Organization",
+        "Great Angus",
+        "Mega Ton Magical Cannon",
+        "Amazoness Swords Woman",
+        "Hidden Spellbook",
+        "Mass Driver",
+        "Jar Robber",
+        "Aitsu",
+        "Remove Brainwashing",
+        "The Spell Absorbing Life",
+        "Chaos Command Magician",
+        "Des Koala",
+        "Apprentice Magician",
+        "Disarmament",
+        "Amazoness Spellcaster",
+        "Pixie Knight",
+        "Luster Dragon",
+        "Jar Robber",
+        "Emblem of Dragon Destroyer",
+        "Big Bang Shot",
+        "Old Vindictive Magician",
+        "Koitsu",
+        "Mega Ton Magical Cannon",
+        "Anti-Spell",
+        "Amazoness Tiger",
+        "Dark Cat with White Tail",
+        "Armor Exe",
+        "Magical Plant Mandragola",
+        "Des Koala",
+        "Old Vindictive Magician",
+        "Magical Merchant",
+        "Cat's Ear Tribe",
+        "Miracle Restoring",
+        "Magical Plant Mandragola",
+        "Anti-Spell"
+      ],
+      "extra": [
+        "Dark Paladin"
+      ]
+    }
+  }
+}

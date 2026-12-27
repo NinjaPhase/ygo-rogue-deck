@@ -52,7 +52,22 @@
         31553716,
         81385346
       ],
-      "relic": "dragons_claws"
+      "relic": "dragons_claws",
+      "favored": [
+        "dragon_crest",
+        "light_orb",
+        "tribute_power",
+        "boss_monster",
+        "magician_staff",
+        "tribute_dividend",
+        "dark_lotus",
+        "blue_eyes_radiance",
+        "dragon_lords_decree",
+        "twin_eyes",
+        "dragon_blood_fusion",
+        "titans_charge",
+        "waning_star"
+      ]
     }
   ]
 }

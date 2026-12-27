@@ -1,0 +1,13 @@
+// The Valuable Book 1 promotional cards (VB1): a Ritual Monster and its
+// Ritual Spell. Labels are the cards' current text.
+
+card revival_of_dokurorider {
+    lists: { dokurorider: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Dokurorider\". You must also offer monsters whose total Level Stars equal 6 or more as a Tribute from the field or your hand.";
+        resolve: [ ritual_summon(dokurorider) ];
+    }
+}
+
+card dokurorider { summon_condition: special_only(by = revival_of_dokurorider); }

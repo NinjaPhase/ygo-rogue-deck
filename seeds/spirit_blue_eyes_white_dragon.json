@@ -1,0 +1,89 @@
+{
+  "name": "Spirit Mode, Blue-Eyes White Dragon",
+  "desc": "As Blue-Eyes White Dragon, with its 3 buffs: Summon a Blue-Eyes for 1 Tribute, breathe with the one in your hand (Caged Fury), use The Legendary Three (3 copies are out) or Ultimate Fusion from the Sigils button (RB).",
+  "mode": "spirit",
+  "character": "blue_eyes_white_dragon",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "gold_dragon_whistle",
+    "chimney",
+    "warm_nest",
+    "searchlight"
+  ],
+  "buffs": [
+    "the_legendary_three",
+    "ultimate_fusion",
+    "caged_fury"
+  ],
+  "deck": [
+    89631139,
+    89631139,
+    89631139,
+    "Blue-Eyes Ultimate Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Trap Hole",
+    "Trap Hole",
+    "Trap Hole",
+    "Pot of Greed",
+    "Ookazi",
+    "Ookazi",
+    "Ookazi",
+    "Kaiser Sea Horse",
+    "Kaiser Sea Horse",
+    "Kaiser Sea Horse",
+    "Curse of Dragon",
+    "Curse of Dragon",
+    "Hinotama",
+    "Hinotama",
+    "Hinotama",
+    "Dark Hole",
+    "Heavy Storm"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "extra": ["Blue-Eyes Ultimate Dragon"],
+      "hand": [
+        89631139,
+        89631139,
+        "Curse of Dragon"
+      ],
+      "monsters": [
+        "Spear Dragon",
+        "Luster Dragon"
+      ],
+      "grave": [
+        89631139
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Giant Soldier of Stone"
+      ],
+      "spell_traps": [
+        "Sakuretsu Armor"
+      ]
+    }
+  }
+}

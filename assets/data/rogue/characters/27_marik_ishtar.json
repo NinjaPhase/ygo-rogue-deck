@@ -52,7 +52,22 @@
         10000020,
         10000010
       ],
-      "relic": "divine_might"
+      "relic": "divine_might",
+      "favored": [
+        "tribute_power",
+        "tribute_free",
+        "token_resonance",
+        "boss_monster",
+        "illusionary_tribute",
+        "tribute_dividend",
+        "dark_lotus",
+        "titans_charge",
+        "waning_star",
+        "token_regiment",
+        "token_martyrs",
+        "desert_sunlight",
+        "seal_of_the_sun"
+      ]
     }
   ]
 }

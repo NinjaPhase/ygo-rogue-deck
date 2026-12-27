@@ -1,0 +1,125 @@
+// Fusion sigils that act in a phase.
+
+sigil spell_counter_engine {
+    effect {
+        label: "Monsters you control gain 200 ATK for each Spell Counter on your field.";
+        continuous: [ boost(controlled, 200, 0, per = sum(spell_counters, face_up, $user.field)) ];
+    }
+    effect {
+        label: "During your Standby Phase, place up to 2 Spell Counters on cards you control that can hold them.";
+        condition: [ during($user.standby_phase), count(face_up & spell_counter_room > 0, $user.field) > 0 ];
+        resolve: [
+            add_spell_counters(select(face_up & spell_counter_room > 0, 1, $user.field), 1),
+            if(count(face_up & spell_counter_room > 0, $user.field) > 0, [ if(ask("Place a second Spell Counter?"), [ add_spell_counters(select(face_up & spell_counter_room > 0, 1, $user.field), 1) ]) ])
+        ];
+    }
+}
+
+sigil sun_gods_ascension {
+    effect {
+        label: "Divine-Beast monsters you control gain 1500 ATK.";
+        continuous: [ boost(race == DIVINE_BEAST & controlled, 1500, 0) ];
+    }
+    effect {
+        label: "Divine-Beast monsters you control cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & race == DIVINE_BEAST & controlled) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase, if you control a face-up Divine-Beast monster: Gain 1,000 LP for each face-up Divine-Beast monster you control.";
+        condition: [ during($user.standby_phase), count(face_up & race == DIVINE_BEAST, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 1000 * count(face_up & race == DIVINE_BEAST, $user.monster_zone)) ];
+    }
+}
+
+sigil jar_of_greed {
+    effect {
+        label: "During your first Standby Phase: Draw 1 card.";
+        condition: [ during($user.standby_phase), first_standby_phase() ];
+        limit: once_per_duel;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil eye_of_the_typhoon {
+    effect {
+        label: "Once per turn, during your opponent's End Phase: You can target 1 Spell/Trap your opponent controls; destroy it, then look at all face-down monsters your opponent controls. They stay face-down, and their FLIP effects do not activate.";
+        condition: [ during($opp.end_phase) ];
+        optional: true;
+        prompt: "Destroy 1 Spell/Trap your opponent controls?";
+        limit: once_per_turn;
+        resolve: [
+            target(spell | trap, 1, $opp.field, 1),
+            destroy($target.1),
+            look(all(face_down, $opp.monster_zone))
+        ];
+    }
+}
+
+sigil dimensional_sovereign {
+    effect {
+        label: "Monsters you control gain 100 ATK for each banished card.";
+        continuous: [ boost(controlled, 100, 0, per = count(card, ($user | $opp).banished)) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase: You can banish 1 card from your Deck.";
+        condition: [ during($user.standby_phase), count(card, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Banish 1 card from your Deck?";
+        limit: once_per_turn;
+        resolve: [
+            banish(select(card, 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+    effect {
+        label: "Each time a monster you control inflicts battle damage to your opponent: You can target 1 card in either GY; banish it.";
+        condition: [ when(battle_damage($user.monster_zone, $opp)) ];
+        optional: true;
+        prompt: "Banish 1 card from either GY?";
+        resolve: [
+            target(card, 1, ($user | $opp).graveyard, 1),
+            banish($target.1)
+        ];
+    }
+    effect {
+        label: "Once per turn, during your End Phase: You can target 1 of your banished monsters; Special Summon it.";
+        condition: [ during($user.end_phase), free_zones($user) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 of your banished monsters?";
+        limit: once_per_turn;
+        resolve: [
+            target(monster & summonable, 1, $user.banished, 1),
+            special_summon($target.1)
+        ];
+    }
+}
+
+sigil undying_legion {
+    effect {
+        label: "Zombie monsters you control gain 1,200 ATK.";
+        continuous: [ boost(race == ZOMBIE & controlled, 1200, 0) ];
+    }
+    effect {
+        label: "Once per turn, at the start of your Standby Phase, if you have a free Monster Zone, Special Summon 1 random Zombie monster from your GY in Attack Position.";
+        condition: [ during($user.standby_phase), free_zones($user) > 0 ];
+        limit: once_per_turn;
+        resolve: [ special_summon(random(monster & race == ZOMBIE & summonable, 1, $user.graveyard), position = attack) ];
+    }
+    effect {
+        label: "Once per turn, if a Zombie monster you control is destroyed by battle,";
+        condition: [ when(monster_destroyed($user, by = battle)) ];
+        maintenance: true;
+        resolve: [ remember_fallen(all(monster & race == ZOMBIE, $event.card)) ];
+    }
+    effect {
+        label: "Special Summon it from your GY at the end of the Battle Phase.";
+        condition: [ during(($user | $opp).battle_phase_end), free_zones($user) > 0, count(monster & summonable, fallen()) > 0 ];
+        limit: once_per_turn;
+        resolve: [ special_summon(all(monster & summonable, fallen())) ];
+    }
+    effect {
+        label: "All LP you gain are halved.";
+        continuous: [ lp_gains($user, 1 / 2) ];
+    }
+}

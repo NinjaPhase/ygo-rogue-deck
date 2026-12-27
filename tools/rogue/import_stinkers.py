@@ -51,16 +51,23 @@ def main() -> None:
 
     con = sqlite3.connect(DB)
     have = {i for (i,) in con.execute("SELECT id FROM cards")}
+    by_name = {n: i for i, n in con.execute("SELECT id, name FROM cards ORDER BY id DESC")}
     con.close()
+    # A card upstream lists under another password (Tiger Axe's 49791927)
+    # is ours by name.
+    ids = list(dict.fromkeys(i if i in have else by_name.get(names.get(i), i) for i in ids))
     kept = sorted(i for i in ids if i in have)
     missing = sorted((i for i in ids if i not in have), key=lambda i: (names.get(i, ""), i))
 
     OUT.write_text("[\n" + ",\n".join(f"  {i}" for i in kept) + "\n]\n", encoding="utf-8", newline="\n")
     print(f"{OUT.relative_to(ROOT)}: {len(kept)} of {len(ids)} cards ({len(missing)} not in cards.db)")
 
-    lines = [BEGIN, "", f"{len(missing)} of the {len(ids)} Stinkers cards are not in cards.db yet:", ""]
-    lines += [f"- {i} {names.get(i, '(name unknown)')}" for i in missing]
-    lines += ["", END]
+    if missing:
+        lines = [BEGIN, "", f"{len(missing)} of the {len(ids)} Stinkers cards are not in cards.db yet:", ""]
+        lines += [f"- {i} {names.get(i, '(name unknown)')}" for i in missing]
+        lines += ["", END]
+    else:
+        lines = [BEGIN, "", f"All {len(ids)} Stinkers cards are in cards.db.", "", END]
     text = DOC.read_text(encoding="utf-8")
     start, end = text.index(BEGIN), text.index(END) + len(END)
     DOC.write_text(text[:start] + "\n".join(lines) + text[end:], encoding="utf-8", newline="\n")

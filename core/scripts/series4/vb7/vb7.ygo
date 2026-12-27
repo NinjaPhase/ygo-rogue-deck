@@ -1,0 +1,38 @@
+// The Valuable Book 7 promotional cards (VB7): 2 cards with effects.
+
+// Its Quick Effect negates the effect of a link that targets it, either
+// player's; not in the Damage Step (OCG rulings).
+card blue_eyes_shining_dragon {
+    summon_condition: special_only, own_procedure_only;
+    lists: { blue_eyes_ultimate_dragon: mention };
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must be Special Summoned (from your hand) by Tributing 1 \"Blue-Eyes Ultimate Dragon\".";
+        cost: [ tribute(select(face_up & name == blue_eyes_ultimate_dragon, 1, $user.monster_zone)) ];
+    }
+    effect {
+        label: "Gains 300 ATK for each Dragon monster in your GY.";
+        continuous: [ boost(this, 300, 0, per = count(monster & race == DRAGON, $user.graveyard)) ];
+    }
+    effect {
+        label: "When a card or effect is activated that targets this card (Quick Effect): You can negate that effect.";
+        speed: quick;
+        condition: [ when(activated($user | $opp)), count(this_card, targets_of($event.card)) > 0 ];
+        optional: true;
+        prompt: "Negate that effect?";
+        resolve: [ negate_effect($event.card) ];
+    }
+}
+
+// Its leaving the field, face-up and not negated (OCG rulings); no chain.
+card pyramid_of_light {
+    lists: { andro_sphinx: mention, sphinx_teleia: mention };
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "If this face-up card is removed from your side of the field, destroy \"Andro Sphinx\" and \"Sphinx Teleia\" on your side of the field and remove them from play.";
+        condition: [ when(left_field(this)) ];
+        resolve: [ destroy(all(face_up & (name == andro_sphinx | name == sphinx_teleia), $user.monster_zone), banish = true) ];
+    }
+}

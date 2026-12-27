@@ -40,6 +40,10 @@ fn command_icon(label: &str) -> Option<&'static str> {
         "sync"
     } else if l.contains("surrender") {
         "flag"
+    } else if l == "sigil" {
+        "auto_awesome"
+    } else if l == "check" {
+        "visibility"
     } else {
         return None;
     })
@@ -75,7 +79,7 @@ fn menu_origin(card: [f32; 4], in_hand: bool, size: (f32, f32), win: (f32, f32))
 
 /// The command menu: big rows next to the card it was opened for (`w` x
 /// `h`: the window), the last row Cancel. A runs the highlighted row, B
-/// cancels: their glyphs show on those rows.
+/// cancels: B's glyph shows on Cancel.
 pub(super) fn command_menu(b: &Battle, w: f32, h: f32, glyphs: &Path, cx: &mut Context<AppView>) -> Option<Div> {
     b.menu.as_ref().map(|m| {
         let rows = m.items.len() + 1;
@@ -89,10 +93,7 @@ pub(super) fn command_menu(b: &Battle, w: f32, h: f32, glyphs: &Path, cx: &mut C
                 ((w - hud::EDGE - 24.0 - MENU_W).max(0.0), (hand_top - 10.0 - tall).max(hud::EDGE))
             }
         };
-        let (mut glyph_a, glyph_b) = {
-            let pad = cx.global::<PadNav>();
-            (Some(nav::glyph(glyphs, pad, PadButton::A)), nav::glyph(glyphs, pad, PadButton::B))
-        };
+        let glyph_b = nav::glyph(glyphs, cx.global::<PadNav>(), PadButton::B);
         v_flex()
             .absolute()
             .left(px(left))
@@ -105,12 +106,8 @@ pub(super) fn command_menu(b: &Battle, w: f32, h: f32, glyphs: &Path, cx: &mut C
                 if let Some(icon) = command_icon(&item.label) {
                     btn = btn.icon(icon);
                 }
-                // The glyph (A, on the first row), or room for one, so every
-                // label sits at the left.
-                btn = btn.child(match glyph_a.take() {
-                    Some(g) => row_glyph(g),
-                    None => div().flex_1(),
-                });
+                // Room for a glyph, so every label sits at the left.
+                btn = btn.child(div().flex_1());
                 nav::button(
                     Target::new(("cmd", i)).layer(1).primary_if(i == 0),
                     btn,
@@ -158,6 +155,24 @@ pub(super) fn menu_button(bottom: f32, cx: &mut Context<AppView>) -> Div {
         cx,
         |this, _, cx| this.set_pause(Some(PausePane::Menu), cx),
     ))
+}
+
+/// The sigils that can be used now, over the pause menu's button (RB on a
+/// controller); nothing while there are none.
+pub(super) fn sigils_button(b: &Battle, bottom: f32, glyphs: &Path, cx: &mut Context<AppView>) -> Option<Div> {
+    b.usable_sigils()?;
+    let glyph = nav::glyph(glyphs, cx.global::<PadNav>(), PadButton::Rb);
+    Some(div().absolute().right_3().bottom(px(bottom + 48.0)).occlude().child(nav::button(
+        Target::new("sigils-open"),
+        Btn::new("sigils-open").icon("auto_awesome").label("Sigils").small().child(glyph),
+        false,
+        cx,
+        |this, _, _| {
+            if let Some(b) = this.battle_mut() {
+                b.open_sigils();
+            }
+        },
+    )))
 }
 
 /// "Surrender?", once asked.

@@ -12,7 +12,7 @@
 
 use std::f32::consts::TAU;
 use std::path::PathBuf;
-use std::time::Instant;
+use duel_core::plat::time::Instant;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -23,6 +23,7 @@ use crate::battle::Battle;
 use crate::widgets::nav::{self, Target};
 use crate::theme;
 use crate::util::{ease_out_back, ease_out_cubic, progress};
+use crate::files::img;
 
 // Timeline, in seconds from the start.
 /// The two sides slide in.
@@ -55,7 +56,8 @@ pub struct VsInfo {
     pub player_card: Option<ImageSource>,
     pub player_lp: i32,
     pub opponent_lp: i32,
-    /// The round (from 1) and how many there are.
+    /// The round (from 1) and how many there are (0: a Story duel, `round`
+    /// its number against this duelist).
     pub round: u32,
     pub rounds: u32,
     pub shadow: bool,
@@ -430,9 +432,9 @@ fn banner(v: &VsInfo, w: f32, k: f32, you: &Side, opp: &Side) -> Div {
         .items_center()
         .justify_center()
         .font_family(theme::MONO)
-        .child(small("Round"))
+        .child(small(if v.rounds == 0 { "Duel" } else { "Round" }))
         .child(div().font_family(theme::DISPLAY).font_weight(FontWeight::BLACK).text_size(px(34.0 * k)).line_height(px(34.0 * k)).text_color(white()).child(v.round.to_string()))
-        .child(small(&format!("of {}", v.rounds)));
+        .children((v.rounds > 0).then(|| small(&format!("of {}", v.rounds))));
     let side = |right: bool| {
         let half = (w - 130.0 * k) / 2.0;
         div()

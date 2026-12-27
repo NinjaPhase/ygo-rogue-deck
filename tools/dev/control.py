@@ -1,6 +1,6 @@
 """Drive one running game over `duel_ui control --listen` (see ui/src/control.rs).
 
-    python tools/dev/control.py start [--from saves] [--deck-up] [--size WxH] [--port 7878] [--release]
+    python tools/dev/control.py start [--from saves] [--deck-up] [--size WxH] [--port 7878] [--release] [--features story]
     python tools/dev/control.py '{"cmd":"press","button":"lb"}' '{"cmd":"nav","dir":"down"}'
     some-command | python tools/dev/control.py          # JSON lines on stdin
     python tools/dev/control.py stop
@@ -60,7 +60,8 @@ def start(a):
     except OSError:
         pass
     profile = "release" if a.release else "debug"
-    build = ["cargo", "build", "-p", "duel_ui", "--features", "control"] + (["--release"] if a.release else [])
+    features = ",".join(["control"] + ([a.features] if a.features else []))
+    build = ["cargo", "build", "-p", "duel_ui", "--features", features] + (["--release"] if a.release else [])
     subprocess.run(build, cwd=ROOT, check=True)
     exe = ROOT / "target" / profile / ("duel_ui.exe" if sys.platform == "win32" else "duel_ui")
     cmd = [str(exe), "control", "--listen", f"127.0.0.1:{a.port}"]
@@ -111,6 +112,7 @@ def main():
     ap.add_argument("--deck-up", action="store_true", help="start: move each Rogue run's trunk into its deck, so its Duel opens")
     ap.add_argument("--size", help="start: the window's size, e.g. 1920x1080 (default 1280x800)")
     ap.add_argument("--release", action="store_true", help="start: a release build")
+    ap.add_argument("--features", help="start: more cargo features, e.g. story")
     ap.add_argument("commands", nargs="*")
     a = ap.parse_args()
     if a.commands[:1] == ["start"]:

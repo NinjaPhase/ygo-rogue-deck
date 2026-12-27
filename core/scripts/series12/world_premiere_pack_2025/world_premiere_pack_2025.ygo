@@ -1,0 +1,31 @@
+// World Premiere Pack 2025 (OCG 2025-09-27; WPP6): 1 card with an effect
+// Rogue Mode uses (Odion's Trap Monsters).
+
+// The Continuous Trap it Special Summons is a Normal Monster, not a Trap
+// Card, named "Tiki Peace" face-down too (rule `tiki-peace`).
+card tiki_peace {
+    lists: { tiki_peace: mention };
+
+    effect {
+        label: "Special Summon this card as an Effect Monster (Rock/EARTH/Level 4/ATK 1800/DEF 1800) with the following effect (this card is also still a Trap).";
+        condition: [ free_zones($user) > 0 ];
+        resolve: [ as_trap_monster(ROCK, EARTH, 4, 1800, 1800, effect = true), special_summon(this) ];
+    }
+    effect {
+        label: "(Quick Effect): You can pay 800 LP; Special Summon 1 Continuous Trap, except \"Tiki Peace\", from your GY or banishment as a Normal Monster (Rock/EARTH/Level 4/ATK 1000/DEF 1000) and its name becomes \"Tiki Peace\" (even while face-down) (that card is NOT treated as a Trap). You can only use this effect of \"Tiki Peace\" once per turn.";
+        from: field;
+        speed: quick;
+        limit: once_per_turn_by_name;
+        condition: [
+            count(monster, this) > 0,
+            free_zones($user) > 0,
+            count(trap & continuous & name != tiki_peace, $user.graveyard | $user.banished) > 0
+        ];
+        cost: [ pay_lp($user, 800) ];
+        resolve: [
+            as_trap_monster(ROCK, EARTH, 4, 1000, 1000, trap = false),
+            name_next_trap_monster(tiki_peace),
+            special_summon(select(trap & continuous & name != tiki_peace, 1, $user.graveyard | $user.banished))
+        ];
+    }
+}

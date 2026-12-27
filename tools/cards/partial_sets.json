@@ -110,7 +110,7 @@
   {"code": "CROS", "name": "Crossed Souls", "released": "2015-05-14", "kind": "pack", "size": 100, "cards": [{"id": 58199906, "name": "Cybernetic Fusion Support"}]},
   {"code": "AP07", "name": "Astral Pack Seven", "released": "2015-06-04", "kind": "pack", "size": 27, "cards": [{"id": 72869010, "name": "Soul Hunter"}]},
   {"code": "DPBC", "name": "Duelist Pack: Battle City", "released": "2015-06-19", "kind": "pack", "size": 47, "cards": [{"id": 59546797, "name": "Juragedo"}, {"id": 25280974, "name": "Legion the Fiend Jester"}]},
-  {"code": "DRL2", "name": "Dragons of Legend 2", "released": "2015-07-16", "kind": "pack", "size": 45, "cards": [{"id": 36708764, "name": "Roulette Spider"}, {"id": 5832914, "name": "Toon Briefcase"}, {"id": 79447365, "name": "Toon Mask"}]},
+  {"code": "DRL2", "name": "Dragons of Legend 2", "released": "2015-07-16", "kind": "pack", "size": 45, "cards": [{"id": 36708764, "name": "Roulette Spider"}, {"id": 5832914, "name": "Toon Briefcase"}, {"id": 79447365, "name": "Toon Mask"}, {"id": 33453260, "name": "Comic Hand"}]},
   {"code": "AP08", "name": "Astral Pack Eight", "released": "2015-10-23", "kind": "pack", "size": 27, "cards": [{"id": 35752363, "name": "Vermillion Sparrow"}]},
   {"code": "YGLD", "name": "Yugi's Legendary Decks", "released": "2015-11-12", "kind": "deck", "size": 105, "cards": [{"id": 9287078, "name": "Dark Renewal"}]},
   {"code": "OP01", "name": "OTS Tournament Pack 1", "released": "2016-03-18", "kind": "pack", "size": 27, "cards": [{"id": 31339260, "name": "Zombie Warrior"}]},

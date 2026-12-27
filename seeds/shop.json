@@ -1,0 +1,6 @@
+{
+  "name": "Shop",
+  "desc": "The Rogue shop after the first win, with coins to spend.",
+  "screen": "shop",
+  "coins": 2000
+}

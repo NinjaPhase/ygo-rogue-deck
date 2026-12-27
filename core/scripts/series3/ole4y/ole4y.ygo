@@ -1,0 +1,13 @@
+// Duel Monsters Official Card Limited Edition 4, the Yugi pack (OLE4Y,
+// 2002-05-28).
+
+card kings_knight {
+    lists: { queens_knight: mention, jacks_knight: special_summon };
+    effect {
+        label: "When this card is Normal Summoned while you control \"Queen's Knight\": You can Special Summon 1 \"Jack's Knight\" from your Deck.";
+        condition: [ when(summoned(this, NORMAL)), on_field(name == queens_knight, $user) ];
+        optional: true;
+        prompt: "Special Summon 1 \"Jack's Knight\" from your Deck?";
+        resolve: [ special_summon(select(name == jacks_knight & summonable, 1, $user.deck, select = true)) ];
+    }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "Series 2: correct targets and Prohibition's materials",
+  "desc": "Your Main Phase 1. Tailor of the Fickle: their Legendary Sword (Warrior only) can only move to your Gaia The Fierce Knight, never Silver Fang. Prohibition: declare Masaki the Legendary Swordsman (or Flame Swordsman) and Polymerization can't be activated for Flame Swordsman. Set Shift, end your turn: when they attack, Shift can only move the attack to a monster they could attack, so not The Legendary Fisherman while Umi is face-up.",
+  "seed": 2614,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Tailor of the Fickle", "Prohibition", "Polymerization", "Flame Manipulator", "Masaki the Legendary Swordsman", "Shift"],
+      "extra": ["Flame Swordsman"],
+      "field": "Umi",
+      "monsters": [
+        {"card": "Silver Fang", "pos": "atk", "zone": 0},
+        {"card": "Gaia The Fierce Knight", "pos": "atk", "zone": 1},
+        {"card": "The Legendary Fisherman", "pos": "atk", "zone": 2}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Silver Fang"],
+      "monsters": [
+        {"card": "Celtic Guardian", "pos": "atk", "zone": 0},
+        {"card": "Battle Ox", "pos": "atk", "zone": 1},
+        {"card": "Mystic Horseman", "pos": "atk", "zone": 2}
+      ],
+      "spell_traps": [
+        {"card": "Legendary Sword", "equip": "Celtic Guardian", "zone": 0}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

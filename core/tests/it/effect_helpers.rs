@@ -1,9 +1,9 @@
-//! Helpers shared by the effect tests of the pre-TLM imports
-//! (starter_effects, tp_effects, promo_effects): a duel against the real
-//! card database, placing cards, activating, resolving.
+//! Helpers for duels against the real card database: placing cards,
+//! activating, resolving.
 
 #![allow(dead_code)]
 
+use crate::common::*;
 use duel_core::action::AttackTarget;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
@@ -23,7 +23,7 @@ pub fn duel_with(hand: &[CardId], deck: &[CardId]) -> Duel {
     let mut mine = deck.to_vec();
     mine.extend(vec![SILVER_FANG; 40 - deck.len()]);
     let (mut d, _) = Duel::new(db(), [mine, vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
     }
@@ -32,10 +32,6 @@ pub fn duel_with(hand: &[CardId], deck: &[CardId]) -> Duel {
 
 pub fn duel(hand: &[CardId]) -> Duel {
     duel_with(hand, &[])
-}
-
-pub fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
 }
 
 pub fn up(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
@@ -50,10 +46,6 @@ pub fn set_card(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
 /// A face-up card in a Spell & Trap Zone (activated before this turn).
 pub fn face_up(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
-}
-
-pub fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
 }
 
 pub fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) -> Vec<Event> {
@@ -98,10 +90,6 @@ pub fn choosing(d: &Duel) -> bool {
     matches!(d.prompt().kind, PromptKind::ChooseTargets { .. } | PromptKind::Pick { .. })
 }
 
-pub fn declaring(d: &Duel) -> bool {
-    matches!(d.prompt().kind, PromptKind::Declare { .. })
-}
-
 /// The cards offered by the pick asked now.
 pub fn picks(d: &Duel) -> Vec<CardRef> {
     d.legal_actions()
@@ -113,19 +101,11 @@ pub fn picks(d: &Duel) -> Vec<CardRef> {
         .collect()
 }
 
-/// Make the declaration that reads `label`.
-pub fn declare(d: &mut Duel, label: &str) -> Vec<Event> {
-    assert!(declaring(d), "not declaring: {:?}", d.prompt().kind);
-    let opts = d.declare_options();
-    let v = opts.iter().find(|(_, l)| l == label).unwrap_or_else(|| panic!("no {label} in {opts:?}")).0;
-    d.apply(Action::Declare { value: v }).unwrap()
-}
-
-/// Pass every window (but not a pick, declaration or coin call) until
+/// Pass every window (but not a pick) until
 /// something else is asked.
 pub fn settle(d: &mut Duel) {
     for _ in 0..100 {
-        if choosing(d) || declaring(d) || idle(d) || matches!(d.prompt().kind, PromptKind::CallCoin { .. }) {
+        if choosing(d) || idle(d) {
             return;
         }
         d.apply(Action::Pass).unwrap();
@@ -133,8 +113,8 @@ pub fn settle(d: &mut Duel) {
     panic!("never settled");
 }
 
-/// Resolve what is going on: pass every window, take the first pick and
-/// declaration offered, until the duel is idle.
+/// Resolve what is going on: pass every window, take the first pick
+/// offered, until the duel is idle.
 pub fn resolve(d: &mut Duel) -> Vec<Event> {
     let mut ev = Vec::new();
     for _ in 0..100 {
@@ -143,8 +123,6 @@ pub fn resolve(d: &mut Duel) -> Vec<Event> {
         }
         let a = match d.prompt().kind {
             PromptKind::Pick { .. } => Action::Pick { card: picks(d)[0] },
-            PromptKind::Declare { .. } => d.legal_actions()[0].clone(),
-            PromptKind::CallCoin { .. } => Action::CallCoin { heads: true },
             // A trigger's targets: the first offered.
             PromptKind::ChooseTargets { .. } => d.legal_actions().into_iter().find(|a| matches!(a, Action::Activate { .. })).unwrap_or(Action::Pass),
             _ => Action::Pass,
@@ -241,15 +219,15 @@ pub fn up_def(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
 }
 
 pub fn grave(d: &Duel, p: PlayerId) -> Vec<CardId> {
-    d.players[p].graveyard.clone()
+    d.players[p].graveyard.to_vec()
 }
 
 pub fn banished(d: &Duel, p: PlayerId) -> Vec<CardId> {
-    d.players[p].banished.clone()
+    d.players[p].banished.to_vec()
 }
 
 pub fn hand(d: &Duel, p: PlayerId) -> Vec<CardId> {
-    d.players[p].hand.clone()
+    d.players[p].hand.to_vec()
 }
 
 /// Every card `id` has effects, for each card of `set_code` (but `normals`).

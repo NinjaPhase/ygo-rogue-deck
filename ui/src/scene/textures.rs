@@ -2,17 +2,23 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, Sender};
 
 use duel_core::CardId;
+use duel_core::ridden::plain;
 use gpui_kit::ImageSource;
 use image::RgbaImage;
 use image::imageops::FilterType;
 
+use super::clash::sigil::Icon;
 use super::gpu::{Filter, Gpu, TexId};
+use crate::files::Files;
 
 /// Card faces are drawn this wide for 3D sampling (full size for showing a
 /// card big).
 const CARD_TEX_WIDTH: u32 = 240;
+/// Sigils' icons on their medals, at most this wide.
+const MEDAL_TEX: u32 = 256;
 
 pub struct Textures {
     pub bg: TexId,
@@ -20,7 +26,6 @@ pub struct Textures {
     pub cover: TexId,
     pub cover_opponent: TexId,
     pub attack: TexId,
-    pub equip: TexId,
     /// The activation glow spun under an activated card.
     pub act: TexId,
     /// A soft-edged white disc (the activation boom).
@@ -37,16 +42,88 @@ pub struct Textures {
     missing: std::collections::HashSet<CardId>,
     /// Full-size card art, for showing a card big (HUD effects).
     full: HashMap<CardId, TexId>,
+    /// Full-size faces of Tokens' other artworks (see [`Textures::full_on_field`]).
+    full_arts: HashMap<(CardId, String), TexId>,
+    /// Faces being drawn off the main thread (see [`Textures::want_full`],
+    /// [`Textures::want_card`]): those asked for (card, full size), the
+    /// workers' queue (started on first use) and where the faces arrive.
+    asked: std::collections::HashSet<(CardId, bool)>,
+    jobs: Option<Sender<(CardId, bool)>>,
+    drawn: (Sender<Drawn>, Receiver<Drawn>),
+    /// Sigils' icons (see [`Textures::medals`]).
+    icons: HashMap<PathBuf, Option<Icon>>,
     /// Pictures loaded by path (a sigil's icon on its face), `None` if missing.
     files: HashMap<PathBuf, Option<TexId>>,
     img_dir: PathBuf,
+}
+
+/// A face drawn off the main thread: the card, whether full size, and the
+/// face with its smaller levels (full size only), `None` if it has none.
+type Drawn = (CardId, bool, Option<(RgbaImage, Vec<RgbaImage>)>);
+
+/// Workers drawing the faces sent to the returned queue, each to `out`: a
+/// few, leaving a core for the frame.
+#[cfg(not(target_family = "wasm"))]
+fn start_workers(dir: PathBuf, out: Sender<Drawn>) -> Sender<(CardId, bool)> {
+    let (tx, rx) = std::sync::mpsc::channel::<(CardId, bool)>();
+    let rx = std::sync::Arc::new(std::sync::Mutex::new(rx));
+    let n = std::thread::available_parallelism().map_or(4, |n| n.get()).saturating_sub(1).clamp(1, 6);
+    for _ in 0..n {
+        let (rx, out, dir) = (rx.clone(), out.clone(), dir.clone());
+        std::thread::spawn(move || {
+            loop {
+                let job = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
+                let Ok((id, full)) = job else { return };
+                let width = if full { crate::faces::SCREEN_W } else { CARD_TEX_WIDTH };
+                // The full size's smaller levels too: the main thread only
+                // copies them to the GPU.
+                let face = crate::faces::render(&dir, id, None, width).map(|img| {
+                    let mips = if full { super::gpu::mip_chain(&img) } else { Vec::new() };
+                    (img, mips)
+                });
+                if out.send((id, full, face)).is_err() {
+                    return;
+                }
+            }
+        });
+    }
+    tx
+}
+
+/// In a browser: one after another, between frames.
+#[cfg(target_family = "wasm")]
+fn start_workers(dir: PathBuf, out: Sender<Drawn>) -> Sender<(CardId, bool)> {
+    use duel_core::plat::web;
+    let (tx, rx) = std::sync::mpsc::channel::<(CardId, bool)>();
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            let (id, full) = match rx.try_recv() {
+                Ok(job) => job,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    web::sleep(30).await;
+                    continue;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => return,
+            };
+            let width = if full { crate::faces::SCREEN_W } else { CARD_TEX_WIDTH };
+            let face = crate::faces::fetched(&dir, id, None, width).await.map(|img| {
+                let mips = if full { super::gpu::mip_chain(&img) } else { Vec::new() };
+                (img, mips)
+            });
+            if out.send((id, full, face)).is_err() {
+                return;
+            }
+            web::sleep(0).await;
+        }
+    });
+    tx
 }
 
 /// Load `<dir>/<stem>.png` or `.jpg`, downscaled to at most `max_w` wide.
 fn load_stem(dir: &Path, stem: &str, max_w: Option<u32>) -> Result<RgbaImage, String> {
     for ext in ["png", "jpg", "jpeg"] {
         let p = dir.join(format!("{stem}.{ext}"));
-        if p.exists() {
+        if p.on_disk() {
             return load_file(&p, max_w);
         }
     }
@@ -54,7 +131,12 @@ fn load_stem(dir: &Path, stem: &str, max_w: Option<u32>) -> Result<RgbaImage, St
 }
 
 fn load_file(path: &Path, max_w: Option<u32>) -> Result<RgbaImage, String> {
-    let img = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // By what it is, not its name: some sigils' icons are WebP named .png.
+    let img = duel_core::plat::fs::read(path)
+        .and_then(|b| image::ImageReader::new(std::io::Cursor::new(b)).with_guessed_format())
+        .map_err(|e| e.to_string())
+        .and_then(|r| r.decode().map_err(|e| e.to_string()))
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let img = match max_w {
         Some(w) if img.width() > w => {
             let h = (img.height() as f32 * w as f32 / img.width() as f32).round() as u32;
@@ -235,7 +317,6 @@ impl Textures {
             cover,
             cover_opponent,
             attack: up("attack", None, Filter::Smooth)?,
-            equip: up("equip", None, Filter::Smooth)?,
             act: up("act", None, Filter::Smooth)?,
             disc: up_disc,
             coin,
@@ -245,30 +326,61 @@ impl Textures {
             token_arts: HashMap::new(),
             missing: Default::default(),
             full: HashMap::new(),
+            full_arts: HashMap::new(),
+            asked: Default::default(),
+            jobs: None,
+            drawn: std::sync::mpsc::channel(),
             files: HashMap::new(),
+            icons: HashMap::new(),
             img_dir: img_dir.to_path_buf(),
         })
     }
 
     /// A card's picture for the screens (its face).
     pub fn card_path(&self, id: CardId) -> ImageSource {
+        let id = plain(id);
         crate::paths::card_path(&self.img_dir, id)
+    }
+
+    /// Card `id`'s picture as it is on the field: a Token with several
+    /// artworks, the one for what summoned it (see [`Textures::card_on_field`]).
+    pub fn card_path_on_field(&self, id: CardId, token_from: Option<(CardId, u8)>) -> ImageSource {
+        let id = plain(id);
+        let art = self.token_arts.get(&id).and_then(|(names, _)| crate::faces::token_art(token_from, names));
+        match art {
+            Some(a) => crate::paths::card_art_path(&self.img_dir, id, Some(a)),
+            None => self.card_path(id),
+        }
     }
 
     /// Draw and cache the faces of these cards, several at once (a card
     /// with no face gets the `unknown` texture).
     pub fn preload(&mut self, ids: impl IntoIterator<Item = CardId>, gpu: &mut Gpu) {
-        let mut todo: Vec<CardId> = ids.into_iter().filter(|id| !self.cards.contains_key(id) && !self.missing.contains(id)).collect();
+        let mut todo: Vec<CardId> = ids.into_iter().map(plain).filter(|id| !self.cards.contains_key(id) && !self.missing.contains(id)).collect();
         todo.sort_unstable();
         todo.dedup();
         if todo.is_empty() {
             return;
         }
+        // In a browser they come as they are ready (`waiting`), but for
+        // Tokens, whose other artworks go by what is loaded.
+        #[cfg(target_family = "wasm")]
+        {
+            for &id in &todo {
+                self.want_card(id);
+            }
+            todo.retain(|&id| crate::faces::is_token(id));
+        }
         let dir = &self.img_dir;
         // Each face: the card's own, and a Token's other artworks.
         let faces: Vec<(CardId, Option<String>)> =
             todo.iter().flat_map(|&id| std::iter::once((id, None)).chain(crate::faces::token_arts(dir, id).into_iter().map(move |a| (id, Some(a))))).collect();
+        #[cfg(target_family = "wasm")]
+        let drawn: Vec<(CardId, Option<String>, Option<RgbaImage>)> =
+            faces.into_iter().map(|(id, art)| (id, art.clone(), crate::faces::render(dir, id, art.as_deref(), CARD_TEX_WIDTH))).collect();
+        #[cfg(not(target_family = "wasm"))]
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(faces.len());
+        #[cfg(not(target_family = "wasm"))]
         let drawn: Vec<(CardId, Option<String>, Option<RgbaImage>)> = std::thread::scope(|s| {
             let jobs: Vec<_> = faces
                 .chunks(faces.len().div_ceil(threads))
@@ -298,7 +410,9 @@ impl Textures {
     }
 
     /// The full-size face of a card, drawn on first use.
+    #[cfg(test)]
     pub fn full(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
+        let id = plain(id);
         if let Some(&t) = self.full.get(&id) {
             return t;
         }
@@ -310,10 +424,131 @@ impl Textures {
         t
     }
 
+    /// Queue a face to be drawn off the main thread (once): a face takes
+    /// ~100 ms, and drawn as it was shown it froze the frame.
+    fn ask(&mut self, id: CardId, full: bool) {
+        let id = plain(id);
+        if !self.asked.insert((id, full)) {
+            return;
+        }
+        if self.jobs.is_none() {
+            self.jobs = Some(start_workers(self.img_dir.clone(), self.drawn.0.clone()));
+        }
+        if let Some(jobs) = &self.jobs {
+            let _ = jobs.send((id, full));
+        }
+    }
+
+    /// Start drawing card `id`'s full-size face off the main thread. It
+    /// arrives with [`Textures::take_drawn`].
+    pub fn want_full(&mut self, id: CardId) {
+        let id = plain(id);
+        if !self.full.contains_key(&id) {
+            self.ask(id, true);
+        }
+    }
+
+    /// Start drawing card `id`'s field-sized face off the main thread (a
+    /// Token's, with its other artworks, is drawn when it is first shown).
+    pub fn want_card(&mut self, id: CardId) {
+        let id = plain(id);
+        if !self.cards.contains_key(&id) && !self.missing.contains(&id) && !crate::faces::is_token(id) {
+            self.ask(id, false);
+        }
+    }
+
+    /// Upload the faces drawn off the main thread since the last call;
+    /// whether there were any.
+    pub fn take_drawn(&mut self, gpu: &mut Gpu) -> bool {
+        let unknown = self.unknown;
+        let mut any = false;
+        while let Ok((id, full, face)) = self.drawn.1.try_recv() {
+            any = true;
+            let _s = duel_core::prof::span("scene.upload_face");
+            match (full, face) {
+                (true, Some((img, mips))) => {
+                    self.full.entry(id).or_insert_with(|| gpu.upload_mipped(&img, &mips));
+                }
+                (true, None) => {
+                    self.full.entry(id).or_insert(unknown);
+                }
+                (false, Some((img, _))) => {
+                    self.cards.entry(id).or_insert_with(|| gpu.upload(&img, Filter::Crisp));
+                }
+                (false, None) => {
+                    self.missing.insert(id);
+                }
+            }
+        }
+        any
+    }
+
+    /// Card `id`'s full-size face if it is ready, else (while it is drawn
+    /// off the main thread) its field-sized one, or the back if that isn't
+    /// drawn either: no frame waits for it.
+    pub fn full_soon(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
+        let id = plain(id);
+        self.take_drawn(gpu);
+        if let Some(&t) = self.full.get(&id) {
+            return t;
+        }
+        self.want_full(id);
+        self.shown_card(id)
+    }
+
+    /// Card `id`'s field-sized face if it is drawn, else the back while it
+    /// is drawn off the main thread.
+    pub fn card_soon(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
+        let id = plain(id);
+        self.take_drawn(gpu);
+        if crate::faces::is_token(id) {
+            self.preload([id], gpu);
+        }
+        self.want_card(id);
+        self.shown_card(id)
+    }
+
+    /// The field-sized face if drawn; the back while it may still come.
+    fn shown_card(&self, id: CardId) -> TexId {
+        let id = plain(id);
+        match self.cards.get(&id) {
+            Some(&t) => t,
+            None if self.missing.contains(&id) => self.unknown,
+            None => self.cover,
+        }
+    }
+
+    /// The full-size face of card `id` as it is on the field: a Token with
+    /// several artworks, the one for what summoned it (see
+    /// [`Textures::card_on_field`]).
+    pub fn full_on_field(&mut self, id: CardId, token_from: Option<(CardId, u8)>, gpu: &mut Gpu) -> TexId {
+        let id = plain(id);
+        let art = self.token_arts.get(&id).and_then(|(names, _)| crate::faces::token_art(token_from, names).map(str::to_string));
+        let Some(art) = art else { return self.full_soon(id, gpu) };
+        let key = (id, art);
+        if let Some(&t) = self.full_arts.get(&key) {
+            return t;
+        }
+        let t = match crate::faces::render(&self.img_dir, id, Some(&key.1), crate::faces::SCREEN_W) {
+            Some(img) => gpu.upload(&img, Filter::Smooth),
+            None => self.unknown,
+        };
+        self.full_arts.insert(key, t);
+        t
+    }
+
     /// The full-size face of a card if it has been drawn ([`Textures::full`]),
     /// else its field-sized face.
     pub fn full_or_card(&self, id: CardId) -> TexId {
+        let id = plain(id);
         self.full.get(&id).copied().unwrap_or_else(|| self.card(id))
+    }
+
+    /// Card `id`'s artwork alone, loaded on first use.
+    pub fn art(&mut self, id: CardId, gpu: &mut Gpu) -> Option<TexId> {
+        let id = plain(id);
+        let path = self.img_dir.join(format!("{id}.jpg"));
+        self.file(&path, gpu)
     }
 
     /// The picture at `path`, loaded on first use (`None`: not there).
@@ -326,13 +561,65 @@ impl Textures {
         t
     }
 
+    /// Sigils' icons (their files) as their medals show them, loaded on
+    /// first use, several at once: in colour, and in grey for one used up
+    /// or sealed. `None`: not there.
+    pub fn medals(&mut self, paths: &[Option<PathBuf>], gpu: &mut Gpu) -> Vec<Option<Icon>> {
+        let mut todo: Vec<&PathBuf> = paths.iter().flatten().filter(|p| !self.icons.contains_key(*p)).collect();
+        todo.sort_unstable();
+        todo.dedup();
+        if !todo.is_empty() {
+            #[cfg(not(target_family = "wasm"))]
+            let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(todo.len());
+            let load = |p: &PathBuf| {
+                let color = load_file(p, Some(MEDAL_TEX)).ok()?;
+                let mut grey = color.clone();
+                for q in grey.pixels_mut() {
+                    let [r, g, b, _] = q.0;
+                    let l = ((r as u32 * 54 + g as u32 * 183 + b as u32 * 19) >> 8) as u8;
+                    q.0[..3].fill(l);
+                }
+                Some([color, grey].map(|i| (super::gpu::mip_chain(&i), i)))
+            };
+            #[cfg(target_family = "wasm")]
+            let drawn: Vec<_> = todo.iter().map(|p| load(p)).collect();
+            #[cfg(not(target_family = "wasm"))]
+            let drawn: Vec<_> = std::thread::scope(|s| {
+                let jobs: Vec<_> = todo.chunks(todo.len().div_ceil(threads)).map(|c| s.spawn(move || c.iter().map(|p| load(p)).collect::<Vec<_>>())).collect();
+                jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
+            });
+            for (path, imgs) in todo.into_iter().zip(drawn) {
+                let icon = imgs.map(|imgs| {
+                    let aspect = imgs[0].1.width() as f32 / imgs[0].1.height().max(1) as f32;
+                    let [color, grey] = imgs.map(|(mips, i)| gpu.upload_mipped(&i, &mips));
+                    Icon { color, grey, aspect }
+                });
+                self.icons.insert(path.clone(), icon);
+            }
+        }
+        paths.iter().map(|p| self.icons.get(p.as_ref()?).copied().flatten()).collect()
+    }
+
+    /// Faces asked for are still to come and the scene should be drawn
+    /// again for them. Not on a computer: what the field shows was drawn
+    /// before it is shown (`preload`).
+    pub fn waiting(&self) -> bool {
+        cfg!(target_family = "wasm") && self.asked.iter().any(|(id, full)| if *full { !self.full.contains_key(id) } else { !self.cards.contains_key(id) && !self.missing.contains(id) })
+    }
+
     pub fn card(&self, id: CardId) -> TexId {
+        let id = plain(id);
+        #[cfg(target_family = "wasm")]
+        if self.asked.contains(&(id, false)) {
+            return self.shown_card(id);
+        }
         self.cards.get(&id).copied().unwrap_or(self.unknown)
     }
 
     /// Card `id`'s face on the field: a Token with several artworks shows
     /// the one for what summoned it (`FieldCard::token_from`).
     pub fn card_on_field(&self, id: CardId, token_from: Option<(CardId, u8)>) -> TexId {
+        let id = plain(id);
         let Some((names, texs)) = self.token_arts.get(&id) else { return self.card(id) };
         match crate::faces::token_art(token_from, names).and_then(|a| names.iter().position(|n| n == a)) {
             Some(i) => texs[i],
@@ -350,7 +637,6 @@ impl Textures {
             cover: id(3),
             cover_opponent: id(4),
             attack: id(5),
-            equip: id(6),
             unknown: id(7),
             act: id(8),
             disc: id(9),
@@ -360,7 +646,12 @@ impl Textures {
             token_arts: HashMap::new(),
             missing: Default::default(),
             full: HashMap::new(),
+            full_arts: HashMap::new(),
+            asked: Default::default(),
+            jobs: None,
+            drawn: std::sync::mpsc::channel(),
             files: HashMap::new(),
+            icons: HashMap::new(),
             img_dir: PathBuf::new(),
         }
     }

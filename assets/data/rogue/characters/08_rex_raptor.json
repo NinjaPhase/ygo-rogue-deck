@@ -45,7 +45,15 @@
         8131171,
         39674352
       ],
-      "relic": "mimicry"
+      "relic": "mimicry",
+      "favored": [
+        "cold_blood",
+        "scales_and_claws",
+        "stampede",
+        "field_amplifier",
+        "tide_orb",
+        "riptide"
+      ]
     }
   ]
 }

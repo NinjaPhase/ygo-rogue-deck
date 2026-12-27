@@ -45,10 +45,9 @@ SCREEN_DONE = [
     "Ryou Bakura's random starting packs and Copycat's borrowed Decks.",
     "Loadout II (X): upstream's alternate loadouts, opened by a run won as the duelist at Challenge Lv. 2 "
     "([CHARACTERS.md](rogue/CHARACTERS.md)).",
+    "Loadout II's `favored` sigils (`import_weights.py` reads both loadouts).",
 ]
-SCREEN_TODO = [
-    "Loadout II's `favored` sigils (`import_weights.py` reads only the first loadout).",
-]
+SCREEN_TODO: list[str] = []
 
 
 def load(dirpath: Path) -> list[tuple[str, dict]]:
@@ -122,7 +121,8 @@ def report(open_only: bool = False) -> list[str]:
             by_set[r.get("first_print", "first print unknown")].append(r["name"])
         for where, names in sorted(by_set.items(), key=lambda kv: kv[0].rsplit(", ", 1)[-1]):
             out.append(f"  - [ ] {where}: {', '.join(names)}")
-    out += ["", "### The character screen"]
+    if SCREEN_TODO or not open_only:
+        out += ["", "### The character screen"]
     if not open_only:
         out += [f"- [x] {t}" for t in SCREEN_DONE]
     out += [f"- [ ] {t}" for t in SCREEN_TODO]

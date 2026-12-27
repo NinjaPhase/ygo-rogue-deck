@@ -1,0 +1,110 @@
+{
+  "name": "Booster 4 vs Booster 4",
+  "desc": "A full duel: each side's 40-card Booster 4 Deck (the 37 Normal Monsters and effect cards of the set once, plus 3 extra copies of effect cards; White Hole is unscripted (it needs protection from destruction) and left out). Turn 1, your Main Phase 1, 5 cards each, a fixed shuffle. Each Extra Deck holds the set's 2 Fusion Monsters (Aqua Dragon, Man-Eating Black Shark).",
+  "seed": 2026,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Fairy of the Fountain",
+        "Gemini Elf",
+        "Warrior Elimination",
+        "Call of the Grave",
+        "Winged Egg of New Life"
+      ],
+      "deck": [
+        "Zone Eater",
+        "Faith Bird",
+        "Amazon of the Seas",
+        "Mechanicalchaser",
+        "Big Insect",
+        "Barrel Rock",
+        "Cockroach Knight",
+        "Sea Kamen",
+        "Orion the Battle King",
+        "Fairy Dragon",
+        "Emperor of the Land and Sea",
+        "La Jinn the Mystical Genie of the Lamp",
+        "Karakuri Spider",
+        "Graceful Charity",
+        "Swordsman from a Distant Land",
+        "Giant Red Seasnake",
+        "Spirit of the Mountain",
+        "Gruesome Goo",
+        "Eternal Drought",
+        "Breath of Light",
+        "Zone Eater",
+        "Axe Raider",
+        "Fiend Kraken",
+        "Brave Scizzar",
+        "The Wicked Worm Beast",
+        "Swordsman from a Distant Land",
+        "Queen of Autumn Leaves",
+        "Acid Rain",
+        "Maiden of the Moonlight",
+        "Mech Bass",
+        "Dark Titan of Terror",
+        "The Wicked Worm Beast",
+        "Eradicating Aerosol",
+        "Turtle Bird",
+        "Gorgon Egg"
+      ],
+      "extra": [
+        "Aqua Dragon",
+        "Man-Eating Black Shark"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Zone Eater",
+        "Dark Titan of Terror",
+        "Sea Kamen",
+        "Swordsman from a Distant Land",
+        "Emperor of the Land and Sea"
+      ],
+      "deck": [
+        "Barrel Rock",
+        "Swordsman from a Distant Land",
+        "Spirit of the Mountain",
+        "Mechanicalchaser",
+        "Cockroach Knight",
+        "Gorgon Egg",
+        "Fairy of the Fountain",
+        "Brave Scizzar",
+        "Fairy Dragon",
+        "Turtle Bird",
+        "Graceful Charity",
+        "Gruesome Goo",
+        "Queen of Autumn Leaves",
+        "Fiend Kraken",
+        "Breath of Light",
+        "Karakuri Spider",
+        "Acid Rain",
+        "Amazon of the Seas",
+        "Axe Raider",
+        "Eradicating Aerosol",
+        "Orion the Battle King",
+        "Warrior Elimination",
+        "Gemini Elf",
+        "Maiden of the Moonlight",
+        "La Jinn the Mystical Genie of the Lamp",
+        "The Wicked Worm Beast",
+        "The Wicked Worm Beast",
+        "Eternal Drought",
+        "Faith Bird",
+        "Mech Bass",
+        "Winged Egg of New Life",
+        "Call of the Grave",
+        "Zone Eater",
+        "Big Insect",
+        "Giant Red Seasnake"
+      ],
+      "extra": [
+        "Aqua Dragon",
+        "Man-Eating Black Shark"
+      ]
+    }
+  }
+}

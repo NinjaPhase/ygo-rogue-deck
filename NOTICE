@@ -11,6 +11,12 @@ follow EDOPro's gframe/duelclient.cpp and gframe/drawing.cpp, including the
 attack arrow shape (Materials::GenArrow in gframe/materials.cpp) and the music
 choice by life points (gframe/game.cpp). See ui/src/fx.rs and ui/src/scene.
 
+The computer player's general play follows WindBot's DefaultExecutor
+(https://github.com/IceYGO/windbot), and its card behaviours follow
+Classic2004SmartExecutor and smart_policy.js of
+https://github.com/Thronior/ygo-rogue-duelist, CC0 1.0. See core/src/ai and
+docs/AI.md.
+
 Controller button glyphs (assets/img/gamepad) are from Kenney's "Input Prompts"
 pack (https://kenney.nl/assets/input-prompts), CC0 1.0; see
 assets/img/gamepad/License.txt.

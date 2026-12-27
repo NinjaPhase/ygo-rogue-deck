@@ -91,7 +91,7 @@ pub fn decode<T: DeserializeOwned>(kind: Kind, bytes: &[u8]) -> Result<T, DuelEr
 
 /// Read a file of `kind`; `Ok(None)` when there is none.
 pub fn read<T: DeserializeOwned>(path: &Path, kind: Kind) -> Result<Option<T>, DuelError> {
-    match std::fs::read(path) {
+    match crate::plat::fs::read(path) {
         Ok(bytes) => decode(kind, &bytes).map(Some),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.into()),
@@ -102,11 +102,11 @@ pub fn read<T: DeserializeOwned>(path: &Path, kind: Kind) -> Result<Option<T>, D
 /// old one).
 pub fn write<T: Serialize>(path: &Path, kind: Kind, value: &T) -> Result<(), DuelError> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        crate::plat::fs::create_dir_all(parent)?;
     }
     let tmp = path.with_extension("dat.tmp");
-    std::fs::write(&tmp, encode(kind, value)?)?;
-    std::fs::rename(&tmp, path)?;
+    crate::plat::fs::write(&tmp, encode(kind, value)?)?;
+    crate::plat::fs::rename(&tmp, path)?;
     Ok(())
 }
 

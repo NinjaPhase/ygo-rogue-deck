@@ -17,6 +17,7 @@ fn card(id: CardId) -> CardData {
         def: 1000,
         text: String::new(),
         effects: vec![],
+        unimplemented: false,
         set_code: "vol1".into(),
     }
 }
@@ -33,7 +34,7 @@ fn scratch() -> SaveData {
 fn starter_save_has_a_legal_deck() {
     let s = SaveData::new(Mode::Story, 0, StartKind::Starter, &db(), None, 7);
     assert_eq!(s.deck.len(), DECK_MIN);
-    assert!(s.deck_ok(), "{:?}", s.deck_problem());
+    assert!(s.deck_ok(&db()), "{:?}", s.deck_problem(&db()));
     assert_eq!(s.coins, StartKind::Starter.coins());
     assert!(s.trunk.is_empty());
 }
@@ -43,7 +44,7 @@ fn starter_from_real_db_is_legal() {
     let db = CardDb::load(DB_PATH).unwrap();
     assert!(!db.ids_in_set(STARTER_SET).is_empty());
     let s = SaveData::new(Mode::Story, 3, StartKind::Starter, &db, None, 42);
-    assert!(s.deck_ok(), "{:?}", s.deck_problem());
+    assert!(s.deck_ok(&db), "{:?}", s.deck_problem(&db));
 }
 
 #[test]
@@ -51,7 +52,7 @@ fn scratch_save_is_empty_and_cannot_duel() {
     let s = scratch();
     assert!(s.deck.is_empty() && s.trunk.is_empty());
     assert_eq!(s.coins, StartKind::Scratch.coins());
-    assert!(!s.deck_ok());
+    assert!(!s.deck_ok(&db()));
 }
 
 #[test]
@@ -76,7 +77,7 @@ fn deck_rules() {
             id += 1;
         }
     }
-    assert!(s.deck_ok());
+    assert!(s.deck_ok(&db()));
     assert_eq!(s.add_to_deck(&db(), 30), Err(DeckError::DeckFull));
 }
 

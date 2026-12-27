@@ -11,7 +11,7 @@ use crate::scale::px;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 
-use duel_core::CardId;
+use duel_core::{CardId, CardRef};
 
 use crate::app::AppView;
 use crate::battle::{Battle, Head, PromptHead, SigilBadge};
@@ -23,6 +23,7 @@ use crate::widgets::card_detail::{self, CARD_RATIO};
 use crate::widgets::cy::{self, Btn, Paint};
 use crate::widgets::nav::{self, PadNav, Target};
 use super::DETAIL_W;
+use crate::files::img;
 
 /// What a prompt is drawn with: the duel, card pictures, the glyphs, the
 /// window's size.
@@ -41,6 +42,11 @@ impl Ask<'_> {
             Some(id) => self.renderer.map(|r| r.textures.card_path(id)),
             None => Some(self.paths.cover().into()),
         }
+    }
+
+    /// The picture of card `id` at `r`: a Token's own artwork.
+    pub fn card_at(&self, r: CardRef, id: CardId) -> Option<ImageSource> {
+        self.renderer.map(|x| x.textures.card_path_on_field(id, self.b.token_from(r, id)))
     }
 
     pub fn glyphs(&self) -> &Path {
@@ -262,13 +268,18 @@ pub(super) fn banner(ask: &Ask, strip: Div, buttons: Vec<Div>) -> Div {
 
 /// A modal over the field, `w` wide, the field dimmed (but not the card
 /// panel on the left, which describes what is highlighted).
+///
+/// The dim covers the whole screen; the modal is centred right of the card
+/// info panel, which the duel screen draws over the dim (it shows the card
+/// pointed at in the modal).
 pub(super) fn modal(w: f32, content: Div) -> Div {
     div()
         .absolute()
         .top_0()
         .bottom(px(nav::RIBBON_H))
-        .left(px(DETAIL_W + 10.0))
+        .left_0()
         .right_0()
+        .pl(px(DETAIL_W + 10.0))
         .flex()
         .items_center()
         .justify_center()
@@ -328,16 +339,17 @@ pub(super) enum TileState {
 /// Card tile width in the duel's card lists.
 pub(super) const TILE_W: f32 = 86.0;
 
-/// A card tile: the picture, dimmed when it can't be picked, a check when
-/// picked, and `badge` (ATK, "Newest") on it.
-pub(super) fn tile_body(id: impl Into<ElementId>, path: Option<ImageSource>, state: TileState, badge: Option<Div>) -> Stateful<Div> {
+/// A card tile `w` wide (`TILE_W`, or a `card_size`): the picture, dimmed
+/// when it can't be picked, a check when picked, and `badge` (ATK,
+/// "Newest") on it.
+pub(super) fn tile_body(id: impl Into<ElementId>, w: f32, path: Option<ImageSource>, state: TileState, badge: Option<Div>) -> Stateful<Div> {
     let picked = state == TileState::Picked;
     div()
         .id(id)
         .relative()
         .flex_none()
-        .w(px(TILE_W))
-        .h(px(TILE_W * CARD_RATIO))
+        .w(px(w))
+        .h(px(w * CARD_RATIO))
         .when(state != TileState::Off, |d| d.cursor_pointer())
         .child(
             div()
@@ -346,7 +358,7 @@ pub(super) fn tile_body(id: impl Into<ElementId>, path: Option<ImageSource>, sta
                 .border_color(if picked { theme::mg() } else { theme::cya(0.25) })
                 .when(picked, |d| d.border_2().shadow(cy::halo(theme::mg().opacity(0.7), 20.0)))
                 .when(state == TileState::Off, |d| d.opacity(0.3))
-                .children(path.map(|p| card_detail::card_image(p, TILE_W - 2.0))),
+                .children(path.map(|p| card_detail::card_image(p, w - 2.0))),
         )
         .when(picked, |d| {
             d.child(
@@ -366,9 +378,30 @@ pub(super) fn tile_body(id: impl Into<ElementId>, path: Option<ImageSource>, sta
         .children(badge)
 }
 
-/// A small tag on a tile, centred over its top edge ("Newest").
-pub(super) fn top_tag(text: &str) -> Div {
-    h_flex().absolute().top(px(-9.0)).left_0().right_0().justify_center().child(cy::tag(text, theme::c(theme::LIME), theme::c(theme::ON_LIT)))
+/// A sigil's tile in a card list, a card's size: its icon and its name.
+pub(super) fn sigil_tile(id: impl Into<ElementId>, w: f32, s: &SigilBadge, badge: Option<Div>) -> Stateful<Div> {
+    // Smaller for a long word, which would break in two (Storybook).
+    let longest = s.name.split_whitespace().map(|x| x.chars().count()).max().unwrap_or(1);
+    let size = ((w - 14.0) / (0.62 * longest as f32)).clamp(8.0, 12.0);
+    div()
+        .id(id)
+        .relative()
+        .flex_none()
+        .w(px(w))
+        .h(px(w * CARD_RATIO))
+        .cursor_pointer()
+        .border_1()
+        .border_color(theme::cya(0.25))
+        .bg(theme::ca(theme::BG, 0.92))
+        .p(px(6.0))
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(6.0))
+        .child(sigil_art(s, w * 0.6))
+        .child(div().w_full().text_center().text_size(px(size)).line_height(px(14.0)).text_color(theme::fg()).child(s.name.clone()))
+        .children(badge)
 }
 
 /// A sigil's or curse's art, `size` square: the sigil's icon in a cyan

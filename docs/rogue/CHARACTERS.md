@@ -49,7 +49,7 @@ One file per duelist. `NN` orders the grid (6 to a row).
 | `id` | Unique, snake_case. Saved in the run (`RogueRun.character`): don't rename one that has shipped. |
 | `name` | Shown on the grid and kit panel. |
 | `portrait` | A file in `assets/img/duelists/`. |
-| `status` | `playable`: in the game (a run can start as them once unlocked). `soon` (default): on the grid, locked, "Coming soon". |
+| `status` | `playable`: in the game (a run can start as them once unlocked), as long as a loadout of theirs is ready: its packs and staples all scripted and its relic working (`RogueData::gate`); none is: "Under Construction". `soon` (default): on the grid, locked, "Coming soon". |
 | `unlock` | What unlocks them, as the screen words it: shown beside LOCKED (and under a `soon` duelist). |
 | `unlock_by` | The rule behind `unlock`, checked against the Rogue profile (`profile.dat`). `{"won_as": "<id>"}`: a run won as that duelist, at any Challenge level. `{"feat": {"metric": "max_gold", "target": 300}}`: a feat's count in the profile (see "Feats" below). `{"level": 5}`: a run won at that Challenge level or above, as anyone (Copycat). None: open from the start (Yami Yugi, Seto Kaiba). |
 | `loadouts` | At least one for a playable duelist. Only the first is offered; Loadout II is drawn locked. |
@@ -146,8 +146,9 @@ that feat reaches `target` (upstream's `character_progression.py`, ported in
 | `relicless_shop` | Rafael | a run won without buying a sigil |
 | `normal_win` | Ryou Bakura | a won duel with only monsters in the Main Deck |
 
-Copycat's upstream unlock is "Beat the World Champion"; there is no World
-Champion here, so a run won at Challenge Lv. 5 opens it.
+Copycat's upstream unlock is "Beat the World Champion". The World Champion
+isn't built yet (see the [roadmap](../ROADMAP.md)), so for now a run won at
+Challenge Lv. 5 opens it.
 
 ## Adding a duelist
 

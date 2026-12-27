@@ -1,0 +1,32 @@
+{
+  "name": "Series 2 effect cards: wave 6",
+  "desc": "Turn 3, your Main Phase 1. The end of the Battle Phase, and monsters equipped as cards. Black Illusion Ritual (Tribute Silver Fang) Ritual Summons Relinquished: once per turn it equips their Summoned Skull and its ATK/DEF become 2500/1200; destroyed by battle, the Skull goes instead, and battle damage you take from its battles is dealt to them too. Attack with Vampire Baby into their Bite Shoes, Sword Hunter into their Mystic Horseman, Goblin Attack Force directly: at the end of the Battle Phase Vampire Baby can Special Summon Bite Shoes to your field, Sword Hunter equips Mystic Horseman (+200 ATK), and Goblin Attack Force goes to Defense Position, kept there till your next turn ends. In Main Phase 2, Polymerization fuses Relinquished and Thousand-Eyes Idol into Thousand-Eyes Restrict: no other monster can attack or change its position.",
+  "seed": 2207,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Black Illusion Ritual", "Relinquished", "Polymerization", "Thousand-Eyes Idol"],
+      "monsters": [
+        {"card": "Goblin Attack Force", "pos": "atk", "zone": 0},
+        {"card": "Vampire Baby", "pos": "atk", "zone": 1},
+        {"card": "Sword Hunter", "pos": "atk", "zone": 2},
+        {"card": "Silver Fang", "pos": "atk", "zone": 3}
+      ],
+      "extra": ["Thousand-Eyes Restrict"],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Silver Fang"],
+      "monsters": [
+        {"card": "Bite Shoes", "pos": "atk", "zone": 0},
+        {"card": "Mystic Horseman", "pos": "atk", "zone": 1},
+        {"card": "Summoned Skull", "pos": "atk", "zone": 2}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

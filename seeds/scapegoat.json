@@ -1,0 +1,16 @@
+{
+  "name": "Scapegoat",
+  "desc": "Your Main Phase 1, your field empty. Scapegoat in your hand (activate it now: 4 Sheep Tokens, no other summon this turn) and one set (to chain into Kaiba's attacks on his turn). Summoned Skull and Blue-Eyes White Dragon in hand to Tribute the Sheep for.",
+  "opponent": "seto_kaiba",
+  "board": {
+    "turn": 2,
+    "phase": "main1",
+    "you": {
+      "hand": ["Scapegoat", "Summoned Skull", "Blue-Eyes White Dragon", "Pot of Greed"],
+      "spell_traps": ["Scapegoat"]
+    },
+    "them": {
+      "monsters": [{"card": 89631139, "pos": "atk"}, {"card": "Battle Ox", "pos": "atk"}, {"card": "La Jinn the Mystical Genie of the Lamp", "pos": "atk"}]
+    }
+  }
+}

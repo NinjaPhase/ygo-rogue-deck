@@ -1,0 +1,32 @@
+// The Valuable Book 8 promotional cards: 2 cards with effects not scripted
+// before.
+
+card gandora_the_dragon_of_destruction {
+    summon_condition: no_special_summon;
+    effect {
+        label: "You can pay half your LP; destroy as many cards on the field as possible (other than this card), and if you do, banish them. This card gains 300 ATK for each card destroyed this way.";
+        condition: [ count(face_up, this) > 0 ];
+        cost: [ pay_lp($user, half) ];
+        resolve: [
+            destroy(all(other, ($user | $opp).field), 1, banish = true),
+            count(card, $out.1) > 0,
+            boost(all(face_up, this), count(card, $out.1) * 300, 0, until = face_up)
+        ];
+    }
+    effect {
+        label: "Once per turn, during the End Phase, if this card was Normal or Flip Summoned this turn: Send it to the Graveyard.";
+        condition: [ during(($user | $opp).end_phase), count(face_up & summoned_this_turn, this) > 0 ];
+        resolve: [ send_to_graveyard(all(face_up & summoned_this_turn, this)) ];
+    }
+}
+
+card doomcaliber_knight {
+    summon_condition: no_special_summon;
+    effect {
+        label: "When a monster effect is activated (Quick Effect): Tribute this face-up card; negate the activation, and if you do, destroy that monster.";
+        speed: quick;
+        condition: [ when(activated($user | $opp)), count(monster, $event.card) > 0, count(face_up, this) > 0 ];
+        cost: [ tribute(this) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}

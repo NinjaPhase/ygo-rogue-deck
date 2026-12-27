@@ -1,0 +1,79 @@
+{
+  "name": "Spirit Mode, Dented Shield",
+  "desc": "Command Knight with Dented Shield, Anvil and Whetstone (Armory II). Equip your Warriors, then attack Summoned Skull or activate Dark Hole: before a monster is destroyed you can send 1 Equip Card on it to the GY instead, once per turn. Whetstone deals 300 damage for that Equip Card. Done lets the monster be destroyed.",
+  "mode": "spirit",
+  "character": "command_knight",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "dented_shield",
+    "anvil",
+    "whetstone"
+  ],
+  "deck": [
+    "Command Knight",
+    "Command Knight",
+    "Command Knight",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Warrior Lady of the Wasteland",
+    "Marauding Captain",
+    "Marauding Captain",
+    "Marauding Captain",
+    "D.D. Warrior Lady",
+    "Axe of Despair",
+    "Axe of Despair",
+    "Axe of Despair",
+    "Black Pendant",
+    "Black Pendant",
+    "Black Pendant",
+    "Legendary Sword",
+    "Legendary Sword",
+    "Legendary Sword",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Reinforcement of the Army",
+    "Reinforcement of the Army",
+    "Pot of Greed",
+    "Dark Hole",
+    "Heavy Storm",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Trap Hole",
+    "Trap Hole",
+    "Magic Cylinder",
+    "Magic Cylinder",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Fissure",
+    "Fissure",
+    "Call of the Haunted"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Axe of Despair",
+        "Black Pendant",
+        "Legendary Sword",
+        "Dark Hole"
+      ],
+      "monsters": [
+        "Command Knight",
+        "Celtic Guardian"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Blue-Eyes White Dragon"
+      ]
+    }
+  }
+}

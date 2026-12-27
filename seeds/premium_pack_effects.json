@@ -1,0 +1,119 @@
+{
+  "name": "Premium Pack effect cards",
+  "desc": "Turn 3, your Main Phase 1. Time Wizard: call the coin toss; right, their monsters are destroyed; wrong, yours are, and you take half their ATK. Goddess of Whim: right, its ATK doubles this turn; wrong, it halves. Each is once per turn. Black Luster Ritual Ritual Summons Black Luster Soldier (Level 8): Tribute monsters from your hand or field whose Levels make 8, one pick at a time (Cosmo Queen alone, or Feral Imp + Mystical Elf, or Goddess + Time Wizard + ...; never more than needed). Beastly Mirror Ritual does the same for Fiend's Mirror (Level 6). Polymerization: Time Wizard + Baby Dragon make Thousand Dragon. End your turn: they Ritual Summon Zera the Mant with Zera Ritual (Summoned Skull + Mystical Elf). For Exodia, see seeds/premium_pack_exodia.json.",
+  "seed": 2052,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Black Luster Ritual",
+        "Black Luster Soldier",
+        "Beastly Mirror Ritual",
+        "Fiend's Mirror",
+        "Polymerization",
+        "Baby Dragon",
+        "Cosmo Queen",
+        "Mystical Elf"
+      ],
+      "monsters": [
+        {
+          "card": "Time Wizard",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Goddess of Whim",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Feral Imp",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [],
+      "grave": [],
+      "deck": [
+        "Silver Fang",
+        "Celtic Guardian",
+        "Mystical Elf",
+        "Feral Imp",
+        "Battle Steer",
+        "Torike",
+        "Gokibore",
+        "Griffore",
+        "Horn Imp",
+        "Shovel Crusher",
+        "Lord of Zemia",
+        "Giga-Tech Wolf",
+        "Sea King Dragon",
+        "Kanikabuto",
+        "Ryu-Kishin",
+        "Petit Dragon",
+        "Hitotsu-Me Giant",
+        "Dancing Elf",
+        "Turu-Purun",
+        "Dharma Cannon"
+      ],
+      "extra": [
+        "Thousand Dragon"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Zera Ritual",
+        "Zera the Mant",
+        "Mystical Elf"
+      ],
+      "monsters": [
+        {
+          "card": "Blue-Eyes White Dragon",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Summoned Skull",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Super War-Lion",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [],
+      "grave": [],
+      "deck": [
+        "Slime Toad",
+        "Mikazukinoyaiba",
+        "Meteor Dragon",
+        "Battle Steer",
+        "Torike",
+        "Gokibore",
+        "Griffore",
+        "Horn Imp",
+        "Shovel Crusher",
+        "Lord of Zemia",
+        "Giga-Tech Wolf",
+        "Sea King Dragon",
+        "Kanikabuto",
+        "Ryu-Kishin",
+        "Petit Dragon",
+        "Hitotsu-Me Giant",
+        "Celtic Guardian",
+        "Feral Imp",
+        "Mystical Elf",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Thousand Dragon"
+      ]
+    }
+  }
+}

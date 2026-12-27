@@ -13,6 +13,9 @@ the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up). S
   boosters; nine rounds with a shop between duels; Shadow Duels; Challenge
   Levels that unlock as you win; hundreds of sigils, sigil fusions and
   cursed sigils.
+- **Spirit Mode** (unfinished): the same run as
+  a Duel Spirit, with a few sigil slots, groups that grow in Rank, and buffs won
+  in Shadow Duels.
 - **The duel:** a rules engine of its own (`core/`) with the cards'
   effects, an AI opponent, and a 3D field laid out like EDOPro's.
 - **Your collection:** a trunk to build your deck from, with filters,
@@ -23,7 +26,8 @@ the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up). S
 Rogue Mode is a port of
 **[ygo-rogue-duelist](https://github.com/Thronior/ygo-rogue-duelist)**:
 its duelists, loadouts, boosters, shop, relics (here, sigils), curses and
-much of its balance come from there, released by its author as CC0. A big
+much of its balance come from there, and how the AI plays many of its
+cards, released by its author as CC0. A big
 thank you: this game wouldn't exist without it.
 
 Other credits (EDOPro's field layout, the controller glyphs, the card
@@ -76,12 +80,29 @@ path from your machine in either (your user name included), and packs both
 with their assets into `dist/ygo-rogue.zip`. Players unzip it and start
 `YGO Rogue.exe` on Windows, `run.sh` on Linux.
 
+Releases update themselves. The version is the workspace's in `Cargo.toml`
+(semver, tagged `vX.Y.Z`): raise it before each release, and compile the
+card scripts again (`cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards`):
+the game only reads its own version's. Next to the zip
+the script writes `manifest.json` (every file's sha256) and `vX.Y.Z.patch`
+(the files changed since the last release on GitHub, both games included),
+and prints the `gh release create` line that publishes all three. On boot,
+the game finds the newest release above its own version, downloads the
+patches (or the zip, when that's smaller), installs them and starts again.
+Pre-releases count unless the player turns them off in Settings → Updates.
+`DUEL_NO_UPDATE=1` turns updating off; `DUEL_UPDATE_REPO=owner/repo` when
+building points the game at another repo's releases, to try an update.
+
 Optional features of the game (`-p duel_ui --features ...`):
 
 | Feature | |
 |---|---|
 | `story` | Story Mode on the title menu (unfinished). |
-| `telemetry` | Send finished duel logs to a telemetry server (see `telemetry/README.md`). Off by default. |
+| `spirit` | Spirit Mode on the title menu (unfinished). On by default, and in a release. |
+| `updater` | Update on boot from the GitHub releases (see above). Always on in `tools/release.py`; a debug build updates only with `DUEL_UPDATE=1`. |
+| `telemetry` | Send duels (as they are played, and whole once over) and runs' records to the developer's telemetry server, under a random player id (see `telemetry/README.md`). Built in by default, but nothing is sent until the player says yes to the question on the title screen; they can change it in Settings → Duel Logs. A build without the server's key sends nothing. |
+
+`--no-default-features` turns off the ones on by default.
 
 Build-time settings go in a `.env` file at the repository root (see
 [.env.example](.env.example)). For a release, set `DUEL_SAVE_KEY`: save

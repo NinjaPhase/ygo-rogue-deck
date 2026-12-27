@@ -1,0 +1,51 @@
+// Fusion sigils that answer LP: paid, gained, or lost to an effect.
+
+sigil solar_covenant {
+    effect {
+        label: "Each time you pay LP for an effect, inflict damage to your opponent equal to half the LP you paid (rounded down), then gain LP equal to half the LP you paid (rounded down). The first time you pay LP each Duel, gain LP equal to all the LP you paid instead.";
+        condition: [ when(lp_paid($user)) ];
+        resolve: [ if($event.amount >= 2, [ damage($opp, $event.amount / 2) ]), if(first_lp_payment($user), [ gain_lp($user, $event.amount) ], [ if($event.amount >= 2, [ gain_lp($user, $event.amount / 2) ]) ]) ];
+    }
+}
+
+sigil terrorking_magnus {
+    effect {
+        label: "\"Archfiend\" monsters you control gain 400 ATK for each other face-up \"Archfiend\" monster you control. \"Archfiend\" monsters you control gain 400 more ATK.";
+        continuous: [ boost(archetype("Archfiend") & controlled, 400, 0, per = count(face_up & archetype("Archfiend"), $user.monster_zone)) ];
+    }
+    effect {
+        label: "Each time you pay LP for an \"Archfiend\" card, recover twice the amount paid.";
+        condition: [ when(lp_paid($user)), count(archetype("Archfiend"), $event.card) > 0 ];
+        resolve: [ gain_lp($user, $event.amount * 2) ];
+    }
+    effect {
+        label: "If \"Pandemonium\" prevents an \"Archfiend\" monster's Standby Phase cost, recover twice the prevented amount.";
+        condition: [ when(lp_cost_prevented($user)) ];
+        resolve: [ gain_lp($user, $event.amount * 2) ];
+    }
+}
+
+sigil dark_rulers_court {
+    effect {
+        label: "Fiend monsters you control gain 600 ATK.";
+        continuous: [ boost(race == FIEND & controlled, 600, 0) ];
+    }
+    effect {
+        label: "Each time you pay LP or take effect damage, Fiend monsters you control gain 300 ATK.";
+        condition: [ when(lp_paid($user)), count(face_up & race == FIEND, $user.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up & race == FIEND, $user.monster_zone), 300, 0, until = face_up) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(took_effect_damage($user)), count(face_up & race == FIEND, $user.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up & race == FIEND, $user.monster_zone), 300, 0, until = face_up) ];
+    }
+    effect {
+        label: "Once per turn, if a Fiend monster is sent to your GY: You can Special Summon 1 Fiend monster with 1500 or less ATK from your Deck.";
+        condition: [ when(sent_to_graveyard($user)), count(monster & race == FIEND, $event.card) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Fiend monster with 1500 or less ATK from your Deck?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == FIEND & atk <= 1500 & summonable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}

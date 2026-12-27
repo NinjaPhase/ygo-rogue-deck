@@ -1,0 +1,22 @@
+// Limited Edition 10: Holy White (OCG 2006): 1 card with effects not scripted
+// before.
+
+card fiendish_engine_omega {
+    lists: { engine_token: special_summon };
+    effect {
+        label: "During your End Phase: Special Summon 1 \"Engine Token\" (Machine-Type/EARTH/Level 1/ATK 200/DEF 200) in Attack Position.";
+        condition: [ during($user.end_phase), count(face_up, this) > 0 ];
+        resolve: [ free_zones($user) > 0, summon_tokens(engine_token, 1, position = attack) ];
+    }
+    effect {
+        label: "Once per turn: You can have this card gain 1000 ATK until the End Phase. During the End Phase, if this effect of this card was used: Destroy this card.";
+        limit: once_per_turn;
+        condition: [ count(face_up, this) > 0 ];
+        resolve: [ boost(all(face_up, this), 1000, 0, until = end_of_turn), at_end_phase_this_turn($user) ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ destroy(all(face_up & monster, this)) ];
+    }
+}

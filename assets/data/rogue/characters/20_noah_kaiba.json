@@ -50,7 +50,18 @@
         75745607,
         40695128
       ],
-      "relic": "good_spirits"
+      "relic": "good_spirits",
+      "favored": [
+        "spiritual_retribution",
+        "silver_halo",
+        "light_orb",
+        "ritual_dagger",
+        "tribute_power",
+        "crump_card",
+        "silent_rite",
+        "ritual_archive",
+        "light_transplant"
+      ]
     }
   ]
 }

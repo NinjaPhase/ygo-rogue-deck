@@ -73,6 +73,7 @@ impl AppView {
         let Screen::Battle(b) = &mut self.screen else { return Err("no duel on screen".into()) };
         let winner = if won { HUMAN } else { AI_SEAT };
         b.duel.result = Some(duel_core::DuelResult::Win { winner, reason: duel_core::WinReason::LifePoints });
+        b.forget_legal();
         cx.notify();
         Ok(())
     }
@@ -83,6 +84,7 @@ impl AppView {
         use serde_json::json;
         let nav = cx.global::<PadNav>();
         let screen = match &self.screen {
+            Screen::Update(job) => json!({ "name": "update", "status": format!("{:?}", job.status()) }),
             Screen::Title { .. } => json!({ "name": "title" }),
             Screen::Settings(s) => json!({ "name": "settings", "section": format!("{s:?}") }),
             Screen::Slots { mode, confirm_delete, .. } => {
@@ -90,6 +92,8 @@ impl AppView {
             }
             Screen::NewSave { mode, slot, .. } => json!({ "name": "new_save", "mode": mode.name(), "slot": slot }),
             Screen::Hub { .. } => json!({ "name": "hub" }),
+            Screen::StorySelect(_) => json!({ "name": "story_select" }),
+            Screen::StorySpoils(_) => json!({ "name": "story_spoils" }),
             Screen::Trunk(_) => json!({ "name": "trunk" }),
             Screen::Shop(_) => json!({ "name": "shop" }),
             Screen::Rogue(r) => json!({ "name": "rogue", "in_shop": r.in_shop, "guiding": r.guiding }),

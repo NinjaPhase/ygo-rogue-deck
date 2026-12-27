@@ -1,0 +1,18 @@
+// OCG Booster 1 (B1): its 2 new cards with effects, both Spells. The
+// other cards are Normal Monsters or Vol.1 cards (Legendary Sword, Beast
+// Fangs, Violet Crystal, Book of Secret Arts, Power of Kaishin, scripted
+// with Vol.1). Labels are the cards' current text, "LP" for "Life Points".
+
+card blue_medicine {
+    effect {
+        label: "Gain 400 LP.";
+        resolve: [ gain_lp($user, 400) ];
+    }
+}
+
+card raimei {
+    effect {
+        label: "Inflict 300 damage to your opponent.";
+        resolve: [ damage($opp, 300) ];
+    }
+}

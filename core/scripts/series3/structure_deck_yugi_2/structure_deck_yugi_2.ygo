@@ -1,0 +1,21 @@
+// Structure Deck: Yugi Volume 2 (OCG, 2003): 1 card with an effect first
+// printed here (the rest is reprints).
+
+card magical_dimension {
+    effect {
+        label: "If you control a Spellcaster monster: Target 1 monster you control; Tribute that target, then Special Summon 1 Spellcaster monster from your hand, then you can destroy 1 monster on the field.";
+        speed: quick;
+        needs_zone: false;
+        condition: [ count(face_up & race == SPELLCASTER, $user.monster_zone) > 0 ];
+        resolve: [
+            target(monster & count(monster & race == SPELLCASTER & summonable, $user.hand) > 0, 1, $user.monster_zone, 1),
+            tribute($target.1, 1),
+            count($out.1) > 0,
+            keep(special_summon(select(monster & race == SPELLCASTER & summonable, 1, $user.hand)), 2),
+            count($out.2) > 0,
+            if(count(monster, ($user | $opp).monster_zone) > 0, [
+                if(ask("Destroy 1 monster on the field?"), [ destroy(select(monster, 1, ($user | $opp).monster_zone)) ])
+            ])
+        ];
+    }
+}

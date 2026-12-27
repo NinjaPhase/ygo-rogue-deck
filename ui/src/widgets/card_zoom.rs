@@ -91,8 +91,10 @@ fn arrow(id: &'static str, icon: &'static str, d: i32, step: &Step, cx: &mut Con
 
 /// The detail's content (fills the modal's panel). `on_close`: Back, or
 /// the Select glyph clicked; `on_step`: an arrow clicked (-1 or +1).
+/// `action`: the screen's own button (or mark), left of Back.
 pub fn card_zoom(
     z: &CardZoom,
+    action: Option<AnyElement>,
     cx: &mut Context<AppView>,
     on_close: impl Fn(&mut AppView, &mut Window, &mut Context<AppView>) + 'static,
     on_step: impl Fn(&mut AppView, i32, &mut Window, &mut Context<AppView>) + 'static,
@@ -165,6 +167,7 @@ pub fn card_zoom(
                 .child(count("Owned", k.owned.to_string(), theme::fg()))
         }))
         .child(div().flex_1())
+        .children(action)
         .child(back);
 
     let body = v_flex()

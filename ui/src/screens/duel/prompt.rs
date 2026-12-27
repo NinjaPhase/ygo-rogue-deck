@@ -45,7 +45,8 @@ pub(super) fn pick_modal(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
     let n = cards.len();
     // "Discard these cards?" -> "Discard these 2 cards?".
     let question = if n > 1 { title.replace("these cards", &format!("these {n} cards")) } else { title.replace("these cards", "this card") };
-    let good = title.starts_with("Choose");
+    // The answer: the title's verb (Choose, Discard, Tribute).
+    let verb = title.split(' ').next().unwrap_or("Choose").to_string();
     let strip = Strip::of(ask, head.as_ref(), split_head("", &question));
     let preview = cards.into_iter().map(|id| {
         let path = ask.card_path(Some(id));
@@ -66,7 +67,7 @@ pub(super) fn pick_modal(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
             b.cancel();
         }
     });
-    let yes = ask::button(ask, "pick-yes", if good { "Choose" } else { "Discard" }, true, Some(PadButton::A), Some(190.0), |t| t.layer(2).primary(), cx, |this, _, _| {
+    let yes = ask::button(ask, "pick-yes", &verb, true, Some(PadButton::A), Some(190.0), |t| t.layer(2).primary(), cx, |this, _, _| {
         if let Some(b) = this.battle_mut() {
             b.finish();
         }
@@ -80,11 +81,38 @@ pub(super) fn pick_modal(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
     ))
 }
 
+/// An optional choice's question ("Would you like to Set a Spell/Trap
+/// card?") before its cards are picked: a modal that holds the controller
+/// until it is answered, No and Yes (the controller starts on it).
+pub(super) fn optional_modal(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
+    let b = ask.b;
+    let question = b.optional_ask()?;
+    let sel = b.selection.as_ref()?;
+    let id = sel.source.and_then(|s| b.duel.card_at(s));
+    let name = id.map(|id| b.card_name(id)).unwrap_or_default();
+    let strip = Strip::new(ask, id, "Effect", split_head(&name, &question));
+    let no = ask::button(ask, "optional-no", "No", false, Some(PadButton::B), Some(180.0), |t| t.layer(2), cx, |this, _, _| {
+        if let Some(b) = this.battle_mut() {
+            b.answer_optional(false);
+        }
+    });
+    let yes = ask::button(ask, "optional-yes", "Yes", true, Some(PadButton::A), Some(190.0), |t| t.layer(2).primary(), cx, |this, _, _| {
+        if let Some(b) = this.battle_mut() {
+            b.answer_optional(true);
+        }
+    });
+    Some(ask::modal(560.0, v_flex().gap(px(14.0)).child(ask::modal_head(ask::strip(strip, 62.0, 18.0))).children(ask::footer(vec![no, yes], false))))
+}
+
 /// The selection in progress (unless `list_open`: the card list asks it)
 /// as a banner, or a response window.
 pub(super) fn prompt_layer(ask: &Ask, list_open: bool, scroll: &ScrollHandle, cx: &mut Context<AppView>) -> Option<Div> {
     let b = ask.b;
     if b.selection.is_some() {
+        // An optional choice's question: its modal asks instead.
+        if b.optional_ask().is_some() {
+            return None;
+        }
         return (!list_open).then(|| selection_banner(ask, cx)).flatten();
     }
     let wp = b.window_prompt()?;
@@ -106,17 +134,36 @@ fn selection_banner(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
     let count = head.count;
     let strip = Strip::of(ask, Some(&head), head.head.clone()).count(count);
     let mut buttons = Vec::new();
+    // Every Fusion Material picked: the highlight goes to Done and stays on
+    // these two, in a layer over the field's.
+    let held = b.materials_held();
+    if held {
+        buttons.push(ask::button(ask, "cancel-sel", "Cancel", false, Some(PadButton::B), Some(180.0), |t| t.layer(1), cx, |this, _, _| {
+            if let Some(b) = this.battle_mut() {
+                b.cancel();
+            }
+        }));
+    }
     if b.done_in_bar() {
         let good = b.duel.pick_prompt().is_some_and(|(_, good)| good);
-        let label = if hand_pick && !good { "Discard" } else if hand_pick { "Choose" } else { "Done" };
-        buttons.push(ask::button(ask, "done-sel", label, true, None, Some(150.0), |t| t, cx, |this, _, _| {
+        let label = if b.duel.pick_ritual().is_some() {
+            "Tribute"
+        } else if hand_pick && !good {
+            "Discard"
+        } else if hand_pick {
+            "Choose"
+        } else {
+            "Done"
+        };
+        buttons.push(ask::button(ask, "done-sel", label, true, None, Some(150.0), |t| if held { t.layer(1).primary() } else { t }, cx, |this, _, _| {
             if let Some(b) = this.battle_mut() {
                 b.done();
             }
         }));
     }
     if !sel.forced {
-        buttons.push(ask::button(ask, "cancel-sel", "Cancel", false, Some(PadButton::B), Some(180.0), |t| t, cx, |this, _, _| {
+        // B cancels: the controller's highlight stays on the cards.
+        buttons.push(ask::button(ask, "cancel-sel", "Cancel", false, Some(PadButton::B), Some(180.0), |t| t.mouse_only(), cx, |this, _, _| {
             if let Some(b) = this.battle_mut() {
                 b.cancel();
             }
@@ -338,15 +385,20 @@ fn chain_box(ask: &Ask, wp: &WindowPrompt, scroll: &ScrollHandle, cx: &mut Conte
         )
 }
 
-/// FULL CHAIN / NO CHAIN while A / B is held.
-pub(super) fn chain_badge(b: &Battle) -> Option<Div> {
+/// FULL CHAIN / NO CHAIN while A / B is held: under the duel track, as
+/// wide as it.
+pub(super) fn chain_badge(b: &Battle, w: f32) -> Option<Div> {
+    let track = crate::scene::hud::track_rect(w);
     b.chain_mode.map(|m| {
         let (text, color) = match m {
             ChainMode::Full => ("FULL CHAIN // stopping at every chance to respond", rgb(theme::LIME)),
             ChainMode::Skip => ("NO CHAIN // not responding", rgb(theme::RED)),
         };
-        h_flex().absolute().top(px(48.0)).left(px(DETAIL_W)).right_0().justify_center().child(
+        h_flex().absolute().top(px(track[3] + 6.0)).left(px(track[0])).w(px(track[2] - track[0])).justify_center().child(
             div()
+                .w_full()
+                .flex()
+                .justify_center()
                 .px_3()
                 .py_1()
                 .bg(theme::ca(theme::BG, 0.9))

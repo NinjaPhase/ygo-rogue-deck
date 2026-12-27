@@ -8,7 +8,7 @@ scenario {
 }
 summon("Summoned Skull", { 0 })
 pass_until(0, "Idle")
-expect_card(mon(0, 2), "Summoned Skull", "Skull is in the center zone")
+expect_card(mon(0, 0), "Summoned Skull", "Skull is in the Tribute's zone")
 expect(grave(0):has "Celtic Guardian", "the tribute went to the GY")
 expect_cannot("summon", "Silver Fang")
 expect_cannot("set", "Silver Fang")

@@ -50,7 +50,18 @@
         84430950,
         40619825
       ],
-      "relic": "armory_crest"
+      "relic": "armory_crest",
+      "favored": [
+        "guardian_arsenal",
+        "armory_aid",
+        "warrior_blade",
+        "earth_orb",
+        "lancer_spear",
+        "vanguard_call",
+        "inherited_blade",
+        "guardians_call",
+        "ultimate_armory"
+      ]
     }
   ]
 }

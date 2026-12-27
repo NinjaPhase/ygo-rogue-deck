@@ -1,0 +1,22 @@
+// Structure Deck: Blaze of Destruction (OSD3, OCG): 1 card with an effect.
+
+// Rule `infernal-flame-emperor`.
+card infernal_flame_emperor {
+    summon_condition: no_special_summon;
+    effect {
+        label: "Cannot be Special Summoned. When this card is Tribute Summoned: You can banish up to 5 FIRE monsters from your GY; destroy Spells/Traps on the field equal to the number banished to activate this effect.";
+        condition: [
+            when(summoned(this, TRIBUTE)),
+            count(monster & attribute == FIRE, $user.graveyard) > 0,
+            count(spell | trap, ($user | $opp).field) > 0
+        ];
+        optional: true;
+        prompt: "Banish FIRE monsters from your GY to destroy that many Spells/Traps?";
+        cost: [ banish(select(monster & attribute == FIRE, lower_of(5, count(spell | trap, ($user | $opp).field)), $user.graveyard, up_to = true), 1) ];
+        resolve: [
+            if(count(spell | trap, ($user | $opp).field) > 0, [
+                destroy(select(spell | trap, lower_of(count($out.1), count(spell | trap, ($user | $opp).field)), ($user | $opp).field))
+            ])
+        ];
+    }
+}

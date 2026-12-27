@@ -1,0 +1,51 @@
+// Cursed sigils that act in a phase.
+
+sigil blood_crown {
+    effect {
+        label: "Monsters you control gain 500 ATK.";
+        continuous: [ boost(controlled, 500, 0) ];
+    }
+    effect {
+        label: "Once per turn, at the start of your End Phase, take 300 damage.";
+        condition: [ during($user.end_phase) ];
+        limit: once_per_turn;
+        resolve: [ damage($user, 300) ];
+    }
+}
+
+sigil scorched_clock {
+    effect {
+        label: "Once per turn, at the start of your Standby Phase, inflict 400 damage to your opponent.";
+        condition: [ during($user.standby_phase) ];
+        limit: once_per_turn;
+        resolve: [ damage($opp, 400) ];
+    }
+    effect {
+        label: "Once per turn, at the start of your End Phase, take 300 damage.";
+        condition: [ during($user.end_phase) ];
+        limit: once_per_turn;
+        resolve: [ damage($user, 300) ];
+    }
+}
+
+sigil sands_of_time {
+    effect {
+        label: "At the start of your opponent's End Phase, they send the top 2 cards of their Deck to the GY.";
+        condition: [ during($opp.end_phase) ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, 2)) ];
+    }
+    effect {
+        label: "At the start of your End Phase, send the top 2 cards of your Deck to the GY.";
+        condition: [ during($user.end_phase) ];
+        resolve: [ send_to_graveyard(top_of_deck($user, 2)) ];
+    }
+}
+
+sigil poison_of_the_old_man {
+    effect {
+        label: "Once per turn, during your End Phase: Toss a coin. Heads: Gain 500 LP. Tails: Lose 500 LP.";
+        condition: [ during($user.end_phase) ];
+        limit: once_per_turn;
+        resolve: [ if(toss_coins(1) == 1, [ gain_lp($user, 500) ], [ lose_lp($user, 500) ]) ];
+    }
+}

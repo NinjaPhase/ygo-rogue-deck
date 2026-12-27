@@ -1,0 +1,177 @@
+{
+  "name": "Rise of Destiny, Premium Pack 7, Capsule Monster Coliseum promos and three Flaming Eternity cards",
+  "desc": "Turn 3, your Main Phase 1. Tribute Summon Teva (their attacks stop next turn), Thestalos (burns for the Level of the monster it discards) or Behemoth the King of All Animals (1 Tribute, 2000 ATK, Beasts back from the GY); Fusilier Dragon is summoned with no Tribute for half its stats; Eagle Eye stops Traps for its summon. Abyss Soldier discards Nightmare Penguin (WATER) to return a card; Inferno Hammer flips one of theirs face-down after a kill; Blade Rabbit destroys one when it turns to Defense Position. Rare Metalmorph, Astral Barrier, Tragedy, Covering Fire and Return from the Different Dimension are Set for their turn (Return summons your banished Gemini Elf and Basic Insect and banishes them again in the End Phase). Flint and Necklace of Command equip; Mokey Mokey Smackdown and Harpies' Hunting Ground are Continuous Spells. Sasuke Samurai #4 tosses a coin. Serial Spell (in hand) is chained to Pot of Greed-like Normal Spells such as Monster Reincarnation or Back to Square One. Andro Sphinx and Sphinx Teleia are on the field: Dark Hole (or Raigeki) destroys both and Theinen the Great Sphinx (in the Deck) can be Special Summoned for 500 LP (they cannot Special Summon themselves: Pyramid of Light is not scripted).",
+  "seed": 7101,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Inferno Hammer",
+        "Teva",
+        "Familiar Knight",
+        "Rare Metal Dragon",
+        "Peten the Dark Clown",
+        "Eagle Eye",
+        "Fusilier Dragon, the Dual-Mode Beast",
+        "Behemoth the King of All Animals",
+        "Blade Rabbit",
+        "Thestalos the Firestorm Monarch",
+        "Dekoichi the Battlechanted Locomotive",
+        "Nightmare Penguin",
+        "Harpie Lady 1",
+        "Raging Flame Sprite",
+        "The Creator",
+        "The Creator Incarnate",
+        "Back to Square One",
+        "Monster Reincarnation",
+        "Machine Duplication",
+        "Element Saurus",
+        "Serial Spell"
+      ],
+      "monsters": [
+        {
+          "card": "Andro Sphinx",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Sphinx Teleia",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Sasuke Samurai #4",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Abyss Soldier",
+          "pos": "atk",
+          "zone": 3
+        },
+        {
+          "card": "B.E.S. Big Core",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Rare Metalmorph",
+          "zone": 0
+        },
+        {
+          "card": "Return from the Different Dimension",
+          "zone": 1
+        },
+        {
+          "card": "Astral Barrier",
+          "zone": 2
+        },
+        {
+          "card": "Tragedy",
+          "zone": 3
+        },
+        {
+          "card": "Covering Fire",
+          "zone": 4
+        }
+      ],
+      "grave": [
+        "Celtic Guardian",
+        "Sinister Serpent",
+        "Silver Fang",
+        "Mokey Mokey",
+        "Mokey Mokey",
+        "Mokey Mokey King"
+      ],
+      "banished": [
+        "Gemini Elf",
+        "Basic Insect"
+      ],
+      "deck": [
+        "Theinen the Great Sphinx",
+        "Lighten the Load",
+        "Flint",
+        "Necklace of Command",
+        "Triangle Ecstasy Spark",
+        "Inferno Tempest",
+        "Ballista of Rampart Smashing",
+        "Mokey Mokey Smackdown",
+        "Harpies' Hunting Ground",
+        "Card Destruction",
+        "Mokey Mokey",
+        "Mokey Mokey",
+        "Roc from the Valley of Haze",
+        "Heavy Mech Support Platform",
+        "Machine King",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Dark Blade the Dragon Knight",
+        "Mokey Mokey King"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Sangan",
+        "Celtic Guardian",
+        "Pot of Greed"
+      ],
+      "monsters": [
+        {
+          "card": "Giant Soldier of Stone",
+          "pos": "def",
+          "zone": 0
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "set",
+          "zone": 1
+        },
+        {
+          "card": "Blue-Eyes White Dragon",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Gemini Elf",
+          "pos": "atk",
+          "zone": 3
+        },
+        {
+          "card": "Celtic Guardian",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Trap Hole",
+          "zone": 0
+        },
+        {
+          "card": "Mirror Force",
+          "zone": 1
+        }
+      ],
+      "grave": [
+        "Silver Fang",
+        "Dark Hole"
+      ]
+    }
+  }
+}

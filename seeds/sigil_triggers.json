@@ -1,0 +1,28 @@
+{
+  "name": "Sigil triggers: burn, a second Warrior, your End Phase's order, against Tax",
+  "desc": "Normal Summon Celtic Guardian: Vanguard Call offers Axe Raider from your hand. Attack Battle Ox with Curse of Dragon: Dragon's Claws inflicts 500. Dark Hole destroying Darkfire Soldier #1: Funeral Pyre inflicts 600. In your End Phase Eternal Flame (200 damage) and Tax (you take 200) trigger together, so you pick which goes on the chain first.",
+  "seed": 7,
+  "round": 2,
+  "character": "yami_yugi",
+  "lp": 6000,
+  "sigils": ["vanguard_call", "dragons_claws", "funeral_pyre", "eternal_flame", "healing_spring", "healing_echo"],
+  "curses": ["tax"],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": ["Celtic Guardian", "Axe Raider", "Dark Hole"],
+      "monsters": [
+        { "card": "Curse of Dragon", "pos": "atk" },
+        { "card": "Darkfire Soldier #1", "pos": "atk" }
+      ]
+    },
+    "them": {
+      "hand": ["Blue-Eyes White Dragon"],
+      "monsters": [{ "card": "Battle Ox", "pos": "atk" }]
+    }
+  }
+}

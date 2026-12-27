@@ -1,0 +1,60 @@
+// Curses that change what you can Summon or Set, and the Token one.
+
+curse no_specials {
+    effect {
+        label: "Neither player can Special Summon monsters.";
+        continuous: [ no_special_summons() ];
+    }
+    amplified {
+        effect {
+            label: "You cannot Special Summon monsters.";
+            continuous: [ cannot_special_summon() ];
+        }
+    }
+}
+
+// Rule `shield-breaker`.
+curse shield_breaker {
+    effect {
+        label: "You cannot Set monsters, except by Special Summon.";
+        continuous: [ cannot_set_monsters() ];
+    }
+    amplified {
+        effect {
+            label: "You cannot Summon or Set monsters in Defense Position. Effects that would Summon a monster in Defense Position cannot be activated.";
+            continuous: [ cannot_set_monsters(), cannot_summon_in_defense() ];
+        }
+    }
+}
+
+// Rule `tribute-payment`.
+curse tribute_payment {
+    effect {
+        label: "You must Tribute 1 additional monster to Tribute Summon or Tribute Set a monster.";
+        continuous: [ more_tributes(1) ];
+    }
+    amplified {
+        effect {
+            label: "You cannot Tribute Summon or Tribute Set monsters.";
+            continuous: [ cannot_tribute_to_summon() ];
+        }
+    }
+}
+
+// Rule `sigils-without-a-chain`.
+curse ojamagic {
+    effect {
+        label: "During each of your Standby Phases: Special Summon 1 \"Ojama Token\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position.";
+        condition: [ during($user.standby_phase) ];
+        maintenance: true;
+        resolve: [ summon_tokens(ojamagic_token, 1, position = defense, tribute_summon = false, leave_damage = 500) ];
+    }
+    amplified {
+        effect {
+            label: "At the start of the Duel: Special Summon 2 \"Ojama Tokens\" (Beast/LIGHT/Level 2/ATK 0/DEF 1000) to your field in Defense Position.";
+            condition: [ when(duel_start()) ];
+            maintenance: true;
+            resolve: [ summon_tokens(amplified_ojamagic_token, 2, position = defense, tribute_summon = false, leave_damage = 1000) ];
+        }
+    }
+}

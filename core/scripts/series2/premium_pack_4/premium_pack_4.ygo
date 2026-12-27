@@ -1,0 +1,75 @@
+// OCG Premium Pack 4 (PP4, January 2001): its cards with scripts. Dark
+// Magician (Arkana) is the second print of "Dark Magician", a Normal
+// Monster. Labels are the cards' current text, "LP" for "Life Points".
+
+// A Spellcaster whose ATK follows the Graveyards (both players') as they
+// change.
+card dark_magician_girl {
+    lists: { dark_magician: mention, magician_of_black_chaos: mention };
+    effect {
+        label: "Gains 300 ATK for every \"Dark Magician\" or \"Magician of Black Chaos\" in the GYs.";
+        continuous: [ boost(this, 300, 0, per = count(name == dark_magician | name == magician_of_black_chaos, ($user | $opp).graveyard)) ];
+    }
+}
+
+// Spells.
+
+// "If you control": checked as it is activated, the card face-up anywhere on
+// the field (a Dark Magician equipped to Relinquished counts).
+card thousand_knives {
+    lists: { dark_magician: mention };
+    effect {
+        label: "If you control \"Dark Magician\": Target 1 monster your opponent controls; destroy that target.";
+        condition: [ on_field(name == dark_magician, $user) ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+// The lock on other Summons is an oath effect (ygopro puts it in the cost):
+// it holds from the activation, so a card chained to the Spell (Call of the
+// Haunted) can't Summon either, and Serial Spell's summon leaves nothing for
+// the Spell to do. Only this card's own Special Summon is let through.
+card dark_magic_curtain {
+    lists: { dark_magician: special_summon };
+    effect {
+        label: "Pay half your LP; Special Summon 1 \"Dark Magician\" from your Deck. You cannot Summon other monsters the turn you activate this card (but you can Normal Set).";
+        condition: [ !has_summoned($user) ];
+        cost: [ pay_lp($user, half), no_summons($user) ];
+        resolve: [ special_summon(select(name == dark_magician, 1, $user.deck, select = true)) ];
+    }
+}
+
+// The destroyed monster first: the control goes over only if it was
+// destroyed (ygopro's c25774450).
+card mystic_box {
+    effect {
+        label: "Target 1 monster your opponent controls and 1 monster you control; destroy the first target, then give control of the second target to your opponent.";
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            target(monster, 1, $user.monster_zone, 2),
+            destroy($target.1, 1),
+            count(card, $out.1) > 0,
+            give_control($target.2)
+        ];
+    }
+}
+
+// Traps.
+
+// The attack must still be there to be negated, else no damage (the
+// official ruling; ygopro's c62279055).
+card magic_cylinder {
+    effect {
+        label: "When an opponent's monster declares an attack: Target the attacking monster; negate the attack, and if you do, inflict damage to your opponent equal to its ATK.";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [
+            target(attacking, 1, $opp.monster_zone, 1),
+            count(attacking, $target.1) > 0,
+            negate_attack(),
+            damage($opp, sum(atk, $target.1))
+        ];
+    }
+}

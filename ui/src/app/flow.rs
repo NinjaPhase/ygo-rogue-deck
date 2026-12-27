@@ -14,8 +14,9 @@ impl AppView {
     pub(crate) fn write_save(&mut self) -> Option<String> {
         // The run's sigil systems follow what changed (a sigil gained, a
         // Deck edit): Relic Picker's offer, Bounty List, Pure Chaos.
-        if let (Some(save), Some(db), Ok(data)) = (self.save.as_mut(), self.db.as_ref(), self.rogue_data.as_ref()) {
-            save.prepare_run(db, data);
+        let data = self.rogue_data();
+        if let (Some(save), Some(db), Ok(data)) = (self.save.as_mut(), self.db.as_ref(), data) {
+            save.prepare_run(db, &data);
         }
         let save = self.save.as_ref()?;
         self.store.save(save).err().map(|e| {
@@ -35,8 +36,8 @@ impl AppView {
         match loaded {
             Ok(Some(mut save)) => {
                 // A Rogue save from before runs existed starts a fresh run.
-                if mode == Mode::Rogue {
-                    let data = match self.rogue_data() {
+                if mode.is_run() {
+                    let data = match self.data_for(mode) {
                         Ok(d) => d,
                         Err(e) => {
                             self.screen = Screen::Slots { mode, confirm_delete: None, error: Some(e) };
@@ -48,10 +49,9 @@ impl AppView {
                     {
                         save = SaveData::new(mode, slot, StartKind::Scratch, &db, Some(&data), now_seed());
                     }
-                    // Opponents on offer, for runs from before they were.
-                    if let Some(run) = &mut save.rogue {
-                        run.normalize(Some(&data));
-                    }
+                    // Opponents on offer, for runs from before they were; and
+                    // what an update took out of the game.
+                    save.update_run(&data, now_seed());
                     // A run quit during a duel (from before quick-saves) lost
                     // that duel.
                     if let Some(run) = &save.rogue
@@ -62,7 +62,12 @@ impl AppView {
                         save.record_rogue_result(false, &rogue::Scorecard::default(), &rogue::DuelStats::default(), &db, &data, now_seed());
                     }
                 }
+                // A Story duel quit before it was quick-saved isn't counted.
+                if let Some(story) = save.story.as_mut().filter(|_| save.battle.is_none()) {
+                    story.opponent = None;
+                }
                 let resume = save.battle.clone();
+                let spoils = save.rogue.is_none() && save.spoils().is_some();
                 self.save = Some(save);
                 // A duel left mid-way carries on.
                 if let Some(saved) = resume {
@@ -77,18 +82,28 @@ impl AppView {
                         }
                     }
                 }
+                // A won Story duel's roulette, left before it was taken.
+                if spoils {
+                    self.screen = Screen::StorySpoils(crate::screens::rogue::spoils::StorySpoilsState::new());
+                    return cx.notify();
+                }
                 return self.go_hub(cx);
             }
             // A run has no start options.
-            Ok(None) if mode == Mode::Rogue => return self.create_save(mode, slot, StartKind::Scratch, cx),
-            Ok(None) => self.screen = Screen::NewSave { mode, slot, start: StartKind::Starter },
+            Ok(None) if mode.is_run() => return self.create_save(mode, slot, StartKind::Scratch, cx),
+            Ok(None) => self.screen = Screen::NewSave { mode, slot, start: StartKind::Starter, starter: 0 },
             Err(e) => self.screen = Screen::Slots { mode, confirm_delete: None, error: Some(e) },
         }
         cx.notify();
     }
 
     pub(crate) fn create_save(&mut self, mode: Mode, slot: usize, start: StartKind, cx: &mut Context<Self>) {
-        let data = if mode == Mode::Rogue { self.rogue_data().map(Some) } else { Ok(None) };
+        // The cards first: they gate the run data.
+        if let Err(e) = self.card_db() {
+            self.screen = Screen::Slots { mode, confirm_delete: None, error: Some(e) };
+            return cx.notify();
+        }
+        let data = if mode.is_run() { self.data_for(mode).map(Some) } else { Ok(None) };
         match self.card_db().and_then(|db| Ok((db, data?))) {
             Ok((db, data)) => {
                 self.save = Some(SaveData::new(mode, slot, start, &db, data.as_deref(), now_seed()));
@@ -100,6 +115,14 @@ impl AppView {
     }
 
     pub(crate) fn delete_slot(&mut self, mode: Mode, slot: usize, cx: &mut Context<Self>) {
+        // How far a run given up got.
+        if mode.is_run()
+            && self.card_db().is_ok()
+            && let Ok(Some(save)) = self.store.load(mode, slot)
+        {
+            self.write_run_log_of(&save, true);
+            self.send_logs();
+        }
         let error = self.store.delete(mode, slot).err().map(|e| e.to_string());
         self.screen = Screen::Slots { mode, confirm_delete: None, error };
         cx.notify();
@@ -161,7 +184,7 @@ impl AppView {
             Screen::Slots { mode: save.mode, confirm_delete: None, error }
         } else {
             let ids = std::mem::take(&mut self.pending_unlocks);
-            Screen::Unlock(Box::new(UnlockState::new(ids, AfterUnlock::Slots { mode: save.mode, error })))
+            Screen::Unlock(Box::new(UnlockState::new(save.mode, ids, AfterUnlock::Slots { mode: save.mode, error })))
         };
         cx.notify();
     }
@@ -170,6 +193,9 @@ impl AppView {
     /// still going; a finished run shows them after Finish run), then the
     /// hub.
     pub(crate) fn after_reward(&mut self, cx: &mut Context<Self>) {
+        if self.save.as_ref().is_some_and(|s| s.rogue.is_none() && s.story.is_some()) {
+            return self.after_story_reward(cx);
+        }
         let run_on = self.save.as_ref().and_then(|s| s.rogue.as_ref()).is_some_and(|r| !r.is_over());
         if !run_on || self.pending_unlocks.is_empty() {
             return self.go_hub(cx);
@@ -178,7 +204,8 @@ impl AppView {
         self.reward = None;
         let _ = self.write_save();
         let ids = std::mem::take(&mut self.pending_unlocks);
-        self.screen = Screen::Unlock(Box::new(UnlockState::new(ids, AfterUnlock::Hub)));
+        let mode = self.save.as_ref().map_or(duel_core::Mode::Rogue, |s| s.mode);
+        self.screen = Screen::Unlock(Box::new(UnlockState::new(mode, ids, AfterUnlock::Hub)));
         cx.notify();
     }
 

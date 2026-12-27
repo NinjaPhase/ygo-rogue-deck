@@ -1,0 +1,30 @@
+{
+  "name": "Series 2 effect cards: wave 13",
+  "desc": "Their turn, Main Phase 1: they will attack. In their Battle Phase, activate your Set Magical Hats: choose 1 of your monsters and 2 Spells/Traps from your Deck; the Spells/Traps are Special Summoned as 0/0 Normal Monsters in face-down Defense Position, your monster is Set, and the 3 are shuffled. The 2 from your Deck are destroyed when the Battle Phase ends. On your turn, activate Prohibition and declare a card name in the card search (type to filter, click to declare): cards with that name can't be summoned, Set or activated, but those already on the field still can be.",
+  "seed": 2613,
+  "board": {
+    "turn": 4,
+    "active": "them",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Prohibition", "Battle Ox"],
+      "monsters": [
+        {"card": "Silver Fang", "pos": "atk", "zone": 1}
+      ],
+      "spell_traps": [
+        {"card": "Magical Hats", "zone": 0}
+      ],
+      "deck": ["Dark Hole", "Pot of Greed", "Swords of Revealing Light", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Battle Ox", "Mystic Horseman", "Silver Fang"],
+      "monsters": [
+        {"card": "Battle Ox", "pos": "atk", "zone": 0},
+        {"card": "Mystic Horseman", "pos": "atk", "zone": 1}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

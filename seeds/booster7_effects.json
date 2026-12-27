@@ -1,0 +1,92 @@
+{
+  "name": "Booster 7 effect cards",
+  "desc": "Turn 3, your Main Phase 1. Field: Castle of Dark Illusions (Set: Flip Summon it, and every Zombie gains 200 ATK/DEF, 200 more in each of your next 4 Standby Phases, theirs too), Pumpking the King of Ghosts (100 with the Castle, then 100 more in each of 4 of your Standby Phases), Crass Clown in Defense (change it to Attack: return their Silver Fang), Dream Clown in Attack (change it to Defense: destroy one of theirs), Yado Karu (change it to Defense: put any cards from your hand on the bottom of your Deck, in the order picked). Hand: Jirai Gumo (summon it and attack: call a coin; wrong, you lose half your LP), Insect Soldiers of the Sky (attack their WIND Princess of Tsurugi: 2000 ATK in the Damage Step), Tainted Wisdom (change it to Defense next turn: your Deck is shuffled), The Little Swordsman of Aile, The Bistro Butcher, Ancient Brain; Heavy Storm (their Set Trap Hole and your Gryphon Wing go), Ring of Magnetism (on one of yours, -500/-500: their monsters can only attack it), Stim-Pack (+700 ATK, -200 each of your Standby Phases), Share the Pain, Polymerization (Crass Clown + Dream Clown: Bickuribox; Tainted Wisdom + Ancient Brain: Skull Knight). Gryphon Wing is Set, but answers only Harpie's Feather Duster, which isn't scripted yet.",
+  "seed": 2026,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Jirai Gumo",
+        "Insect Soldiers of the Sky",
+        "Tainted Wisdom",
+        "The Little Swordsman of Aile",
+        "The Bistro Butcher",
+        "Ancient Brain",
+        "Heavy Storm",
+        "Ring of Magnetism",
+        "Stim-Pack",
+        "Share the Pain",
+        "Polymerization"
+      ],
+      "monsters": [
+        {
+          "card": "Castle of Dark Illusions",
+          "pos": "set",
+          "zone": 0
+        },
+        {
+          "card": "Pumpking the King of Ghosts",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Crass Clown",
+          "pos": "def",
+          "zone": 2
+        },
+        {
+          "card": "Dream Clown",
+          "pos": "atk",
+          "zone": 3
+        },
+        {
+          "card": "Yado Karu",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Gryphon Wing",
+          "zone": 0
+        }
+      ],
+      "extra": [
+        "Bickuribox",
+        "Skull Knight"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Silver Fang"
+      ],
+      "monsters": [
+        {
+          "card": "Princess of Tsurugi",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Armored Zombie",
+          "pos": "atk",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Trap Hole",
+          "zone": 2
+        }
+      ]
+    }
+  }
+}

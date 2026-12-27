@@ -1,0 +1,20 @@
+// Structure Deck: Curse of Darkness (OCG 2007-03-08): 1 card with an effect
+// not scripted before. Labels are the cards' current text, "LP" for "Life
+// Points".
+
+// A Normal Summon, not a Set, without Tributing (ygopro's c28601770 is a
+// summon procedure only). In either player's End Phase while it stays as it
+// was summoned; turned face-down in answer it is still destroyed, and its
+// controller then takes the damage (rule `mist-archfiend`).
+card mist_archfiend {
+    effect {
+        label: "You can Normal Summon this card without Tributing.";
+        continuous: [ summon_without_tributes() ];
+    }
+    effect {
+        label: "Once per turn, during the End Phase, if this card was Summoned this way: Destroy this card, and if you do, take 1000 damage.";
+        condition: [ during(($user | $opp).end_phase), count(summoned_without_tributes, this) > 0 ];
+        limit: once_per_turn;
+        resolve: [ destroy(this, 1), count(card, $out.1) > 0, damage($user, 1000) ];
+    }
+}

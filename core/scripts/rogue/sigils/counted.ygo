@@ -1,0 +1,106 @@
+// Sigils that raise ATK/DEF for each of something.
+
+sigil prismatic_menagerie {
+    effect {
+        label: "Monsters you control gain 100 ATK for each different Type among face-up monsters you control (max. 500).";
+        continuous: [ boost(controlled, 100, 0, per = different(race, face_up, $user.monster_zone), max = 500) ];
+    }
+}
+
+sigil commoners_epitaph {
+    effect {
+        label: "Monsters you control gain 75 ATK for each Normal Monster in your GY (max. 600).";
+        continuous: [ boost(controlled, 75, 0, per = count(monster & normal, $user.graveyard), max = 600) ];
+    }
+}
+
+sigil grave_lantern {
+    effect {
+        label: "Monsters you control gain 100 DEF for each monster in your GY (max. 800).";
+        continuous: [ boost(controlled, 0, 100, per = count(monster, $user.graveyard), max = 800) ];
+    }
+}
+
+sigil arcane_resonance {
+    effect {
+        label: "Monsters you control gain 100 ATK for each face-up Spell/Trap on the field.";
+        continuous: [ boost(controlled, 100, 0, per = count(face_up & (spell | trap), ($user | $opp).field)) ];
+    }
+}
+
+sigil exile_standard {
+    effect {
+        label: "Monsters you control gain 50 ATK for each banished monster.";
+        continuous: [ boost(controlled, 50, 0, per = count(monster, ($user | $opp).banished)) ];
+    }
+}
+
+sigil counterweight {
+    effect {
+        label: "Monsters you control gain 100 ATK for each Spell Counter on your field.";
+        continuous: [ boost(controlled, 100, 0, per = sum(spell_counters, face_up, $user.field)) ];
+    }
+}
+
+sigil unionize {
+    effect {
+        label: "Monsters you control gain 300 ATK for each Union monster equipped to them.";
+        continuous: [ boost(controlled, 300, 0, per = count(all(union, equips_of(outer)))) ];
+    }
+}
+
+sigil overcharge {
+    effect {
+        label: "Thunder monsters you control gain 200 ATK for each other face-up Thunder monster you control.";
+        continuous: [ boost(race == THUNDER & controlled, 200, 0, per = count(face_up & race == THUNDER, $user.monster_zone) - 1) ];
+    }
+}
+
+sigil kindred_bond {
+    effect {
+        label: "Monsters you control gain 100 ATK/DEF for each other face-up monster you control with the same Type.";
+        continuous: [ boost(controlled, 100, 100, per = count(face_up & race == outer.race, $user.monster_zone) - 1) ];
+    }
+}
+
+sigil harpies_of_a_feather {
+    effect {
+        label: "\"Harpie\" monsters you control gain 200 ATK for each face-up \"Harpie\" monster on the field.";
+        continuous: [ boost(archetype("Harpie") & controlled, 200, 0, per = count(face_up & archetype("Harpie"), ($user | $opp).monster_zone)) ];
+    }
+}
+
+sigil gravekeepers_union {
+    effect {
+        label: "\"Gravekeeper's\" monsters you control gain 200 ATK for each face-up \"Gravekeeper's\" monster on the field.";
+        continuous: [ boost(archetype("Gravekeeper's") & controlled, 200, 0, per = count(face_up & archetype("Gravekeeper's"), ($user | $opp).monster_zone)) ];
+    }
+}
+
+sigil amazoness_hunters {
+    effect {
+        label: "\"Amazoness\" monsters you control gain 200 ATK for each face-up \"Amazoness\" monster on the field.";
+        continuous: [ boost(archetype("Amazoness") & controlled, 200, 0, per = count(face_up & archetype("Amazoness"), ($user | $opp).monster_zone)) ];
+    }
+}
+
+sigil ojama_gang {
+    effect {
+        label: "\"Ojama\" monsters you control gain 1000 ATK for each face-up \"Ojama\" monster on the field.";
+        continuous: [ boost(archetype("Ojama") & controlled, 1000, 0, per = count(face_up & archetype("Ojama"), ($user | $opp).monster_zone)) ];
+    }
+}
+
+sigil dark_scorpion_squad {
+    effect {
+        label: "\"Dark Scorpion\" and \"Don Zaloog\" monsters you control gain 200 ATK for each face-up \"Dark Scorpion\" or \"Don Zaloog\" monster on the field and each one in your GY.";
+        continuous: [ boost((archetype("Dark Scorpion") | archetype("Don Zaloog")) & controlled, 200, 0, per = count(face_up & (archetype("Dark Scorpion") | archetype("Don Zaloog")), ($user | $opp).monster_zone) + count(monster & (archetype("Dark Scorpion") | archetype("Don Zaloog")), $user.graveyard)) ];
+    }
+}
+
+sigil all_for_one_terrorking {
+    effect {
+        label: "\"Terrorking Archfiend\" monsters you control gain 500 ATK for each other face-up Archfiend monster on the field.";
+        continuous: [ boost(archetype("Terrorking Archfiend") & controlled, 500, 0, per = count(face_up & archetype("Archfiend"), ($user | $opp).monster_zone) - 1) ];
+    }
+}

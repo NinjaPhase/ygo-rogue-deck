@@ -51,7 +51,14 @@
         40133511,
         5758500
       ],
-      "relic": "exile_standard"
+      "relic": "exile_standard",
+      "favored": [
+        "omni_banishment",
+        "ghost_destruction",
+        "dimensional_rift",
+        "dark_orb",
+        "light_orb"
+      ]
     }
   ]
 }

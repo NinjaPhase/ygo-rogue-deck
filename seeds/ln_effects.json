@@ -1,0 +1,175 @@
+{
+  "name": "Labyrinth of Nightmare effect cards",
+  "desc": "Turn 3, your Main Phase 1. Your Destiny Board places the next Spirit Message (N, A, L from your hand or Deck) at each of their End Phases; with all four you win, and if one leaves, the rest go too. Bazoo banishes up to 3 monsters from your GY for 300 ATK each till the end of their turn. Zombyra can't attack directly and loses 200 ATK for each monster it destroys. Polymerization (or Fusion Gate, which they can use too) fuses Zombyra and Maryokutai into The Last Warrior from Another Planet; De-Fusion brings them back, Supply returns them from the GY. From the hand: Dark Necrofear (banish 3 Fiends), Soul of Purity and Light (2 LIGHT), Spirit of Flames, Aqua Spirit, The Rock Spirit, Garuda the Wind Spirit (1 FIRE, WATER, EARTH, WIND). Spirit Elimination makes those banishes come from your field instead. Gilasaurus summons itself but offers them a monster from their GY. Your Skull Lair banishes as many as a Level to destroy a monster of it; Deal of Phantom gains 100 ATK for each monster in your GY; Collected Power gathers the Equip Cards. Bait Doll reveals their Set card: Reinforcements is forced to activate, a mistimed Trap is destroyed. Cyclon Laser equips Gradius only; Dragonic Attack a Warrior; Ekibyo Drakmord lasts 2 of its controller's turns. Their Dreamsprite moves an attack, Kycoo stops you banishing from GYs, Obnoxious Celtic Guard survives 1900 or more ATK, and their Set Dark Spirit of the Silent, Royal Command and Destruction Punch answer you. Jowgen locks Special Summons: summon it last. Swift Gaia is summoned without Tributes only as the only card in your hand.",
+  "seed": 2107,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Spirit Elimination",
+        "Bait Doll",
+        "De-Fusion",
+        "Fusion Gate",
+        "Ekibyo Drakmord",
+        "Miracle Dig",
+        "Dragonic Attack",
+        "Cyclon Laser",
+        "Spiritualism",
+        "The Dark Door",
+        "Vengeful Bog Spirit",
+        "Polymerization",
+        "Spirit of Flames",
+        "Aqua Spirit",
+        "The Rock Spirit",
+        "Garuda the Wind Spirit",
+        "Soul of Purity and Light",
+        "Dark Necrofear",
+        "Gilasaurus",
+        "Summoner of Illusions",
+        "Supply",
+        "Jowgen the Spiritualist",
+        "Riryoku Field",
+        "Graverobber's Retribution",
+        "Blind Destruction",
+        "The Emperor's Holiday",
+        "Spirit Message \"N\"",
+        "Swift Gaia the Fierce Knight",
+        "Cyber Harpie Lady",
+        "The Mask of Remnants",
+        "Celtic Guardian"
+      ],
+      "monsters": [
+        {
+          "card": "Bazoo the Soul-Eater",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Zombyra the Dark",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Maryokutai",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Gradius",
+          "pos": "atk",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Destiny Board",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "Spirit Message \"I\"",
+          "up": true,
+          "zone": 1
+        },
+        {
+          "card": "Collected Power",
+          "zone": 2
+        },
+        {
+          "card": "Skull Lair",
+          "up": true,
+          "zone": 3
+        },
+        {
+          "card": "Deal of Phantom",
+          "zone": 4
+        }
+      ],
+      "grave": [
+        "Feral Imp",
+        "Feral Imp",
+        "Feral Imp",
+        "Ryu-Ran",
+        "Mystical Elf",
+        "Mystical Elf",
+        "Celtic Guardian",
+        "Harpie Lady",
+        "Hyosube",
+        "Silver Fang"
+      ],
+      "deck": [
+        "Spirit Message \"A\"",
+        "Spirit Message \"L\"",
+        "Kuriboh",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "The Last Warrior from Another Planet"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Kuriboh"
+      ],
+      "monsters": [
+        {
+          "card": "Dreamsprite",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Kycoo the Ghost Destroyer",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Summoned Skull",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Tornado Bird",
+          "pos": "set",
+          "zone": 3
+        },
+        {
+          "card": "Obnoxious Celtic Guard",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Dark Spirit of the Silent",
+          "zone": 0
+        },
+        {
+          "card": "Royal Command",
+          "zone": 1
+        },
+        {
+          "card": "Destruction Punch",
+          "zone": 2
+        },
+        {
+          "card": "Reinforcements",
+          "zone": 3
+        }
+      ],
+      "grave": [
+        "Blue-Eyes White Dragon",
+        "Silver Fang"
+      ]
+    }
+  }
+}

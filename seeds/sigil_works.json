@@ -1,0 +1,30 @@
+{
+  "name": "What sigils do: Imprint, Becomes it, Split, Scan, Strike, Medal fires and pours",
+  "desc": "Normal Summon Celtic Guardian: Warrior Blade and Earth Orb stamp it, then Vanguard Call's medal becomes Axe Raider (say Yes). End your turn: Eternal Flame's medal fires. In the opponent's End Phase Eye of the Typhoon flies through a Set card. In your Standby Phase Healing Spring pours, Moth Brood breaks into a Moth Token, The Creator brings back Dark Magician and Magician's Bond finds a card in your Deck.",
+  "seed": 7,
+  "round": 1,
+  "character": "yami_yugi",
+  "lp": 6000,
+  "sigils": ["warrior_blade", "earth_orb", "vanguard_call", "eternal_flame", "eye_of_the_typhoon", "healing_spring", "moth_brood", "the_creator", "magicians_bond"],
+  "curses": [],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": ["Celtic Guardian", "Axe Raider", "Beaver Warrior"],
+      "deck": ["Beaver Warrior", "Mystical Elf", "Dark Magician Girl", 46986414, "Dark Magic Attack", "Skilled Dark Magician", "Celtic Guardian", "Giant Soldier of Stone", "Mystical Elf", "Giant Soldier of Stone", "Beaver Warrior", "Celtic Guardian"],
+      "grave": [46986414],
+      "monsters": [
+        { "card": "Basic Insect", "pos": "def" }
+      ]
+    },
+    "them": {
+      "hand": ["Blue-Eyes White Dragon"],
+      "monsters": [{ "card": "Battle Ox", "pos": "def" }],
+      "spell_traps": [{ "card": "Magic Jammer", "zone": 1 }, { "card": "Negate Attack", "zone": 2 }]
+    }
+  }
+}

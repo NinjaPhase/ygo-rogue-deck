@@ -1,0 +1,46 @@
+// Sigils that raise ATK/DEF while something is true.
+
+sigil last_word {
+    effect {
+        label: "While you have no cards in your hand, monsters you control gain 700 ATK.";
+        continuous: [ boost(controlled, 700, 0, while = count(card, $user.hand) == 0) ];
+    }
+}
+
+sigil lone_champion {
+    effect {
+        label: "While you control exactly 1 monster, monsters you control gain 200 ATK.";
+        continuous: [ boost(controlled, 200, 0, while = count(monster, $user.monster_zone) == 1) ];
+    }
+}
+
+sigil eclipse_locket {
+    effect {
+        label: "While you have a LIGHT and a DARK monster in your GY, monsters you control gain 350 ATK/DEF.";
+        continuous: [ boost(controlled, 350, 350, while = count(monster & attribute == LIGHT, $user.graveyard) > 0 & count(monster & attribute == DARK, $user.graveyard) > 0) ];
+    }
+}
+
+sigil sun_and_moon_dial {
+    effect {
+        label: "During your turn, monsters you control gain 200 ATK. During your opponent's turn, monsters you control gain 200 DEF.";
+        continuous: [
+            boost(controlled, 200, 0, while = turn_of($user)),
+            boost(controlled, 0, 200, while = turn_of($opp))
+        ];
+    }
+}
+
+sigil underdogs_emblem {
+    effect {
+        label: "While your LP are lower than your opponent's and you control fewer monsters than your opponent, monsters you control gain 900 ATK.";
+        continuous: [ boost(controlled, 900, 0, while = lp($user) < lp($opp) & count(monster, $user.monster_zone) < count(monster, $opp.monster_zone)) ];
+    }
+}
+
+sigil twin_banner {
+    effect {
+        label: "While you control exactly 2 face-up monsters with different Types and no other monsters, monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(controlled, 200, 200, while = count(monster, $user.monster_zone) == 2 & count(face_up, $user.monster_zone) == 2 & count(face_up & race == outer.race, $user.monster_zone) == 1) ];
+    }
+}

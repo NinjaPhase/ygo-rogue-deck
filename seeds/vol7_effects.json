@@ -1,0 +1,159 @@
+{
+  "name": "Vol.7 effect cards",
+  "desc": "Turn 3, your Main Phase 1. Their Swamp Battleguard and Lava Battleguard each gain 500 ATK for the other. Catapult Turtle: once a turn, Tribute a monster (pick it) for damage equal to half its ATK. Barrel Dragon: once a turn, target their monster and toss 3 coins, destroying it on 2 Heads. Flip Summon The Immortal of Thunder for 3000 LP; once that has resolved, it costs you 5000 LP when it leaves the field for the GY. Dark Elf pays 1000 LP each time it attacks. D.D. Warrior banishes itself and the monster it battles after damage calculation. Attack their The Unhappy Maiden: destroyed by battle, it ends your Battle Phase. Attack their Set Princess of Tsurugi: flipped, she burns you 500 for each of your Spells/Traps. Their Set Mirror Force answers an attack by destroying your Attack Position monsters; your face-up Robbin' Goblin discards a random card from their hand when your monster deals them battle damage. In hand: Thunder Dragon (discard it: add up to 2 from your Deck), then Polymerization for Twin-Headed Thunder Dragon (free a zone first: Catapult Turtle). Tremendous Fire (1000 to them, 500 to you). Shield & Sword switches original ATK/DEF on the field this turn. Block Attack turns their Attack Position monster to Defense. Equip Spells: Sword of Deep-Seated (+500 ATK/DEF; to the top of your Deck when it goes to the GY), Germ Infection (-300 ATK at each of its controller's Standby Phases) and Paralyzing Potion (can't attack); the last two not on Machines (Barrel Dragon). End your turn: they attack, and Kuriboh in your hand is discarded at damage calculation for no battle damage; your Set Mirror Force answers their attack. Their Mushroom Man #2 costs them 300 LP each Standby Phase, and they may pay 500 LP at their End Phase to give it to you.",
+  "seed": 2072,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Thunder Dragon",
+        "Polymerization",
+        "Kuriboh",
+        "Tremendous Fire",
+        "Shield & Sword",
+        "Block Attack",
+        "Sword of Deep-Seated",
+        "Germ Infection",
+        "Paralyzing Potion"
+      ],
+      "monsters": [
+        {
+          "card": "Catapult Turtle",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Barrel Dragon",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Dark Elf",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "The Immortal of Thunder",
+          "pos": "set",
+          "zone": 3
+        },
+        {
+          "card": "D.D. Warrior",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Robbin' Goblin",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "Mirror Force",
+          "zone": 1
+        }
+      ],
+      "deck": [
+        "Saggi the Dark Clown",
+        "Dark Chimera",
+        "Zanki",
+        "Hero of the East",
+        "Arma Knight",
+        "Fiend Sword",
+        "Prevent Rat",
+        "Gatekeeper",
+        "Toon Alligator",
+        "Giganto",
+        "Waterdragon Fairy",
+        "7 Colored Fish",
+        "Crazy Fish",
+        "Monstrous Bird",
+        "Togex",
+        "B. Dragon Jungle King",
+        "Royal Guard",
+        "Clown Zombie",
+        "Thunder Dragon",
+        "Thunder Dragon"
+      ],
+      "extra": [
+        "Rabid Horseman",
+        "Labyrinth Tank",
+        "Cyber Saurus",
+        "Twin-Headed Thunder Dragon"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Summoned Skull",
+        "Kuriboh",
+        "Giganto"
+      ],
+      "monsters": [
+        {
+          "card": "Swamp Battleguard",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Lava Battleguard",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "The Unhappy Maiden",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Princess of Tsurugi",
+          "pos": "set",
+          "zone": 3
+        },
+        {
+          "card": "Mushroom Man #2",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Mirror Force",
+          "zone": 0
+        }
+      ],
+      "deck": [
+        "Clown Zombie",
+        "Royal Guard",
+        "B. Dragon Jungle King",
+        "Togex",
+        "Monstrous Bird",
+        "Crazy Fish",
+        "7 Colored Fish",
+        "Waterdragon Fairy",
+        "Giganto",
+        "Toon Alligator",
+        "Gatekeeper",
+        "Prevent Rat",
+        "Fiend Sword",
+        "Arma Knight",
+        "Hero of the East",
+        "Zanki",
+        "Dark Chimera",
+        "Saggi the Dark Clown",
+        "Akakieisu",
+        "Arlownay"
+      ],
+      "extra": [
+        "Rabid Horseman",
+        "Labyrinth Tank",
+        "Cyber Saurus",
+        "Twin-Headed Thunder Dragon"
+      ]
+    }
+  }
+}

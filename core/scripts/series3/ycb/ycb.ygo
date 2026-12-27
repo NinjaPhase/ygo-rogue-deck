@@ -1,0 +1,27 @@
+// The Yu-Gi-Oh! Duel Monsters card book promotional cards (OCG,
+// 2002-11-01): 2 cards with effects.
+
+// Rule `yu-jo-friendship`.
+card yu_jo_friendship {
+    lists: { unity: mention };
+    effect {
+        label: "Offer your opponent a handshake. If they accept your handshake, each player's Life Points become half the combined Life Points of both players. If you have \"Unity\" in your hand and show it to your opponent, they must accept the handshake.";
+        resolve: [
+            if(count(name == unity, $user.hand) > 0 & ask("Show \"Unity\" from your hand? (Your opponent must accept the handshake)"),
+                [ reveal(select(name == unity, 1, $user.hand)), share_lp() ],
+                [ if(ask("Accept the handshake? (Each player's LP become half both players' LP combined)", by = $opp), [ share_lp() ]) ])
+        ];
+    }
+}
+
+card unity {
+    effect {
+        label: "Select 1 monster on your side of the field. The DEF of the selected monster becomes equal to the combined original DEF of all face-up monsters on your side of the field, until the end of this turn.";
+        speed: quick;
+        damage_step: true;
+        resolve: [
+            target(face_up, 1, $user.monster_zone, 1),
+            set_def_this_turn(all(face_up & controlled, $target.1), sum(original_def, face_up, $user.monster_zone))
+        ];
+    }
+}

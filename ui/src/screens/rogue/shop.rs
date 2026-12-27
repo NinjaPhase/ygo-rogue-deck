@@ -16,11 +16,14 @@ use crate::widgets::card_tile::card_tile;
 use crate::theme;
 use crate::widgets::card_detail::{self, PACK_RATIO};
 use crate::widgets::cy::{self, Btn};
+use crate::widgets::card_info::{stat_line, stats_beside};
+use crate::widgets::marquee::marquee;
 use crate::widgets::nav::{self, Action, Target};
 use super::actions::reroll;
-use super::actions::{buy_card, buy_deck, buy_pack, buy_sigil, hover, hover_on, leave_shop};
+use super::actions::{buy_card, buy_deck, buy_pack, buy_sigil, hover, hover_on, leave_shop, open_pack_view};
 use super::sigils::sigil_icon;
 use super::{fusions, RogueState, ShopItem};
+use crate::files::img;
 
 /// A card for sale's width (the mockup's `--cw`), and the gap between.
 const SHOP_CARD_W: f32 = 84.0;
@@ -42,7 +45,9 @@ const SIGIL_GAP: f32 = 10.0;
 /// The info panel at the right.
 const INFO_W: f32 = 340.0;
 /// The info panel's picture: a card's width, and the pack / sigil hero.
-const INFO_CARD_W: f32 = 150.0;
+const INFO_CARD_W: f32 = crate::widgets::card_size::XL;
+/// A card's picture beside its stats (the Trunk's card panel's size).
+const CARD_ART_W: f32 = 104.0;
 const HERO_H: f32 = 220.0;
 /// The rare-slot rarities' colours, as the odds bar draws them.
 const SECRET: u32 = 0xfff38a;
@@ -337,7 +342,7 @@ fn deck_ware(shop: &Shop, cx: &mut Context<AppView>) -> Option<Div> {
 fn sigil_shelf(shop: &Shop, cx: &mut Context<AppView>) -> Div {
     let Shop { state, data, dirs, run, offer, busy, .. } = *shop;
     let scroll = &state.shop_scroll;
-    let obtainable = data.obtainable(&run.sigils);
+    let obtainable = data.obtainable(&run.all_sigils());
     let offered: Vec<(usize, &SigilDef, bool)> = offer
         .sigils
         .iter()
@@ -409,20 +414,6 @@ fn info_label(text: &str) -> Div {
     div().pt(px(6.0)).font_family(theme::DISPLAY).font_weight(FontWeight::BOLD).text_color(theme::cy()).child(cy::spaced(&text.to_uppercase(), 11.0, 0.14))
 }
 
-/// A monster's ATK and DEF on one line, each with its icon.
-fn stats_line(c: &duel_core::CardData) -> Option<Div> {
-    (c.kind == duel_core::card::CardKind::Monster).then(|| {
-        let stat = |rel: &str, n: i32| {
-            h_flex()
-                .gap(px(6.0))
-                .items_center()
-                .children(crate::widgets::card_icons::icon(rel, 18.0))
-                .child(cy::num(if n < 0 { "?".to_string() } else { n.to_string() }, 20.0).text_color(theme::c(theme::GOLD)))
-        };
-        h_flex().gap(px(22.0)).child(stat("stats/stat_atk.png", c.atk)).child(stat("stats/stat_def.png", c.def))
-    })
-}
-
 /// A rarity's colour in the rare-slot odds.
 fn rarity_color(r: duel_core::Rarity) -> Hsla {
     match r {
@@ -436,11 +427,18 @@ fn rarity_color(r: duel_core::Rarity) -> Hsla {
 
 /// What is hovered or highlighted: a card, a pack or a sigil, as the
 /// mockup's inspector, with the Buy button at the bottom.
+/// An item's name in the info panel: one line, sliding when it is too
+/// long to fit (the marquee of the Trunk's and the duel's info panels).
+fn name_line(state: &RogueState, name: &str) -> Div {
+    let name = name.to_string();
+    div().w_full().min_w_0().flex_none().child(marquee("shop-name", &state.name_scroll, state.name_since, move || cy::title(&name, 18.0)))
+}
+
 fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
     let Shop { state, save, db, data, dirs, run, offer, busy, .. } = *shop;
     let scroll = &state.shop_scroll;
     let (img_dir, pack_dir) = (&dirs.img, &dirs.packs);
-    let obtainable = data.obtainable(&run.sigils);
+    let obtainable = data.obtainable(&run.all_sigils());
     // A sigil's fusion tiles (made here: `buy` holds `cx` below).
     let owned: Vec<String> = run.held(data).map(|s| s.id.clone()).collect();
     let mut tiles = match &state.hovered {
@@ -450,6 +448,31 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
         }),
         _ => None,
     };
+    // A pack's Check: the cards it can hold (X on a controller). Made
+    // here: `buy` holds `cx` below.
+    let mut check = match &state.hovered {
+        Some(ShopItem::Pack(i)) => {
+            let i = *i;
+            Some(div().w_full().flex_none().child(nav::button(
+                Target::new("shop-check").scroll(scroll),
+                Btn::new("shop-check").w_full().icon("visibility").label("Check").child(h_flex().ml_auto().child(shop.glyph(PadButton::X))),
+                false,
+                cx,
+                move |this, _, _| open_pack_view(this, i),
+            )))
+        }
+        _ => None,
+    };
+    // Spirit Mode: a sigil that is a spare can go straight to the Loadout.
+    let mut loadout = crate::screens::spirit::shop_spare(state, run).map(|id| {
+        div().w_full().flex_none().child(nav::button(
+            Target::new("shop-loadout").scroll(scroll),
+            Btn::new("shop-loadout").primary().w_full().icon("auto_awesome").label("Loadout").child(h_flex().ml_auto().child(shop.glyph(PadButton::X))),
+            false,
+            cx,
+            move |this, _, _| crate::screens::spirit::open_loadout(this, Some(&id)),
+        ))
+    });
     let mut buy = |price: u32, can: bool, sold: bool, on: Box<dyn Fn(&mut AppView, &mut Window, &mut Context<AppView>)>| {
         let label = if sold { "Sold" } else { "Buy" };
         let price_color: Hsla = if save.can_pay(price) { rgb(theme::GOLD).into() } else { rgb(theme::RED).into() };
@@ -489,11 +512,11 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
                 v_flex()
                     .size_full()
                     .gap(px(8.0))
-                    .child(div().w_full().flex().justify_center().flex_none().child(card_detail::framed(art, INFO_CARD_W)))
+                    // As the Trunk's card panel: the name, then the picture
+                    // with its Level, Attribute, Type, ATK and DEF beside it.
+                    .child(name_line(state, &c.name))
+                    .child(h_flex().flex_none().gap(px(14.0)).items_start().child(card_detail::framed(art, CARD_ART_W)).child(stats_beside(c, None)))
                     .child(div().pt_1().flex_none().child(card_detail::rarity_tag(rarity, true).w_full()))
-                    .child(cy::title(&c.name, 18.0).flex_none().whitespace_normal())
-                    .child(card_detail::meta_line(c).flex_none())
-                    .children(stats_line(c).map(|d| d.flex_none()))
                     .child(text("shop-text", c.text.clone()))
                     .children(offer.card_sigil(i).and_then(|s| data.sigil(s)).map(|s| {
                         h_flex()
@@ -515,37 +538,39 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
             // As the run's packs of it are (with `packs.json`'s extra cards).
             let run_set = db.set(code).map(|s| data.packs.run_set(db, s));
             let set = run_set.as_deref();
-            let sub = match set.and_then(|s| s.year()) {
-                Some(y) => format!("{code} · {y}"),
-                None => code.to_string(),
+            // As a card's (the Trunk's card panel): the name, then the pack
+            // with three lines beside it, its set code and year, cards a
+            // pack and cards in the set.
+            let fact = |first: bool, icon: &str, what: String, n: String| {
+                stat_line(first)
+                    .child(cy::ico(icon, 22.0).text_color(theme::cy()))
+                    .child(div().min_w_0().truncate().font_family(theme::MONO).text_size(px(12.0)).text_color(theme::muted()).child(what))
+                    .child(div().flex_1())
+                    .child(cy::tab_num(n, 22.0).text_color(theme::fg()))
             };
+            let facts = set.map(|s| {
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(10.0))
+                    .pt(px(2.0))
+                    .child(fact(true, "schedule", code.to_uppercase(), s.year().map_or(String::new(), |y| y.to_string())))
+                    .child(fact(false, "style", "Cards a pack".into(), data.packs.pack_size(s).to_string()))
+                    .child(fact(false, "stacks", "In the set".into(), s.cards.len().to_string()))
+            });
             v_flex()
                 .size_full()
-                .gap(px(6.0))
+                .gap(px(8.0))
+                .child(name_line(state, set.map_or(code, |s| s.name.as_str())))
                 .child(
-                    div()
-                        .h(px(HERO_H))
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .children(set.map(|s| img(pack_dir.join(&s.pack_image)).h(px(HERO_H - 10.0)).w(px((HERO_H - 10.0) / PACK_RATIO)).object_fit(ObjectFit::Contain))),
-                )
-                .child(div().pt_1().child(kind_bar("Booster pack", theme::c(theme::GOLD))))
-                .child(cy::title(set.map_or(code, |s| s.name.as_str()), 18.0).whitespace_normal())
-                .child(div().font_family(theme::DISPLAY).text_color(theme::muted()).child(cy::spaced(&sub.to_uppercase(), 13.0, 0.12)))
-                .children(set.map(|s| {
-                    let fact = |icon: &str, n: usize, what: &str| {
-                        h_flex().gap(px(6.0)).items_center().child(cy::ico(icon, 15.0).text_color(theme::cy())).child(cy::bold(13.0).child(n.to_string())).child(what.to_string())
-                    };
                     h_flex()
-                        .gap(px(18.0))
-                        .font_family(theme::MONO)
-                        .text_size(px(13.0))
-                        .text_color(theme::muted())
-                        .child(fact("style", data.packs.pack_size(s), "cards a pack"))
-                        .child(fact("inventory_2", s.cards.len(), "in the set"))
-                }))
+                        .flex_none()
+                        .gap(px(14.0))
+                        .items_start()
+                        .children(set.map(|s| img(pack_dir.join(&s.pack_image)).flex_none().w(px(CARD_ART_W)).h(px(CARD_ART_W * PACK_RATIO)).object_fit(ObjectFit::Contain)))
+                        .children(facts),
+                )
+                .child(div().pt_1().flex_none().child(kind_bar("Booster pack", theme::c(theme::GOLD))))
                 .children(set.map(|s| {
                     // The rare slot's odds (the run's pack rules): a bar of
                     // the rarities' shares, commonest first, and their
@@ -574,6 +599,7 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
                     )
                 }))
                 .child(div().flex_1())
+                .children(check.take())
                 .child(buy(run.pack_cost(data), !sold && !busy && shop.can_buy(run.pack_cost(data)), sold, Box::new(move |this, w, cx| buy_pack(this, i, w, cx))))
         }),
         Some(ShopItem::Sigil(id)) => data.sigil(id).map(|sigil| {
@@ -603,9 +629,11 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
                 .gap(px(8.0))
                 .child(div().relative().h(px(HERO_H)).flex_none().flex().items_center().justify_center().child(hex).children(tiles.take().map(|t| div().absolute().top(px(10.0)).right(px(0.0)).child(t))))
                 .child(div().pt_1().flex_none().child(kind_bar("Sigil", theme::c(theme::LIME))))
-                .child(cy::title(&sigil.name, 18.0).flex_none().whitespace_normal())
+                .child(name_line(state, &sigil.name))
                 .child(body)
-                .children(at.map(|i| buy(run.offer_sigil_price(data, i), !sold && !busy && shop.can_buy(run.offer_sigil_price(data, i)), sold, Box::new(move |this, _, _| buy_sigil(this, i)))))
+                .children(run.spirit.as_ref().map(|_| crate::screens::spirit::shop_groups(run, data, sigil)))
+                .children(loadout.take())
+                .children(at.filter(|_| !run.spares().contains(&sigil.id)).map(|i| buy(run.offer_sigil_price(data, i), !sold && !busy && shop.can_buy(run.offer_sigil_price(data, i)), sold, Box::new(move |this, _, _| buy_sigil(this, i)))))
         }),
         Some(ShopItem::Deck) => offer.deck.clone().and_then(|(code, sold)| {
             let set = db.set(&code)?;
@@ -620,7 +648,7 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
                     .gap(px(8.0))
                     .child(div().h(px(HERO_H)).flex_none().flex().items_center().justify_center().child(card_detail::framed(card_art_path(img_dir, cover, set.art(cover)), INFO_CARD_W)))
                     .child(div().pt_1().flex_none().child(kind_bar("Starter / Structure Deck", theme::c(theme::LIME))))
-                    .child(cy::title(&set.name, 18.0).flex_none().whitespace_normal())
+                    .child(name_line(state, &set.name))
                     .child(
                         h_flex()
                             .flex_none()
@@ -712,4 +740,13 @@ fn sold_stamp_sized(size: f32) -> Div {
         .font_weight(FontWeight::BLACK)
         .text_color(theme::c(theme::BLOOD))
         .child(cy::spaced("SOLD", size, 0.2))
+}
+
+/// Check on pack `i`: every card the run's packs of it can hold (see
+/// `pack_view`).
+pub(crate) fn pack_modal(state: &RogueState, offer: &ShopOffer, db: &CardDb, data: &RogueData, dirs: &Paths, cx: &mut Context<AppView>) -> Option<Stateful<Div>> {
+    let i = state.pack_view?;
+    let code = offer.packs.get(i).map(|_| offer.pack_set(i))?;
+    let set = data.packs.run_set(db, db.set(code)?);
+    Some(crate::screens::pack_view::modal(&state.pack, &set, db, &dirs.img, &dirs.glyphs, cx))
 }

@@ -1,0 +1,11 @@
+// Fusion sigils that raise ATK/DEF while something is true.
+
+sigil rallying_banner {
+    effect {
+        label: "Level 4 monsters you control gain 500 ATK/DEF. While your LP are lower than your opponent's, monsters you control gain 700 ATK.";
+        continuous: [
+            boost(level == 4 & controlled, 500, 500),
+            boost(controlled, 700, 0, while = lp($user) < lp($opp))
+        ];
+    }
+}

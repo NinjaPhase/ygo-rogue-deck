@@ -1,0 +1,82 @@
+{
+  "name": "Spirit Mode, Spelleater",
+  "desc": "Spelleater III: activate Ookazi and equip it to Spear Dragon once it resolves. Each Spell Card after that gives it a Spell Counter. With 3 (Deep Gullet takes them from your Duel Spirit too), use the group from the Sigils button (RB) to apply Ookazi again. Destroy a Dragon that swallowed one and Hiccup applies it.",
+  "mode": "spirit",
+  "character": "dark_magician",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "deep_gullet",
+    "hiccup",
+    "midnight_snack",
+    "spare_battery",
+    "magpie_feather"
+  ],
+  "deck": [
+    46986414,
+    46986414,
+    46986414,
+    "Spear Dragon",
+    "Spear Dragon",
+    "Spear Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Luster Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Masked Dragon",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Breaker the Magical Warrior",
+    "Curse of Dragon",
+    "Curse of Dragon",
+    "Ookazi",
+    "Ookazi",
+    "Ookazi",
+    "Hinotama",
+    "Hinotama",
+    "Hinotama",
+    "Fissure",
+    "Fissure",
+    "Fissure",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Smashing Ground",
+    "Stamping Destruction",
+    "Stamping Destruction",
+    "Tribute to the Doomed",
+    "Tribute to the Doomed",
+    "Lightning Vortex",
+    "Pot of Greed",
+    "Dark Hole",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor",
+    "Sakuretsu Armor"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Ookazi",
+        "Hinotama",
+        "Fissure",
+        "Lightning Vortex",
+        "Luster Dragon"
+      ],
+      "monsters": [
+        "Spear Dragon",
+        "Masked Dragon"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Giant Soldier of Stone",
+        "Celtic Guardian"
+      ]
+    }
+  }
+}

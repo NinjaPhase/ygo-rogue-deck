@@ -26,10 +26,14 @@ use crate::card::{CardDb, CardId, SetKind};
 use super::data::RogueData;
 use super::run::RogueRun;
 
-pub use cards::{CARD_BOOST_CAP, CATEGORY_WEIGHTED_SLOTS, DEAD_CARD, NEUTRAL_CARD_CAP, RELATED_BOOST};
+pub use cards::{
+    CARD_BOOST_CAP, CATEGORY_WEIGHTED_SLOTS, DEAD_CARD, NEUTRAL_CARD_CAP, POLY_BOOST, POLY_MIN_CARDS, POLY_MIN_FUSIONS, POLYMERIZATION,
+    RELATED_BOOST,
+};
 pub use offer::{
     BOOST_CAP, DEAD, EARLY_SLACK, ECONOMY_BOOST, ECONOMY_SHOPS, FUSION_PIECE_BOOST, LAST_PIECE_BOOST, LOADOUT_MIN, LOW_LP_SLOPE,
-    NOT_OWNED, OfferWeight, PRICEY, RANDOM_SLOT_BOOSTED, SKIP_VISITS, SKIPPED, WEIGHTED_SHOP_SLOTS,
+    BROKEN_LIMITER, COPIES_FROM, FAMILY_BASE, FAMILY_CAP, FAMILY_PER_CARD, NOT_OWNED, OfferWeight, PRICEY, RANDOM_SLOT_BOOSTED,
+    SHOP_RELIC_WEIGHT, SKIP_VISITS, SKIPPED, WEIGHTED_SHOP_SLOTS,
 };
 pub use themes::{THEME_CATEGORY, THEME_CATEGORY_MEDIUM, THEME_START, THEME_TOP, ThemeChance, theme_chance};
 pub use tags::card_tags;
@@ -109,6 +113,13 @@ pub struct WeightsDef {
     /// Archetype (set code, low 12 bits) → its cards.
     #[serde(default)]
     pub card_sets: BTreeMap<String, Vec<CardId>>,
+    /// Sigils that work on the shop itself and the two pickers: a flat
+    /// weight in every offer, whatever the run ("SHOP_RELICS").
+    #[serde(default)]
+    pub shop: Vec<String>,
+    /// Archetype sigils weighed by their matching Deck cards ("FAMILY").
+    #[serde(default)]
+    pub family: Vec<String>,
 }
 
 /// What weighting needs that the data alone gives, worked out at load.
@@ -234,6 +245,10 @@ pub type Tiers = BTreeMap<String, Tier>;
 /// The picked guidance's sigils weigh up to this much more in the shop
 /// after the duel ("CATEGORY_RELIC_BOOST").
 pub const CATEGORY_RELIC_BOOST: f64 = 5.0;
+/// See [`Affinity::deck_chance`].
+pub const DECK_BASE_CHANCE: f64 = 0.02;
+pub const DECK_CHANCE_PER_COIN: f64 = 0.0001;
+pub const DECK_MAX_CHANCE: f64 = 0.2;
 
 /// The weighting's view of a run: its Deck, card pool, sigils, duelist and
 /// LP. [`Affinity::none`] weighs nothing (every offer as likely).
@@ -247,11 +262,20 @@ pub struct Affinity<'a> {
     deck: BTreeMap<CardId, u32>,
     /// Every owned card (Deck and trunk).
     pool: HashSet<CardId>,
-    /// Owned cards held at the run's copy limit (Deck and trunk together):
-    /// the shop sells no more singles of them.
+    /// Names (`CardDb::name_key`) owned at the run's copy limit (Deck and
+    /// trunk together; Harpie Lady 1/2/3 count as Harpie Lady): the shop
+    /// sells no more singles of them.
     maxed: HashSet<CardId>,
+    /// The most copies of any one owned card (Broken Limiter's weight).
+    most_copies: u32,
+    /// Coins held on leaving the last shop, and whether the run buys cards
+    /// at all (not Copycat): the shop's deck offer.
+    coins_left_shop: u32,
+    buys_cards: bool,
     /// Owned sigil ids.
     pub(crate) owned: Vec<String>,
+    /// Those whose effects on the shop hold ([`RogueRun::shop_sigils`]).
+    pub(crate) stocking: Vec<String>,
     favored: Vec<String>,
     deck_min: usize,
     /// Shops so far this run (the shop after round `n`'s win is `n`).
@@ -270,6 +294,13 @@ pub struct Affinity<'a> {
     tags: Rc<OnceCell<TagIndex>>,
 }
 
+/// Spirit Mode: the sigils of a group that has one in a slot, which weigh
+/// as a loadout's favored ones do.
+fn of_your_groups(data: &RogueData, run: &RogueRun) -> Vec<String> {
+    let groups: Vec<&str> = run.group_ranks(data).iter().map(|g| g.group.id.as_str()).collect();
+    data.sigils.iter().filter(|s| s.groups.iter().any(|g| groups.contains(&g.as_str()))).map(|s| s.id.clone()).collect()
+}
+
 impl<'a> Affinity<'a> {
     /// No weighting: every offer as likely (owning `owned`).
     pub fn none(data: &'a RogueData) -> Self {
@@ -280,7 +311,11 @@ impl<'a> Affinity<'a> {
             deck: BTreeMap::new(),
             pool: HashSet::new(),
             maxed: HashSet::new(),
+            most_copies: 0,
+            coins_left_shop: 0,
+            buys_cards: true,
             owned: Vec::new(),
+            stocking: Vec::new(),
             favored: Vec::new(),
             deck_min: super::ROGUE_DECK_MIN,
             round: 0,
@@ -296,7 +331,7 @@ impl<'a> Affinity<'a> {
 
     /// [`Affinity::none`], owning `owned`.
     pub fn neutral(data: &'a RogueData, owned: &[String]) -> Self {
-        Self { owned: owned.to_vec(), ..Self::none(data) }
+        Self { owned: owned.to_vec(), stocking: owned.to_vec(), ..Self::none(data) }
     }
 
     /// The weighting for `run`, whose Deck is `deck` and `extra` and whose
@@ -322,8 +357,15 @@ impl<'a> Affinity<'a> {
             pool.insert(id);
             *owned.entry(id).or_insert(0) += n;
         }
+        let most_copies = owned.values().copied().max().unwrap_or(0);
         let maxed = match run.copy_limit() {
-            Some(limit) => owned.into_iter().filter(|&(_, n)| n as usize >= limit).map(|(id, _)| id).collect(),
+            Some(limit) => {
+                let mut named: BTreeMap<CardId, u32> = BTreeMap::new();
+                for (id, n) in owned {
+                    *named.entry(db.name_key(id)).or_insert(0) += n;
+                }
+                named.into_iter().filter(|&(_, n)| n as usize >= limit).map(|(key, _)| key).collect()
+            }
             None => HashSet::new(),
         };
         let loadout = run.loadout_of(data);
@@ -337,8 +379,12 @@ impl<'a> Affinity<'a> {
             deck: copies,
             pool,
             maxed,
-            owned: run.sigils.clone(),
-            favored: loadout.map(|(_, l)| l.favored.clone()).unwrap_or_default(),
+            most_copies,
+            coins_left_shop: run.coins_left_shop,
+            buys_cards: !run.copies_deck(),
+            owned: run.all_sigils(),
+            stocking: run.shop_sigils().to_vec(),
+            favored: if run.spirit.is_some() { of_your_groups(data, run) } else { loadout.map(|(_, l)| l.favored.clone()).unwrap_or_default() },
             deck_min: run.deck_min(),
             round: run.round,
             coins,
@@ -396,9 +442,9 @@ impl<'a> Affinity<'a> {
         self.pool.contains(&id)
     }
 
-    /// Whether the card pool holds `id` at the copy limit.
+    /// Whether the card pool holds `id`'s name at the copy limit.
     pub(crate) fn maxed(&self, id: CardId) -> bool {
-        self.maxed.contains(&id)
+        self.maxed.contains(&self.db.map_or(id, |db| db.name_key(id)))
     }
 
     /// Every owned card (Deck and trunk).
@@ -409,6 +455,18 @@ impl<'a> Affinity<'a> {
     /// The coins held.
     pub(crate) fn coins(&self) -> u32 {
         self.coins
+    }
+
+    /// The chance a new shop offers a Starter or Structure Deck, before
+    /// sigils raise it: [`DECK_BASE_CHANCE`] plus [`DECK_CHANCE_PER_COIN`]
+    /// per coin held on leaving the last shop, up to [`DECK_MAX_CHANCE`]
+    /// ("base_chance", "chance_per_gold", "max_chance"). None without a run
+    /// or for a run that can't buy cards.
+    pub fn deck_chance(&self) -> f64 {
+        if self.neutral || !self.buys_cards {
+            return 0.0;
+        }
+        (DECK_BASE_CHANCE + DECK_CHANCE_PER_COIN * f64::from(self.coins_left_shop)).min(DECK_MAX_CHANCE)
     }
 
     /// The sigils that can be offered now: obtainable, and an archetype

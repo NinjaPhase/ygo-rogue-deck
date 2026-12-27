@@ -1,0 +1,68 @@
+// Fusion sigils that act for a battle: a monster destroyed by battle, or battle damage.
+
+sigil wildfire {
+    effect {
+        label: "Pyro monsters you control gain 600 ATK. FIRE monsters you control gain 200 more ATK/DEF.";
+        continuous: [ boost(race == PYRO & controlled, 600, 0), boost(attribute == FIRE & controlled, 200, 200) ];
+    }
+    effect {
+        label: "Each time a Pyro monster you control destroys an opponent's monster by battle: Inflict 1000 damage to your opponent.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == PYRO, $event.by) > 0 ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}
+
+sigil vampires_feast {
+    effect {
+        label: "Each time a monster you control destroys an opponent's monster by battle, gain LP equal to half the destroyed monster's original ATK.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), $event.amount >= 2 ];
+        resolve: [ gain_lp($user, $event.amount / 2) ];
+    }
+    effect {
+        label: "Each time you gain LP by an effect other than \"Vampire's Feast\" or \"Healing Echo\", gain 200 additional LP.";
+        condition: [ when(lp_gained($user, except = echoes)) ];
+        resolve: [ gain_lp($user, 200) ];
+    }
+}
+
+sigil pack_of_tyrants {
+    effect {
+        label: "Dinosaur monsters you control gain 600 ATK.";
+        continuous: [ boost(race == DINOSAUR & controlled, 600, 0) ];
+    }
+    effect {
+        label: "If a Dinosaur monster you control destroys an opponent's monster by battle: You can Special Summon 1 Level 4 or lower Dinosaur monster from your hand.";
+        condition: [
+            when(destroys_by_battle($user.monster_zone)),
+            count(race == DINOSAUR, $event.by) > 0,
+            free_zones($user) > 0,
+            count(monster & race == DINOSAUR & level <= 4 & summonable, $user.hand) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 Level 4 or lower Dinosaur monster from your hand?";
+        resolve: [ special_summon(select(monster & race == DINOSAUR & level <= 4 & summonable, 1, $user.hand)) ];
+    }
+    effect {
+        label: "Once per turn, if a Dinosaur monster you control destroys an opponent's monster by battle: It can make a second attack in a row.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == DINOSAUR & chain_attackable, $event.by) > 0 ];
+        limit: once_per_turn;
+        resolve: [ attack_again($event.by) ];
+    }
+}
+
+sigil labyrinth_bastion {
+    effect {
+        label: "Defense Position monsters you control can attack, using their DEF for damage calculation. You can Normal Summon monsters in face-up Defense Position.";
+        continuous: [ attack_in_defense_with_def(face_up & controlled), can_normal_summon_in_defense() ];
+    }
+    effect {
+        label: "Monsters you control gain 600 DEF.";
+        continuous: [ boost(controlled, 0, 600) ];
+    }
+    effect {
+        label: "During your End Phase, gain LP equal to half the battle damage you inflicted to your opponent this turn.";
+        condition: [ during($user.end_phase), battle_damage_this_turn($opp) >= 2 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, battle_damage_this_turn($opp) / 2) ];
+    }
+}

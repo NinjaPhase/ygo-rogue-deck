@@ -1,0 +1,40 @@
+// Fusion sigils that change the damage dealt or taken.
+
+sigil scorched_hourglass {
+    effect {
+        label: "At the start of your Standby Phase, inflict 500 damage to your opponent.";
+        condition: [ during($user.standby_phase) ];
+        limit: once_per_turn;
+        resolve: [ damage($opp, 500) ];
+    }
+    effect {
+        label: "Each time you inflict effect damage to your opponent from another source, inflict 500 additional damage.";
+        condition: [ when(took_effect_damage($opp, by = $user, except = echoes)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+sigil retribution_ward {
+    effect {
+        label: "Each time you would take effect damage, reduce that damage by 400 (min. 0), and inflict damage to your opponent equal to the amount reduced.";
+        continuous: [ effect_damage_less($user, 400, inflict = true) ];
+    }
+    effect {
+        label: "Halve battle damage you take (rounded down).";
+        continuous: [ battle_damage_taken($user, 1 / 2) ];
+    }
+}
+
+sigil doomsday_clock {
+    effect {
+        label: "At the start of your opponent's Standby Phase, inflict 300 damage to them. Each time this effect inflicts damage, the damage it inflicts during this Duel increases by 100.";
+        condition: [ during($opp.standby_phase) ];
+        limit: once_per_turn;
+        resolve: [ clock_strikes($opp, 300, 100) ];
+    }
+    effect {
+        label: "Once per turn, the first time you would take effect damage, you take no damage instead, and the next damage this effect inflicts is increased by that amount.";
+        limit: once_per_turn;
+        continuous: [ stops_effect_damage($user) ];
+    }
+}

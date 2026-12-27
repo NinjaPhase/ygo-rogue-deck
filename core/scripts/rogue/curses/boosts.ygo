@@ -1,0 +1,69 @@
+// Curses that only change ATK/DEF. `$user` is the player the curse is on: the
+// cursed duelist, or the boss for a curse whose `seat` is `boss`.
+// `amplified { ... }` holds its effects from Challenge level 2, in place of
+// the others.
+
+curse frailty {
+    effect {
+        label: "Your monsters lose 200 ATK during this boss duel.";
+        continuous: [ boost(controlled, -200, 0) ];
+    }
+    amplified {
+        effect {
+            label: "Your monsters lose 400 ATK during this duel.";
+            continuous: [ boost(controlled, -400, 0) ];
+        }
+    }
+}
+
+curse hunger {
+    effect {
+        label: "Your monsters lose 300 DEF.";
+        continuous: [ boost(controlled, 0, -300) ];
+    }
+    amplified {
+        effect {
+            label: "Your monsters lose 600 DEF.";
+            continuous: [ boost(controlled, 0, -600) ];
+        }
+    }
+}
+
+curse enemy_power {
+    effect {
+        label: "The boss's monsters gain 200 ATK.";
+        continuous: [ boost(controlled, 200, 0) ];
+    }
+    amplified {
+        effect {
+            label: "The opponent's monsters gain 400 ATK.";
+            continuous: [ boost(controlled, 400, 0) ];
+        }
+    }
+}
+
+curse brittle {
+    effect {
+        label: "Your monsters lose 100 ATK and 200 DEF.";
+        continuous: [ boost(controlled, -100, -200) ];
+    }
+    amplified {
+        effect {
+            label: "Your monsters lose 200 ATK and 400 DEF.";
+            continuous: [ boost(controlled, -200, -400) ];
+        }
+    }
+}
+
+curse mirror_stats {
+    effect {
+        label: "Swap the original ATK and DEF of all monsters.";
+        continuous: [ original_stats_swapped(card) ];
+    }
+    amplified {
+        effect {
+            label: "Swap the original ATK and DEF of only your monsters.";
+            continuous: [ original_stats_swapped(controlled) ];
+        }
+    }
+}

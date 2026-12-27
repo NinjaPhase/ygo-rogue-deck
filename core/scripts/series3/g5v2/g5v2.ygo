@@ -1,0 +1,25 @@
+// Yu-Gi-Oh! Duel Monsters 5: Expert 1 Second Volume promotional card
+// (OCG): 1 card with an effect.
+
+card masked_beast_des_gardius {
+    lists: { grand_tiki_elder: mention, melchid_the_four_face_beast: mention, the_mask_of_remnants: mention };
+    summon_condition: special_only;
+    summon {
+        label: "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by Tributing 2 monsters, including at least 1 \"Grand Tiki Elder\" or \"Melchid the Four-Face Beast\".";
+        // The named one first, then any other (rule `des-gardius`).
+        cost: [
+            tribute(select(name == grand_tiki_elder | name == melchid_the_four_face_beast, 1, $user.monster_zone), 1),
+            tribute(select(monster, 1, $user.monster_zone), 2)
+        ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard, equip 1 \"The Mask of Remnants\" from your Deck to 1 monster on the field.";
+        // It targets a face-up monster the opponent controls (its OCG
+        // ruling); The Mask of Remnants takes control of it.
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            equip_monster(select(name == the_mask_of_remnants, 1, $user.deck, select = true), all(face_up, $target.1), 0, 0, control = true)
+        ];
+    }
+}

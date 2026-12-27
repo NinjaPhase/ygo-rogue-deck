@@ -1,0 +1,79 @@
+# Every test, on both systems the game is released for, and whether the
+# browser version still compiles. There is no art here (it isn't in the
+# repo, see the README), so the few tests that need it pass without checking;
+# the scenarios are drawn on the duel screen with plain pictures in its place.
+# Nothing is kept: when a scenario fails, run it at home to look at it
+# (core/scenarios/README.md).
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run for the one before.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Windows' runners are slow, so two share the tests, about half the
+          # time each: those with one of these words in their name, and those
+          # without. Keep both lists of words the same, or tests are missed.
+          #
+          # Without a GPU, Windows takes minutes to draw the scenarios (Linux
+          # half of one): they are drawn on Linux only. Their rules are
+          # checked on both (`every_scenario_holds`).
+          - { name: Windows 1, os: windows-latest, tests: sigil offer_weights }
+          - { name: Windows 2, os: windows-latest, tests: --skip sigil --skip offer_weights --skip every_scenario_runs_on_the_duel_screen }
+          - { name: Linux, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The last one is a Vulkan driver that needs no GPU.
+      - name: Install the game's libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfontconfig-dev libudev-dev libvulkan-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev mesa-vulkan-drivers
+      - run: rustup update stable
+      # Only main's builds are kept, for every pull request to start from.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build
+        run: cargo test --workspace --locked --no-run
+      - name: Test
+        shell: bash
+        run: cargo test --workspace --locked --no-fail-fast -- ${{ matrix.tests }}
+
+  web:
+    name: Browser version compiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable && rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo check -p duel_ui --target wasm32-unknown-unknown --locked

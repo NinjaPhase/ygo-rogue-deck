@@ -53,6 +53,7 @@ pub fn stats_beside(c: &CardData, stats: Option<(i32, i32)>) -> Div {
         }
         // No words: the SPELL / TRAP icon, and the kind's symbol where a
         // monster's Type is (none for a Normal one).
+        CardKind::Sigil => col,
         CardKind::Spell | CardKind::Trap => {
             let symbol = c.subtypes.iter().find_map(|s| st_icon(*s)).and_then(|r| card_icons::icon(r, ICON));
             col.child(stat_line(true).child(kinds(vec![attribute_icon(c).and_then(|a| card_icons::icon(&a, ICON)), symbol])))

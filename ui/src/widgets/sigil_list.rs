@@ -12,6 +12,7 @@ use gpui_kit::base::{h_flex, v_flex};
 use crate::theme;
 use crate::widgets::card_detail::{scroll_rail, thousands};
 use crate::widgets::cy;
+use crate::files::img;
 
 /// Up to this many sigils get a full row each.
 const FULL_ROWS: usize = 2;

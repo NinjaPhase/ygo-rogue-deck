@@ -11,7 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use duel_core::plat::time::{Duration, Instant};
 
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,6 +22,7 @@ use crate::app::AppView;
 use crate::widgets::cy::{self, Btn, Kind};
 use crate::gamepad::{Dir, PadButton};
 use crate::theme;
+use crate::files::img;
 
 /// Pixels the mouse must travel to take over from the controller.
 const MOUSE_SLOP: f32 = 4.0;
@@ -139,7 +140,7 @@ impl PadNav {
     }
 
     /// Whether the mouse (in mouse mode) or the controller is on `key`.
-    fn is_hot(&self, key: &ElementId) -> bool {
+    pub fn is_hot(&self, key: &ElementId) -> bool {
         if self.gamepad() {
             self.focused.as_ref() == Some(key)
         } else {
@@ -261,6 +262,8 @@ pub struct Target {
     row: Option<&'static str>,
     /// The mouse moving onto it runs `focus` too.
     hover_focus: bool,
+    /// The mouse only: the controller never highlights it.
+    mouse_only: bool,
 }
 
 impl Target {
@@ -274,7 +277,15 @@ impl Target {
             group: None,
             row: None,
             hover_focus: false,
+            mouse_only: false,
         }
+    }
+
+    /// Reachable by the mouse only: the controller's highlight never lands
+    /// on it (a Cancel that B already does).
+    pub fn mouse_only(mut self) -> Self {
+        self.mouse_only = true;
+        self
     }
 
     /// Run `on_focus` when the mouse moves onto it as well, for a screen
@@ -339,6 +350,9 @@ impl Target {
         let nav = cx.global::<PadNav>();
         let bounds = Rc::new(Cell::new(None));
         let focused = nav.is_focused(&self.key);
+        if self.mouse_only {
+            return (false, bounds);
+        }
         nav.push(Entry {
             key: self.key,
             layer: self.layer,
@@ -607,7 +621,7 @@ pub fn menu_item(
     item(target, MENU_W, MENU_H, content, disabled, cx, on)
 }
 
-/// A big menu entry: an icon in a socket, a label and a line under it.
+/// A big menu entry: an icon, a label and a line under it.
 pub fn menu_entry(
     target: Target,
     icon: &'static str,
@@ -636,9 +650,6 @@ pub fn menu_entry(
                 .flex()
                 .items_center()
                 .justify_center()
-                .border_1()
-                .border_color(theme::mix(theme::cya(0.35), dark.opacity(0.4), lt))
-                .bg(theme::mix(theme::cya(0.1), dark.opacity(0.12), lt))
                 .text_color(theme::mix(theme::cy(), dark, lt))
                 .child(cy::ico(icon, 22.0)),
         )

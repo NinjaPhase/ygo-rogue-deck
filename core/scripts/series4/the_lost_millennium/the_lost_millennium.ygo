@@ -1,0 +1,147 @@
+// The Lost Millennium (OCG 2005-02-24, TCG 2005-06-01; TLM): the 13 cards of it
+// that Rogue Mode's packs and decks use, kept from the old engine (not GX
+// locked, rule `later-cards-rogue-uses`). Labels are the cards' current text,
+// "LP" for "Life Points".
+
+// Monsters.
+
+card medusa_worm {
+    effect turn_face_down {
+        label: "Once per turn: You can flip this card to face-down Defense Position. If this card is Flip Summoned: Target 1 monster your opponent controls; destroy that target.";
+    }
+    effect {
+        label: same;
+        condition: [ when(summoned(this, FLIP)) ];
+        resolve: [ target(monster, 1, $opp.monster_zone, 1), destroy($target.1) ];
+    }
+}
+
+card guardian_statue {
+    effect turn_face_down {
+        label: "Once per turn, you can flip this card into face-down Defense Position. When this card is Flip Summoned, return 1 monster on your opponent's side of the field to its owner's hand.";
+    }
+    effect {
+        label: same;
+        condition: [ when(summoned(this, FLIP)) ];
+        resolve: [ target(monster, 1, $opp.monster_zone, 1), return_to_hand($target.1) ];
+    }
+}
+
+card moai_interceptor_cannons {
+    effect turn_face_down {
+        label: "Once per turn, you can flip this card into face-down Defense Position.";
+    }
+}
+
+card hieracosphinx {
+    effect {
+        label: "Your opponent cannot select a face-down Defense Position monster as an attack target.";
+        continuous: [ opponent_cannot_attack(face_down & controlled) ];
+    }
+}
+
+// "The owner of the returned monster" is each player whose monster went to
+// the hand: one effect for each side, so both are asked when both returned
+// (rule `criosphinx`).
+card criosphinx {
+    effect {
+        label: "When a monster is returned from the field to the owner's hand, the owner of the returned monster selects and sends 1 card in their hand to the Graveyard.";
+        condition: [ when(monster_returned_to_hand($user)), count(card, $user.hand) > 0 ];
+        resolve: [ send_to_graveyard(select(card, 1, $user.hand)) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(monster_returned_to_hand($opp)), count(card, $opp.hand) > 0 ];
+        resolve: [ send_to_graveyard(select(card, 1, $opp.hand, by = $opp)) ];
+    }
+}
+
+// Its own count of "Batteryman AA" in Attack Position, or in Defense Position
+// when all are: `n / (1 + n * m)` is `n` while the other count `m` is 0 and 0
+// once both are over 0 (rule `batteryman-boosts`).
+card batteryman_aa {
+    effect {
+        label: "If all \"Batteryman AA\"(s) you control are in Attack Position, this card gains 1000 ATK for each. If all \"Batteryman AA\"(s) you control are in Defense Position, this card gains 1000 DEF for each.";
+        continuous: [
+            boost(this, 1000, 0, per = count(face_up & name == batteryman_aa & attack_position, $user.monster_zone)
+                / (1 + count(face_up & name == batteryman_aa & attack_position, $user.monster_zone) * count(face_up & name == batteryman_aa & defense_position, $user.monster_zone))),
+            boost(this, 0, 1000, per = count(face_up & name == batteryman_aa & defense_position, $user.monster_zone)
+                / (1 + count(face_up & name == batteryman_aa & attack_position, $user.monster_zone) * count(face_up & name == batteryman_aa & defense_position, $user.monster_zone)))
+        ];
+    }
+}
+
+card ultimate_insect_lv7 {
+    lists: { ultimate_insect_lv5: mention };
+    effect {
+        label: "If this card was Special Summoned by the effect of \"Ultimate Insect LV5\", while it remains on the field all of your opponent's monsters lose 700 ATK and DEF.";
+        continuous: [ boost(!controlled, -700, -700, while = count(face_up & summoned_by == ultimate_insect_lv5, this) > 0) ];
+    }
+}
+
+// Spells.
+
+card shifting_shadows {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Once per turn, by paying 300 LP, rearrange the face-down Defense Position monsters in your Main Monster Zones, then return them in face-down Defense Position.";
+        from: field;
+        limit: once_per_turn;
+        condition: [ count(face_down, $user.monster_zone) >= 2 ];
+        cost: [ pay_lp($user, 300) ];
+        resolve: [ rearrange_face_down($user) ];
+    }
+}
+
+card battery_charger {
+    effect {
+        label: "Pay 500 LP. Special Summon 1 \"Batteryman\" monster from your Graveyard.";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ special_summon(archetype("Batteryman") & monster, 1, $user.graveyard) ];
+    }
+}
+
+card brain_control {
+    effect {
+        label: "Pay 800 LP, then target 1 face-up monster your opponent controls that can be Normal Summoned/Set; take control of that target until the End Phase.";
+        cost: [ pay_lp($user, 800) ];
+        resolve: [
+            target(face_up & normal_summonable, 1, $opp.monster_zone, 1),
+            take_control($target.1, until = end_phase)
+        ];
+    }
+}
+
+card des_wombat {
+    effect {
+        label: "You take no effect damage.";
+        continuous: [ takes_no_effect_damage(this_card) ];
+    }
+}
+
+card level_conversion_lab {
+    effect {
+        label: "Select 1 monster in your hand and show it to your opponent, then roll a six-sided die. If the result is 1, send the selected monster to the Graveyard. If the result is 2-6, the Level of the selected monster becomes equal to the result until the end of this turn.";
+        condition: [ count(monster, $user.hand) > 0 ];
+        resolve: [
+            reveal(select(monster, 1, $user.hand), 1),
+            roll_die(),
+            if(rolled() == 1,
+                [ send_to_graveyard($out.1) ],
+                [ set_level_this_turn($out.1, rolled()) ])
+        ];
+    }
+}
+
+card megarock_dragon {
+    summon_condition: special_only, own_procedure_only;
+    summon {
+        label: "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by removing from play a Rock-Type monster(s) in your Graveyard. The original ATK and DEF of this card become the number of Rock-Type monsters you removed from play when you Special Summoned this card x 700.";
+        condition: [ count(monster & race == ROCK, $user.graveyard) > 0 ];
+        cost: [ keep(select(monster & race == ROCK, count(monster & race == ROCK, $user.graveyard), $user.graveyard, up_to = true), 1), remember(count($out.1)), banish($out.1) ];
+        resolve: [ set_base_stats(this, declared() * 700, declared() * 700) ];
+    }
+}

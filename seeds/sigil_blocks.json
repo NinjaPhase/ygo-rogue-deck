@@ -1,0 +1,38 @@
+{
+  "name": "What sigils stop: Shield, Shaved off, Clamped, Shell",
+  "desc": "Activate Tremendous Fire: the opponent's Fireproof Vest shaves their damage, and your Fire Extinguisher stops yours. Activate the second: Life Shield shaves yours. Attack Vorse Raider with Celtic Guardian: Dulled Edge shaves the damage. Attack a face-down monster with Dark Magician: Solemn Relic clamps Man-Eater Bug. Attack the other with Summoned Skull: Commoner's Crown puts a shell round what the Bug would destroy. End your turn: Blue-Eyes White Dragon attacks: Straw Doll stops the first battle damage, and Gaia Plate shells your Set monster.",
+  "seed": 7,
+  "round": 1,
+  "character": "yami_yugi",
+  "lp": 6000,
+  "sigils": ["fire_extinguisher", "life_shield", "commoners_crown", "solemn_relic", "straw_doll", "gaia_plate"],
+  "curses": ["mercy", "fireproof_vest"],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": ["Tremendous Fire", "Tremendous Fire", "Mystical Elf"],
+      "deck": ["Beaver Warrior", "Mystical Elf", "Celtic Guardian", "Giant Soldier of Stone", "Beaver Warrior", "Mystical Elf", "Celtic Guardian", "Giant Soldier of Stone"],
+      "monsters": [
+        { "card": "Celtic Guardian", "pos": "atk" },
+        { "card": 46986414, "pos": "atk" },
+        { "card": "Summoned Skull", "pos": "atk" },
+        { "card": "Skull Servant", "pos": "set" }
+      ]
+    },
+    "them": {
+      "hand": ["Monster Reborn"],
+      "deck": ["Kuriboh", "Kuriboh", "Kuriboh", "Kuriboh", "Kuriboh", "Kuriboh"],
+      "grave": ["Blue-Eyes White Dragon"],
+      "monsters": [
+        { "card": "Vorse Raider", "pos": "atk" },
+        { "card": "Man-Eater Bug", "pos": "set" },
+        { "card": "Man-Eater Bug", "pos": "set" },
+        { "card": "Blue-Eyes White Dragon", "pos": "def" }
+      ]
+    }
+  }
+}

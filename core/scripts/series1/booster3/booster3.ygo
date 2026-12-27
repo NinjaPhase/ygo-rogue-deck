@@ -1,0 +1,103 @@
+// OCG Booster 3 (B3): its 13 cards with effects (4 of them Fusion Monsters).
+// The other cards are Normal Monsters. Labels are the cards' text in
+// `cards.db`, "LP" for "Life Points" (Wodan, Patrol Robo and Ancient
+// Telescope were never reprinted with PSCT).
+
+// Monsters.
+
+card wodan_the_resident_of_the_forest {
+    effect {
+        label: "Increase this card's ATK by 100 points for every Plant-Type monster that is face-up on the field.";
+        continuous: [ boost(this, 100, 0, per = count(face_up & race == PLANT, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card patrol_robo {
+    effect {
+        label: "During your Standby Phase, you can look at 1 face-down card that's been Set by your opponent as long as this card remains face-up on the field.";
+        condition: [ during($user.standby_phase) ];
+        optional: true;
+        prompt: "Look at 1 face-down card your opponent controls?";
+        resolve: [
+            select(face_down, 1, $opp.field, 1),
+            look($out.1)
+        ];
+    }
+}
+
+card dark_artist {
+    effect {
+        label: "If this card is being attacked by a LIGHT monster, its DEF is halved during damage calculation only.";
+        continuous: [ halve_def_against(attribute == LIGHT) ];
+    }
+}
+
+card hourglass_of_courage {
+    effect {
+        label: "If this card is Normal or Flip Summoned, its original ATK and DEF are halved until the End Phase of your next turn. After that, the original ATK and DEF are doubled.";
+        condition: [ when(summoned(this, NORMAL | FLIP)) ];
+        resolve: [ halve_then_double_original(all(face_up, this)) ];
+    }
+}
+
+// Spells.
+
+card ancient_telescope {
+    effect {
+        label: "See the top 5 cards of your opponent's Deck. Return the cards to the Deck in the same order.";
+        resolve: [ look(top_of_deck($opp, 5)) ];
+    }
+}
+
+// Traps.
+
+card reverse_trap {
+    effect {
+        label: "Until the End Phase, all effects that add or subtract ATK or DEF are reversed. (Additions now subtract, and subtractions now add, instead. Multiplications and divisions, including halving/doubling, are not affected.)";
+        resolve: [ reverse_atk_def() ];
+    }
+}
+
+card reinforcements {
+    effect {
+        label: "Target 1 face-up monster on the field; it gains 500 ATK until the end of this turn.";
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            boost(all(face_up, $target.1), 500, 0, until = end_of_turn)
+        ];
+    }
+}
+
+card castle_walls {
+    effect {
+        label: "Increase the DEF of 1 face-up monster on the field by 500 points until the end of this turn.";
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            boost(all(face_up, $target.1), 0, 500, until = end_of_turn)
+        ];
+    }
+}
+
+// A Continuous Trap with a Quick Effect of its own once face-up. Like ygopro's
+// (c80604091): 500 LP as the cost, usable in your Main Phase or your
+// opponent's Battle Phase, only with a monster in hand to Normal Summon or
+// Set; the summon is made once the chain is done and doesn't use up the
+// turn's Normal Summon (rule `ultimate-offering`).
+card ultimate_offering {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "During your Main Phase or your opponent's Battle Phase: You can pay 500 LP; immediately after this effect resolves, Normal Summon/Set 1 monster.";
+        from: field;
+        speed: quick;
+        condition: [ main_phase($user) | battle_phase($opp), can_normal_summon($user) ];
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ normal_summon_or_set($user) ];
+    }
+}
+
+// Fusion Monsters: their materials.
+
+card kwagar_hercules { materials: [kuwagata, hercules_beetle]; }
+card warrior_of_tradition { materials: [sonic_maid, beautiful_headhuntress]; }
+card vermillion_sparrow { materials: [rhaimundos_of_the_red_sword, fireyarou]; }
+card skullbird { materials: [takuhee, temple_of_skulls]; }

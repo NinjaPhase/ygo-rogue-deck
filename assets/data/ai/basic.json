@@ -2,7 +2,9 @@
   "executor": "windbot",
   "tables": {
     "thresholds": {
-      "face_down_power": 0
+      "face_down_power": 1400,
+      "face_down_def": 1400,
+      "flip_gain": 300
     }
   },
   "rules": [

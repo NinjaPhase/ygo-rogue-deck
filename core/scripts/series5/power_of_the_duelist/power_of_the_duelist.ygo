@@ -1,0 +1,37 @@
+// Power of the Duelist (OCG 2005): 2 cards with effects not scripted before.
+
+card the_paths_of_destiny {
+    effect {
+        label: "Both players toss a coin once. If a player's result is Heads, they gain 2000 LP, and if their result is Tails, they take 2000 damage.";
+        resolve: [
+            if(toss_coins(1) == 1, [ gain_lp($user, 2000) ], [ damage($user, 2000) ]),
+            if(toss_coins(1) == 1, [ gain_lp($opp, 2000) ], [ damage($opp, 2000) ])
+        ];
+    }
+}
+
+// Rule `mausoleum-of-the-emperor`: the turn player's, whoever controls it;
+// the monster is Normal Summoned face-up (not Set) once the effect has
+// resolved, and that is their Normal Summon for the turn.
+card mausoleum_of_the_emperor {
+    effect {
+        label: "During the Main Phase: The turn player can activate these effect(s). ● Pay 1000 LP; immediately after this effect resolves, Normal Summon 1 monster from your hand that requires 1 Tribute, without Tributing. ● Pay 2000 LP; immediately after this effect resolves, Normal Summon 1 monster from your hand that requires 2 Tributes, without Tributing. (This is their one Normal Summon/Set for that turn.)";
+        resolve: [];
+    }
+    effect {
+        label: "Pay 1000 LP; immediately after this effect resolves, Normal Summon 1 monster from your hand that requires 1 Tribute, without Tributing. (This is their one Normal Summon/Set for that turn.)";
+        from: field;
+        either_player: true;
+        condition: [ can_summon_untributed($user, 1) ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ normal_summon_untributed($user, 1) ];
+    }
+    effect {
+        label: "Pay 2000 LP; immediately after this effect resolves, Normal Summon 1 monster from your hand that requires 2 Tributes, without Tributing. (This is their one Normal Summon/Set for that turn.)";
+        from: field;
+        either_player: true;
+        condition: [ can_summon_untributed($user, 2) ];
+        cost: [ pay_lp($user, 2000) ];
+        resolve: [ normal_summon_untributed($user, 2) ];
+    }
+}

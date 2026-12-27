@@ -194,14 +194,13 @@ impl Fields<'_> {
             match r.loc {
                 Location::Monster => p.monsters.get(r.idx)?.as_ref().map(|f| (f.card, f.position.is_face_up())),
                 Location::SpellTrap => p.spell_traps.get(r.idx)?.as_ref().map(|f| (f.card, f.position.is_face_up())),
-                Location::FieldZone => p.field_zone.as_ref().map(|f| (f.card, true)),
+                Location::FieldZone => p.field_zone.as_ref().map(|f| (f.card, f.position.is_face_up())),
                 Location::Hand => p.hand.get(r.idx).map(|&c| (c, false)),
                 Location::Grave => p.graveyard.get(r.idx).map(|&c| (c, true)),
-                Location::Banished => p.banished.get(r.idx).map(|&c| (c, true)),
+                Location::Banished => p.banished.get(r.idx).map(|&c| (c, !self.after.banished_face_down(r))),
                 Location::Deck => p.deck.get(r.idx).map(|&c| (c, false)),
                 Location::Extra => p.extra.get(r.idx).map(|&c| (c, false)),
-                Location::Sigil => p.sigils.get(r.idx).map(|&c| (c, true)),
-                _ => None,
+                Location::Sigil => p.sigils.get(r.idx).map(|c| (c.id, true)),
             }
         };
         look(&self.after.players[r.player]).or_else(|| look(&self.before[r.player]))
@@ -222,21 +221,6 @@ impl Fields<'_> {
 }
 
 impl Battle {
-    /// Cards the human has seen this duel: on the field face-up, in either
-    /// Graveyard or banished, in their own hand and Deck list.
-    pub(crate) fn seen_cards(&self) -> Vec<CardId> {
-        let d = &self.duel;
-        let mut seen = Vec::new();
-        for (p, pl) in d.players.iter().enumerate() {
-            seen.extend(pl.graveyard.iter().chain(&pl.banished).copied());
-            seen.extend(pl.monsters.iter().chain(&pl.spell_traps).flatten().filter(|f| f.position.is_face_up()).map(|f| f.card));
-            if p == HUMAN || d.hand_revealed(p) {
-                seen.extend(pl.hand.iter().copied());
-            }
-        }
-        seen
-    }
-
     pub(crate) fn card_name(&self, id: CardId) -> String {
         self.duel
             .card(id)
@@ -291,15 +275,9 @@ impl Battle {
         let mut v = match a {
             Action::NextPhase => vec![t(NEXT_PHASE)],
             Action::ToEndPhase => vec![t("Go to the End Phase")],
-            Action::BattleAgain => vec![t("Battle again")],
             Action::EndTurn => vec![t("End the turn")],
             Action::NormalSummon { hand_idx, tributes } => {
                 let mut v = vec![t("Normal Summon "), hand(*hand_idx)];
-                v.extend(tributing(tributes));
-                v
-            }
-            Action::SummonDefense { hand_idx, tributes } => {
-                let mut v = vec![t("Summon "), hand(*hand_idx), t(" in Defense Position")];
                 v.extend(tributing(tributes));
                 v
             }
@@ -307,13 +285,6 @@ impl Battle {
                 let mut v = if p == HUMAN { vec![t("Set "), hand(*hand_idx)] } else { vec![t("Set a monster")] };
                 v.extend(tributing(tributes));
                 v
-            }
-            Action::LpSummon { hand_idx, set } => {
-                if *set && p != HUMAN {
-                    vec![t("Set a monster, paying LP")]
-                } else {
-                    vec![t(if *set { "Set " } else { "Summon " }), hand(*hand_idx), t(", paying LP")]
-                }
             }
             Action::FlipSummon { zone } => vec![t("Flip Summon "), Seg::Card(f.at(CardRef::monster(p, *zone)).map_or(0, |c| c.0))],
             Action::ChangePosition { zone } => vec![t("Change the position of "), monster(*zone)],
@@ -340,13 +311,12 @@ impl Battle {
                 v
             }
             Action::Pass => vec![t("Pass")],
-            Action::CallCoin { heads } => vec![t(format!("Call {}", crate::fx::coin_face(*heads)))],
-            Action::Retry { again } => vec![t(if *again { "Toss again" } else { "Keep the result" })],
-            Action::ChooseToss { face } => vec![t(format!("Choose {face}"))],
-            Action::Declare { value } => {
-                let label = d.declare_options().into_iter().find(|(v, _)| v == value).map(|(_, l)| l);
-                vec![t(format!("Declare {}", label.unwrap_or_else(|| value.to_string())))]
-            }
+            Action::ChoosePlayer { opponent } => vec![t(if *opponent { "Their opponent" } else { "Themself" })],
+            Action::CallCoin { heads } => vec![t(format!("Call {}", if *heads { "Heads" } else { "Tails" }))],
+            Action::Answer { yes } => vec![t(if *yes { "Yes" } else { "No" })],
+            Action::Declare { index } => vec![t(format!("Declare option {}", index + 1))],
+            Action::DeclareName { card } => vec![t(format!("Declare \u{201c}{}\u{201d}", self.duel.card(*card).map_or("?", |c| c.name.as_str())))],
+            Action::ChoosePosition { defense } => vec![t(format!("{} Position", if *defense { "Defense" } else { "Attack" }))],
             Action::Pick { card } => {
                 let hidden = card.player != HUMAN && matches!(card.loc, Location::Hand | Location::Deck);
                 let c = if hidden { t("a card") } else { f.shown(*card) };
@@ -411,6 +381,8 @@ impl Battle {
             Event::DuelStart { first_player } => plain(vec![t("Duel start: "), who(first_player), t(" goes first")]),
             Event::TurnStart { .. } => None,
             Event::PhaseChanged { phase, .. } => Some((vec![t(format!("{} Phase", phase.label()))], Tone::Phase)),
+            // Time Seal, Solomon's Lawbook.
+            Event::PhaseSkipped { player, phase } => plain(vec![who(player), t(format!(" skipped the {} Phase", phase.label()))]),
             // The opening hands.
             Event::Draw { .. } if self.log.turns.last().is_none_or(|t| t.turn == 0) => None,
             Event::Draw { player, card: c } => {
@@ -447,7 +419,8 @@ impl Battle {
                     plain(vec![who(player), t(" Set a card")])
                 }
             }
-            Event::Activate { player, card: c, targets, link } => {
+            Event::Applies { player, card: c, .. } => plain(vec![whose(player), t(" "), card(c), t("'s effect applied")]),
+            Event::Activate { player, card: c, targets, link, .. } => {
                 let mut v = Vec::new();
                 if *link > 0 {
                     v.push(t(format!("Chain Link {link}: ")));
@@ -488,12 +461,13 @@ impl Battle {
                     AttackTarget::Monster(z) => plain(vec![a, t(" attacks "), f.shown(CardRef::monster(opponent(*player), *z))]),
                 }
             }
-            Event::AttackChanged { player, attacker, target } => {
+            Event::AttackChanged { player, attacker, target, own } => {
                 let a = f.shown(CardRef::monster(*player, *attacker));
                 match target {
                     AttackTarget::Direct => plain(vec![a, t(" now attacks directly")]),
                     AttackTarget::Monster(z) => {
-                        plain(vec![a, t(" now attacks "), f.shown(CardRef::monster(opponent(*player), *z))])
+                        let side = if *own { *player } else { opponent(*player) };
+                        plain(vec![a, t(" now attacks "), f.shown(CardRef::monster(side, *z))])
                     }
                 }
             }
@@ -504,7 +478,7 @@ impl Battle {
             }
             Event::SentToGrave { player, card: c } => plain(vec![whose(player), t(" "), card(c), t(" went to the GY")]),
             Event::Discard { player, card: c } => plain(vec![who(player), t(" discarded "), card(c)]),
-            Event::LpChanged { player, delta, lp, battle } => {
+            Event::LpChanged { player, delta, lp, battle, .. } => {
                 let (verb, tone) = match (*delta < 0, *battle) {
                     (true, true) => ("took", Tone::Bad),
                     (true, false) => ("lost", Tone::Bad),
@@ -527,7 +501,9 @@ impl Battle {
                 }
                 plain(v)
             }
-            Event::FieldActivated { .. } => None,
+            Event::BanishedFaceDown { player } => plain(vec![who(player), t(" banished a card face-down")]),
+            // The attack's line says who fought; what came of it follows.
+            Event::FieldActivated { .. } | Event::Battled { .. } => None,
             Event::Placed { player, card: c } => plain(vec![who(player), t(" placed "), card(c), t(" face-up")]),
             Event::HandRevealed { player, cards } => {
                 let mut v = vec![whose(player), t(" hand was revealed: ")];
@@ -539,6 +515,15 @@ impl Battle {
                 plain(v)
             }
             Event::Revealed { player, card: c } => plain(vec![who(player), t(" revealed "), card(c)]),
+            // Only the viewer is told which card; the other player, where.
+            Event::Looked { viewer, player, loc, card: c } => {
+                let place = if matches!(*loc, Location::Deck) { "Deck" } else { "hand" };
+                if *viewer == HUMAN {
+                    plain(vec![who(viewer), t(" looked at "), card(c), t(format!(" in {} {place}", if *player == HUMAN { "your" } else { "their" }))])
+                } else {
+                    plain(vec![who(viewer), t(format!(" looked at a card in {} {place}", if *player == HUMAN { "your" } else { "their" }))])
+                }
+            }
             Event::DuelEnd { .. } => Some((vec![t(self.result_text().unwrap_or_default())], Tone::Phase)),
             Event::CoinToss { player, results } => {
                 plain(vec![who(player), t(format!(" tossed: {}", crate::fx::coin_faces(results, ", ")))])
@@ -558,6 +543,26 @@ impl Battle {
             }
             Event::DeckShuffled { player } => plain(vec![who(player), t(" shuffled the Deck")]),
             Event::BattlePhaseEnded { player } => plain(vec![whose(player), t(" Battle Phase ended")]),
+            Event::DamageCut { player, full, left, by, .. } => {
+                let mut v = vec![who(player), t(if *left == 0 { format!(" took none of the {full} damage (") } else { format!(" took {left} of the {full} damage (") })];
+                v.extend(by.iter().enumerate().flat_map(|(i, c)| [t(if i > 0 { ", " } else { "" }), card(c)]));
+                v.push(t(")"));
+                plain(v)
+            }
+            // (Said by what follows: the damage, or the card's way.)
+            Event::ClockStruck { .. } => return None,
+            Event::TurnedAround { player, card: c, gain, cost } => {
+                let what = match (gain, cost) {
+                    (true, false) => " gained LP instead of taking damage (",
+                    (true, true) => " gained LP instead of paying LP (",
+                    _ => " took damage instead of gaining LP (",
+                };
+                plain(vec![who(player), t(what), card(c), t(")")])
+            }
+            Event::Counted { player, card: c, by, n, of } => plain(vec![card(by), t(format!(" counts {n} of {of}: ")), whose(player), t(" "), card(c)]),
+            Event::Saved { player, card: c, battle, by, .. } => plain(vec![whose(player), t(" "), card(c), t(if *battle { " was not destroyed by battle (" } else { " was not destroyed (" }), card(by), t(")")]),
+            Event::SigilApplied { player, card: c } => plain(vec![whose(player), t(" "), card(c), t(" takes effect")]),
+            Event::SavedAtZero { player, card: c, lp, .. } => plain(vec![whose(player), t(" LP became "), t(format!("{lp} instead of 0 (")), card(c), t(")")]),
             Event::DiceRolled { player, result } => plain(vec![who(player), t(format!(" rolled a {result}"))]),
         }
     }

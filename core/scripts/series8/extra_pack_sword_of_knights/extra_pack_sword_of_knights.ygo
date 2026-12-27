@@ -1,0 +1,15 @@
+// Extra Pack: Sword of Knights (OCG 2012-?; EXP4): 1 card with an effect Rogue
+// Mode uses.
+
+card ancient_dragon {
+    effect {
+        label: "When this card inflicts battle damage to your opponent by a direct attack: You can increase this card's Level by 1 and ATK by 500.";
+        condition: [ when(battle_damage(this, $opp)), count(hit_directly, this) > 0 ];
+        optional: true;
+        prompt: "Increase this card's Level by 1 and ATK by 500?";
+        resolve: [
+            raise_level(all(face_up, this)),
+            boost(all(face_up, this), 500, 0, until = face_up)
+        ];
+    }
+}

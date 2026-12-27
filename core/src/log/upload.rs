@@ -8,12 +8,27 @@
 //!    log that fails stays as it was and is tried again next time.
 //! 3. If the server refuses the app token (expired, or its secret changed),
 //!    a new one is fetched and the log sent again, once.
+//! 4. If it refuses the log itself, the others are still sent.
+//!
+//! In a browser ([`page`]) the page sends them, and what is sent isn't kept.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use super::{Line, Telemetry};
+use crate::plat::fs;
+
+#[cfg(not(target_family = "wasm"))]
+pub(super) mod computer;
+#[cfg(not(target_family = "wasm"))]
+pub use computer::{Sender, fetch_token, send, send_pending_in_background};
+#[cfg(target_family = "wasm")]
+pub(super) mod page;
+#[cfg(target_family = "wasm")]
+pub use page::send_pending_in_background;
+
+const DUELS: (&str, &str) = ("/v1/duels", "application/x-ndjson");
+const RUNS: (&str, &str) = ("/v1/runs", "application/json");
 
 /// Gzip `text`.
 pub fn gzip(text: &[u8]) -> Vec<u8> {
@@ -22,72 +37,47 @@ pub fn gzip(text: &[u8]) -> Vec<u8> {
     enc.finish().unwrap_or_default()
 }
 
-/// rustls with ring (see Cargo.toml). ring's provider is deprecated only for
-/// lacking post-quantum key exchange, which duel logs don't need.
-#[allow(deprecated)]
-fn agent() -> ureq::Agent {
-    let tls = ureq::tls::TlsConfig::builder()
-        .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
-        .build();
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).tls_config(tls).build().into()
-}
-
 /// Why a send failed.
 #[derive(Debug)]
 pub enum SendError {
     /// The server refused the token (401).
     Unauthorized,
+    /// It won't have this log, now or later (400, 403, 413).
+    Refused(String),
     Other(String),
+}
+
+impl SendError {
+    /// What an answer other than 2xx means.
+    fn of(status: u16) -> Self {
+        match status {
+            401 => SendError::Unauthorized,
+            400 | 403 | 413 => SendError::Refused(format!("the server refused the log (HTTP {status})")),
+            _ => SendError::Other(format!("HTTP {status}")),
+        }
+    }
 }
 
 impl std::fmt::Display for SendError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SendError::Unauthorized => write!(f, "the server refused the token"),
-            SendError::Other(e) => write!(f, "{e}"),
+            SendError::Refused(e) | SendError::Other(e) => write!(f, "{e}"),
         }
     }
 }
 
-fn sent(r: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<ureq::http::Response<ureq::Body>, SendError> {
-    match r {
-        Ok(res) => Ok(res),
-        Err(ureq::Error::StatusCode(401)) => Err(SendError::Unauthorized),
-        Err(e) => Err(SendError::Other(e.to_string())),
-    }
+fn no_server() -> SendError {
+    SendError::Other("no telemetry server (DUEL_TELEMETRY_URL when built)".to_string())
 }
 
-/// Trade the bootstrap `key` and `player_id` for an app token.
-pub fn fetch_token(url: &str, key: &str, player_id: &str) -> Result<String, String> {
-    #[derive(serde::Deserialize)]
-    struct Reply {
-        token: String,
-    }
-    let body = serde_json::json!({ "player_id": player_id }).to_string();
-    let mut res = sent(
-        agent()
-            .post(format!("{}/v1/token", url.trim_end_matches('/')))
-            .header("Authorization", format!("Bearer {key}"))
-            .header("Content-Type", "application/json")
-            .send(body.as_bytes()),
-    )
-    .map_err(|e| format!("getting a token: {e}"))?;
-    let reply: Reply = res.body_mut().read_json().map_err(|e| format!("getting a token: {e}"))?;
-    Ok(reply.token)
+fn no_key() -> SendError {
+    SendError::Other("no telemetry key built in (see telemetry/keys/README.md)".to_string())
 }
 
-/// Send one log file's text with an app token.
-pub fn send(url: &str, token: &str, text: &str) -> Result<(), SendError> {
-    let body = gzip(text.as_bytes());
-    sent(
-        agent()
-            .post(format!("{}/v1/duels", url.trim_end_matches('/')))
-            .header("Authorization", format!("Bearer {token}"))
-            .header("Content-Type", "application/x-ndjson")
-            .header("Content-Encoding", "gzip")
-            .send(&body[..]),
-    )
-    .map(|_| ())
+#[derive(serde::Deserialize)]
+struct TokenReply {
+    token: String,
 }
 
 /// Whether a log file is a finished duel (its last line is the result).
@@ -101,7 +91,7 @@ fn finished(text: &str) -> bool {
 
 /// Logs in `dir` that are finished and not yet sent.
 pub fn pending(dir: &Path) -> Vec<PathBuf> {
-    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
     let mut v: Vec<PathBuf> = rd
         .flatten()
         .map(|e| e.path())
@@ -109,86 +99,10 @@ pub fn pending(dir: &Path) -> Vec<PathBuf> {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
             name.ends_with(".jsonl") && !name.ends_with(".sent.jsonl")
         })
-        .filter(|p| std::fs::read_to_string(p).is_ok_and(|t| finished(&t)))
+        .filter(|p| fs::read_to_string(p).is_ok_and(|t| finished(&t)))
         .collect();
     v.sort();
     v
-}
-
-/// Sends logs for one player, getting (and keeping) app tokens as needed.
-pub struct Sender<'a> {
-    pub t: &'a mut Telemetry,
-    /// Where to keep a new token (`settings.txt`); `None`: memory only.
-    pub save_to: Option<&'a Path>,
-}
-
-impl Sender<'_> {
-    fn url(&self) -> Result<String, String> {
-        self.t.url().ok_or_else(|| "no telemetry server (DUEL_TELEMETRY_URL when built)".to_string())
-    }
-
-    fn token(&mut self, renew: bool) -> Result<String, String> {
-        if !renew && let Some(t) = &self.t.token {
-            return Ok(t.clone());
-        }
-        let key = Telemetry::key().ok_or("no telemetry key built in (see telemetry/keys/README.md)")?;
-        let token = fetch_token(&self.url()?, &key, &self.t.player_id)?;
-        self.t.token = Some(token.clone());
-        if let Some(p) = self.save_to {
-            self.t.save(p);
-        }
-        Ok(token)
-    }
-
-    /// Send `path` and mark it sent.
-    pub fn send_file(&mut self, path: &Path) -> Result<PathBuf, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let url = self.url()?;
-        let token = self.token(false)?;
-        match send(&url, &token, &text) {
-            Ok(()) => {}
-            Err(SendError::Unauthorized) => {
-                let token = self.token(true)?;
-                send(&url, &token, &text).map_err(|e| e.to_string())?;
-            }
-            Err(e) => return Err(e.to_string()),
-        }
-        let done = path.with_extension("sent.jsonl");
-        std::fs::rename(path, &done).map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(done)
-    }
-
-    /// Send every finished, unsent log in `dir`. Returns how many went and
-    /// the error that stopped it, if one did (the rest wait).
-    pub fn send_pending(&mut self, dir: &Path) -> (usize, Option<String>) {
-        if !self.t.enabled {
-            return (0, None);
-        }
-        let mut n = 0;
-        for p in pending(dir) {
-            match self.send_file(&p) {
-                Ok(_) => n += 1,
-                Err(e) => return (n, Some(e)),
-            }
-        }
-        (n, None)
-    }
-}
-
-/// Send `dir`'s pending logs on a background thread, as the settings file
-/// `telemetry_file` says (read there, so a token another run saved is
-/// used). Errors go to stderr.
-pub fn send_pending_in_background(telemetry_file: PathBuf, dir: PathBuf) {
-    let _ = std::thread::Builder::new().name("duel-log-upload".into()).spawn(move || {
-        let mut t = Telemetry::load_or_create(&telemetry_file);
-        if !t.sends() {
-            return;
-        }
-        let (_, err) = Sender { t: &mut t, save_to: Some(&telemetry_file) }.send_pending(&dir);
-        if let Some(e) = err {
-            eprintln!("[duel log upload] {e}");
-        }
-    });
 }
 
 #[cfg(test)]
@@ -201,6 +115,9 @@ mod tests {
         assert!(finished(
             "{}\n{\"type\":\"result\",\"winner\":0,\"reason\":\"LifePoints\",\"turns\":5,\"steps\":9,\"lp\":[1,0],\"duration_ms\":3}\n\n"
         ));
+        assert!(matches!(SendError::of(401), SendError::Unauthorized));
+        assert!(matches!(SendError::of(403), SendError::Refused(_)));
+        assert!(matches!(SendError::of(429), SendError::Other(_)), "tried again later");
         let z = gzip(b"hello hello hello");
         let mut out = String::new();
         std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&z[..]), &mut out).unwrap();

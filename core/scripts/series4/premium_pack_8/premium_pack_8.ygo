@@ -1,0 +1,15 @@
+// Premium Pack 8 (PP8, OCG): 1 card with an effect that is not
+// a GX card (Elemental HERO Avian, Burstinatrix, Flame Wingman and Blood
+// Sucker are, and stay locked: rule `gx-cards-locked`).
+
+// Rule `overpowering-eye`.
+card overpowering_eye {
+    effect {
+        label: "Target 1 Zombie monster you control with 2000 or less ATK; it can attack directly this turn.";
+        condition: [ can_battle($user) ];
+        resolve: [
+            target(face_up & race == ZOMBIE & atk <= 2000, 1, $user.monster_zone, 1),
+            direct_attack_this_turn($target.1)
+        ];
+    }
+}
