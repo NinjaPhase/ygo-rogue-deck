@@ -214,7 +214,11 @@ fn medal_tile(v: View, i: usize, a: &Achievement, picked: bool, small: bool) -> 
             .border_1()
             .border_color(theme::cya(0.35))
             .bg(theme::ca(0x020a10, 0.8))
-            .child(duelist(v.dirs, c, 22.0, !c.unlocked(v.profile), true))
+            .child(if c.spirit.is_some() {
+                portrait(v.dirs, c, 22.0, 22.0, !c.unlocked(v.profile)).into_any_element()
+            } else {
+                duelist(v.dirs, c, 22.0, !c.unlocked(v.profile), true).into_any_element()
+            })
     });
     let has_reward = reward.is_some();
     h_flex()
