@@ -2,6 +2,7 @@
 //! each change to the engine, not one per file. A new test file needs a
 //! `mod` line here.
 
+mod achievements;
 mod ai_behaviours;
 mod ai_executor;
 mod ai_general_play;

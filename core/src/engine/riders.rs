@@ -137,6 +137,7 @@ impl Duel {
         let gemini = self.field_card(r).is_some_and(|m| m.gemini);
         let (owner, was_monster) = (self.owner_of(r), r.loc == Location::Monster);
         let warrior = self.races_of(r).iter().any(|t| t.eq_ignore_ascii_case("warrior"));
+        let gaia = self.holds(r, GAIA) && self.holds(to, HIS_DRAGON);
         let Some((moved, proper)) = self.take(r, ev) else { return };
         let card = moved.id;
         if was_monster {
@@ -157,7 +158,12 @@ impl Duel {
         f.script_equip = [half, 0];
         (f.rider, f.gemini, f.proper) = (true, gemini, proper);
         self.players[me].spell_traps[zone] = Some(f);
-        self.lasting.sigils.deeds[me][0] |= warrior;
+        if warrior {
+            self.deed(me, "warrior_rode_dragon");
+        }
+        if gaia {
+            self.deed(me, "gaia_rode_curse");
+        }
         self.sync_riders();
         ev.push(Event::Equip { player: me, card, to });
         if let Some(m) = self.card_at(to) {

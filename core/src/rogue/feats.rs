@@ -50,6 +50,19 @@ pub const DEEDS: &[(&str, bool)] = &[
     ("dragon_swallowed_spell", true),
 ];
 
+/// Spirit Mode's hidden achievements: what was done in a Duel, won or lost
+/// (`Duel::spirit_deeds`, `DuelStats::magicians`), and the Duel Spirit it
+/// takes (`None`: any). Kept in [`super::Profile::feats`] by the same name.
+pub const HIDDEN: &[(&str, Option<&str>)] = &[
+    ("captain_called_knight", Some("command_knight")),
+    ("thousand_dragon_fused", Some("baby_dragon")),
+    ("magicians_together", Some("dark_magician")),
+    ("toon_dragon_summoned", Some("blue_eyes_white_dragon")),
+    ("red_eyes_reunion", Some("red_eyes_black_dragon")),
+    ("gaia_rode_curse", None),
+    ("curse_ate_polymerization", Some("curse_of_dragon")),
+];
+
 /// Counts that add up across runs: credited to the profile once each.
 pub(super) const COUNTERS: &[&str] = &["dice_rolled", "coins_tossed", "singles_bought"];
 

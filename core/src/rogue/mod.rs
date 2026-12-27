@@ -14,6 +14,7 @@
 //! [`Affinity`] and `docs/rogue/OFFER_WEIGHTS.md`).
 
 
+mod achievements;
 mod affinity;
 mod challenge;
 mod character;
@@ -35,6 +36,7 @@ mod spoils;
 mod stats;
 mod systems;
 
+pub use achievements::*;
 pub use affinity::*;
 pub use challenge::*;
 pub use character::*;
