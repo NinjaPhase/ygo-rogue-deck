@@ -17,3 +17,17 @@
   branch, here and on GitHub.
 - When `.keeptree` is in the worktree, commit there, but do NOT open a PR or
   remove it.
+
+# Art
+
+The art isn't in this repo (`tools/art.py` explains where it is). It is never
+committed here, only `art.lock`.
+
+- When a change adds or edits art, put it in the worktree's `assets/`, run
+  `python tools/art.py upload -m "what changed"` and commit `art.lock` with it.
+  Replace a picture with a new file; never edit it in place: worktrees share
+  their files with the main checkout.
+- If merging `origin/main` leaves a conflict in `art.lock`, run
+  `python tools/art.py merge`. Never settle it by hand: that loses art.
+- After a PR that changed `art.lock` is merged and local `main` is up to date,
+  run `python tools/art.py tag`, then `download` in the main checkout.

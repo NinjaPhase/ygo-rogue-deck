@@ -1,91 +1,212 @@
-"""The game's art, kept as numbered versions in a private GitHub repo.
+"""The game's art, kept in a private GitHub repo of its own.
 
     python tools/art.py check
-    python tools/art.py upload [--notes "what changed"]
+    python tools/art.py upload [-m "what changed"] [--force]
     python tools/art.py download [--force]
+    python tools/art.py merge [--keep mine|theirs]
+    python tools/art.py tag
 
 The art (`ART` in release.py: card artwork, portraits, packs, sigils, sounds,
-the field's skin) isn't in this repo. `art.lock`, which is, names the version
-this commit goes with. Each version is a release of the art repo, tagged
-`art-v1`, `art-v2`...: `art.zip`, every file by its path here, and
-`art.json`, each file's sha256 and size. A version is never changed once made.
+the field's skin) isn't in this repo. The art repo holds it, each file by its
+path here, and `art.lock`, which is in this repo, names the commit there that
+goes with this one. You keep working in `assets/` as ever.
 
-`check` says whether your art is art.lock's version, and which files differ;
-it fails (exit code 1) when they do. `upload` makes your art the next version
-and writes art.lock: commit it with the change that needs the new art.
-Your art must include the version before's changes: what is missing here is
-missing from the new version, so it lists those files and stops, unless `--remove`.
-`download` fetches art.lock's version. It adds what is missing, and stops if
-that would overwrite files of yours that differ, unless `--force`. Files the
-version doesn't have are left alone, and listed.
+`check` says whether your art is art.lock's, and which files differ; it fails
+(exit code 1) when they do.
 
-It uses `gh`, signed in to an account that can read the art repo (and write to
-it, to upload), or a token in `GH_TOKEN`.
+`upload` commits your art to the art repo, on a branch named as this
+worktree's, and writes art.lock: commit it with the change that needs the new
+art. Only new and changed files are sent. It stops if files are missing here,
+or are older than art.lock's: `download` gets those; `--force` uploads your
+art as it is, without them.
+
+`download` makes your art art.lock's. It replaces and removes only files the
+art repo has a copy of. Your own are kept: it stops if one is in the way
+(`--force` overwrites it) and leaves the others alone.
+
+`merge`: when `main` got new art while you did too, so that merging it leaves
+a conflict in art.lock, this puts both together and writes art.lock. If both
+changed the same picture, say whose to `--keep`.
+
+`tag`: once a pull request with new art is merged, this moves the art repo's
+`main` to it, as the next version (`art-v2`, `art-v3`...), and removes the
+branches that are now part of it.
+
+It uses git, with `gh`'s login (or a token in `GH_TOKEN`), which must be able to
+read the art repo, and write to it for all but `check` and `download`. What it
+fetches is kept once for every worktree, in `.git/art.git`.
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
-import tempfile
-import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release import ART, ROOT, STORED  # noqa: E402  (what the game ships)
+from release import ART, ROOT  # noqa: E402  (what the game ships)
 
 REPO = "NinjaPhase/ygo-rogue-art"
 LOCK = "art.lock"
-ZIP = "art.zip"
-LIST = "art.json"
 # Left by the system in folders it has shown.
-JUNK = {"thumbs.db", "desktop.ini", ".ds_store"}
-
-Files = dict[str, dict]
+JUNK = ["Thumbs.db", "desktop.ini", ".DS_Store"]
 
 
-def gh(*args: str) -> str:
-    try:
-        res = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8")
-    except FileNotFoundError:
-        raise SystemExit("needs GitHub's command line tool: https://cli.github.com")
-    if res.returncode != 0:
-        raise SystemExit(f"gh {' '.join(args[:3])} failed:\n{res.stderr.strip()}")
-    return res.stdout
+def run(cmd: list[str], cwd: Path, env: dict | None = None, stdin: str | None = None, ok: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess:
+    res = subprocess.run(cmd, cwd=cwd, env=env, input=stdin, capture_output=True, text=True, encoding="utf-8")
+    if res.returncode not in ok:
+        what = " ".join(c for c in cmd if not c.startswith("-"))[:80]
+        raise SystemExit(f"{what} failed:\n{(res.stderr or res.stdout).strip()}")
+    return res
 
 
-def sha256(path: Path) -> str:
-    with open(path, "rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+class Art:
+    """The art repo's local copy, and the art under `root` (a checkout of the
+    game's repo)."""
+
+    def __init__(self, root: Path = ROOT, url: str = f"https://github.com/{REPO}.git"):
+        self.root = root
+        self.git_dir = (root / self.game("rev-parse", "--git-common-dir")).resolve() / "art.git"
+        # This worktree's own list of its art, so only what changed is read.
+        index = (root / self.game("rev-parse", "--git-path", "art-index")).resolve()
+        self.env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+        for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"):
+            self.env.pop(name, None)
+        if not (self.git_dir / "HEAD").exists():
+            run(["git", "init", "-q", "--bare", str(self.git_dir)], root)
+        settings = {
+            "core.autocrlf": "false", "core.fileMode": "false", "core.longPaths": "true", "core.bare": "false",
+            "remote.origin.url": url, "remote.origin.fetch": "+refs/heads/*:refs/remotes/origin/*",
+        }
+        for k, v in settings.items():
+            self("config", k, v)
+        (self.git_dir / "info").mkdir(exist_ok=True)
+        # Every file as it is, whatever the game's repo says of line endings.
+        (self.git_dir / "info" / "attributes").write_text("* -text -filter -ident\n", encoding="utf-8")
+
+    def game(self, *args: str) -> str:
+        """git, in the game's repo."""
+        return run(["git", *args], self.root).stdout.strip()
+
+    def __call__(self, *args: str, stdin: str | None = None, ok: tuple[int, ...] = (0,), env: dict | None = None) -> str:
+        """git, in the art repo, with this checkout's files as its own."""
+        return run(["git", f"--git-dir={self.git_dir}", f"--work-tree={self.root}", *args], self.root, {**self.env, **(env or {})}, stdin, ok).stdout.strip()
+
+    def remote(self, *args: str) -> str:
+        login = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]
+        return self(*login, *args)
+
+    def fetch(self) -> None:
+        self.remote("fetch", "-q", "--prune", "--tags", "origin")
+
+    def has(self, commit: str) -> bool:
+        return run(["git", f"--git-dir={self.git_dir}", "cat-file", "-e", f"{commit}^{{commit}}"], self.root, ok=(0, 1, 128)).returncode == 0
+
+    def is_in(self, old: str, new: str) -> bool:
+        """Whether commit `new` has all of `old`'s history."""
+        return run(["git", f"--git-dir={self.git_dir}", "merge-base", "--is-ancestor", old, new], self.root, ok=(0, 1)).returncode == 0
+
+    def local(self) -> str:
+        """The tree of the art here."""
+        there = [a for a in ART if (self.root / a).is_dir()]
+        gone = [a for a in ART if a not in there]
+        if gone:
+            self("rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", *gone)
+        if there:
+            self("add", "-A", "-f", "--", *there, *(f":(exclude,icase,glob)**/{j}" for j in JUNK))
+        return self("write-tree")
+
+    def differences(self, have: str, want: str) -> tuple[list[str], list[str], list[str]]:
+        """The files of tree `want` that `have` lacks, those that differ, and
+        those only `have` has."""
+        out = self("diff-tree", "-r", "-z", "--no-renames", "--name-status", have, want).split("\0")
+        by: dict[str, list[str]] = {"A": [], "M": [], "D": []}
+        for status, name in zip(out[::2], out[1::2]):
+            by["M" if status == "T" else status].append(name)
+        return by["A"], by["M"], by["D"]
+
+    def saved(self, tree: str, names: list[str]) -> set[str]:
+        """Those of `names` whose file, as in `tree`, the art repo on GitHub
+        has or had: nothing is lost with them."""
+        if not names:
+            return set()
+        known = {line.split(" ", 1)[0] for line in self("rev-list", "--objects", "--remotes", "--tags").splitlines()}
+        blobs = {}
+        for line in self("ls-tree", "-r", "-z", tree).split("\0"):
+            if line:
+                info, name = line.split("\t", 1)
+                blobs[name] = info.split()[2]
+        return {n for n in names if blobs.get(n) in known}
+
+    def put(self, tree: str, names: list[str], gone: list[str]) -> None:
+        """Bring `names` here from `tree`, and remove `gone`. git makes each
+        file anew, never writing into the old one: in a worktree that may be
+        a hard link to the main checkout's."""
+        for n in names + gone:
+            if not any(n.startswith(a + "/") for a in ART):
+                raise SystemExit(f"{n} isn't an art file")
+        for n in gone:
+            (self.root / n).unlink(missing_ok=True)
+        self("read-tree", tree)
+        if names:
+            self("checkout-index", "-f", "-z", "--stdin", stdin="\0".join(names) + "\0")
+
+    def push(self, *refs: str) -> None:
+        self.remote("push", "-q", "--atomic", "origin", *refs)
+        self.fetch()
+
+    def commit(self, tree: str, parents: list[str], message: str) -> str:
+        who = {f"GIT_{r}_{k.upper()}": self.game("config", f"user.{k}") for r in ("AUTHOR", "COMMITTER") for k in ("name", "email")}
+        return self("commit-tree", tree, *(x for p in parents for x in ("-p", p)), "-m", message, env=who)
+
+    def branch(self) -> str:
+        name = self.game("branch", "--show-current")
+        if name in ("", "main"):
+            raise SystemExit("upload from a worktree's own branch, not main")
+        return name
+
+    # art.lock
+
+    def lock(self) -> dict:
+        path = self.root / LOCK
+        if not path.exists():
+            raise SystemExit(f"no {LOCK} here")
+        return parse_lock(path.read_text(encoding="utf-8"), LOCK)
+
+    def lock_at(self, rev: str) -> dict:
+        return parse_lock(self.game("show", f"{rev}:{LOCK}"), f"{rev}'s {LOCK}")
+
+    def write_lock(self, commit: str) -> None:
+        lock = {"repo": REPO, "commit": commit, "tree": self("rev-parse", f"{commit}^{{tree}}")}
+        path = self.root / LOCK
+        if path.exists() and "<<<<<<<" not in (text := path.read_text(encoding="utf-8")) and json.loads(text) == lock:
+            return
+        path.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+    def get(self, lock: dict) -> None:
+        """Have the lock's commit."""
+        if not self.has(lock["commit"]):
+            self.fetch()
+        if not self.has(lock["commit"]):
+            raise SystemExit(f"the art repo has no commit {lock['commit']}, which {LOCK} names")
+
+    def name(self, commit: str) -> str:
+        """`art-v2`, or how far past one a commit is."""
+        res = run(["git", f"--git-dir={self.git_dir}", "describe", "--tags", "--match", "art-v*", commit], self.root, ok=(0, 128))
+        return res.stdout.strip() or commit[:10]
 
 
-def local(root: Path) -> Files:
-    """Every art file under `root`: its sha256 and size, by path."""
-    out = {}
-    for folder in ART:
-        for p in (root / folder).rglob("*"):
-            if p.is_file() and p.name.lower() not in JUNK:
-                out[p.relative_to(root).as_posix()] = {"sha256": sha256(p), "size": p.stat().st_size}
-    return dict(sorted(out.items()))
-
-
-def digest(files: Files) -> str:
-    """One sha256 for them all: the same art, the same digest."""
-    lines = "".join(f"{f['sha256']}  {name}\n" for name, f in sorted(files.items()))
-    return hashlib.sha256(lines.encode()).hexdigest()
-
-
-def differences(have: Files, want: Files) -> tuple[list[str], list[str], list[str]]:
-    """The files of `want` that `have` lacks, those that differ, and those
-    only `have` has."""
-    missing = [n for n in want if n not in have]
-    changed = [n for n in want if n in have and have[n]["sha256"] != want[n]["sha256"]]
-    return missing, changed, [n for n in have if n not in want]
+def parse_lock(text: str, where: str) -> dict:
+    if "<<<<<<<" in text:
+        raise SystemExit(f"{where} has a conflict: `python tools/art.py merge` puts both sides' art together")
+    lock = json.loads(text)
+    if "commit" not in lock:
+        raise SystemExit(f"{where} is from before the art repo held files: merge main")
+    return lock
 
 
 def show(title: str, names: list[str], most: int = 20) -> None:
@@ -97,138 +218,113 @@ def show(title: str, names: list[str], most: int = 20) -> None:
             print(f"    ... and {len(names) - most} more")
 
 
-def read_lock(root: Path) -> dict | None:
-    path = root / LOCK
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-
-
-def need_lock(root: Path) -> dict:
-    lock = read_lock(root)
-    if lock is None:
-        raise SystemExit(f"no {LOCK}: no version has been uploaded yet")
-    return lock
-
-
-def fetch(lock: dict, name: str, folder: Path) -> Path:
-    """Download `name` of art.lock's version, checked."""
-    gh("release", "download", lock["version"], "--repo", lock["repo"], "--pattern", name, "--dir", str(folder))
-    path = folder / name
-    want = lock["zip_sha256"] if name == ZIP else lock["list_sha256"]
-    if sha256(path) != want:
-        raise SystemExit(f"{name} of {lock['version']} isn't the one {LOCK} names: its sha256 differs")
-    return path
-
-
-def fetch_list(lock: dict) -> Files:
-    with tempfile.TemporaryDirectory() as d:
-        return json.loads(fetch(lock, LIST, Path(d)).read_text(encoding="utf-8"))
-
-
-def write_zip(root: Path, files: Files, path: Path) -> None:
-    with zipfile.ZipFile(path, "w", compresslevel=6) as z:
-        for name in files:
-            # Always the same date: the same art makes the same zip.
-            info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            info.external_attr = 0o644 << 16
-            info.compress_type = zipfile.ZIP_STORED if Path(name).suffix.lower() in STORED else zipfile.ZIP_DEFLATED
-            z.writestr(info, (root / name).read_bytes())
-
-
-def check(root: Path) -> int:
-    lock = need_lock(root)
-    have = local(root)
-    if digest(have) == lock["digest"]:
-        print(f"Your art is {lock['version']} ({len(have)} files).")
+def check(art: Art) -> int:
+    lock = art.lock()
+    have = art.local()
+    if have == lock["tree"]:
+        print(f"Your art is {LOCK}'s ({art.name(lock['commit']) if art.has(lock['commit']) else lock['commit'][:10]}).")
         return 0
-    missing, changed, extra = differences(have, fetch_list(lock))
-    print(f"Your art isn't {lock['version']}:")
+    art.get(lock)
+    missing, changed, extra = art.differences(have, lock["tree"])
+    print(f"Your art isn't {LOCK}'s ({art.name(lock['commit'])}):")
     show("missing here", missing)
     show("different here", changed)
     show("only here", extra)
-    print("`download` fetches that version; `upload` makes yours the next one.")
+    print("`upload` saves yours; `download` fetches that one.")
     return 1
 
 
-def upload(root: Path, notes: str, remove: bool) -> int:
-    have = local(root)
-    empty = [a for a in ART if not any(n.startswith(a + "/") for n in have)]
-    if empty:
-        raise SystemExit(f"no art in {', '.join(empty)}")
-    lock = read_lock(root)
-    if lock and digest(have) == lock["digest"]:
-        print(f"Nothing to upload: your art is {lock['version']}.")
+def upload(art: Art, message: str, force: bool) -> int:
+    branch = art.branch()
+    lock = art.lock()
+    art.fetch()
+    art.get(lock)
+    have = art.local()
+    if have == lock["tree"]:
+        print(f"Nothing to upload: your art is {LOCK}'s ({art.name(lock['commit'])}).")
         return 0
-    made = [int(m.group(1)) for r in json.loads(gh("release", "list", "--repo", REPO, "--limit", "1000", "--json", "tagName")) if (m := re.fullmatch(r"art-v(\d+)", r["tagName"]))]
-    last = max(made, default=0)
-    if last and (lock is None or lock["version"] != f"art-v{last}"):
-        raise SystemExit(f"the last version is art-v{last}, but {LOCK} says {lock['version'] if lock else 'nothing'}: "
-                         f"get the newer {LOCK} (merge main), then `download`, so its art isn't left out")
-    if lock:
-        missing, changed, extra = differences(have, fetch_list(lock))
-        show("new", extra)
-        show("changed", changed)
-        show("removed", missing)
-        if missing and not remove:
-            raise SystemExit(f"{len(missing)} files of {lock['version']} aren't here. `download` gets them back; to leave them out, `upload --remove`.")
-        notes = notes or f"{len(extra)} new, {len(changed)} changed, {len(missing)} removed since {lock['version']}."
-    version = f"art-v{last + 1}"
-    with tempfile.TemporaryDirectory() as d:
-        zip_path, list_path = Path(d) / ZIP, Path(d) / LIST
-        write_zip(root, have, zip_path)
-        list_path.write_bytes(json.dumps(have, indent=1, ensure_ascii=False).encode())
-        new = {
-            "version": version,
-            "repo": REPO,
-            "files": len(have),
-            "digest": digest(have),
-            "zip_sha256": sha256(zip_path),
-            "list_sha256": sha256(list_path),
-        }
-        print(f"Uploading {version}: {len(have)} files, {zip_path.stat().st_size / 1e6:.0f} MB", flush=True)
-        print(gh("release", "create", version, str(zip_path), str(list_path), "--repo", REPO, "--title", version, "--notes", notes or "The first version.").strip())
-    (root / LOCK).write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8", newline="\n")
-    print(f"{LOCK} is {version}: commit it.")
+    missing, changed, extra = art.differences(have, lock["tree"])
+    old = sorted(art.saved(have, changed))
+    show("new", extra)
+    show("changed", [n for n in changed if n not in old])
+    show("an older one here", old)
+    show("missing here", missing)
+    if (missing or old) and not force:
+        raise SystemExit("your art lacks some of what it should have. `download` gets it; `upload --force` leaves it out.")
+    message = message or f"{len(extra)} new, {len(changed)} changed, {len(missing)} removed"
+    commit = art.commit(have, [lock["commit"]], message)
+    print(f"Uploading to {REPO}, branch {branch}", flush=True)
+    art.push(f"{commit}:refs/heads/{branch}")
+    art.write_lock(commit)
+    print(f"{LOCK} is {commit[:10]}: commit it.")
     return 0
 
 
-def unpack(zip_path: Path, names: list[str], want: Files, root: Path) -> None:
-    """Write `names` from the zip, each checked and put in place whole. The
-    old file is replaced, never written into: in a worktree it may be a hard
-    link to the main checkout's."""
-    with zipfile.ZipFile(zip_path) as z:
-        for name in names:
-            if ".." in PurePosixPath(name).parts or not any(name.startswith(a + "/") for a in ART):
-                raise SystemExit(f"{zip_path.name}: {name} isn't an art file")
-            data = z.read(name)
-            if hashlib.sha256(data).hexdigest() != want[name]["sha256"]:
-                raise SystemExit(f"{zip_path.name}: {name} is damaged")
-            path = root / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_name(path.name + ".tmp")
-            try:
-                tmp.write_bytes(data)
-                os.replace(tmp, path)
-            finally:
-                tmp.unlink(missing_ok=True)
-
-
-def download(root: Path, force: bool) -> int:
-    lock = need_lock(root)
-    have = local(root)
-    if digest(have) == lock["digest"]:
-        print(f"You have {lock['version']} already.")
+def download(art: Art, force: bool) -> int:
+    lock = art.lock()
+    have = art.local()
+    if have == lock["tree"]:
+        print(f"You have it already ({LOCK}).")
         return 0
-    want = fetch_list(lock)
-    missing, changed, extra = differences(have, want)
-    if changed and not force:
-        show("different here", changed)
-        raise SystemExit(f"these would be overwritten with {lock['version']}'s: `download --force` to do it")
-    if missing or changed:
-        with tempfile.TemporaryDirectory() as d:
-            print(f"Downloading {lock['version']}", flush=True)
-            unpack(fetch(lock, ZIP, Path(d)), missing + changed, want, root)
-    print(f"{lock['version']}: {len(missing)} files added, {len(changed)} replaced.")
-    show("not in it, left alone", extra)
+    art.fetch()
+    art.get(lock)
+    missing, changed, extra = art.differences(have, lock["tree"])
+    saved = art.saved(have, changed + extra)
+    yours = [n for n in changed if n not in saved]
+    if yours and not force:
+        show("yours, saved nowhere", yours)
+        raise SystemExit("these would be overwritten: `upload` them first, or `download --force`")
+    gone = [n for n in extra if n in saved]
+    art.put(lock["tree"], missing + changed, gone)
+    print(f"{art.name(lock['commit'])}: {len(missing)} files added, {len(changed)} replaced, {len(gone)} removed.")
+    show("yours, saved nowhere, left alone", [n for n in extra if n not in saved])
+    return 0
+
+
+def merge(art: Art, keep: str | None) -> int:
+    branch = art.branch()
+    merging = run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], art.root, ok=(0, 1)).stdout.strip()
+    ours, theirs = art.lock_at("HEAD"), art.lock_at(merging or "origin/main")
+    art.fetch()
+    art.get(ours)
+    art.get(theirs)
+    if art.local() not in (ours["tree"], theirs["tree"]):
+        raise SystemExit(f"your art isn't {LOCK}'s: `upload` it before merging (`git merge --abort` if you are in one)")
+    a, b = ours["commit"], theirs["commit"]
+    if art.is_in(b, a):
+        commit = a
+    elif art.is_in(a, b):
+        commit = b
+    else:
+        side = ["-X", {"mine": "ours", "theirs": "theirs"}[keep]] if keep else []
+        out = art("merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", *side, a, b, ok=(0, 1)).split("\0")
+        both = sorted({n for n in out[1:] if n.strip()})
+        if both:
+            show("changed by both", both)
+            raise SystemExit("say whose to keep: `merge --keep mine` or `merge --keep theirs`" if not keep else "one side removed what the other changed: `upload` with it put right first")
+        commit = art.commit(out[0].strip(), [a, b], f"Merge main's art into {branch}")
+        art.push(f"{commit}:refs/heads/{branch}")
+    art.write_lock(commit)
+    print(f"{LOCK} is {art.name(commit)}: `git add {LOCK}` and carry on.")
+    return download(art, False)
+
+
+def tag(art: Art) -> int:
+    art.game("fetch", "-q", "origin")
+    commit = art.lock_at("origin/main")["commit"]
+    art.fetch()
+    art.get({"commit": commit})
+    if have := [t for t in art("tag", "--points-at", commit).split() if t.startswith("art-v")]:
+        print(f"main's art is {have[0]} already.")
+        return 0
+    if not art.is_in("refs/remotes/origin/main", commit):
+        raise SystemExit("the art repo's main has art that the game's main doesn't: nothing was changed")
+    last = max((int(m.group(1)) for t in art("tag").split() if (m := re.fullmatch(r"art-v(\d+)", t))), default=0)
+    version = f"art-v{last + 1}"
+    refs = art("for-each-ref", "--format=%(refname:lstrip=3)", "--merged", commit, "refs/remotes/origin").split()
+    done = [b for b in refs if b not in ("main", "HEAD")]
+    art.push(f"{commit}:refs/heads/main", f"{commit}:refs/tags/{version}", *(f":refs/heads/{b}" for b in done))
+    print(f"main's art is {version}." + (f" Branches removed: {', '.join(done)}." if done else ""))
     return 0
 
 
@@ -236,18 +332,24 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("check", help="is your art art.lock's version?")
-    up = sub.add_parser("upload", help="make your art the next version")
-    up.add_argument("--notes", default="", help="what changed")
-    up.add_argument("--remove", action="store_true", help="leave out files the last version had and you don't")
-    down = sub.add_parser("download", help="fetch art.lock's version")
-    down.add_argument("--force", action="store_true", help="overwrite files of yours that differ")
+    sub.add_parser("check", help="is your art art.lock's?")
+    up = sub.add_parser("upload", help="save your art in the art repo")
+    up.add_argument("-m", "--message", default="", help="what changed")
+    up.add_argument("--force", action="store_true", help="even without files art.lock's has")
+    down = sub.add_parser("download", help="make your art art.lock's")
+    down.add_argument("--force", action="store_true", help="overwrite your own files that differ")
+    mer = sub.add_parser("merge", help="put your new art and main's together")
+    mer.add_argument("--keep", choices=["mine", "theirs"], help="for a file both changed")
+    sub.add_parser("tag", help="make main's art the next version")
     a = ap.parse_args()
-    if a.cmd == "check":
-        return check(ROOT)
-    if a.cmd == "upload":
-        return upload(ROOT, a.notes, a.remove)
-    return download(ROOT, a.force)
+    art = Art()
+    return {
+        "check": lambda: check(art),
+        "upload": lambda: upload(art, a.message, a.force),
+        "download": lambda: download(art, a.force),
+        "merge": lambda: merge(art, a.keep),
+        "tag": lambda: tag(art),
+    }[a.cmd]()
 
 
 if __name__ == "__main__":

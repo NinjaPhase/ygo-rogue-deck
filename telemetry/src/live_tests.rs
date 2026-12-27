@@ -258,15 +258,18 @@ fn the_game_sends_only_once_told_yes_and_never_waits() {
     let t = rt.block_on(app_token_for(&router, P1));
     let dir = std::env::temp_dir().join(format!("duel-live-{}", log::new_id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("settings.txt");
-    let settings = |more: &str, url: &str| {
+    // A file for each: the duel before is let go of, not waited for, and its
+    // thread may only now be reading its settings.
+    let settings = |name: &str, more: &str, url: &str| {
+        let file = dir.join(format!("{name}.txt"));
         let url = url.replacen("ws", "http", 1);
         std::fs::write(&file, format!("player_id={P1}\ntelemetry_token={t}\ntelemetry_url={url}\n{more}")).unwrap();
+        file
     };
     let (id, text) = sample(2, P1, "Bandit");
     let lines: Vec<String> = text.lines().map(str::to_string).collect();
-    let play = || {
-        let live = log::live::Live::start(file.clone(), &lines[..3]);
+    let play = |file: std::path::PathBuf| {
+        let live = log::live::Live::start(file, &lines[..3]);
         let since = Instant::now();
         for l in &lines[3..] {
             live.line(l);
@@ -275,19 +278,16 @@ fn the_game_sends_only_once_told_yes_and_never_waits() {
         live
     };
     // Not asked yet (v0.3.0's settings), or no: nothing is sent.
-    for no in ["", "send_logs=on\n", "send_logs=off\n", "send_logs=off\ntelemetry_consent=1\n"] {
-        settings(no, &url);
-        let live = play();
+    for (i, no) in ["", "send_logs=on\n", "send_logs=off\n", "send_logs=off\ntelemetry_consent=1\n"].into_iter().enumerate() {
+        let live = play(settings(&format!("no{i}"), no, &url));
         std::thread::sleep(Duration::from_millis(300));
         assert!(st.live.list().is_empty(), "{no:?}");
         drop(live);
     }
     // No server there: the game goes on all the same.
-    settings("telemetry_consent=1\n", "ws://127.0.0.1:9");
-    drop(play());
+    drop(play(settings("no_server", "telemetry_consent=1\n", "ws://127.0.0.1:9")));
     // Yes: all of it, even with the duel let go of at once.
-    settings("send_logs=on\ntelemetry_consent=1\n", &url);
-    drop(play());
+    drop(play(settings("yes", "send_logs=on\ntelemetry_consent=1\n", &url)));
     until("the duel", || st.live.list().first().is_some_and(|l| l.state == "over"));
     assert_eq!(st.live.lines(&id), lines.len());
     let _ = std::fs::remove_dir_all(dir);
