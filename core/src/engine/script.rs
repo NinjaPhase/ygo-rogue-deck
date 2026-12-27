@@ -2450,12 +2450,19 @@ impl Duel {
         let mut out = Vec::new();
         let mut pos = start as usize;
         let mut last = 1;
+        // The number before it, and whether `last` was pushed just now: for a
+        // pick that may be left out, that is `true`, not how many (Shovel).
+        let (mut before, mut just_pushed) = (1, false);
         // An optional target's question (`optional = "..."`).
         let mut ask = String::new();
         while let Ok(ins) = decode(&s.bytes, &mut pos) {
+            if ins.op == Op::Select && just_pushed && ins.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0 {
+                last = before;
+            }
+            just_pushed = ins.op == Op::PushInt || just_pushed && ins.op == Op::TargetAsk;
             match ins.op {
                 Op::Ret => break,
-                Op::PushInt => last = ins.args[0].int(),
+                Op::PushInt => (before, last) = (last, ins.args[0].int()),
                 // Skull Lair: any of a set of counts (`levels_of`).
                 Op::LevelsOf => last = -1,
                 // A cost's pick, made as it activates (the cards to discard).

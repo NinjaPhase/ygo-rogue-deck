@@ -60,6 +60,7 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
     } else {
         cards
     };
+    let places = b.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::Tributes(_)));
     let first = cards.iter().position(|c| c.2).unwrap_or(0);
     let tile = |i: usize, (r, id, can, picked): ListCard, cx: &mut Context<AppView>| {
         let state = if picked {
@@ -74,11 +75,12 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
         let hidden = r.player == crate::battle::AI_SEAT && b.duel.field_card(r).is_some_and(|f| !f.position.is_face_up());
         let known = (!hidden).then_some(id);
         let count = counts.get(i).copied().unwrap_or(1);
-        let badge = (count > 1).then(|| {
-            div()
+        // Tributes from the field and the GY: which is which.
+        let place = places.then_some(if r.loc == Location::Grave { "GY" } else { "FIELD" });
+        let says = if count > 1 { Some(format!("×{count}")) } else { place.map(String::from) };
+        let badge = says.map(|says| {
+            let tag = div()
                 .absolute()
-                .top(px(4.0))
-                .right(px(4.0))
                 .px(px(6.0))
                 .bg(theme::ca(theme::BG, 0.92))
                 .border_1()
@@ -87,7 +89,9 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
                 .font_weight(FontWeight::EXTRA_BOLD)
                 .text_size(px(12.0))
                 .text_color(theme::fg())
-                .child(format!("×{count}"))
+                .child(says);
+            // A place is clear of the pick's check.
+            if count > 1 { tag.top(px(4.0)).right(px(4.0)) } else { tag.bottom(px(4.0)).left(px(4.0)) }
         });
         let body = match b.sigil_badge(id) {
             Some(s) => ask::sigil_tile(("pick-card", i), TILE, s, badge),

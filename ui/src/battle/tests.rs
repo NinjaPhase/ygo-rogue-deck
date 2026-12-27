@@ -982,3 +982,83 @@ fn tributes_from_the_gy_and_the_field_are_in_one_list() {
     assert_eq!(b.duel.players[HUMAN].monsters[1].as_ref().map(|m| m.card), Some(DESPAIR));
     assert_eq!((b.duel.players[HUMAN].banished.to_vec(), b.duel.players[HUMAN].graveyard.to_vec()), (vec![SERVANT], vec![SERVANT, CELTIC]));
 }
+
+/// Shovel: none, 1 or 2 cards pay for it, each choice open until Done.
+#[test]
+fn shovel_is_paid_with_up_to_two_cards() {
+    const SERVANT: CardId = 32274490;
+    const RYU: CardId = 57281778; // Ryu Kokki, zombie L6
+    const DESPAIR: CardId = 71200730; // zombie L8
+    const POT: CardId = 55144522;
+    let start = |yes: bool| {
+        let mut b = sigil_battle(&["shovel"], &[POT, POT, POT], &[]);
+        b.duel.players[HUMAN].deck = vec![SERVANT, RYU, DESPAIR].into();
+        b.forget_legal();
+        assert!(b.open_sigils());
+        b.click(Some(CardRef::sigil(HUMAN, 0)));
+        assert!(b.optional_ask().unwrap().contains("Level 7 or higher"));
+        b.answer_optional(yes);
+        b
+    };
+    let sent = |b: &mut Battle| {
+        for _ in 0..5 {
+            b.tick();
+        }
+        // The only one there is goes at once.
+        match b.pick_grid() {
+            Some(g) => g.cells.iter().map(|c| c.id).collect::<Vec<_>>(),
+            None => b.duel.players[HUMAN].graveyard.iter().copied().filter(|&c| c != POT).collect(),
+        }
+    };
+    assert_eq!(sent(&mut start(false)), [SERVANT]);
+    let mut b = start(true);
+    b.click(Some(CardRef::hand(HUMAN, 0)));
+    assert!(b.can_finish() && b.selection.is_some(), "1, or one more");
+    let mut two = start(true);
+    b.finish();
+    let mut got = sent(&mut b);
+    got.sort_unstable();
+    assert_eq!(got, [SERVANT, RYU]);
+    two.click(Some(CardRef::hand(HUMAN, 0)));
+    two.click(Some(CardRef::hand(HUMAN, 2)));
+    if two.selection.is_some() {
+        two.finish();
+    }
+    assert_eq!(sent(&mut two), [DESPAIR]);
+    assert_eq!(two.duel.players[HUMAN].hand.len(), 1);
+}
+
+/// Unmarked Grave: asked on the field, as Dark Hole resolves; the monster is
+/// picked, or Done lets it be banished.
+#[test]
+fn unmarked_grave_asks_on_the_field() {
+    const SERVANT: CardId = 32274490;
+    const DARK_HOLE: CardId = 53129443;
+    for save in [true, false] {
+        let mut b = sigil_battle(&["unmarked_grave"], &[DARK_HOLE], &[]);
+        put(&mut b, HUMAN, 1, SERVANT);
+        b.duel.players[HUMAN].monsters[1].as_mut().unwrap().banish_leaving = true;
+        b.forget_legal();
+        b.click(Some(CardRef::hand(HUMAN, 0)));
+        b.choose_menu(0);
+        for _ in 0..5 {
+            b.tick();
+        }
+        let at = CardRef::monster(HUMAN, 1);
+        assert!(b.selection_title().contains("would be banished"), "{} {:?}", b.selection_title(), b.duel.prompt());
+        assert_eq!(b.selectable(), vec![at]);
+        assert!(b.card_list().is_none() && b.can_finish(), "on the field, and Done is there");
+        if save {
+            b.click(Some(at));
+        }
+        if b.selection.is_some() {
+            b.finish();
+        }
+        for _ in 0..5 {
+            b.tick();
+        }
+        let p = &b.duel.players[HUMAN];
+        assert!(p.monsters[1].is_none());
+        assert_eq!((p.graveyard.contains(&SERVANT), p.banished.contains(&SERVANT)), (save, !save));
+    }
+}

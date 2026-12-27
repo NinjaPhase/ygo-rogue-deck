@@ -39,8 +39,8 @@
     "Skilled Dark Magician",
     "Skilled Dark Magician",
     "Skilled Dark Magician",
-    "Dark Magician",
-    "Dark Magician",
+    46986414,
+    46986414,
     "Pot of Greed",
     "Monster Reborn",
     "Dark Hole",
@@ -77,7 +77,7 @@
     "them": {
       "monsters": [
         "Summoned Skull",
-        "Dark Magician",
+        46986414,
         "Celtic Guardian"
       ]
     }

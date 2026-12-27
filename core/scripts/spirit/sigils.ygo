@@ -824,7 +824,8 @@ sigil shovel {
         label: "Once per turn, you can discard cards and/or banish cards you control (max. 2 in total); send 1 Zombie monster from your Deck to the GY, based on the number of those cards. ● 0: Level 4 or lower. ● 1: Level 6 or lower. ● 2: Level 7 or higher.";
         limit: once_per_turn;
         cost: [
-            keep(select(!token, 2, $user.hand | $user.field, up_to = true, optional_if = true), 1),
+            keep(select(!token, 2, $user.hand | $user.field, up_to = true,
+                optional = "Discard or banish cards? 1: send a Level 6 or lower monster. 2: Level 7 or higher. No: Level 4 or lower"), 1),
             needs(all(monster & race == ZOMBIE & (count($out.1) == 0 & level <= 4 | count($out.1) == 1 & level <= 6 | count($out.1) == 2 & level >= 7), $user.deck)),
             remember(count($out.1)),
             discard($out.1 & $user.hand),
