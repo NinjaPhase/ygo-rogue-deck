@@ -51,8 +51,9 @@ Dragon), Armed Dragon to Red-Eyes (and Baby Dragon).
 
 | Pack | |
 |---|---|
-| **1 and 2** | 60% hybrid, 30% pure, 10% another Duel Spirit's, pure |
-| **3** | Always your Duel Spirit's, pure or hybrid |
+| **1 and 2** | 10% are another Duel Spirit's, the rest any other half's |
+| **3** | Always your Duel Spirit's |
+| **Pure** | Rare: 10% of any of the three. The rest are hybrids |
 
 ## Changing them
 
@@ -77,7 +78,6 @@ given by name, and any other change is made there by hand.
 
 ## To settle
 
-- **Pack 3's odds:** the page uses 2 hybrids for each pure one.
 - **Rarities** are each card's lowest in a real pack, so a strong card that was once a
   Common is a Common here.
 - **Hybrids with a Duel Spirit second:** possible on the page, never rolled in a shop.

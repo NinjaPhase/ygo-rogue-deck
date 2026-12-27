@@ -38,7 +38,7 @@
   <div class="bar">
     <select id="who" aria-label="Duel Spirit"></select>
     <button id="roll">Roll a shop</button>
-    <span id="odds" style="color:var(--dim)">Packs 1 and 2: 60% hybrid, 30% pure, 10% a Duel Spirit. Pack 3: your Spirit, pure or hybrid.</span>
+    <span id="odds" style="color:var(--dim)">Any pack: 90% hybrid, 10% pure. Packs 1 and 2: 10% are another Duel Spirit's. Pack 3: always your Spirit's.</span>
   </div>
   <div class="shop" id="shop"></div>
   <div style="margin-top:18px"><h2 id="title"></h2><p id="about"></p></div>
@@ -107,11 +107,12 @@ function open1() {
 function roll() {
   const other = H.filter(h => h[2] !== 'spirit').map(h => h[0]), me = $('who').value, out = [];
   const two = a => { let b; do b = rand(other); while (b === a); return [a, b]; };
+  const pack = a => Math.random() < .1 ? [a, null] : two(a);
   while (out.length < 2) {
-    const x = Math.random(), p = x < .6 ? two(rand(other)) : x < .9 ? [rand(other), null] : [rand(H.filter(h => h[2] === 'spirit' && h[0] !== me && !h[5]))[0], null];
+    const p = pack(Math.random() < .1 ? rand(H.filter(h => h[2] === 'spirit' && h[0] !== me && !h[5]))[0] : rand(other));
     if (!out.some(o => o[0] === p[0])) out.push(p);
   }
-  out.push(Math.random() < 2 / 3 ? two(me) : [me, null]);
+  out.push(pack(me));
   $('shop').textContent = '';
   for (const [a, b] of out) { const t = el('button'); t.append(el('b', 'first', by[a][1]), el('span', b ? 'second' : '', b ? '+ ' + by[b][1] : 'Pure')); t.onclick = () => { A = a; B = b; show(); }; $('shop').append(t); }
 }
