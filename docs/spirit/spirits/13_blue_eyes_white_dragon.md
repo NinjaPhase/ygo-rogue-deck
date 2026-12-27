@@ -12,7 +12,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Passive** | You can Tribute Summon Level 7 or higher monsters with 1 less Tribute. |
 | **Starting sigil** | [Gold Dragon Whistle](../sigils/12_dragons.md#sigils) |
 | **Packs** | SETO-KAIBA x2, LOB x2 |
-| **Staples** | "Blue-Eyes White Dragon" x3, "Blue-Eyes Ultimate Dragon" |
+| **Staples** | "Blue-Eyes White Dragon" x2, "Burst Stream of Destruction". The third Blue-Eyes, "Blue-Eyes Ultimate Dragon" and "Polymerization" are Secret Rares in [its own packs](../PACKS.md) |
 
 ## Own buffs
 

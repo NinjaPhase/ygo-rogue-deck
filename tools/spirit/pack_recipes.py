@@ -58,17 +58,17 @@ ABOUT = {
 AGAINST = {"Dragon Capture Jar", "Exile of the Wicked", "Warrior Elimination", "Eradicating Aerosol", "Acid Rain", "Last Day of Witch", "Eternal Drought", "Fish Depth Charge", "Breath of Light", "Eternal Rest", "Cold Wave", "Non-Spellcasting Area", "Gravedigger Ghoul"}
 # The second picture of a card already here (Arkana's Dark Magician).
 SAME_CARD = {36996508}
-# A Duel Spirit starts a run with two packs of its own and two of these. The
+# A Duel Spirit starts a run with two packs of its own and these two. The
 # first is pure; the other three each have a random second half. To try
 # others: docs/spirit/starting_packs.html.
 START = {
-    "command_knight": "warpath",
-    "baby_dragon": "high_roller",
-    "dark_magician": "magical_sword",
-    "blue_eyes_white_dragon": "sky_lords",
-    "red_eyes_black_dragon": "special_talents",
-    "gaia_the_dragon_champion": "dragon_riders",
-    "curse_of_dragon": "dragon_sorcery",
+    "command_knight": ("warpath", "warpath"),
+    "baby_dragon": ("high_roller", "high_roller"),
+    "dark_magician": ("magical_sword", "dragon_sorcery"),
+    "blue_eyes_white_dragon": ("sky_lords", "melting_pot"),  # Fusions: Blue-Eyes Ultimate Dragon
+    "red_eyes_black_dragon": ("sky_lords", "special_talents"),
+    "gaia_the_dragon_champion": ("dragon_riders", "melting_pot"),  # Fusions: Gaia itself
+    "curse_of_dragon": ("dragon_sorcery", "sky_lords"),
 }
 # Monsters whose home is this two-Type half, whatever their text says.
 HOME = {"Breaker the Magical Warrior": "magical_sword"}  # its cover
@@ -86,7 +86,8 @@ DULL = 0.25
 LOOSE = 0.4  # its Type or Attribute, for an archetype's half: it is about its own cards
 DULL_TAGS = {"kind:spell", "kind:trap", "sub:normal spell", "sub:normal trap", "sub:normal"}
 # The card on each half's wrapper: always in its shared 30, so a hybrid that
-# shows it holds it. A Duel Spirit's is the Spirit, which its packs never hold.
+# shows it holds it. A Duel Spirit's is the Spirit, which its packs hold only
+# if it is in the recipe (Blue-Eyes).
 COVER = {
     "toon_kingdom": "Blue-Eyes Toon Dragon",
     "necrovalley": "Gravekeeper's Chief",
@@ -214,6 +215,9 @@ WHOLE = {"creeping_dread", "dragon_sorcery", "face_down", "ironclads", "slow_bur
 # assets/img/cards_cropped/<id>_<key>.jpg (YGOPRODeck's 83764719, 84257640, 81480461).
 ART = {83764718: "TCG", 84257639: "TCG", 81480460: "TCG"}  # Monster Reborn, Dian Keto, Barrel Dragon
 
+# Cards a half holds as Secret Rares, whatever their rarity elsewhere.
+SECRET = {"blue_eyes_white_dragon": ["Blue-Eyes White Dragon", "Blue-Eyes Ultimate Dragon", "Polymerization"]}
+
 # Archetype halves. `core`: names (or /regex/ on the name) at home here, drawn
 # more often. The rest of the 60 is borrowed: `named` first, then the best
 # match for `races`, `attrs`, `words`; `mix` is (monsters, Spells, Traps).
@@ -318,7 +322,7 @@ SPIRITS = [
     dict(staples=78, id="dark_magician", name="Dark Magician", about="His apprentices, his spells and his illusions",
          core=["Silent Magician LV4", "Silent Magician LV8", "Level Up!", "Toon World", "Toon Dark Magician", "Dark Magician Girl", "Skilled Dark Magician", "Dark Magician of Chaos", "Magician of Black Chaos", "Black Magic Ritual", "Dark Paladin", "Buster Blader", "Dark Magician Knight", "Sorcerer of Dark Magic", "Dark Flare Knight", "Flame Swordsman", "Knight's Title", "Dark Magic Attack", "Dark Magic Curtain", "Thousand Knives", "Sage's Stone", "Magical Dimension", "Magical Hats", "Mystic Box", "Magic Formula", "Book of Secret Arts", "Dedication through Light and Darkness", "Magic Cylinder", "Magician of Faith", "Apprentice Magician", "Old Vindictive Magician", "Breaker the Magical Warrior", "Royal Magical Library", "Magical Marionette", "Polymerization", "Kuriboh", "Diffusion Wave-Motion", "Yami", "Spell Shield Type-8", "Pitch-Black Power Stone", "Toon Dark Magician Girl"], races=["spellcaster"], words=r"dark magician|spell counter|spellcaster", mix=(35, 17, 8)),
     dict(staples=66, id="blue_eyes_white_dragon", name="Blue-Eyes White Dragon", about="The Legendary Three, and Kaiba's Deck",
-         core=["Virus Cannon", "Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8", "Level Up!", "Toon World", "Blue-Eyes Toon Dragon", "Blue-Eyes Ultimate Dragon", "Blue-Eyes Shining Dragon", "Kaibaman", "Paladin of White Dragon", "White Dragon Ritual", "Burst Stream of Destruction", "Lord of D.", "The Flute of Summoning Dragon", "Dragon Master Knight", "Kaiser Sea Horse", "Polymerization", "Dragon's Rage", "Burst Breath", "Royal Decree", "Vorse Raider", "La Jinn the Mystical Genie of the Lamp", "Crush Card Virus", "Shrink", "Enemy Controller", "Ring of Destruction", "Silent Doom", "Soul Exchange", "Cost Down", "Ancient Lamp", "Battle Ox", "Saggi the Dark Clown", "Ryu-Kishin Powered", "Judge Man", "Swordstalker", "Kaiser Glider", "Spear Dragon", "Luster Dragon", "X-Head Cannon", "Obelisk the Tormentor", "Mountain", "Megamorph", "King Dragun", "Blade Knight", "Different Dimension Dragon", "Dragonic Attack"], races=["dragon"], attrs=["light"], words=r"dragon|blue-eyes|kaiba", mix=(36, 15, 9)),
+         core=["Blue-Eyes White Dragon", "Virus Cannon", "Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8", "Level Up!", "Toon World", "Blue-Eyes Toon Dragon", "Blue-Eyes Ultimate Dragon", "Blue-Eyes Shining Dragon", "Kaibaman", "Paladin of White Dragon", "White Dragon Ritual", "Burst Stream of Destruction", "Lord of D.", "The Flute of Summoning Dragon", "Dragon Master Knight", "Kaiser Sea Horse", "Polymerization", "Dragon's Rage", "Burst Breath", "Royal Decree", "Vorse Raider", "La Jinn the Mystical Genie of the Lamp", "Crush Card Virus", "Shrink", "Enemy Controller", "Ring of Destruction", "Silent Doom", "Soul Exchange", "Cost Down", "Ancient Lamp", "Battle Ox", "Saggi the Dark Clown", "Ryu-Kishin Powered", "Judge Man", "Swordstalker", "Kaiser Glider", "Spear Dragon", "Luster Dragon", "X-Head Cannon", "Obelisk the Tormentor", "Mountain", "Megamorph", "King Dragun", "Blade Knight", "Different Dimension Dragon", "Dragonic Attack"], races=["dragon"], attrs=["light"], words=r"dragon|blue-eyes|kaiba", mix=(36, 15, 9)),
     dict(staples=78, id="red_eyes_black_dragon", name="Red-Eyes Black Dragon", about="The Red-Eyes family, and Joey's Warriors, luck and nerve",
          core=["Armed Dragon LV3", "Armed Dragon LV5", "Armed Dragon LV7", "Level Up!", "Black Dragon's Chick", "Red-Eyes Black Metal Dragon", "Red-Eyes Darkness Dragon", "Black Skull Dragon", "Meteor Black Dragon", "Summoned Skull", "Meteor Dragon", "Metalmorph", "Inferno Fire Blast", "Polymerization", "Baby Dragon", "Time Wizard", "Thousand Dragon", "Flame Swordsman", "Flame Manipulator", "Masaki the Legendary Swordsman", "Alligator's Sword", "Alligator's Sword Dragon", "Axe Raider", "Gearfried the Iron Knight", "Gearfried the Swordmaster", "Release Restraint", "Rocket Warrior", "Panther Warrior", "Swordsman of Landstar", "Little-Winguard", "Gilford the Lightning", "Salamandra", "Scapegoat", "Graceful Dice", "Skull Dice", "Kunai with Chain", "Roulette Spider", "Magical Arm Shield", "Graverobber", "Lord of D.", "The Flute of Summoning Dragon", "Red-Eyes Wyvern", "Cost Down", "Monster Reborn", "Dragon's Gunfire", "Stamping Destruction", "Call of the Haunted", "Tiger Axe", "Battle Warrior"], plain=dict(races=["dragon", "warrior"]), races=["dragon", "warrior"], attrs=["dark"], words=r"red-eyes|dragon", mix=(37, 14, 9)),
     dict(staples=56, id="gaia_the_dragon_champion", name="Gaia the Dragon Champion", about="Knights and the Dragons they ride",

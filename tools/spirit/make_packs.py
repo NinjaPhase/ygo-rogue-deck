@@ -372,7 +372,7 @@ def stats(h, by_id):
     for _ in range(n):
         for c in open_pack(h["cards"], by_id, rng):
             k = by_id[c["id"]]
-            t.update({"from the 60": c["id"] in theme, "own cards": c["id"] in own, "Rare+": k.premium, "monsters": k.monster, "Spells": k.kind == "spell", "Traps": k.kind == "trap"})
+            t.update({"from the 60": c["id"] in theme, "own cards": c["id"] in own, "Rare+": c["rarity"] not in RARITIES[:2], "monsters": k.monster, "Spells": k.kind == "spell", "Traps": k.kind == "trap"})
     low = [by_id[i].atk for i in theme if by_id[i].starter]
     return {k: v / n for k, v in t.items()} | {"ATK of its Level 4 or lower": sum(low) / max(1, len(low))}
 
@@ -534,6 +534,8 @@ def draft(cards, links, rolls):
             h.borrowed += ss
         rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "extra": True} for c in extras(h, cards)]
         for row in rows:
+            if row["name"] in recipes.SECRET.get(h.id, ()):
+                row["rarity"] = "secret"
             if row["id"] in recipes.ART:
                 row["art"] = recipes.ART[row["id"]]
         e = {"id": h.id, "name": h.name, "kind": h.kind}
@@ -681,6 +683,8 @@ def check():
         parts = ("pure", "first", "second")[: 2 if h["kind"] == "spirit" else 3]
         if h["id"] not in recipes.COLOR or not all((ROOT / f"assets/img/packs/spirit/{h['id']}_{p}.webp").exists() for p in parts):
             bad.append(f"{h['id']}: no wrapper (make_wrappers.py make {h['id']}, or python tools/art.py download)")
+        if gone := set(recipes.SECRET.get(h["id"], ())) - {c["name"] for c in body if c["rarity"] == "secret"}:
+            bad.append(f"{h['id']}: not there as Secret Rares: {', '.join(sorted(gone))}")
         for c in h["cards"]:
             if c.get("art") != recipes.ART.get(c["id"]):
                 bad.append(f"{h['id']}: {c['name']} has the picture {c.get('art')}")
@@ -729,11 +733,12 @@ def open_pack(rows, by_id, rng):
     """As PackRules::open does for `premium_starters` (core/src/rogue/packs.rs)."""
     def draw(pool):
         return rng.choices(pool, [c.get("weight", 1) for c in pool])[0]
-    premium = [c for c in rows if by_id[c["id"]].premium]
+    rare = lambda c: c["rarity"] not in RARITIES[:2]
+    premium = [c for c in rows if rare(c)]
     got = [draw(premium or rows)]
     starters = 3 - by_id[got[0]["id"]].starter
-    for want in (lambda c: c.starter,) * starters + (lambda c: not c.premium,) * 8:
-        pool = [c for c in rows if c not in got and want(by_id[c["id"]])]
+    for want in (lambda c: by_id[c["id"]].starter,) * starters + (lambda c: not rare(c),) * 8:
+        pool = [c for c in rows if c not in got and want(c)]
         if pool and len(got) < 9:
             got.append(draw(pool))
     return got
@@ -768,9 +773,9 @@ def starting(cards):
     for p in sorted((ROOT / "assets/data/spirit/spirits").glob("*.json")):
         s = json.loads(p.read_text(encoding="utf8"))
         kit = s["loadouts"][0]
-        second = recipes.START[s["id"]]
+        third, fourth = recipes.START[s["id"]]
         starts.append({"id": s["id"], "name": s["name"], "races": [recipes.RACE_AS.get(r, r) for r in s["spirit"].get("races", [])], "staples": kit["staples"], "today": kit["packs"],
-                       "packs": [[s["id"], ""], [s["id"], "?"], [second, "?"], [second, "?"]]})
+                       "packs": [[s["id"], ""], [s["id"], "?"], [third, "?"], [fourth, "?"]]})
         for code in kit["packs"]:
             own = ROOT / f"assets/data/cards/packs/{code}.json"
             if code in sets:
@@ -792,8 +797,9 @@ def starting(cards):
 def page():
     doc = json.loads(OUT.read_text(encoding="utf8"))
     cards, _ = load()
-    info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter), f"{c.id}_{recipes.ART[c.id]}" if c.id in recipes.ART else c.id, tags(c), int(c.opens)] for c in cards}
-    data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), 2 if c.get("plain") else 3 if c.get("staple") else int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0)), h.get("fits")] for h in doc["halves"]]
+    short = lambda r: {"short_print": "c", "secret": "x"}.get(r, r[0])
+    info = {c.id: [c.name, c.kind[0], short(c.rarity), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter), f"{c.id}_{recipes.ART[c.id]}" if c.id in recipes.ART else c.id, tags(c), int(c.opens)] for c in cards}
+    data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), 2 if c.get("plain") else 3 if c.get("staple") else int(c.get("extra", 0)), short(c["rarity"])] for c in h["cards"]], int(h.get("draft", 0)), h.get("fits")] for h in doc["halves"]]
     j = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     starts, sets = starting(cards)
     good = {c.id: RATING[c.name] for c in cards if c.name in RATING}

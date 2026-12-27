@@ -58,7 +58,7 @@ function settle(packs) {
 function cardsOf([a, b]) {
   if (a.startsWith('set:')) return SETS[a.slice(4)].cards;
   const first = by[a][4], have = new Set(first.map(c => c[0]));
-  return [...first, ...(b ? by[b][4].filter(c => c[2] && !have.has(c[0])) : [])].map(c => [c[0], C[c[0]][2], c[1]]);
+  return [...first, ...(b ? by[b][4].filter(c => c[2] && !have.has(c[0])) : [])].map(c => [c[0], c[5], c[1]]);
 }
 // As PackRules::open (core/src/rogue/packs.rs), "premium_starters".
 function prepare(p) {

@@ -79,8 +79,8 @@ function rows(a, b) {
   return { first: first.filter(c => !c[4]), second: b ? by[b][4].filter(c => c[2] && !have.has(c[0])) : [], plain: first.filter(c => c[4] === 2), staple: first.filter(c => c[4] === 3), odd: first.filter(c => c[4] === 1) };
 }
 function tile(c) {
-  const i = C[c[0]], d = el('div', 'card' + (c[1] > 1 ? ' core' : '') + (i[2] !== 'c' ? ' premium' : '')), img = el('img');
-  d.dataset.r = R[i[2]] || ''; img.loading = 'lazy'; img.alt = i[0]; img.src = '../../assets/img/cards_cropped/' + i[9] + '.jpg';
+  const i = C[c[0]], d = el('div', 'card' + (c[1] > 1 ? ' core' : '') + (c[5] !== 'c' ? ' premium' : '')), img = el('img');
+  d.dataset.r = R[c[5]] || ''; img.loading = 'lazy'; img.alt = i[0]; img.src = '../../assets/img/cards_cropped/' + i[9] + '.jpg';
   d.append(img, el('div', '', i[0]));
   d.onmouseenter = () => { const t = $('info'); t.textContent = ''; t.append(el('b', '', i[0]), el('p', '', [i[4], i[3], i[1] === 'm' ? 'Level ' + i[5] + ', ' + i[6] + ' ATK' : { s: 'Spell', t: 'Trap' }[i[1]]].filter(Boolean).join(' · ')), el('div', '', i[7])); t.style.display = 'block'; };
   d.onmouseleave = () => $('info').style.display = 'none';
@@ -104,10 +104,10 @@ function show() {
 }
 function open1() {
   const r = rows(A, B), all = [...r.first, ...r.second, ...r.plain, ...r.staple, ...r.odd], got = [];
-  const draw = f => { const p = all.filter(c => !got.includes(c) && f(C[c[0]])); let w = Math.random() * p.reduce((s, c) => s + c[1], 0); const c = p.find(c => (w -= c[1]) <= 0); if (c) got.push(c); };
-  draw(i => i[2] !== 'c'); if (!got.length) draw(() => true);
-  for (let n = C[got[0][0]][8] ? 1 : 0; n < 3; n++) draw(i => i[8]);
-  while (got.length < 9) { const n = got.length; draw(i => i[2] === 'c'); if (n === got.length) break; }
+  const draw = f => { const p = all.filter(c => !got.includes(c) && f(c)); let w = Math.random() * p.reduce((s, c) => s + c[1], 0); const c = p.find(c => (w -= c[1]) <= 0); if (c) got.push(c); };
+  draw(c => c[5] !== 'c'); if (!got.length) draw(() => true);
+  for (let n = C[got[0][0]][8] ? 1 : 0; n < 3; n++) draw(c => C[c[0]][8]);
+  while (got.length < 9) { const n = got.length; draw(c => c[5] === 'c'); if (n === got.length) break; }
   $('pack').textContent = ''; section('', 'Opened', got.reverse());
 }
 // As `follow` in make_packs.py: each half's chance to be Pack 2's first when it follows the Deck.

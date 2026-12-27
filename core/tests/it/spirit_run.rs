@@ -112,7 +112,7 @@ fn the_four_dragons_and_what_opens_them() {
         assert!(c.unlock.as_deref() == Some("???") && c.how_unlocked().len() > 10);
     }
     let cards: [(&str, &str, &[(CardId, u32)]); 4] = [
-        ("blue_eyes_white_dragon", "gold_dragon_whistle", &[(89631139, 3), (23995346, 1)]),
+        ("blue_eyes_white_dragon", "gold_dragon_whistle", &[(89631139, 2), (17655904, 1)]),
         ("red_eyes_black_dragon", "bronze_dragon_whistle", &[(74677422, 1), (36262024, 1), (52684508, 1)]),
         ("gaia_the_dragon_champion", "roll_call", &[(66889139, 1), (6368038, 1), (28279543, 1)]),
         ("curse_of_dragon", "silver_dragon_whistle", &[(28279543, 1), (81385346, 1), (28596933, 1)]),

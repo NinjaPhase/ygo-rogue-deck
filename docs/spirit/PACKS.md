@@ -42,7 +42,7 @@ Every card has one **home**, so nothing is left out. The other places it appears
 | **Spells** | 5 | Armory, Lay of the Land, Lost Knowledge, Scorched Earth, Sleight of Hand |
 | **Traps** | 4 | Ambush, Veto, Slow Burn, Haunted Ground |
 | **Archetypes and themes** | 20 | Toons, Gravekeeper's, Amazoness, Harpies, Archfiends, LV, other ways to win, Unions, coins and dice, thieves, Rituals and Fusions are homes. The Attributes, Flip, Normal and Effect Monsters only borrow |
-| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. The Spirit's own card isn't in its pack, as it starts with it, except Skull Servant's |
+| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. The Spirit's own card isn't in its pack, as it starts with it, except Skull Servant's and Blue-Eyes'. Blue-Eyes starts with 2 copies: its packs hold the third, "Blue-Eyes Ultimate Dragon" and "Polymerization", all three as Secret Rares (`SECRET` in the recipes) |
 
 **Whole sets only.** A half with an LV monster in its 60 has all of its levels and "Level
 Up!"; one with a Toon has "Toon World". `check` fails otherwise. The two-Type halves are left out of the
@@ -166,10 +166,10 @@ given by name, and any other change is made there by hand.
 ## To settle
 
 - **Rarities** are each card's lowest in a real pack, so a strong card that was once a
-  Common is a Common here.
+  Common is a Common here, except in Blue-Eyes' packs (`SECRET`).
 - **Hybrids with a Duel Spirit second:** possible on the page, never rolled in a shop.
 - **Sigils that change rerolls:** none yet. Two that fit: pack 2 still follows your Deck, or
   pack 3 stays your Spirit's.
-- **Starting packs:** being tried: two packs of the Duel Spirit's own and two of a half that
-  suits it (`START` in the recipes). The first is pure; the other three each have a random second
+- **Starting packs:** being tried: two packs of the Duel Spirit's own and two of halves that
+  suit it, the same one twice or two different ones (`START` in the recipes). The first is pure; the other three each have a random second
   half (never a Duel Spirit's, none twice), new ones each run.
