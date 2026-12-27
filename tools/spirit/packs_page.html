@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spirit Mode packs</title>
+<!-- Made by tools/spirit/make_packs.py page from packs_page.html: edit that. -->
+<style>
+  :root { --bg:#0b1118; --panel:#121c27; --line:#24384a; --ink:#dbe8f2; --dim:#8aa0b3; --a:#4fd6ff; --b:#ffb454; --x:#c79bff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "Segoe UI",system-ui,sans-serif; display:grid; grid-template-columns:300px 1fr; height:100vh; }
+  aside { border-right:1px solid var(--line); overflow-y:auto; padding:12px; }
+  main { overflow-y:auto; padding:16px 20px; }
+  h1 { font-size:18px; margin:0 0 4px; } h2 { font-size:22px; margin:0; } h3 { font-size:13px; margin:18px 0 6px; color:var(--dim); font-weight:600; }
+  p { margin:4px 0 10px; color:var(--dim); }
+  .half { display:flex; gap:4px; margin:2px 0; }
+  .half button.name { flex:1; text-align:left; }
+  button, select, input { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:4px 8px; }
+  button { cursor:pointer; } button:hover, button:focus-visible { border-color:var(--a); outline:none; }
+  .half button.on { border-color:var(--a); color:var(--a); } .half button.on2 { border-color:var(--b); color:var(--b); }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:12px 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px; }
+  .card { position:relative; } .card img { width:100%; aspect-ratio:1; object-fit:cover; display:block; border-radius:3px; background:var(--panel); border:2px solid transparent; }
+  .card.core img { border-color:var(--a); } .card.premium::after { content:attr(data-r); position:absolute; right:3px; top:3px; background:#000c; color:#ffd75e; font-size:11px; padding:0 5px; border-radius:3px; }
+  .card div { font-size:11px; line-height:1.25; margin-top:3px; color:var(--dim); }
+  .first { color:var(--a); } .second { color:var(--b); } .odd { color:var(--x); }
+  .shop { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .shop button { padding:12px; text-align:left; } .shop b { display:block; font-size:16px; }
+  #info { position:fixed; right:18px; bottom:18px; width:340px; background:#0e1822f5; border:1px solid var(--line); border-radius:6px; padding:12px; display:none; pointer-events:none; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Pack halves</h1>
+  <p>Press a name for the first half, <b class="second">+</b> for the second.</p>
+  <input id="find" placeholder="Find a card or half" style="width:100%">
+  <div id="list"></div>
+</aside>
+<main>
+  <div class="bar">
+    <select id="who" aria-label="Duel Spirit"></select>
+    <button id="roll">Roll a shop</button>
+    <span id="odds" style="color:var(--dim)">Packs 1 and 2: 60% hybrid, 30% pure, 10% a Duel Spirit. Pack 3: your Spirit, pure or hybrid.</span>
+  </div>
+  <div class="shop" id="shop"></div>
+  <div style="margin-top:18px"><h2 id="title"></h2><p id="about"></p></div>
+  <div class="bar"><button id="pure">Make it pure</button><button id="swap">Swap halves</button><button id="open">Open one</button></div>
+  <div id="pack"></div>
+</main>
+<div id="info"></div>
+<script>
+/*DATA*/
+const $ = id => document.getElementById(id), by = Object.fromEntries(H.map(h => [h[0], h]));
+const KIND = { spirit: 'Duel Spirits', archetype: 'Archetypes and themes', type: 'Two Types', spell: 'Spells', trap: 'Traps' };
+const R = { r: 'R', s: 'SR', u: 'UR', x: 'ScR' };
+let A = 'red_eyes_black_dragon', B = null;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const rand = a => a[Math.random() * a.length | 0];
+function list() {
+  const q = $('find').value.toLowerCase(), box = $('list'); box.textContent = '';
+  for (const k in KIND) {
+    const hs = H.filter(h => h[2] === k && (!q || h[1].toLowerCase().includes(q) || h[4].some(c => C[c[0]][0].toLowerCase().includes(q))));
+    if (!hs.length) continue;
+    box.append(el('h3', '', KIND[k] + ' (' + hs.length + ')'));
+    for (const h of hs) {
+      const row = el('div', 'half'), n = el('button', 'name' + (h[0] === A ? ' on' : ''), h[1] + (h[5] ? ' (draft)' : '')), p = el('button', h[0] === B ? 'on2' : '', '+');
+      n.title = h[3]; n.onclick = () => { A = h[0]; if (B === A) B = null; show(); };
+      p.title = 'As the second half'; p.disabled = h[2] === 'spirit'; p.onclick = () => { B = B === h[0] || h[0] === A ? null : h[0]; show(); };
+      row.append(n, p); box.append(row);
+    }
+  }
+}
+function rows(a, b) {
+  const first = by[a][4], have = new Set(first.map(c => c[0]));
+  return { first: first.filter(c => !c[4]), second: b ? by[b][4].filter(c => c[2] && !have.has(c[0])) : [], odd: first.filter(c => c[4]) };
+}
+function tile(c) {
+  const i = C[c[0]], d = el('div', 'card' + (c[1] > 1 ? ' core' : '') + (i[2] !== 'c' ? ' premium' : '')), img = el('img');
+  d.dataset.r = R[i[2]] || ''; img.loading = 'lazy'; img.alt = i[0]; img.src = '../../assets/img/cards_cropped/' + c[0] + '.jpg';
+  d.append(img, el('div', '', i[0]));
+  d.onmouseenter = () => { const t = $('info'); t.textContent = ''; t.append(el('b', '', i[0]), el('p', '', [i[4], i[3], i[1] === 'm' ? 'Level ' + i[5] + ', ' + i[6] + ' ATK' : { s: 'Spell', t: 'Trap' }[i[1]]].filter(Boolean).join(' · ')), el('div', '', i[7])); t.style.display = 'block'; };
+  d.onmouseleave = () => $('info').style.display = 'none';
+  return d;
+}
+function section(cls, title, cs) {
+  if (!cs.length) return;
+  const g = el('div', 'grid'); g.append(...cs.map(tile)); $('pack').append(el('h3', cls, title + ': ' + cs.length), g);
+}
+const name = (a, b) => by[a][1] + (b ? ' + ' + by[b][1] : '');
+function show() {
+  list(); $('title').textContent = name(A, B);
+  $('about').textContent = by[A][3] + (B ? '. With 30 from: ' + by[B][3] : '. Pure');
+  $('swap').disabled = !B || by[A][2] === 'spirit'; $('pure').disabled = !B; $('pack').textContent = '';
+  const r = rows(A, B);
+  section('first', by[A][1] + ', all of it', r.first);
+  if (B) section('second', by[B][1] + ', its fixed 30 (less any already here)', r.second);
+  section('odd', 'Odd ones', r.odd);
+}
+function open1() {
+  const r = rows(A, B), all = [...r.first, ...r.second, ...r.odd], got = [];
+  const draw = f => { const p = all.filter(c => !got.includes(c) && f(C[c[0]])); let w = Math.random() * p.reduce((s, c) => s + c[1], 0); const c = p.find(c => (w -= c[1]) <= 0); if (c) got.push(c); };
+  draw(i => i[2] !== 'c'); if (!got.length) draw(() => true);
+  for (let n = C[got[0][0]][8] ? 1 : 0; n < 3; n++) draw(i => i[8]);
+  while (got.length < 9) { const n = got.length; draw(i => i[2] === 'c'); if (n === got.length) break; }
+  $('pack').textContent = ''; section('', 'Opened', got.reverse());
+}
+function roll() {
+  const other = H.filter(h => h[2] !== 'spirit').map(h => h[0]), me = $('who').value, out = [];
+  const two = a => { let b; do b = rand(other); while (b === a); return [a, b]; };
+  while (out.length < 2) {
+    const x = Math.random(), p = x < .6 ? two(rand(other)) : x < .9 ? [rand(other), null] : [rand(H.filter(h => h[2] === 'spirit' && h[0] !== me && !h[5]))[0], null];
+    if (!out.some(o => o[0] === p[0])) out.push(p);
+  }
+  out.push(Math.random() < 2 / 3 ? two(me) : [me, null]);
+  $('shop').textContent = '';
+  for (const [a, b] of out) { const t = el('button'); t.append(el('b', 'first', by[a][1]), el('span', b ? 'second' : '', b ? '+ ' + by[b][1] : 'Pure')); t.onclick = () => { A = a; B = b; show(); }; $('shop').append(t); }
+}
+for (const h of H.filter(h => h[2] === 'spirit')) { const o = el('option', '', h[1]); o.value = h[0]; $('who').append(o); }
+$('who').value = A; $('find').oninput = list; $('roll').onclick = roll; $('open').onclick = open1; $('who').onchange = roll;
+$('pure').onclick = () => { B = null; show(); }; $('swap').onclick = () => { [A, B] = [B, A]; show(); };
+roll(); show();
+</script>
+</body>
+</html>

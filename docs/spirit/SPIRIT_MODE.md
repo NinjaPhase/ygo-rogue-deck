@@ -51,6 +51,7 @@ are left out: what they would do to groups isn't ruled yet.
 | `core/src/rogue/sigil_run.rs` | What sigils and Ranks do outside Duels (`RunEffect`) |
 | `core/src/rogue/spoils.rs` | The card roulette; its screen is `ui/src/screens/rogue/spoils.rs` |
 | `ui/src/screens/spirit/` | Its screens. The shop, packs, roulette and Duel are Rogue's |
+| `assets/data/spirit/packs.json` | A draft of Spirit Mode's own packs, which the game doesn't read yet: [PACKS.md](PACKS.md) |
 | `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color` |
 | `tools/spirit/make_pack_image.py` | Bakes the picture of a Spirit's own booster from its cutout, beside those icons |
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |

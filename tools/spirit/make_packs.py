@@ -1,0 +1,485 @@
+"""Make the halves Spirit Mode's packs are built from (docs/spirit/PACKS.md).
+
+    python tools/spirit/make_packs.py make    # draft them from pack_recipes.py
+    python tools/spirit/make_packs.py check   # the rules every half keeps
+    python tools/spirit/make_packs.py page    # docs/spirit/packs.html
+
+`make` writes assets/data/spirit/packs.json, the same for the same recipes and
+cards. Once the packs are settled, set `"fixed": true` there: `make` then
+refuses, and the file is edited by hand. `make` needs scipy; the rest doesn't.
+"""
+import hashlib
+import json
+import random
+import re
+import sqlite3
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import pack_recipes as recipes  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "assets/data/spirit/packs.json"
+PAGE = ROOT / "docs/spirit/packs.html"
+SIZE, SHARE, EXTRAS = 60, 30, 10
+CORE_WEIGHT = 2.5  # an archetype's own cards against the rest of the half
+RARITIES = ["common", "short_print", "rare", "super", "ultra", "secret"]
+MONSTERS_PER_TYPE_HALF = 54
+
+
+ALL_RACES = {"warrior", "fiend", "spellcaster", "machine", "beast", "aqua", "dragon", "fairy", "zombie", "insect", "rock", "winged beast", "plant", "pyro", "thunder", "fish", "dinosaur", "reptile"}
+
+
+def noise(*key):
+    """0..1, always the same for the same key (Python's hash() isn't)."""
+    return int.from_bytes(hashlib.sha256("|".join(map(str, key)).encode()).digest()[:6], "big") / 2**48
+
+
+class Card:
+    def __init__(self, row, rarity):
+        self.id, self.name, self.kind, sub, self.attr, race, self.level, self.atk, self.text = row
+        self.sub = json.loads(sub)
+        self.race = recipes.RACE_AS.get(race, race)
+        self.rarity = rarity
+        self.words = f"{self.name} {self.text}".lower()
+        # The Types its text names (a Normal Monster's says nothing).
+        self.types = set() if "normal" in self.sub or self.name in recipes.AGAINST else {t for t in ALL_RACES if re.search(rf"\b{t}s?\b", self.text.lower())}
+
+    monster = property(lambda c: c.kind == "monster")
+    premium = property(lambda c: c.rarity not in RARITIES[:2])
+    extra_deck = property(lambda c: "fusion" in c.sub)
+    # Opens a Duel: the run's packs give up to three of these each.
+    starter = property(lambda c: c.monster and c.level <= 4 and not {"fusion", "ritual"} & set(c.sub))
+
+
+def load():
+    db = sqlite3.connect(f"file:{ROOT.as_posix()}/assets/data/cards/cards.db?mode=ro", uri=True)
+    prints = defaultdict(lambda: defaultdict(list))
+    for i, r, kind in db.execute("SELECT card_id, rarity, s.kind FROM set_cards c JOIN sets s ON s.code = c.set_code"):
+        prints[i][kind == "pack"].append(RARITIES.index(r))
+    rows = db.execute("SELECT id,name,kind,subtypes,attribute,race,level,atk,text FROM cards WHERE unimplemented=0 AND era IS NULL ORDER BY id").fetchall()
+    cards = []
+    for r in rows:
+        if "token" in json.loads(r[3]) or r[0] in recipes.SAME_CARD:
+            continue
+        p = prints[r[0]][True] or prints[r[0]][False] or [0]
+        cards.append(Card(r, RARITIES[min(p)]))
+    links = defaultdict(set)
+    for a, b in db.execute("SELECT card_id, related_id FROM card_relations WHERE link IN ('name','archetype')"):
+        links[a].add(b)
+        links[b].add(a)
+    return cards, links
+
+
+UNKNOWN = []
+
+
+def named(cards, names, half):
+    """The cards `names` lists, in its order (see pack_recipes)."""
+    out = []
+    for n in names:
+        if n.startswith("~"):
+            hit = [c for c in cards if n[1:] in c.sub]
+        elif n.startswith("/"):
+            hit = [c for c in cards if re.search(n[1:-1], c.name)]
+        else:
+            hit = [c for c in cards if c.name.lower() == n.lower()]
+        if not hit:
+            UNKNOWN.append((half, n))
+        out += [c for c in hit if c not in out]
+    return out
+
+
+def split_types(count):
+    """How many monsters of each of its two types each type half takes: all of
+    them, halves as even as they can be."""
+    q = {}
+    for h, _, pair, _, _ in recipes.TYPES:
+        for t in pair:
+            q[h, t] = 0
+    where = defaultdict(list)
+    for h, t in q:
+        where[t].append(h)
+    total = Counter()
+
+    def cost(h, t):  # of one more monster of `t` in `h`
+        other = total[h] - q[h, t]
+        return (total[h] - MONSTERS_PER_TYPE_HALF) * 2 + (q[h, t] - other) * 0.2
+
+    for t, hs in where.items():
+        for i in range(count[t]):
+            h = hs[i % len(hs)]
+            q[h, t] += 1
+            total[h] += 1
+    for _ in range(4000):
+        t, a, b = max(((t, a, b) for t, hs in where.items() for a in hs for b in hs if a != b and q[a, t] > 8), key=lambda m: cost(m[1], m[0]) - cost(m[2], m[0]))
+        if cost(a, t) - cost(b, t) <= 2.5:
+            break
+        q[a, t] -= 1
+        q[b, t] += 1
+        total[a] -= 1
+        total[b] += 1
+    return q
+
+
+def best_match(cards, slots, score):
+    """Each card to one slot (a half's id, repeated for its room), the sum of
+    the scores as high as it can be."""
+    import numpy as np
+    from scipy.optimize import linear_sum_assignment
+
+    if len(cards) > len(slots):
+        sys.exit(f"{len(cards)} cards for {len(slots)} places")
+    halves = sorted(set(slots))
+    col = {h: np.array([score(c, h) + 0.5 * noise("fit", c.id, h) for c in cards]) for h in halves}
+    m = np.stack([col[h] for h in slots], axis=1)
+    rows, cols = linear_sum_assignment(m, maximize=True)
+    return {cards[r]: slots[c] for r, c in zip(rows, cols)}
+
+
+def fits(c, races=(), attrs=(), words="", max_level=None, normal=False, effect=False):
+    """How well a card fills an archetype half."""
+    s = 0.0
+    if words and "normal" not in c.sub:
+        s += 2 * min(2, len(set(re.findall(words, c.words))))
+    if c.monster:
+        s += 3 * (c.race in races) + 2 * (c.attr in attrs)
+        if max_level:
+            s += 4 if c.level <= max_level else -3
+        if normal:
+            s += 6 * ("normal" in c.sub) + c.atk / 1000
+        if effect:
+            s += 4 * ("effect" in c.sub)
+        s -= 3 * c.extra_deck + 3 * ("ritual" in c.sub) + 2 * ("toon" in c.sub)
+        # Worth playing: strong for its Level.
+        s += min(2.5, 2 * c.atk / (900 + 250 * c.level))
+    elif c.name in recipes.AGAINST or races and c.types - {RACE_WORD.get(r, r) for r in races}:
+        s -= 4  # another Type's support
+    elif {"ritual"} & set(c.sub):
+        s -= 6
+    return s
+
+
+RACE_WORD = {"winged": "winged beast"}
+
+
+class Half:
+    def __init__(self, id, name, kind, about, themes):
+        self.id, self.name, self.kind, self.about, self.themes = id, name, kind, about, themes
+        self.core, self.home, self.borrowed = [], [], []
+        self.draft = False
+
+    def cards(self):
+        return self.core + [c for c in self.home if c not in self.core] + self.borrowed
+
+    def fill(self, pool, score, mix=None, first=()):
+        """Borrow up to SIZE: `first`, then the best by `score`, keeping `mix`
+        (monsters, Spells, Traps)."""
+        have = self.cards()
+        for c in first:
+            if c not in have and len(have) < SIZE:
+                self.borrowed.append(c)
+                have.append(c)
+        ranked = sorted((c for c in pool if c not in have and "divine-beast" != c.race), key=lambda c: -score(c) - noise("fill", self.id, c.id))
+        if mix:
+            count = Counter(c.kind for c in have)
+            want = dict(zip(("monster", "spell", "trap"), mix))
+            for c in ranked:
+                if len(have) < SIZE and count[c.kind] < want[c.kind]:
+                    count[c.kind] += 1
+                    self.borrowed.append(c)
+                    have.append(c)
+        for c in ranked:
+            if len(have) >= SIZE:
+                break
+            if c not in have:
+                self.borrowed.append(c)
+                have.append(c)
+
+
+def bundles(cards, links):
+    """`cards` in groups that are only good together: a Ritual Monster and its
+    Spell, Exodia's pieces, LV monsters. Named links, at most 6 a group."""
+    left, out = list(cards), []
+    ids = {c.id: c for c in cards}
+    needy = lambda c: {"ritual", "fusion"} & set(c.sub) or re.search(r" LV\d+$|Forbidden One", c.name)
+    while left:
+        group = [left.pop(0)]
+        for c in group:
+            for i in sorted(links[c.id]):
+                o = ids.get(i)
+                if o in left and len(group) < 6 and (needy(c) or needy(o)):
+                    group.append(o)
+                    left.remove(o)
+        out.append(group)
+    return out
+
+
+def share(half, links):
+    """The half's fixed 30 for when it comes second: whole bundles, with the
+    same balance (its own cards, types, rarities) as the 60."""
+    cards = half.cards()
+    core = set(half.core)
+    tags = lambda c: [("core", c in core), ("type", c.race if c.monster and half.kind == "type" else c.kind), ("premium", c.premium), ("starter", c.starter)]
+    want = Counter(t for c in cards for t in tags(c))
+    groups = bundles(cards, links)
+    best = None
+    for n in range(300):
+        pick = []
+        order = list(groups)
+        random.Random(f"share {half.id} {n}").shuffle(order)
+        for g in order:
+            if len(pick) + len(g) <= SHARE:
+                pick += g
+        if len(pick) != SHARE:
+            continue
+        got = Counter(t for c in pick for t in tags(c))
+        off = sum((want[t] / 2 - got[t]) ** 2 for t in want)
+        if best is None or off < best[0]:
+            best = (off, pick)
+    return best[1]
+
+
+def extras(half, cards):
+    """Ten cards from anywhere, to keep it interesting: never one that is
+    dead without another card. Three are premium."""
+    have = set(half.cards())
+    ok = [c for c in cards if c not in have and not {"fusion", "ritual", "toon", "union"} & set(c.sub) and not re.search(r"Forbidden One|Spirit Message| LV\d+$|Exodia", c.name)]
+    ok.sort(key=lambda c: noise("extra", half.id, c.id))
+    pick = [c for c in ok if c.premium][:3]
+    return pick + [c for c in ok if not c.premium][: EXTRAS - 3]
+
+
+def make():
+    if OUT.exists() and json.loads(OUT.read_text(encoding="utf8"))["fixed"]:
+        sys.exit("The packs are fixed: edit assets/data/spirit/packs.json by hand, then `check`.")
+    cards, links = load()
+    halves, taken = {}, set()
+
+    def add(h):
+        halves[h.id] = h
+        return h
+
+    def claim(h, cs):
+        h.core = [c for c in cs if c not in taken]
+        taken.update(h.core)
+
+    # 1. Archetypes with a home of their own, Ritual and Fusion.
+    for r in recipes.ARCHETYPES:
+        h = add(Half(r["id"], r["name"], "archetype", r["about"], []))
+        core = named(cards, r["core"], h.id)
+        if r.get("borrow"):
+            h.core = sorted(core, key=lambda c: noise("core", h.id, c.id))[: r["core_max"]] if "core_max" in r else core[:SIZE]
+        else:
+            claim(h, core[:SIZE])
+    r = recipes.RITUAL
+    ritual = add(Half(r["id"], r["name"], "archetype", r["about"], []))
+    claim(ritual, [c for c in cards if "ritual" in c.sub] + named(cards, r["core"], ritual.id))
+    r = recipes.FUSION
+    fusion = add(Half(r["id"], r["name"], "archetype", r["about"], []))
+    support = named(cards, r["core"], fusion.id)
+    made = [c for c in cards if c.extra_deck and c not in taken and c not in support]
+    made.sort(key=lambda c: -(c.atk + 400 * ("effect" in c.sub)) - noise("fusion", c.id))
+    claim(fusion, support + made[: r["fusions"]])
+
+    # 2. Every other monster to a type half.
+    monsters = [c for c in cards if c.monster and c not in taken and c.race]
+    quota = split_types(Counter(c.race for c in monsters))
+    spec = {}
+    for id, name, pair, attrs, words in recipes.TYPES:
+        add(Half(id, name, "type", "", list(pair)))
+        spec[id] = (pair, attrs, words)
+    home = {}
+    for _ in range(3):  # again with the last round's neighbours known
+        near = {h: {c.id for c, x in home.items() if x == h} for h in spec}
+        now = {}
+        for t in sorted({c.race for c in monsters}):
+            def score(c, h):
+                pair, attrs, words = spec[h]
+                other = [RACE_WORD.get(x, x) for x in pair if x != t]
+                s = 1.5 * (c.attr in attrs) + 1.5 * min(3, len(set(re.findall(words, c.words))))
+                s += 2 * any(o in c.types for o in other)
+                return s + 3 * min(2, len(links[c.id] & near[h]))
+            slots = [h for (h, x), n in sorted(quota.items()) if x == t for _ in range(n)]
+            now |= best_match([c for c in monsters if c.race == t], slots, score)
+        home = now
+    for c, h in home.items():
+        halves[h].home.append(c)
+        taken.add(c)
+
+    # 3. Every other Spell and Trap: its Type's half, or a Spell or Trap half.
+    rest = [c for c in cards if not c.monster and c not in taken]
+    rules = {}
+    for id, name, kind, subs, words in recipes.SPELL_TRAP:
+        add(Half(id, name, kind, recipes.ABOUT[id], [kind]))
+        rules[id] = (kind, subs, words)
+
+    def st_score(c, h):
+        if h in rules:
+            kind, subs, words = rules[h]
+            if kind != c.kind:
+                return -50
+            sub = c.sub[0] if c.sub else ""
+            return subs.get(sub, 0) + sum(n for w, n in words if re.search(w, c.text.lower()))
+        pair = [RACE_WORD.get(x, x) for x in spec[h][0]]
+        support = [x for x in pair if x in c.types]
+        near = {x.id for x in halves[h].home}
+        s = 9 * len(support) / max(1, len(c.types)) + 2 * min(2, len(links[c.id] & near)) if support or links[c.id] & near else -4
+        return s + 1.5 * bool(re.search(spec[h][2], c.words))
+
+    slots = [h for h in rules for _ in range(SIZE)] + [h for h in spec for _ in range(max(0, SIZE - len(halves[h].home)))]
+    for c, h in best_match(rest, slots, st_score).items():
+        halves[h].home.append(c)
+        taken.add(c)
+
+    # The Divine-Beasts have no type half: an Egyptian God is Kaiba's or Yugi's.
+    for c in cards:
+        if c not in taken:
+            halves["necrovalley"].core.append(c)
+            taken.add(c)
+
+    # 4. Fill to 60 with borrowed cards.
+    for h in halves.values():
+        if h.id in spec:
+            h.fill([c for c in cards if not c.monster], lambda c, h=h: st_score(c, h.id))
+        elif h.id in rules:
+            h.fill([c for c in cards if c.kind == h.kind], lambda c, h=h: st_score(c, h.id))
+    for r in recipes.ARCHETYPES + [recipes.RITUAL, recipes.FUSION] + recipes.SPIRITS:
+        if r in recipes.SPIRITS:
+            h = add(Half(r["id"], r["name"], "spirit", r["about"], []))
+            h.core, h.draft = named(cards, r["core"], h.id)[:SIZE], r.get("draft", False)
+        h = halves[r["id"]]
+        first = named(cards, r["named"], h.id) if r.get("named") else []
+        if r is recipes.FUSION:  # the materials its Fusion Monsters name
+            mats = Counter(i for c in h.core if c.extra_deck for i in links[c.id])
+            first = sorted((c for c in cards if c.id in mats and c.monster and not c.extra_deck), key=lambda c: (-mats[c.id], c.id))
+        rule = {k: r[k] for k in ("races", "attrs", "words", "max_level", "normal", "effect") if k in r}
+        own = [c for c in cards if c.name.lower() != r["name"].lower()]
+        h.fill(own, lambda c: fits(c, **rule), r["mix"], first)
+
+    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `extra`: one of its 10 odd ones.",
+           "fixed": False, "halves": []}
+    for h in halves.values():
+        sh, core = share(h, links), set(h.core)
+        rows = []
+        for c in sorted(h.cards(), key=lambda c: (c not in core, ["monster", "spell", "trap"].index(c.kind), c.race or "", c.name)):
+            row = {"id": c.id, "name": c.name, "rarity": c.rarity}
+            if c in core and h.kind != "type":
+                row["weight"] = CORE_WEIGHT if h.kind in ("archetype", "spirit") and len(core) <= SIZE * 0.75 else 1.5
+            if c in sh:
+                row["share"] = True
+            if c in h.home or (c in core and h.kind != "spirit" and not any(r["id"] == h.id and r.get("borrow") for r in recipes.ARCHETYPES)):
+                row["home"] = True
+            rows.append(row)
+        rows += [{"id": c.id, "name": c.name, "rarity": c.rarity, "extra": True} for c in extras(h, cards)]
+        e = {"id": h.id, "name": h.name, "kind": h.kind}
+        if h.themes:
+            e["themes"] = h.themes
+        if h.about:
+            e["about"] = h.about
+        if h.draft:
+            e["draft"] = True
+        doc["halves"].append(e | {"cards": rows})
+    write(doc)
+    for half, n in UNKNOWN:
+        print(f"  not a card here: {n} ({half})")
+    print(f"{len(halves)} halves written")
+
+
+def write(doc):
+    """One card a line, so a change to a pack reads well in a diff."""
+    j = lambda x: json.dumps(x, ensure_ascii=False)
+    out = [f'{{"_note": {j(doc["_note"])},\n"fixed": {j(doc["fixed"])},\n"halves": [']
+    blocks = []
+    for h in doc["halves"]:
+        head = ", ".join(f"{j(k)}: {j(v)}" for k, v in h.items() if k != "cards")
+        blocks.append("{" + head + ', "cards": [\n  ' + ",\n  ".join(j(c) for c in h["cards"]) + "\n]}")
+    OUT.write_text(out[0] + "\n" + ",\n".join(blocks) + "\n]}\n", encoding="utf8", newline="\n")
+
+
+def check():
+    doc = json.loads(OUT.read_text(encoding="utf8"))
+    cards, _ = load()
+    by_id, bad, homes = {c.id: c for c in cards}, [], Counter()
+    print(f"{'half':32}{'kind':10} mon  sp  tr  premium starters home  avg ATK (Lv4-)")
+    for h in doc["halves"]:
+        body = [c for c in h["cards"] if not c.get("extra")]
+        odd = [c for c in h["cards"] if c.get("extra")]
+        ids = [c["id"] for c in h["cards"]]
+        sh = [c for c in body if c.get("share")]
+        if (len(body), len(sh), len(odd)) != (SIZE, SHARE, EXTRAS):
+            bad.append(f"{h['id']}: {len(body)} cards, {len(sh)} shared, {len(odd)} extras")
+        if len(set(ids)) != len(ids):
+            bad.append(f"{h['id']}: a card twice")
+        bad += [f"{h['id']}: {c['name']} ({c['id']}) is not a card to be had" for c in h["cards"] if c["id"] not in by_id]
+        homes.update(c["id"] for c in body if c.get("home"))
+        cs = [by_id[c["id"]] for c in body if c["id"] in by_id]
+        k = Counter(c.kind for c in cs)
+        low = [c.atk for c in cs if c.starter] or [0]
+        print(f"{h['name']:32}{h['kind']:10}{k['monster']:4}{k['spell']:4}{k['trap']:4}{sum(c.premium for c in cs):9}{sum(c.starter for c in cs):9}{sum(bool(c.get('home')) for c in body):5}{sum(low) / len(low):9.0f}")
+    bad += [f"{by_id[i].name}: {homes[i]} homes" for i in by_id if homes[i] != 1]
+    for b in bad:
+        print("BAD", b)
+    odds(doc["halves"], by_id)
+    print(f"{len(doc['halves'])} halves, {len(by_id)} cards, {len(bad)} problems")
+    sys.exit(bool(bad))
+
+
+def pack_cards(first, second=None):
+    """The rows of a pack: all of `first`, the share of `second`."""
+    rows = list(first["cards"])
+    have = {c["id"] for c in rows}
+    return rows + [c for c in second["cards"] if c.get("share") and c["id"] not in have] if second else rows
+
+
+def open_pack(rows, by_id, rng):
+    """As PackRules::open does for `premium_starters` (core/src/rogue/packs.rs)."""
+    def draw(pool):
+        return rng.choices(pool, [c.get("weight", 1) for c in pool])[0]
+    premium = [c for c in rows if by_id[c["id"]].premium]
+    got = [draw(premium or rows)]
+    starters = 3 - by_id[got[0]["id"]].starter
+    for want in (lambda c: c.starter,) * starters + (lambda c: not c.premium,) * 8:
+        pool = [c for c in rows if c not in got and want(by_id[c["id"]])]
+        if pool and len(got) < 9:
+            got.append(draw(pool))
+    return got
+
+
+def odds(halves, by_id):
+    """What the packs give, over a few thousand opened."""
+    rng, n = random.Random("odds"), 3000
+    normal = [h for h in halves if h["kind"] != "spirit"]
+    own, size, core, spirit_core = 0, [], 0, 0
+    for _ in range(n):
+        a, b = rng.sample(normal, 2)
+        rows = pack_cards(a, b)
+        size.append(len(rows))
+        ids = {c["id"] for c in a["cards"] if not c.get("extra")}
+        own += sum(c["id"] in ids for c in open_pack(rows, by_id, rng))
+        s = rng.choice([h for h in halves if h["kind"] == "spirit"])
+        ids = {c["id"] for c in s["cards"] if c.get("weight")}
+        core += sum(c["id"] in ids for c in open_pack(pack_cards(s), by_id, rng))
+        spirit_core += sum(c["id"] in ids for c in open_pack(pack_cards(s, b), by_id, rng))
+    print(f"hybrids hold {min(size)}-{max(size)} cards (mean {sum(size) / n:.0f}); of 9 opened, {own / n:.1f} are from the first half")
+    print(f"a Duel Spirit's own cards, of 9 opened: {core / n:.1f} pure, {spirit_core / n:.1f} hybrid")
+
+
+def page():
+    doc = json.loads(OUT.read_text(encoding="utf8"))
+    cards, _ = load()
+    info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter)] for c in cards}
+    data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0))] for h in doc["halves"]]
+    html = (Path(__file__).parent / "packs_page.html").read_text(encoding="utf8")
+    j = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    PAGE.write_text(html.replace("/*DATA*/", f"const H={j(data)},C={j(info)};"), encoding="utf8", newline="\n")
+    print(PAGE)
+
+
+if __name__ == "__main__":
+    commands = {"make": make, "check": check, "page": page}
+    if len(sys.argv) != 2 or sys.argv[1] not in commands:
+        sys.exit(__doc__)
+    commands[sys.argv[1]]()

@@ -1,0 +1,71 @@
+# Spirit Mode's packs
+
+**Draft, being refined: the game doesn't use them yet.** It still sells the real
+sets and the duelists' boosters.
+
+To look at every half, pair two, roll a shop or open a pack, open
+[packs.html](packs.html) in a browser. It needs the art in `assets/`.
+
+## How a pack is made
+
+A pack is made of **halves**. Each half is a fixed list of cards:
+
+| Part | Cards | |
+|---|---|---|
+| **The 60** | 60 | What the half is about |
+| **The share** | 30 of the 60 | What it gives when it comes second. Always the same 30 |
+| **Odd ones** | 10 | Cards from anywhere, 3 of them Rare or better. They come with the first half only |
+
+- **Pure:** one half. Its 60 and its odd ones, 70 cards.
+- **Hybrid:** all of the first half, its odd ones, and the second half's share: 100
+  cards, less any that both have (89 at the fewest in 3,000 tried).
+- "Magical Sword + Armory" and "Armory + Magical Sword" are different packs, and
+  each is the same every time.
+
+Only the halves are stored, so any two can be paired and nothing else has to be fixed.
+
+Of the 9 cards in a hybrid, about 5 come from the first half. A half's own cards (the
+Red-Eyes family, the Toons) are drawn 2.5 times as often as the rest: about 6 or 7 of 9
+in a Duel Spirit's pure pack, 5 in its hybrid.
+
+## The halves
+
+Every card has one **home**, so nothing is left out. The other places it appears borrow it.
+
+| Kind | Halves | |
+|---|---|---|
+| **Two Types** | 24 | Magical Sword (Warrior and Spellcaster), Armored Undead (Warrior and Zombie)... Every other monster lives here, with its Type's Spells and Traps |
+| **Spells** | 5 | Armory, Lay of the Land, Lost Knowledge, Scorched Earth, Sleight of Hand |
+| **Traps** | 4 | Ambush, Veto, Slow Burn, Haunted Ground |
+| **Archetypes and themes** | 20 | Toons, Gravekeeper's, Amazoness, Harpies, Archfiends, LV, other ways to win, Unions, coins and dice, thieves, Rituals and Fusions are homes. The Attributes, Flip, Normal and Effect Monsters only borrow |
+| **Duel Spirits** | 10 | The 7 in the game, and drafts for Skull Servant, Vampire Lord and Pumpking. They only borrow. The Spirit's own card isn't in its pack: it starts with it |
+
+## In the shop
+
+| Pack | |
+|---|---|
+| **1 and 2** | 60% hybrid, 30% pure, 10% another Duel Spirit's, pure |
+| **3** | Always your Duel Spirit's, pure or hybrid |
+
+## Changing them
+
+`tools/spirit/pack_recipes.py` says what each half is about, and
+`tools/spirit/make_packs.py` turns that into lists:
+
+    python tools/spirit/make_packs.py make
+    python tools/spirit/make_packs.py check
+    python tools/spirit/make_packs.py page
+
+The same recipes always give the same lists. `check` fails if a half isn't 60, 30 and
+10, or a card doesn't have exactly one home. When the lists are settled, set
+`"fixed": true` in `assets/data/spirit/packs.json`: `make` then refuses, and changes
+are made there by hand.
+
+## To settle
+
+- **Pack 3's odds:** the page uses 2 hybrids for each pure one.
+- **Rarities** are each card's lowest in a real pack, so a strong card that was once a
+  Common is a Common here.
+- **Hybrids with a Duel Spirit second:** possible on the page, never rolled in a shop.
+- **Starting packs:** which halves each Duel Spirit starts with.
+- **Pack pictures.** One idea: each half has a picture, and a hybrid is cut diagonally between two.
