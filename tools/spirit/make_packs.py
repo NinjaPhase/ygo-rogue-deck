@@ -34,8 +34,6 @@ START_PAGE = ROOT / "docs/spirit/starting_packs.html"
 SIZE, SHARE, EXTRAS = 60, 30, 20
 PREMIUM_EXTRAS = 6
 PLAIN, PLAIN_HIGH = 20, 4  # a Duel Spirit's Normal Monsters; those of Level 5 or 6
-STAPLES_EACH = 5  # staple Spells, and as many Traps, in place of half a Duel Spirit's EXTRAS
-WOBBLE = 12  # how far from a Spirit's target a staple's rating is drawn
 PLAIN_ATK = 1600  # at most, at Level 4 or lower: they thin the pack, not lead it
 CORE_WEIGHT = 2.5  # an archetype's own cards against the rest of the half
 RARITIES = ["common", "short_print", "rare", "super", "ultra", "secret"]
@@ -272,26 +270,17 @@ def share(half, links):
     return best[1]
 
 
-RATING = {n: v for names in recipes.STAPLES.values() for n, v in names.items()}
+RATING = {n: v for names in recipes.RATED.values() for n, v in names.items()}
 
 
 def too_good(name, target):
-    """A top staple out of a Spirit's reach (see recipes.TOP)."""
-    return RATING.get(name, 0) >= recipes.TOP and RATING[name] > target + WOBBLE
+    """A top card out of a Spirit's reach (see recipes.TOP)."""
+    return RATING.get(name, 0) >= recipes.TOP and RATING[name] > target
 
 
-def staples(half, cards, target):
-    """STAPLES_EACH Spells and as many Traps, new to the half: for each, a
-    rating is drawn, `target` give or take WOBBLE, and the nearest is taken."""
-    have, out = {c.name for c in half.cards()}, []
-    for kind, rated in recipes.STAPLES.items():
-        left = [c for c in named(cards, rated, "staples") if c.name not in have and rated[c.name] <= target + WOBBLE]
-        for n in range(STAPLES_EACH):
-            aim = target + WOBBLE * (2 * noise("staple", half.id, kind, n, *([half.roll] if half.roll else [])) - 1)
-            c = min(left, key=lambda c: (abs(rated[c.name] - aim), c.id))
-            left.remove(c)
-            out.append(c)
-    return out
+def staples(cards):
+    """The staples of every Duel Spirit's half."""
+    return [c for n in recipes.STAPLES for c in cards if c.name == n]
 
 
 def alone(c, names):
@@ -316,11 +305,11 @@ def spread(halves, cards, links, score):
     rank, have = {}, {h.id: {c.id for c in h.cards()} for h in halves}
     for h in halves:
         spirit, near = h.kind == "spirit", {c.id for c in h.core or h.home}
-        n, premium = (EXTRAS - 2 * STAPLES_EACH, PREMIUM_EXTRAS // 2) if spirit else (EXTRAS, PREMIUM_EXTRAS)
+        n, premium = (EXTRAS - len(recipes.STAPLES), PREMIUM_EXTRAS // 2) if spirit else (EXTRAS, PREMIUM_EXTRAS)
         mix = recipes.MORE[h.kind] if h.kind in recipes.MORE else recipes.MORE["other"]
         traps, spells = round(n * mix[2]), round(n * mix[1])
         room[h.id] = {"monster": n - spells - traps, "spell": spells, "trap": traps, True: premium, False: n - premium}
-        # A Spirit's staples are chosen: no better one by chance.
+        # A Spirit's staples are chosen: no other rated card by chance.
         names = {c.name for c in h.cards()}
         mine = [c for c in ok if c.id not in have[h.id] and not alone(c, names) and not (spirit and (c.name in RATING or c.name.lower() == h.name.lower()))]
         again = [h.roll] if h.roll else []
@@ -539,14 +528,14 @@ def draft(cards, links, rolls):
     for r in recipes.ARCHETYPES + [recipes.RITUAL, recipes.FUSION] + recipes.SPIRITS:
         if r in recipes.SPIRITS:
             h = add(Half(r["id"], r["name"], "spirit", r["about"], []))
-            h.core, h.draft = [c for c in named(cards, [r["name"]] * (h.id not in recipes.NOT_OWN) + [n for n in r["core"] if n != r["name"]], h.id) if not too_good(c.name, r["staples"])][:SIZE], r.get("draft", False)
+            h.core, h.draft = [c for c in named(cards, [r["name"]] * (h.id not in recipes.NOT_OWN) + [n for n in r["core"] if n != r["name"]], h.id) if not too_good(c.name, r["reach"])][:SIZE], r.get("draft", False)
         h = halves[r["id"]]
         first = named(cards, r["named"], h.id) if r.get("named") else []
         if r is recipes.FUSION:  # the materials its Fusion Monsters name
             mats = Counter(i for c in h.core if c.extra_deck for i in links[c.id])
             first = sorted((c for c in cards if c.id in mats and c.monster and not c.extra_deck), key=lambda c: (-mats[c.id], c.id))
         rule = {k: r[k] for k in ("races", "attrs", "words", "max_level", "normal", "effect") if k in r}
-        own = [c for c in cards if c.name.lower() != r["name"].lower() and not ("staples" in r and too_good(c.name, r["staples"]))]
+        own = [c for c in cards if c.name.lower() != r["name"].lower() and not ("reach" in r and too_good(c.name, r["reach"]))]
         h.fill(own, lambda c: fits(c, **rule), r["mix"], first)
 
     doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `fits` and `shop`: how the shop's second pack follows the Deck. `extra`: one of 20 more cards that suit it (a Duel Spirit's 10), given only when it comes first.",
@@ -559,7 +548,7 @@ def draft(cards, links, rolls):
             r = recipe[h.id]
             h.plain = plain(h, cards, **r.get("plain", {k: r[k] for k in ("races", "attrs") if k in r}))
             h.borrowed += h.plain
-            h.staples = staples(h, cards, r["staples"])
+            h.staples = staples(cards)
             h.borrowed += h.staples
     rule = {r["id"]: r for r in recipes.ARCHETYPES + [recipes.RITUAL, recipes.FUSION] + recipes.SPIRITS}
 
@@ -728,10 +717,9 @@ def check():
         ids = [c["id"] for c in h["cards"]]
         sh = [c for c in body if c.get("share")]
         spirit = h["kind"] == "spirit"
-        basics = Counter(by_id[c["id"]].kind for c in h["cards"] if c.get("staple"))
-        if basics != (Counter(spell=STAPLES_EACH, trap=STAPLES_EACH) if spirit else Counter()):
-            bad.append(f"{h['id']}: staples {dict(basics)}")
-        if (len(body), len(sh), len(more)) != (SIZE, SHARE, EXTRAS - 2 * STAPLES_EACH * spirit):
+        if [c["name"] for c in h["cards"] if c.get("staple")] != recipes.STAPLES * spirit:
+            bad.append(f"{h['id']}: its staples aren't the recipes'")
+        if (len(body), len(sh), len(more)) != (SIZE, SHARE, EXTRAS - len(recipes.STAPLES) * spirit):
             bad.append(f"{h['id']}: {len(body)} cards, {len(sh)} shared, {len(more)} extras")
         if len(set(ids)) != len(ids):
             bad.append(f"{h['id']}: a card twice")
@@ -766,15 +754,9 @@ def check():
         low = [c.atk for c in cs if c.starter] or [0]
         print(f"{h['name']:32}{h['kind']:10}{k['monster']:4}{k['spell']:4}{k['trap']:4}{sum(c.premium for c in cs):9}{sum(c.starter for c in cs):9}{sum(bool(c.get('home')) for c in body):5}{sum(low) / len(low):9.0f}")
     bad += [f"{by_id[i].name}: {homes[i]} homes" for i in by_id if homes[i] != 1]
-    print("\nstaples: target, mean and range of the ratings")
-    for r in sorted(recipes.SPIRITS, key=lambda r: -r["staples"]):
+    for r in recipes.SPIRITS:
         h = next(h for h in doc["halves"] if h["id"] == r["id"])
-        got = sorted(((RATING[c["name"]], c["name"]) for c in h["cards"] if c.get("staple")), reverse=True)
-        mean = sum(v for v, _ in got) / len(got)
-        print(f"  {r['name']:30}{r['staples']:4}{mean:6.0f}  {got[-1][0]}-{got[0][0]}  {', '.join(n for _, n in got)}")
-        if abs(mean - r["staples"]) > WOBBLE / 2:
-            bad.append(f"{h['id']}: staples rate {mean:.0f}, not about {r['staples']}")
-        bad += [f"{h['id']}: {c['name']} is too good for it" for c in h["cards"] if too_good(c["name"], r["staples"])]
+        bad += [f"{h['id']}: {c['name']} is too good for it" for c in h["cards"] if not c.get("staple") and too_good(c["name"], r["reach"])]
     want = profiles(doc["halves"], cards)
     if doc.get("shop") != recipes.SHOP or any(h.get("fits") != want.get(h["id"]) for h in doc["halves"]):
         bad.append("what each half fits is out of date: make_packs.py make")

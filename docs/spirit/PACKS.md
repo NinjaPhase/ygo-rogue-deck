@@ -17,7 +17,7 @@ A pack is made of **halves**. Each half is a fixed list of cards:
 | **The 60** | 60 | What the half is about |
 | **The share** | 30 of the 60 | What it gives when it comes second. Always the same 30 |
 | **More that suit it** | 20 | More cards of its Type, Attribute or theme, 6 of them Rare or better. They come with the first half only. A Duel Spirit's has 10, 3 of them Rare or better |
-| **Staples** | 10 | Duel Spirits' halves only: 5 Spells and 5 Traps any Deck can play, better for the first Spirits: [Staples](#staples) |
+| **Staples** | 10 | Duel Spirits' halves only, the same 10 in each: [Staples](#staples) |
 | **Normal Monsters** | 20 | Duel Spirits' halves only, so a pack isn't all support: common ones of the Spirit's Type first, then its Attribute. 4 are Level 5 or 6 where there are enough; the rest are Level 4 or lower with 1600 ATK at most |
 
 - **Pure:** one half. Its 60 and its 20 more, 80 cards (a Duel Spirit's: 100).
@@ -59,20 +59,16 @@ there if a card it names is too; `check` fails otherwise.
 
 ### Staples
 
-`STAPLES` in the recipes rates about 90 Spells and Traps, from Pot of Greed (100) down to
-Fake Trap (21). Each Spirit has a target, and each of its 10 staples is the one nearest to that
-target, give or take a random 12. Later Spirits are harder to win with:
+Every Duel Spirit's half has the same 10 Spells and Traps, to carry a player (`STAPLES` in the
+recipes):
 
-| Target | Duel Spirits |
-|---|---|
-| **90** | Command Knight, Baby Dragon |
-| **78** | Dark Magician, Red-Eyes Black Dragon |
-| **66** | Blue-Eyes White Dragon |
-| **56** | Gaia the Dragon Champion, Curse of Dragon |
-| **45, 40, 35** | Vampire Lord, Pumpking, Skull Servant |
+- **Spells:** Pot of Greed, Monster Reincarnation, Mystical Space Typhoon
+- **Traps:** Sakuretsu Armor, Trap Hole, Magic Jammer, Trap Jammer, Negate Attack, Threatening
+  Roar, Dust Tornado
 
-A card rated 90 or more that is out of a Spirit's reach is kept out of its 60 too, and none of
-its 10 more is a rated card. The second half of a hybrid can still hold any of them.
+`RATED` rates about 90 such cards from 100 down. One rated 90 or more is kept out of a Spirit's
+60 if it is over the Spirit's `reach`, which is lower for later Spirits, and none of its 10 more
+is a rated card. The second half of a hybrid can still hold any of them.
 
 **Covers.** Each half has a card on its wrapper (`COVER` in the recipes), always one of its
 shared 30, so a hybrid never shows a card it can't give. A Duel Spirit's cover is the Spirit.
