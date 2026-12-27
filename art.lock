@@ -1,8 +1,5 @@
 {
-  "version": "art-v1",
   "repo": "NinjaPhase/ygo-rogue-art",
-  "files": 2971,
-  "digest": "c15f3341a5016a90bea41c249bc9895ff08a6b2568310ae52a04d04745ecc1da",
-  "zip_sha256": "50865559fc8359b0c95d48f6094e4ec387f4625ace0b0a153d8344cfa22009a5",
-  "list_sha256": "759a1449bbcc6b5d182cc5429c1d9e98cdc211d3e850b1a5535ec85237aa7672"
+  "commit": "1c6100326293fefbe6234de28306c9e23c0d3274",
+  "tree": "dcc3a46511a76c7a972397aa8bc59c26794646ea"
 }
