@@ -37,7 +37,7 @@ mod sigils;
 pub(crate) mod spoils;
 
 pub(crate) use actions::reroll;
-pub use sigils::{boosting_sigils, cursed_parts, sigil_icon, skull_mark};
+pub use sigils::{boosting_sigils, cursed_parts, sigil_icon, sigil_picture, skull_mark};
 
 /// Something in the shop, for the info panel.
 #[derive(Debug, Clone, PartialEq, Eq)]

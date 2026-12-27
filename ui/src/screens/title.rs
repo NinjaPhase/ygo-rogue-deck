@@ -7,6 +7,7 @@ use gpui_kit::base::{h_flex, v_flex};
 
 use crate::app::{AppView, Screen};
 use crate::gamepad::PadButton;
+use crate::screens::collection;
 use crate::screens::settings::Section;
 use crate::theme::{self, MENU_LEFT};
 use crate::widgets::cy;
@@ -234,7 +235,7 @@ impl AppView {
                 v_flex()
                     .absolute()
                     .left(px(MENU_LEFT))
-                    .top(px(330.0))
+                    .top(px(308.0))
                     .gap_3()
                     .children(MODES.iter().copied().enumerate().map(|(i, mode)| {
                         nav::menu_entry(Target::new(mode.name()).primary_if(i == 0), mode_icon(mode), mode.name(), sub(mode), false, cx, move |this, _, cx| {
@@ -248,6 +249,11 @@ impl AppView {
                             this.show_slots(mode, cx)
                         })
                     }))
+                    .child({
+                        let entry = nav::menu_entry(Target::new(collection::ENTRY), "workspace_premium", "Collection", "Spirits \u{b7} Sigils \u{b7} Achievements", false, cx, |this, _, cx| this.open_collection(cx));
+                        // How many achievements are new since the last look.
+                        entry.relative().children(collection::news_badge(self).map(|b| b.absolute().right(px(20.0)).top(px(24.0))))
+                    })
                     .child(div().h_2())
                     .child(nav::menu_item(Target::new("settings"), "Settings", false, cx, |this, _, cx| {
                         this.screen = Screen::Settings(Section::default());

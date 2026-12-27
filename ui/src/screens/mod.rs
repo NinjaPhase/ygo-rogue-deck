@@ -1,5 +1,6 @@
 //! The screens, one module each (the duel's state is `crate::battle`).
 
+pub mod collection;
 pub mod consent;
 pub mod duel;
 pub mod hub;

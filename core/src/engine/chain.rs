@@ -1366,6 +1366,7 @@ impl Duel {
             self.release_summon_triggers();
             return;
         };
+        self.note_summons(&group);
         // "When a monster is Special Summoned from your GY" (Card of Safe
         // Return): face-up cards, Spells and Traps too; once for the summon.
         let revived: Vec<(CardRef, PlayerId)> =

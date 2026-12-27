@@ -4,9 +4,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::AttackTarget;
 use crate::card::{CardData, CardDb, CardId, CardKind, Subtype};
-use crate::engine::{Duel, opponent};
+use crate::engine::{Duel, TOP_RANK, opponent};
 use crate::event::Event;
 use crate::state::{CardRef, MONSTER_ZONES, PlayerId};
+
+/// "Dark Magician" and "Dark Magician Girl".
+const MAGICIANS: [CardId; 2] = [46986414, 38033121];
 
 /// What brought a player's LP to 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,6 +174,16 @@ pub struct DuelStats {
     pub attacks_by: BTreeMap<CardId, u32>,
     /// What brought the player's LP to 0, if something did.
     pub final_blow: Option<FinalBlow>,
+    /// Spirit Mode (`Profile::note_spirit_duel`): the best Rank each group
+    /// had, the most groups active and at Rank III at the same time...
+    pub group_ranks: BTreeMap<String, u32>,
+    pub most_groups: u32,
+    pub most_top_groups: u32,
+    /// ... "Dark Magician" and "Dark Magician Girl" controlled at the same
+    /// time, and whether a monster with the Duel Spirit's name is, as last
+    /// seen.
+    pub magicians: bool,
+    pub own_spirit: bool,
     /// Times each card was Summoned, Set or activated by the player
     /// (Golden Card Sleeve).
     pub used_by: BTreeMap<CardId, u32>,
@@ -493,6 +506,17 @@ impl DuelStats {
         self.went_second = duel.first_player() != me;
         self.coins_paid = duel.coins_paid(me);
         self.coins_if_won = duel.coins_if_won(me);
+        if duel.spirit(me).is_some() {
+            let groups = duel.active_groups(me);
+            self.most_groups = self.most_groups.max(groups.len() as u32);
+            self.most_top_groups = self.most_top_groups.max(groups.iter().filter(|g| g.1 >= TOP_RANK).count() as u32);
+            for (id, rank) in groups {
+                let best = self.group_ranks.entry(id).or_default();
+                *best = (*best).max(rank);
+            }
+            self.magicians |= duel.controls_all(me, &MAGICIANS);
+            self.own_spirit = duel.controls_own_spirit(me);
+        }
         self.grave_monsters = duel.players[me].graveyard.iter().filter(|&&id| duel.card(id).is_some_and(|c| c.is_monster())).count() as u32;
     }
 

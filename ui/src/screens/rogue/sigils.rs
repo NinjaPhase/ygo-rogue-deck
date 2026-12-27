@@ -87,6 +87,11 @@ fn made_from(dir: &Path, data: &RogueData, f: &SigilDef, text: String) -> Div {
 /// fusion tiles show in colour from then on, see `fusions`).
 pub fn sigil_icon(dir: &Path, sigil: &SigilDef, size: f32) -> Img {
     super::fusions::mark_seen(&sigil.id);
+    sigil_picture(dir, sigil, size)
+}
+
+/// [`sigil_icon`], without marking the sigil seen (the Collection).
+pub fn sigil_picture(dir: &Path, sigil: &SigilDef, size: f32) -> Img {
     img(dir.join(&sigil.icon)).size(px(size)).flex_none().object_fit(ObjectFit::Contain)
 }
 

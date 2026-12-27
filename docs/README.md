@@ -32,6 +32,8 @@
 - [spirit/SPIRIT_MODE.md](spirit/SPIRIT_MODE.md): runs played as a Duel
   Spirit: sigil slots, groups with Ranks and buffs, where it all is and how to
   add to it.
+- [spirit/COLLECTION.md](spirit/COLLECTION.md): the Collection screen, both
+  modes' achievements (hidden ones too) and how to add one.
 - [spirit/COMMON_SIGILS.md](spirit/COMMON_SIGILS.md): every sigil and group of
   Spirit Mode, built or not. Its `sigils/` has a file for each
   theme, and [MIXING.md](spirit/MIXING.md) says which groups go together.

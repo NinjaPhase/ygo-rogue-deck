@@ -59,6 +59,31 @@ pub struct Profile {
     /// `unlock_by: {"feat": ...}` checks. Counters too (dice rolled...).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub feats: BTreeMap<String, u32>,
+    /// Spirit Mode: the best Rank each group had in a Duel.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub spirit_ranks: BTreeMap<String, u32>,
+    /// The buffs offered, and those taken, in any Spirit run.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub buffs_offered: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub buffs_taken: BTreeSet<String>,
+    /// The earned achievements looked at in the Collection (the others are
+    /// NEW). `None`: a profile from before it (see
+    /// [`Profile::settle_looked`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub achievements_looked: Option<BTreeSet<String>>,
+}
+
+/// A finished Duel of a Spirit run.
+pub struct SpiritDuel<'a> {
+    pub won: bool,
+    /// A Shadow Duel.
+    pub boss: bool,
+    /// `Duel::spirit_deeds`.
+    pub deeds: &'a [&'a str],
+    pub stats: &'a super::DuelStats,
+    /// The coins held after it.
+    pub coins: u32,
 }
 
 impl Profile {
@@ -96,6 +121,51 @@ impl Profile {
                 self.feats.insert(deed.to_string(), 1);
             }
         }
+    }
+
+    /// A Duel of a Spirit run is over, and recorded in `run`: what it counts
+    /// toward the achievements (`achievements.rs`).
+    pub fn note_spirit_duel(&mut self, run: &super::RogueRun, d: &SpiritDuel) {
+        self.note_deeds(d.won, d.deeds);
+        self.note_buffs(run);
+        let who = run.character.as_deref();
+        for &(deed, spirit) in super::feats::HIDDEN {
+            let done = d.deeds.contains(&deed) || deed == "magicians_together" && d.stats.magicians;
+            if done && spirit.is_none_or(|s| Some(s) == who) {
+                self.feats.insert(deed.to_string(), 1);
+            }
+        }
+        for (group, &rank) in &d.stats.group_ranks {
+            let best = self.spirit_ranks.entry(group.clone()).or_default();
+            *best = (*best).max(rank);
+        }
+        let fought = run.spirit.as_ref().map_or(0, |s| s.fought.len());
+        let won_run = run.stage == super::Stage::Won;
+        for (feat, met) in [
+            ("spirit_no_spares", won_run && run.spares().is_empty()),
+            ("spirit_two_top_groups", d.stats.most_top_groups >= 2),
+            ("spirit_five_groups", d.stats.most_groups >= 5),
+            ("spirit_six_sigils", d.won && fought >= 6),
+            ("spirit_one_sigil", d.won && d.boss && fought == 1),
+            ("spirit_in_person", d.won && d.stats.own_spirit),
+            ("spirit_overkill", d.stats.largest_hit >= 5000),
+            ("spirit_untouched", d.won && d.boss && d.stats.lp_losses == 0),
+        ] {
+            if met {
+                self.feats.insert(feat.to_string(), 1);
+            }
+        }
+        let most = self.feats.entry("spirit_max_coins".into()).or_default();
+        *most = (*most).max(d.coins);
+    }
+
+    /// The buffs `run` has and is offered. Returns whether any is new.
+    pub fn note_buffs(&mut self, run: &super::RogueRun) -> bool {
+        let Some(s) = &run.spirit else { return false };
+        let had = (self.buffs_offered.len(), self.buffs_taken.len());
+        self.buffs_offered.extend(s.buffs.iter().chain(s.offer.iter().flat_map(|o| &o.options)).cloned());
+        self.buffs_taken.extend(s.buffs.iter().cloned());
+        had != (self.buffs_offered.len(), self.buffs_taken.len())
     }
 
     /// Whether sigil `id`'s picture has been shown before.

@@ -34,7 +34,9 @@ duelists. So can what is done in a Duel (`DEEDS` in `core/src/rogue/feats.rs`,
 "???" has `unlocked` too, what its unlock screen says. After a won run the screen comes after Finish run (`ui/src/screens/unlock.rs`, with
 `spirit/unlock.rs`); `seeds/spirit_unlock.json` is one attack away from it.
 
-A Spirit run has no Challenge levels, feats, sigil fusions or cursed sigils
+What every run adds up to, and its achievements: [COLLECTION.md](COLLECTION.md).
+
+A Spirit run has no Challenge levels, Rogue feats, sigil fusions or cursed sigils
 ([Tainted sigils](COMMON_SIGILS.md#tainted-sigils) are planned), and unlocks
 nothing of Rogue Mode's. The curses Relic Seal and Relic Mirror
 are left out: what they would do to groups isn't ruled yet.
