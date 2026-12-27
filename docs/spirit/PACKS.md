@@ -73,11 +73,52 @@ packs, that has to reach the set's `arts`, which is how a print has its own pict
 
 ## In the shop
 
-| Pack | |
+After a Duel you win:
+
+| Pack | First half |
 |---|---|
-| **1 and 2** | 10% are another Duel Spirit's, the rest any other half's |
+| **1** | Random: any half, other Duel Spirits' too, all as likely |
+| **2** | Follows the Deck you just won with, or is random like pack 1 |
 | **3** | Always your Duel Spirit's |
-| **Pure** | Rare: 10% of any of the three. The rest are hybrids |
+
+- **Rerolls are random:** all three packs are drawn like pack 1, your own Spirit's no more
+  likely than any other. Only a sigil changes that.
+- **Second halves are always random,** never a Duel Spirit's. 10% of packs have none (pure).
+- No two packs of a shop have the same first half.
+
+### How pack 2 follows the Deck
+
+| After Duel | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| **Follows** | 90% | 83% | 76% | 69% | 62% | 55% | 48% | 41% |
+
+When it follows, each half (Duel Spirits' aside) is scored against every card in the Deck:
+
+- **What the card is:** its Type and Attribute, an LV monster, a Toon, a Flip or Union
+  monster, an Equip, Continuous, Field or Counter card... counts for a half that has more of
+  those than the game does. LV and Toons count most. Normal Monsters and ordinary Spells and
+  Traps count little, as every Deck has some. Type and Attribute count less for an archetype's
+  half: Warriors alone don't lead to Amazoness.
+- **The card itself:** more if it is in the half's 60, less the more halves have it.
+
+The better the fit the likelier the half (the score cubed), but none is over 35%, so a
+focused Deck still sees others. For example:
+
+| Deck | Pack 2, when it follows |
+|---|---|
+| LV monsters, some Warriors | Level Up 35%, Dragon Riders 35%, Magical Sword 12%, Iron Legion 6% |
+| Dragons | Dragon Sorcery 35%, Sky Lords 35%, Dragon Riders 18%, Gale 5% |
+| Zombies | Armored Undead 35%, Grave Pact 35%, Special Talents 12%, Forbidden Arts 8% |
+| Warriors | Dragon Riders 35%, Magical Sword 27%, Iron Legion 15%, Amazoness 7% |
+| Mai Valentine: Thunder over the Nest | Gale 35%, Hunting Ground 34%, Sky Lords 13%, Special Talents 3% |
+| Mako Tsunami: Umi Beatdown GOAT | Deep Blue 35%, Sunken City 19%, Ironclads 18%, Swamp Things 12% |
+
+`SHOP` and `TAGS` in the recipes set all of this; `make` writes it to the data as `shop` and
+each half's `fits`. `make_packs.py shop weevil` lists the chances for a Deck, and
+[packs.html](packs.html) rolls shops for one.
+
+**In the game:** the shop is rolled as the Duel is won, before the Deck can be changed, so the
+Deck at that moment is the last Duel's.
 
 ## Changing them
 
@@ -89,6 +130,7 @@ packs, that has to reach the set's `arts`, which is how a print has its own pict
     python tools/spirit/make_packs.py make armory veto    # only these
     python tools/spirit/make_packs.py make armory --reroll
     python tools/spirit/make_packs.py check
+    python tools/spirit/make_packs.py shop weevil
     python tools/spirit/make_packs.py page
 
 `make` lists the cards that came and went in each half, and what a pack of it gives before
@@ -105,5 +147,7 @@ given by name, and any other change is made there by hand.
 - **Rarities** are each card's lowest in a real pack, so a strong card that was once a
   Common is a Common here.
 - **Hybrids with a Duel Spirit second:** possible on the page, never rolled in a shop.
+- **Sigils that change rerolls:** none yet. Two that fit: pack 2 still follows your Deck, or
+  pack 3 stays your Spirit's.
 - **Starting packs:** which halves each Duel Spirit starts with.
 - **Pack pictures.** One idea: each half has a picture, and a hybrid is cut diagonally between two.

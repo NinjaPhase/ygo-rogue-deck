@@ -1,7 +1,8 @@
-{"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
+{"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `fits` and `shop`: how the shop's second pack follows the Deck. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
 "fixed": false,
+"shop": {"follow": [90, 83, 76, 69, 62, 55, 48, 41], "power": 3, "most": 35, "own": 1.5},
 "halves": [
-{"id": "toon_kingdom", "name": "Toon Kingdom", "kind": "archetype", "about": "Toons, and Pegasus' tricks", "cards": [
+{"id": "toon_kingdom", "name": "Toon Kingdom", "kind": "archetype", "about": "Toons, and Pegasus' tricks", "fits": {"attr:dark": 0.032, "race:spellcaster": 0.079, "toon": 0.974}, "cards": [
   {"id": 65458948, "name": "Toon Mermaid", "rarity": "common", "weight": 2.5, "home": true},
   {"id": 53183600, "name": "Blue-Eyes Toon Dragon", "rarity": "ultra", "weight": 2.5, "share": true, "home": true},
   {"id": 38369349, "name": "Manga Ryu-Ran", "rarity": "common", "weight": 2.5, "share": true, "home": true},
@@ -83,7 +84,7 @@
   {"id": 26931058, "name": "Formation Union", "rarity": "common", "extra": true},
   {"id": 35316708, "name": "Time Seal", "rarity": "common", "extra": true}
 ]},
-{"id": "necrovalley", "name": "Valley of the Kings", "kind": "archetype", "about": "Gravekeeper's, and Egypt's tombs", "cards": [
+{"id": "necrovalley", "name": "Valley of the Kings", "kind": "archetype", "about": "Gravekeeper's, and Egypt's tombs", "fits": {"attr:dark": 0.053, "attr:divine": 0.082, "race:None": 0.164, "race:beast": 0.049, "race:rock": 0.118, "race:spellcaster": 0.314, "race:zombie": 0.047, "sub:continuous spell": 0.138, "sub:flip": 0.132}, "cards": [
   {"id": 10000000, "name": "Obelisk the Tormentor", "rarity": "ultra", "weight": 2.5, "home": true},
   {"id": 10000020, "name": "Slifer the Sky Dragon", "rarity": "ultra", "weight": 2.5, "home": true},
   {"id": 10000010, "name": "The Winged Dragon of Ra", "rarity": "ultra", "weight": 2.5, "share": true, "home": true},
@@ -165,7 +166,7 @@
   {"id": 18590133, "name": "Goblin King", "rarity": "common", "extra": true},
   {"id": 45778932, "name": "Rising Air Current", "rarity": "common", "extra": true}
 ]},
-{"id": "amazoness", "name": "Amazoness", "kind": "archetype", "about": "The Amazoness, and other fighting women", "cards": [
+{"id": "amazoness", "name": "Amazoness", "kind": "archetype", "about": "The Amazoness, and other fighting women", "fits": {"attr:earth": 0.077, "race:warrior": 0.391, "sub:equip spell": 0.072}, "cards": [
   {"id": 10979723, "name": "Amazoness Tiger", "rarity": "rare", "weight": 2.5, "share": true, "home": true},
   {"id": 91869203, "name": "Amazoness Archer", "rarity": "common", "weight": 2.5, "home": true},
   {"id": 73574678, "name": "Amazoness Blowpiper", "rarity": "common", "weight": 2.5, "share": true, "home": true},
@@ -247,7 +248,7 @@
   {"id": 9197735, "name": "Dragon Statue", "rarity": "common", "extra": true},
   {"id": 21297224, "name": "Hysteric Fairy", "rarity": "common", "extra": true}
 ]},
-{"id": "hunting_ground", "name": "Hunting Ground", "kind": "archetype", "about": "Harpies, and birds of prey", "cards": [
+{"id": "hunting_ground", "name": "Hunting Ground", "kind": "archetype", "about": "Harpies, and birds of prey", "fits": {"attr:wind": 0.14, "race:winged": 0.374}, "cards": [
   {"id": 52040216, "name": "Harpie's Pet Dragon", "rarity": "ultra", "weight": 2.5, "home": true},
   {"id": 45547649, "name": "Birdface", "rarity": "common", "weight": 2.5, "home": true},
   {"id": 80316585, "name": "Cyber Harpie Lady", "rarity": "ultra", "weight": 2.5, "share": true, "home": true},
@@ -329,7 +330,7 @@
   {"id": 38411870, "name": "Needle Ceiling", "rarity": "common", "extra": true},
   {"id": 65878864, "name": "Nobleman-Eater Bug", "rarity": "common", "extra": true}
 ]},
-{"id": "chessboard", "name": "The Chessboard", "kind": "archetype", "about": "Archfiends, and the fiends who serve them", "cards": [
+{"id": "chessboard", "name": "The Chessboard", "kind": "archetype", "about": "Archfiends, and the fiends who serve them", "fits": {"attr:dark": 0.082, "race:fiend": 0.391}, "cards": [
   {"id": 75889523, "name": "Archfiend Marmot of Nefariousness", "rarity": "common", "weight": 2.5, "share": true, "home": true},
   {"id": 48675364, "name": "Archfiend General", "rarity": "rare", "weight": 2.5, "home": true},
   {"id": 15150371, "name": "Archfiend Mirror", "rarity": "common", "weight": 2.5, "share": true, "home": true},
@@ -411,7 +412,7 @@
   {"id": 85309439, "name": "Ray & Temperature", "rarity": "common", "extra": true},
   {"id": 12253117, "name": "World Suppression", "rarity": "common", "extra": true}
 ]},
-{"id": "level_up", "name": "Level Up", "kind": "archetype", "about": "LV monsters that grow", "cards": [
+{"id": "level_up", "name": "Level Up", "kind": "archetype", "about": "LV monsters that grow", "fits": {"lv": 0.995, "race:dragon": 0.023, "race:warrior": 0.029}, "cards": [
   {"id": 980973, "name": "Armed Dragon LV3", "rarity": "common", "weight": 2.5, "home": true},
   {"id": 46384672, "name": "Armed Dragon LV5", "rarity": "rare", "weight": 2.5, "home": true},
   {"id": 73879377, "name": "Armed Dragon LV7", "rarity": "ultra", "weight": 2.5, "home": true},
@@ -493,7 +494,7 @@
   {"id": 5388481, "name": "Darkfire Soldier #1", "rarity": "common", "extra": true},
   {"id": 57935140, "name": "Tenderness", "rarity": "common", "extra": true}
 ]},
-{"id": "another_way_to_win", "name": "Another Way to Win", "kind": "archetype", "about": "Exodia, Destiny Board, Final Countdown and the time to finish them", "cards": [
+{"id": "another_way_to_win", "name": "Another Way to Win", "kind": "archetype", "about": "Exodia, Destiny Board, Final Countdown and the time to finish them", "fits": {"attr:dark": 0.094, "kind:spell": 0.042, "kind:trap": 0.025, "race:fiend": 0.182, "race:spellcaster": 0.226, "sub:continuous spell": 0.442, "sub:flip": 0.429}, "cards": [
   {"id": 12600382, "name": "Exodia Necross", "rarity": "rare", "weight": 2.5, "share": true, "home": true},
   {"id": 33396948, "name": "Exodia the Forbidden One", "rarity": "ultra", "weight": 2.5, "share": true, "home": true},
   {"id": 7902349, "name": "Left Arm of the Forbidden One", "rarity": "rare", "weight": 2.5, "share": true, "home": true},
@@ -575,7 +576,7 @@
   {"id": 52550973, "name": "Pharaoh's Servant", "rarity": "common", "extra": true},
   {"id": 18246479, "name": "Battle Steer", "rarity": "common", "extra": true}
 ]},
-{"id": "assembly_line", "name": "Assembly Line", "kind": "archetype", "about": "Union monsters, and what they combine into", "cards": [
+{"id": "assembly_line", "name": "Assembly Line", "kind": "archetype", "about": "Union monsters, and what they combine into", "fits": {"attr:light": 0.068, "race:machine": 0.308, "race:warrior": 0.031, "sub:quickplay spell": 0.074, "sub:union": 0.604}, "cards": [
   {"id": 85359414, "name": "Freezing Beast", "rarity": "common", "weight": 2.5, "home": true},
   {"id": 84814897, "name": "Kiryu", "rarity": "common", "weight": 2.5, "share": true, "home": true},
   {"id": 47415292, "name": "Pitch-Dark Dragon", "rarity": "common", "weight": 2.5, "home": true},
@@ -657,7 +658,7 @@
   {"id": 16768387, "name": "Big Eye", "rarity": "common", "extra": true},
   {"id": 60912752, "name": "D.D. Borderline", "rarity": "common", "extra": true}
 ]},
-{"id": "high_roller", "name": "High Roller", "kind": "archetype", "about": "Coins and dice", "cards": [
+{"id": "high_roller", "name": "High Roller", "kind": "archetype", "about": "Coins and dice", "fits": {"kind:spell": 0.088, "kind:trap": 0.109, "race:fiend": 0.197, "race:machine": 0.035, "race:rock": 0.122, "sub:continuous spell": 0.313, "sub:continuous trap": 0.452, "sub:flip": 0.177, "sub:quickplay spell": 0.07}, "cards": [
   {"id": 75375465, "name": "Pandemonium Watchbear", "rarity": "common", "weight": 2.5, "share": true, "home": true},
   {"id": 89718302, "name": "Abare Ushioni", "rarity": "common", "weight": 2.5, "share": true, "home": true},
   {"id": 67959180, "name": "Goddess of Whim", "rarity": "ultra", "weight": 2.5, "share": true, "home": true},
@@ -739,7 +740,7 @@
   {"id": 28553439, "name": "Magical Dimension", "rarity": "common", "extra": true},
   {"id": 31447217, "name": "Wingweaver", "rarity": "common", "extra": true}
 ]},
-{"id": "thieves_den", "name": "Thieves' Den", "kind": "archetype", "about": "Goblins and Dark Scorpions: hand and Deck theft", "cards": [
+{"id": "thieves_den", "name": "Thieves' Den", "kind": "archetype", "about": "Goblins and Dark Scorpions: hand and Deck theft", "fits": {"attr:dark": 0.151, "kind:spell": 0.089, "kind:trap": 0.089, "race:fiend": 0.117, "race:spellcaster": 0.059, "race:warrior": 0.243, "sub:continuous trap": 0.131, "sub:counter trap": 0.05, "sub:spirit": 0.326}, "cards": [
   {"id": 42541548, "name": "Coach Goblin", "rarity": "common", "weight": 2.5, "share": true, "home": true},
   {"id": 12057781, "name": "Goblin Calligrapher", "rarity": "common", "weight": 2.5, "share": true, "home": true},
   {"id": 18590133, "name": "Goblin King", "rarity": "common", "weight": 2.5, "home": true},
@@ -821,7 +822,7 @@
   {"id": 80741828, "name": "Witch's Apprentice", "rarity": "common", "extra": true},
   {"id": 25236056, "name": "Rare Metal Dragon", "rarity": "common", "extra": true}
 ]},
-{"id": "twilight", "name": "Twilight", "kind": "archetype", "about": "LIGHT and DARK, and the chaos between them", "cards": [
+{"id": "twilight", "name": "Twilight", "kind": "archetype", "about": "LIGHT and DARK, and the chaos between them", "fits": {"attr:dark": 0.277, "attr:light": 0.705, "race:fairy": 0.224, "race:rock": 0.087, "race:spellcaster": 0.468, "race:thunder": 0.324, "race:warrior": 0.194, "sub:field spell": 0.078}, "cards": [
   {"id": 40133511, "name": "Bazoo the Soul-Eater", "rarity": "common", "weight": 2.5, "share": true},
   {"id": 82301904, "name": "Chaos Emperor Dragon - Envoy of the End", "rarity": "secret", "weight": 2.5, "share": true},
   {"id": 67629977, "name": "Hoshiningen", "rarity": "common", "weight": 2.5, "share": true},
@@ -903,7 +904,7 @@
   {"id": 99517131, "name": "The Spell Absorbing Life", "rarity": "common", "extra": true},
   {"id": 83133491, "name": "Zero Gravity", "rarity": "common", "extra": true}
 ]},
-{"id": "wildfire", "name": "Wildfire", "kind": "archetype", "about": "FIRE", "cards": [
+{"id": "wildfire", "name": "Wildfire", "kind": "archetype", "about": "FIRE", "fits": {"attr:fire": 0.624, "race:dragon": 0.09, "race:pyro": 0.77, "sub:spirit": 0.083}, "cards": [
   {"id": 11813953, "name": "Great Angus", "rarity": "common", "weight": 2.5},
   {"id": 68658728, "name": "Little Chimera", "rarity": "common", "weight": 2.5, "share": true},
   {"id": 94568601, "name": "Tyrant Dragon", "rarity": "super", "weight": 2.5, "share": true},
@@ -985,7 +986,7 @@
   {"id": 37120512, "name": "Sword of Dark Destruction", "rarity": "common", "extra": true},
   {"id": 10080320, "name": "Jurassic World", "rarity": "common", "extra": true}
 ]},
-{"id": "deep_blue", "name": "Deep Blue", "kind": "archetype", "about": "WATER", "cards": [
+{"id": "deep_blue", "name": "Deep Blue", "kind": "archetype", "about": "WATER", "fits": {"attr:water": 0.746, "race:aqua": 0.492, "race:fish": 0.422, "race:reptile": 0.115, "sub:field spell": 0.09}, "cards": [
   {"id": 18318842, "name": "Abyss Soldier", "rarity": "super", "weight": 2.5},
   {"id": 40916023, "name": "Aqua Spirit", "rarity": "common", "weight": 2.5},
   {"id": 17214465, "name": "Maiden of the Aqua", "rarity": "common", "weight": 2.5},
@@ -1067,7 +1068,7 @@
   {"id": 732302, "name": "Temple of Skulls", "rarity": "common", "extra": true},
   {"id": 79109599, "name": "King of the Swamp", "rarity": "common", "extra": true}
 ]},
-{"id": "gale", "name": "Gale", "kind": "archetype", "about": "WIND", "cards": [
+{"id": "gale", "name": "Gale", "kind": "archetype", "about": "WIND", "fits": {"attr:wind": 0.803, "lv": 0.232, "race:dragon": 0.19, "race:fairy": 0.085, "race:insect": 0.093, "race:winged": 0.495, "sub:field spell": 0.063}, "cards": [
   {"id": 980973, "name": "Armed Dragon LV3", "rarity": "common", "weight": 2.5},
   {"id": 46384672, "name": "Armed Dragon LV5", "rarity": "rare", "weight": 2.5},
   {"id": 73879377, "name": "Armed Dragon LV7", "rarity": "ultra", "weight": 2.5},
@@ -1149,7 +1150,7 @@
   {"id": 90407382, "name": "The Kick Man", "rarity": "common", "extra": true},
   {"id": 19737320, "name": "Gatekeeper", "rarity": "common", "extra": true}
 ]},
-{"id": "bedrock", "name": "Bedrock", "kind": "archetype", "about": "EARTH", "cards": [
+{"id": "bedrock", "name": "Bedrock", "kind": "archetype", "about": "EARTH", "fits": {"attr:earth": 0.575, "race:beast": 0.118, "race:beast-warrior": 0.078, "race:insect": 0.12, "race:rock": 0.789, "sub:field spell": 0.081}, "cards": [
   {"id": 39168895, "name": "Berserk Gorilla", "rarity": "common", "weight": 2.5},
   {"id": 42129512, "name": "Big Koala", "rarity": "common", "weight": 2.5, "share": true},
   {"id": 97017120, "name": "Giant Rat", "rarity": "common", "weight": 2.5, "share": true},
@@ -1231,7 +1232,7 @@
   {"id": 67464807, "name": "Dora of Fate", "rarity": "common", "extra": true},
   {"id": 12436646, "name": "Aqua Snake", "rarity": "common", "extra": true}
 ]},
-{"id": "face_down", "name": "Face-Down", "kind": "archetype", "about": "Flip monsters, and ways to use them twice", "cards": [
+{"id": "face_down", "name": "Face-Down", "kind": "archetype", "about": "Flip monsters, and ways to use them twice", "fits": {"race:insect": 0.061, "race:reptile": 0.053, "race:rock": 0.067, "race:spellcaster": 0.052, "sub:flip": 0.992}, "cards": [
   {"id": 72053645, "name": "Weather Report", "rarity": "common", "weight": 2.5, "share": true},
   {"id": 8634636, "name": "Dark Cat with White Tail", "rarity": "common", "weight": 2.5, "share": true},
   {"id": 69579761, "name": "Des Koala", "rarity": "common", "weight": 2.5},
@@ -1313,7 +1314,7 @@
   {"id": 13215230, "name": "Dream Clown", "rarity": "common", "extra": true},
   {"id": 14531242, "name": "Opticlops", "rarity": "common", "extra": true}
 ]},
-{"id": "plain_and_simple", "name": "Plain & Simple", "kind": "archetype", "about": "Normal Monsters, and the cards that reward them", "cards": [
+{"id": "plain_and_simple", "name": "Plain & Simple", "kind": "archetype", "about": "Normal Monsters, and the cards that reward them", "fits": {"attr:dark": 0.08, "attr:water": 0.067, "race:beast-warrior": 0.094, "race:dragon": 0.173, "race:fish": 0.09, "race:insect": 0.146, "race:reptile": 0.061, "sub:normal": 0.239}, "cards": [
   {"id": 58831685, "name": "Giant Red Seasnake", "rarity": "common", "weight": 2.5, "share": true},
   {"id": 14898066, "name": "Vorse Raider", "rarity": "secret", "weight": 2.5, "share": true},
   {"id": 51934376, "name": "Kabazauls", "rarity": "common", "weight": 2.5},
@@ -1395,7 +1396,7 @@
   {"id": 18161786, "name": "Mystic Plasma Zone", "rarity": "common", "extra": true},
   {"id": 71280811, "name": "Yaranzo", "rarity": "common", "extra": true}
 ]},
-{"id": "special_talents", "name": "Special Talents", "kind": "archetype", "about": "The effect monsters other packs hide", "cards": [
+{"id": "special_talents", "name": "Special Talents", "kind": "archetype", "about": "The effect monsters other packs hide", "fits": {"attr:dark": 0.446, "attr:light": 0.166, "race:beast": 0.132, "race:fairy": 0.051, "race:fiend": 0.17, "race:insect": 0.129, "race:machine": 0.098, "race:rock": 0.073, "race:spellcaster": 0.397, "race:thunder": 0.17, "race:warrior": 0.106, "race:zombie": 0.06, "sub:flip": 0.688, "sub:spirit": 0.123}, "cards": [
   {"id": 4929256, "name": "Mobius the Frost Monarch", "rarity": "super", "weight": 1.5},
   {"id": 93920745, "name": "Penguin Soldier", "rarity": "common", "weight": 1.5, "share": true},
   {"id": 33184167, "name": "Tribe-Infecting Virus", "rarity": "common", "weight": 1.5},
@@ -1477,7 +1478,7 @@
   {"id": 81843628, "name": "Needle Worm", "rarity": "common", "extra": true},
   {"id": 85705804, "name": "Kurama", "rarity": "common", "extra": true}
 ]},
-{"id": "moonlit_rite", "name": "Moonlit Rite", "kind": "archetype", "about": "Every Ritual Monster with its Ritual Spell", "cards": [
+{"id": "moonlit_rite", "name": "Moonlit Rite", "kind": "archetype", "about": "Every Ritual Monster with its Ritual Spell", "fits": {"kind:spell": 0.054, "sub:ritual": 0.633, "sub:ritual spell": 0.743}, "cards": [
   {"id": 91782219, "name": "Crab Turtle", "rarity": "common", "weight": 1.5, "share": true, "home": true},
   {"id": 33951077, "name": "Super War-Lion", "rarity": "super", "weight": 1.5, "share": true, "home": true},
   {"id": 73398797, "name": "Paladin of White Dragon", "rarity": "ultra", "weight": 1.5, "home": true},
@@ -1559,7 +1560,7 @@
   {"id": 62793020, "name": "Mystery Hand", "rarity": "common", "extra": true},
   {"id": 5901497, "name": "Queen's Double", "rarity": "common", "extra": true}
 ]},
-{"id": "melting_pot", "name": "Melting Pot", "kind": "archetype", "about": "Fusion Monsters, their materials and the ways to fuse", "cards": [
+{"id": "melting_pot", "name": "Melting Pot", "kind": "archetype", "about": "Fusion Monsters, their materials and the ways to fuse", "fits": {"attr:dark": 0.029, "race:aqua": 0.02, "race:dragon": 0.102, "race:rock": 0.02, "sub:fusion": 0.957}, "cards": [
   {"id": 99426834, "name": "Beastking of the Swamps", "rarity": "common", "weight": 1.5, "share": true, "home": true},
   {"id": 5600127, "name": "Humanoid Worm Drake", "rarity": "common", "weight": 1.5, "home": true},
   {"id": 79109599, "name": "King of the Swamp", "rarity": "common", "weight": 1.5, "home": true},
@@ -1641,7 +1642,7 @@
   {"id": 75375465, "name": "Pandemonium Watchbear", "rarity": "common", "extra": true},
   {"id": 54178050, "name": "Dragon's Rage", "rarity": "common", "extra": true}
 ]},
-{"id": "magical_sword", "name": "Magical Sword", "kind": "type", "themes": ["warrior", "spellcaster"], "cards": [
+{"id": "magical_sword", "name": "Magical Sword", "kind": "type", "themes": ["warrior", "spellcaster"], "fits": {"attr:light": 0.293, "race:spellcaster": 0.534, "race:warrior": 0.791}, "cards": [
   {"id": 21051146, "name": "Blast Magician", "rarity": "super", "home": true},
   {"id": 71413901, "name": "Breaker the Magical Warrior", "rarity": "ultra", "share": true, "home": true},
   {"id": 26376390, "name": "Copycat", "rarity": "common", "home": true},
@@ -1723,7 +1724,7 @@
   {"id": 87340664, "name": "Atomic Firefly", "rarity": "common", "extra": true},
   {"id": 5265750, "name": "Skull Mariner", "rarity": "common", "extra": true}
 ]},
-{"id": "armored_undead", "name": "Armored Undead", "kind": "type", "themes": ["warrior", "zombie"], "cards": [
+{"id": "armored_undead", "name": "Armored Undead", "kind": "type", "themes": ["warrior", "zombie"], "fits": {"attr:dark": 0.308, "race:warrior": 0.292, "race:zombie": 0.901, "sub:normal": 0.022}, "cards": [
   {"id": 84430950, "name": "Armed Samurai - Ben Kei", "rarity": "common", "share": true, "home": true},
   {"id": 89731911, "name": "Familiar Knight", "rarity": "common", "share": true, "home": true},
   {"id": 22855882, "name": "Fiend Sword", "rarity": "common", "home": true},
@@ -1805,7 +1806,7 @@
   {"id": 79323590, "name": "Chain Energy", "rarity": "common", "extra": true},
   {"id": 23701465, "name": "Primal Seed", "rarity": "common", "extra": true}
 ]},
-{"id": "dragon_riders", "name": "Dragon Riders", "kind": "type", "themes": ["warrior", "dragon"], "cards": [
+{"id": "dragon_riders", "name": "Dragon Riders", "kind": "type", "themes": ["warrior", "dragon"], "fits": {"attr:earth": 0.054, "attr:fire": 0.104, "attr:wind": 0.124, "race:dragon": 0.422, "race:warrior": 0.887, "sub:normal": 0.019}, "cards": [
   {"id": 89631139, "name": "Blue-Eyes White Dragon", "rarity": "ultra", "share": true, "home": true},
   {"id": 93220472, "name": "Cave Dragon", "rarity": "common", "share": true, "home": true},
   {"id": 67494157, "name": "Crawling Dragon", "rarity": "common", "home": true},
@@ -1887,7 +1888,7 @@
   {"id": 5257687, "name": "Jowls of Dark Demise", "rarity": "common", "extra": true},
   {"id": 31476755, "name": "Dust Barrier", "rarity": "common", "extra": true}
 ]},
-{"id": "warpath", "name": "Warpath", "kind": "type", "themes": ["warrior", "beast-warrior"], "cards": [
+{"id": "warpath", "name": "Warpath", "kind": "type", "themes": ["warrior", "beast-warrior"], "fits": {"attr:earth": 0.18, "race:beast-warrior": 0.971, "race:warrior": 0.149}, "cards": [
   {"id": 5053103, "name": "Battle Ox", "rarity": "common", "home": true},
   {"id": 18246479, "name": "Battle Steer", "rarity": "common", "share": true, "home": true},
   {"id": 32452818, "name": "Beaver Warrior", "rarity": "common", "share": true, "home": true},
@@ -1969,7 +1970,7 @@
   {"id": 90020065, "name": "Jigen Bakudan", "rarity": "common", "extra": true},
   {"id": 62793020, "name": "Mystery Hand", "rarity": "common", "extra": true}
 ]},
-{"id": "iron_legion", "name": "Iron Legion", "kind": "type", "themes": ["warrior", "machine"], "cards": [
+{"id": "iron_legion", "name": "Iron Legion", "kind": "type", "themes": ["warrior", "machine"], "fits": {"attr:earth": 0.353, "race:machine": 0.782, "race:warrior": 0.48, "sub:normal": 0.044}, "cards": [
   {"id": 79853073, "name": "Cipher Soldier", "rarity": "super", "home": true},
   {"id": 86281779, "name": "Gadget Soldier", "rarity": "common", "share": true, "home": true},
   {"id": 30190809, "name": "Gear Golem the Moving Fortress", "rarity": "super", "share": true, "home": true},
@@ -2051,7 +2052,7 @@
   {"id": 21817254, "name": "Mega Thunderball", "rarity": "common", "extra": true},
   {"id": 70791313, "name": "Royal Magical Library", "rarity": "common", "extra": true}
 ]},
-{"id": "holy_crusade", "name": "Holy Crusade", "kind": "type", "themes": ["warrior", "fairy"], "cards": [
+{"id": "holy_crusade", "name": "Holy Crusade", "kind": "type", "themes": ["warrior", "fairy"], "fits": {"attr:light": 0.297, "race:fairy": 0.916, "race:warrior": 0.267}, "cards": [
   {"id": 18378582, "name": "Archlord Zerato", "rarity": "ultra", "home": true},
   {"id": 61528025, "name": "Banisher of the Light", "rarity": "rare", "home": true},
   {"id": 59983499, "name": "Dancing Elf", "rarity": "common", "share": true, "home": true},
@@ -2133,7 +2134,7 @@
   {"id": 18937875, "name": "Burning Spear", "rarity": "common", "extra": true},
   {"id": 2118022, "name": "Hyosube", "rarity": "common", "extra": true}
 ]},
-{"id": "grave_pact", "name": "Grave Pact", "kind": "type", "themes": ["fiend", "zombie"], "cards": [
+{"id": "grave_pact", "name": "Grave Pact", "kind": "type", "themes": ["fiend", "zombie"], "fits": {"attr:dark": 0.329, "race:fiend": 0.33, "race:zombie": 0.885}, "cards": [
   {"id": 47695416, "name": "Candle of Fate", "rarity": "common", "share": true, "home": true},
   {"id": 62121, "name": "Castle of Dark Illusions", "rarity": "common", "share": true, "home": true},
   {"id": 1434352, "name": "Chaos Necromancer", "rarity": "common", "share": true, "home": true},
@@ -2215,7 +2216,7 @@
   {"id": 83464209, "name": "Mystical Sheep #2", "rarity": "common", "extra": true},
   {"id": 38199696, "name": "Red Medicine", "rarity": "common", "extra": true}
 ]},
-{"id": "forbidden_arts", "name": "Forbidden Arts", "kind": "type", "themes": ["fiend", "spellcaster"], "cards": [
+{"id": "forbidden_arts", "name": "Forbidden Arts", "kind": "type", "themes": ["fiend", "spellcaster"], "fits": {"attr:dark": 0.482, "race:fiend": 0.753, "race:spellcaster": 0.439, "sub:normal": 0.022}, "cards": [
   {"id": 86325596, "name": "Baron of the Fiend Sword", "rarity": "common", "home": true},
   {"id": 17597059, "name": "Byser Shock", "rarity": "ultra", "home": true},
   {"id": 9748752, "name": "Caius the Shadow Monarch", "rarity": "ultra", "share": true, "home": true},
@@ -2297,7 +2298,7 @@
   {"id": 66073051, "name": "Warrior of Zera", "rarity": "common", "extra": true},
   {"id": 81439173, "name": "Foolish Burial", "rarity": "common", "extra": true}
 ]},
-{"id": "infernal_engine", "name": "Infernal Engine", "kind": "type", "themes": ["fiend", "machine"], "cards": [
+{"id": "infernal_engine", "name": "Infernal Engine", "kind": "type", "themes": ["fiend", "machine"], "fits": {"attr:dark": 0.368, "attr:fire": 0.051, "race:fiend": 0.578, "race:machine": 0.726}, "cards": [
   {"id": 88236094, "name": "Aswan Apparition", "rarity": "common", "home": true},
   {"id": 7670542, "name": "Bio Plant", "rarity": "common", "share": true, "home": true},
   {"id": 30325729, "name": "Dokuroyaiba", "rarity": "common", "home": true},
@@ -2379,7 +2380,7 @@
   {"id": 74701381, "name": "DNA Surgery", "rarity": "common", "extra": true},
   {"id": 69296555, "name": "Array of Revealing Light", "rarity": "common", "extra": true}
 ]},
-{"id": "fallen_grace", "name": "Fallen Grace", "kind": "type", "themes": ["fiend", "fairy"], "cards": [
+{"id": "fallen_grace", "name": "Fallen Grace", "kind": "type", "themes": ["fiend", "fairy"], "fits": {"attr:light": 0.23, "race:fairy": 0.928, "race:fiend": 0.274, "sub:normal": 0.025}, "cards": [
   {"id": 49771608, "name": "Absorbing Kid from the Sky", "rarity": "common", "home": true},
   {"id": 16135253, "name": "Agido", "rarity": "common", "share": true, "home": true},
   {"id": 18036057, "name": "Airknight Parshath", "rarity": "super", "share": true, "home": true},
@@ -2461,7 +2462,7 @@
   {"id": 78706415, "name": "Fiber Jar", "rarity": "common", "extra": true},
   {"id": 82999629, "name": "Umiiruka", "rarity": "common", "extra": true}
 ]},
-{"id": "savage_nightmare", "name": "Savage Nightmare", "kind": "type", "themes": ["fiend", "beast"], "cards": [
+{"id": "savage_nightmare", "name": "Savage Nightmare", "kind": "type", "themes": ["fiend", "beast"], "fits": {"attr:dark": 0.129, "attr:earth": 0.107, "race:beast": 0.759, "race:fiend": 0.593, "sub:normal": 0.052}, "cards": [
   {"id": 24140059, "name": "A Cat of Ill Omen", "rarity": "common", "home": true},
   {"id": 58268433, "name": "Blade Rabbit", "rarity": "common", "home": true},
   {"id": 6104968, "name": "Bubonic Vermin", "rarity": "common", "home": true},
@@ -2543,7 +2544,7 @@
   {"id": 63162310, "name": "Wall Shadow", "rarity": "common", "extra": true},
   {"id": 33784505, "name": "Jar Robber", "rarity": "common", "extra": true}
 ]},
-{"id": "creeping_dread", "name": "Creeping Dread", "kind": "type", "themes": ["fiend", "insect"], "cards": [
+{"id": "creeping_dread", "name": "Creeping Dread", "kind": "type", "themes": ["fiend", "insect"], "fits": {"attr:wind": 0.072, "race:fiend": 0.234, "race:insect": 0.934, "sub:flip": 0.254}, "cards": [
   {"id": 16768387, "name": "Big Eye", "rarity": "common", "share": true, "home": true},
   {"id": 50122883, "name": "Bite Shoes", "rarity": "common", "share": true, "home": true},
   {"id": 40267580, "name": "Brain Jacker", "rarity": "rare", "home": true},
@@ -2625,7 +2626,7 @@
   {"id": 596051, "name": "Snake Fang", "rarity": "common", "extra": true},
   {"id": 10189126, "name": "Masked Sorcerer", "rarity": "common", "extra": true}
 ]},
-{"id": "dragon_sorcery", "name": "Dragon Sorcery", "kind": "type", "themes": ["spellcaster", "dragon"], "cards": [
+{"id": "dragon_sorcery", "name": "Dragon Sorcery", "kind": "type", "themes": ["spellcaster", "dragon"], "fits": {"attr:dark": 0.255, "attr:light": 0.071, "race:dragon": 0.589, "race:spellcaster": 0.762}, "cards": [
   {"id": 38520918, "name": "Ancient Dragon", "rarity": "rare", "share": true, "home": true},
   {"id": 36262024, "name": "Black Dragon's Chick", "rarity": "common", "share": true, "home": true},
   {"id": 87564352, "name": "Blackland Fire Dragon", "rarity": "common", "share": true, "home": true},
@@ -2707,7 +2708,7 @@
   {"id": 2833249, "name": "D. Tribe", "rarity": "common", "extra": true},
   {"id": 55691901, "name": "Great Bill", "rarity": "common", "extra": true}
 ]},
-{"id": "witchs_garden", "name": "Witch's Garden", "kind": "type", "themes": ["spellcaster", "plant"], "cards": [
+{"id": "witchs_garden", "name": "Witch's Garden", "kind": "type", "themes": ["spellcaster", "plant"], "fits": {"attr:earth": 0.053, "race:plant": 0.862, "race:spellcaster": 0.5}, "cards": [
   {"id": 40387124, "name": "Abyss Flower", "rarity": "common", "home": true},
   {"id": 65064143, "name": "Anti-Aircraft Flower", "rarity": "common", "share": true, "home": true},
   {"id": 14708569, "name": "Arlownay", "rarity": "common", "home": true},
@@ -2789,7 +2790,7 @@
   {"id": 24725825, "name": "Electric Virus", "rarity": "common", "extra": true},
   {"id": 75375465, "name": "Pandemonium Watchbear", "rarity": "common", "extra": true}
 ]},
-{"id": "rune_stones", "name": "Rune Stones", "kind": "type", "themes": ["spellcaster", "rock"], "cards": [
+{"id": "rune_stones", "name": "Rune Stones", "kind": "type", "themes": ["spellcaster", "rock"], "fits": {"attr:earth": 0.191, "race:rock": 0.965, "race:spellcaster": 0.158, "sub:flip": 0.059, "sub:normal": 0.016}, "cards": [
   {"id": 81492226, "name": "Ancient Jar", "rarity": "common", "share": true, "home": true},
   {"id": 7180418, "name": "Armor Exe", "rarity": "rare", "share": true, "home": true},
   {"id": 99284890, "name": "Avatar of The Pot", "rarity": "common", "share": true, "home": true},
@@ -2871,7 +2872,7 @@
   {"id": 65287621, "name": "Dark Driceratops", "rarity": "common", "extra": true},
   {"id": 15507080, "name": "Sectarian of Secrets", "rarity": "common", "extra": true}
 ]},
-{"id": "live_wire", "name": "Live Wire", "kind": "type", "themes": ["machine", "thunder"], "cards": [
+{"id": "live_wire", "name": "Live Wire", "kind": "type", "themes": ["machine", "thunder"], "fits": {"attr:light": 0.149, "race:machine": 0.464, "race:thunder": 0.871}, "cards": [
   {"id": 47372349, "name": "Acrobat Monkey", "rarity": "common", "share": true, "home": true},
   {"id": 34743446, "name": "Blocker", "rarity": "common", "share": true, "home": true},
   {"id": 6400512, "name": "Cyber Commander", "rarity": "common", "home": true},
@@ -2953,7 +2954,7 @@
   {"id": 65475294, "name": "The Unfriendly Amazon", "rarity": "common", "extra": true},
   {"id": 16768387, "name": "Big Eye", "rarity": "common", "extra": true}
 ]},
-{"id": "magma_core", "name": "Magma Core", "kind": "type", "themes": ["rock", "pyro"], "cards": [
+{"id": "magma_core", "name": "Magma Core", "kind": "type", "themes": ["rock", "pyro"], "fits": {"attr:fire": 0.333, "race:pyro": 0.902, "race:rock": 0.272}, "cards": [
   {"id": 5464695, "name": "Blazing Inpachi", "rarity": "common", "home": true},
   {"id": 41859700, "name": "Burning Algae", "rarity": "common", "share": true, "home": true},
   {"id": 13179332, "name": "Charcoal Inpachi", "rarity": "rare", "home": true},
@@ -3035,7 +3036,7 @@
   {"id": 63391643, "name": "Thousand Knives", "rarity": "common", "extra": true},
   {"id": 53493204, "name": "Goddess with the Third Eye", "rarity": "common", "extra": true}
 ]},
-{"id": "primeval", "name": "Primeval", "kind": "type", "themes": ["dinosaur", "reptile"], "cards": [
+{"id": "primeval", "name": "Primeval", "kind": "type", "themes": ["dinosaur", "reptile"], "fits": {"attr:earth": 0.116, "attr:water": 0.067, "race:dinosaur": 0.716, "race:reptile": 0.678, "sub:normal": 0.023}, "cards": [
   {"id": 89904598, "name": "Anthrosaurus", "rarity": "common", "share": true, "home": true},
   {"id": 38670435, "name": "Black Tyranno", "rarity": "ultra", "share": true, "home": true},
   {"id": 38289717, "name": "Crawling Dragon #2", "rarity": "common", "home": true},
@@ -3117,7 +3118,7 @@
   {"id": 21888494, "name": "Chosen One", "rarity": "common", "extra": true},
   {"id": 73134081, "name": "Final Flame", "rarity": "common", "extra": true}
 ]},
-{"id": "deep_forest", "name": "Deep Forest", "kind": "type", "themes": ["beast", "plant"], "cards": [
+{"id": "deep_forest", "name": "Deep Forest", "kind": "type", "themes": ["beast", "plant"], "fits": {"attr:earth": 0.222, "race:beast": 0.779, "race:plant": 0.582, "sub:normal": 0.017}, "cards": [
   {"id": 86988864, "name": "3-Hump Lacooda", "rarity": "common", "home": true},
   {"id": 14015067, "name": "Ancient One of the Deep Forest", "rarity": "common", "share": true, "home": true},
   {"id": 40133511, "name": "Bazoo the Soul-Eater", "rarity": "common", "home": true},
@@ -3199,7 +3200,7 @@
   {"id": 40826495, "name": "Dissolverock", "rarity": "common", "extra": true},
   {"id": 17192817, "name": "Molten Behemoth", "rarity": "common", "extra": true}
 ]},
-{"id": "fang_and_feather", "name": "Fang & Feather", "kind": "type", "themes": ["beast", "winged"], "cards": [
+{"id": "fang_and_feather", "name": "Fang & Feather", "kind": "type", "themes": ["beast", "winged"], "fits": {"attr:earth": 0.118, "attr:wind": 0.056, "race:beast": 0.933, "race:winged": 0.322, "sub:normal": 0.019}, "cards": [
   {"id": 64428736, "name": "Alligator's Sword", "rarity": "rare", "share": true, "home": true},
   {"id": 15013468, "name": "Andro Sphinx", "rarity": "ultra", "share": true, "home": true},
   {"id": 16246527, "name": "Armored Rat", "rarity": "common", "home": true},
@@ -3281,7 +3282,7 @@
   {"id": 49218300, "name": "Sorcerer of the Doomed", "rarity": "common", "extra": true},
   {"id": 36607978, "name": "Mystical Moon", "rarity": "common", "extra": true}
 ]},
-{"id": "sky_lords", "name": "Sky Lords", "kind": "type", "themes": ["dragon", "winged"], "cards": [
+{"id": "sky_lords", "name": "Sky Lords", "kind": "type", "themes": ["dragon", "winged"], "fits": {"attr:wind": 0.423, "race:dragon": 0.628, "race:winged": 0.644, "sub:normal": 0.026}, "cards": [
   {"id": 3366982, "name": "Alligator's Sword Dragon", "rarity": "rare", "home": true},
   {"id": 89832901, "name": "B. Dragon Jungle King", "rarity": "common", "share": true, "home": true},
   {"id": 88819587, "name": "Baby Dragon", "rarity": "common", "home": true},
@@ -3363,7 +3364,7 @@
   {"id": 8251996, "name": "Ojama Delta Hurricane!!", "rarity": "common", "extra": true},
   {"id": 77827521, "name": "Trial of Nightmare", "rarity": "common", "extra": true}
 ]},
-{"id": "sunken_city", "name": "Sunken City", "kind": "type", "themes": ["aqua", "fish"], "cards": [
+{"id": "sunken_city", "name": "Sunken City", "kind": "type", "themes": ["aqua", "fish"], "fits": {"attr:water": 0.426, "race:aqua": 0.318, "race:fish": 0.832, "sub:normal": 0.04}, "cards": [
   {"id": 36904469, "name": "Akihiron", "rarity": "rare", "home": true},
   {"id": 36151751, "name": "Arma Knight", "rarity": "common", "home": true},
   {"id": 17535588, "name": "Armored Starfish", "rarity": "common", "share": true, "home": true},
@@ -3445,7 +3446,7 @@
   {"id": 22026707, "name": "Curtain of the Dark Ones", "rarity": "common", "extra": true},
   {"id": 27927359, "name": "Harpie Lady 2", "rarity": "common", "extra": true}
 ]},
-{"id": "ironclads", "name": "Ironclads", "kind": "type", "themes": ["aqua", "machine"], "cards": [
+{"id": "ironclads", "name": "Ironclads", "kind": "type", "themes": ["aqua", "machine"], "fits": {"attr:water": 0.368, "race:aqua": 0.841, "race:machine": 0.338, "sub:normal": 0.052}, "cards": [
   {"id": 11714098, "name": "30,000-Year White Turtle", "rarity": "common", "home": true},
   {"id": 40173854, "name": "Amphibious Bugroth", "rarity": "common", "home": true},
   {"id": 12436646, "name": "Aqua Snake", "rarity": "common", "home": true},
@@ -3527,7 +3528,7 @@
   {"id": 21888494, "name": "Chosen One", "rarity": "common", "extra": true},
   {"id": 40240595, "name": "Cocoon of Evolution", "rarity": "common", "extra": true}
 ]},
-{"id": "swamp_things", "name": "Swamp Things", "kind": "type", "themes": ["aqua", "insect"], "cards": [
+{"id": "swamp_things", "name": "Swamp Things", "kind": "type", "themes": ["aqua", "insect"], "fits": {"attr:earth": 0.101, "attr:water": 0.23, "race:aqua": 0.65, "race:insect": 0.696, "sub:normal": 0.043}, "cards": [
   {"id": 18318842, "name": "Abyss Soldier", "rarity": "super", "home": true},
   {"id": 95174353, "name": "Ameba", "rarity": "common", "home": true},
   {"id": 40916023, "name": "Aqua Spirit", "rarity": "common", "home": true},
@@ -3609,7 +3610,7 @@
   {"id": 21887179, "name": "Getsu Fuhma", "rarity": "common", "extra": true},
   {"id": 11714098, "name": "30,000-Year White Turtle", "rarity": "common", "extra": true}
 ]},
-{"id": "armory", "name": "Armory", "kind": "spell", "themes": ["spell"], "about": "Equip Spells", "cards": [
+{"id": "armory", "name": "Armory", "kind": "spell", "themes": ["spell"], "about": "Equip Spells", "fits": {"kind:spell": 0.093, "sub:equip spell": 0.928}, "cards": [
   {"id": 303660, "name": "Amplifier", "rarity": "rare", "home": true},
   {"id": 71453557, "name": "Autonomous Action Unit", "rarity": "common", "home": true},
   {"id": 40619825, "name": "Axe of Despair", "rarity": "super", "share": true, "home": true},
@@ -3691,7 +3692,7 @@
   {"id": 2830619, "name": "Flame Viper", "rarity": "common", "extra": true},
   {"id": 71068263, "name": "Stuffed Animal", "rarity": "common", "extra": true}
 ]},
-{"id": "lay_of_the_land", "name": "Lay of the Land", "kind": "spell", "themes": ["spell"], "about": "Field and Continuous Spells", "cards": [
+{"id": "lay_of_the_land", "name": "Lay of the Land", "kind": "spell", "themes": ["spell"], "about": "Field and Continuous Spells", "fits": {"kind:spell": 0.109, "sub:continuous spell": 0.856, "sub:field spell": 0.278}, "cards": [
   {"id": 295517, "name": "A Legendary Ocean", "rarity": "common", "home": true},
   {"id": 69296555, "name": "Array of Revealing Light", "rarity": "common", "home": true},
   {"id": 10012614, "name": "Banner of Courage", "rarity": "common", "home": true},
@@ -3773,7 +3774,7 @@
   {"id": 92409659, "name": "White Dolphin", "rarity": "common", "extra": true},
   {"id": 18937875, "name": "Burning Spear", "rarity": "common", "extra": true}
 ]},
-{"id": "lost_knowledge", "name": "Lost Knowledge", "kind": "spell", "themes": ["spell"], "about": "Drawing, searching and bringing back", "cards": [
+{"id": "lost_knowledge", "name": "Lost Knowledge", "kind": "spell", "themes": ["spell"], "about": "Drawing, searching and bringing back", "fits": {"kind:spell": 0.25}, "cards": [
   {"id": 67048711, "name": "7", "rarity": "common", "home": true},
   {"id": 712559, "name": "Amazoness Village", "rarity": "rare"},
   {"id": 17092736, "name": "Ancient Telescope", "rarity": "common", "home": true},
@@ -3855,7 +3856,7 @@
   {"id": 8634636, "name": "Dark Cat with White Tail", "rarity": "common", "extra": true},
   {"id": 92408984, "name": "The Dragon's Bead", "rarity": "common", "extra": true}
 ]},
-{"id": "scorched_earth", "name": "Scorched Earth", "kind": "spell", "themes": ["spell"], "about": "Destruction and damage", "cards": [
+{"id": "scorched_earth", "name": "Scorched Earth", "kind": "spell", "themes": ["spell"], "about": "Destruction and damage", "fits": {"kind:spell": 0.25}, "cards": [
   {"id": 49140998, "name": "A Feather of the Phoenix", "rarity": "super", "home": true},
   {"id": 21323861, "name": "Acid Rain", "rarity": "rare", "home": true},
   {"id": 25345186, "name": "After the Struggle", "rarity": "common", "home": true},
@@ -3937,7 +3938,7 @@
   {"id": 78423643, "name": "Three-Headed Geedo", "rarity": "common", "extra": true},
   {"id": 242146, "name": "Ballista of Rampart Smashing", "rarity": "common", "extra": true}
 ]},
-{"id": "sleight_of_hand", "name": "Sleight of Hand", "kind": "spell", "themes": ["spell"], "about": "Quick-Play Spells, control and battle positions", "cards": [
+{"id": "sleight_of_hand", "name": "Sleight of Hand", "kind": "spell", "themes": ["spell"], "about": "Quick-Play Spells, control and battle positions", "fits": {"kind:spell": 0.148, "sub:quickplay spell": 0.805}, "cards": [
   {"id": 89801755, "name": "Abyssal Designator", "rarity": "short_print", "share": true, "home": true},
   {"id": 25880422, "name": "Block Attack", "rarity": "common", "home": true},
   {"id": 20871001, "name": "Blue Medicine", "rarity": "common", "home": true},
@@ -4019,7 +4020,7 @@
   {"id": 96012004, "name": "Lucky Chance", "rarity": "common", "extra": true},
   {"id": 59290628, "name": "Nightmare Horse", "rarity": "common", "extra": true}
 ]},
-{"id": "ambush", "name": "Ambush", "kind": "trap", "themes": ["trap"], "about": "Traps for attackers", "cards": [
+{"id": "ambush", "name": "Ambush", "kind": "trap", "themes": ["trap"], "about": "Traps for attackers", "fits": {"kind:trap": 0.25}, "cards": [
   {"id": 68170903, "name": "A Feint Plan", "rarity": "common", "share": true, "home": true},
   {"id": 27744077, "name": "Absolute End", "rarity": "common", "share": true, "home": true},
   {"id": 41356845, "name": "Acid Trap Hole", "rarity": "ultra", "home": true},
@@ -4101,7 +4102,7 @@
   {"id": 19827717, "name": "Return of the Doomed", "rarity": "common", "extra": true},
   {"id": 49003308, "name": "Gagagigo", "rarity": "common", "extra": true}
 ]},
-{"id": "veto", "name": "Veto", "kind": "trap", "themes": ["trap"], "about": "Counter Traps, negating and forbidding", "cards": [
+{"id": "veto", "name": "Veto", "kind": "trap", "themes": ["trap"], "about": "Counter Traps, negating and forbidding", "fits": {"kind:trap": 0.202, "sub:continuous trap": 0.119, "sub:counter trap": 0.576}, "cards": [
   {"id": 42364257, "name": "Anti Raigeki", "rarity": "rare", "home": true},
   {"id": 53112492, "name": "Anti-Spell", "rarity": "common", "home": true},
   {"id": 58921041, "name": "Anti-Spell Fragrance", "rarity": "ultra", "share": true, "home": true},
@@ -4183,7 +4184,7 @@
   {"id": 55013285, "name": "Troop Dragon", "rarity": "common", "extra": true},
   {"id": 53890795, "name": "Rocket Jumper", "rarity": "common", "extra": true}
 ]},
-{"id": "slow_burn", "name": "Slow Burn", "kind": "trap", "themes": ["trap"], "about": "Damage, LP and draws", "cards": [
+{"id": "slow_burn", "name": "Slow Burn", "kind": "trap", "themes": ["trap"], "about": "Damage, LP and draws", "fits": {"kind:trap": 0.242, "sub:continuous trap": 0.252}, "cards": [
   {"id": 21070956, "name": "Altar for Tribute", "rarity": "common", "home": true},
   {"id": 63689843, "name": "Attack and Receive", "rarity": "common", "share": true, "home": true},
   {"id": 40633297, "name": "Bad Reaction to Simochi", "rarity": "common", "home": true},
@@ -4265,7 +4266,7 @@
   {"id": 92391084, "name": "Wilmee", "rarity": "common", "extra": true},
   {"id": 58607704, "name": "Fiend's Hand Mirror", "rarity": "common", "extra": true}
 ]},
-{"id": "haunted_ground", "name": "Haunted Ground", "kind": "trap", "themes": ["trap"], "about": "Continuous Traps, the GY and what comes back from it", "cards": [
+{"id": "haunted_ground", "name": "Haunted Ground", "kind": "trap", "themes": ["trap"], "about": "Continuous Traps, the GY and what comes back from it", "fits": {"kind:trap": 0.143, "sub:continuous trap": 0.82}, "cards": [
   {"id": 21597117, "name": "A Hero Emerges", "rarity": "common", "home": true},
   {"id": 48539234, "name": "Appropriate", "rarity": "common", "share": true, "home": true},
   {"id": 95132338, "name": "Aqua Chorus", "rarity": "secret", "share": true, "home": true},

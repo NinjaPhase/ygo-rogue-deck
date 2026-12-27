@@ -60,6 +60,19 @@ AGAINST = {"Dragon Capture Jar", "Exile of the Wicked", "Warrior Elimination", "
 SAME_CARD = {36996508}
 # Monsters whose home is this two-Type half, whatever their text says.
 HOME = {"Breaker the Magical Warrior": "magical_sword"}  # its cover
+# Pack 2 in the shop after a Duel (docs/spirit/PACKS.md, "In the shop").
+SHOP = {
+    "follow": [90, 83, 76, 69, 62, 55, 48, 41],  # % that it follows the Deck, after Duel 1 to 8; else any half
+    "power": 3,  # higher: the best-fitting halves come up more
+    "most": 35,  # % at most for one half, so a focused Deck still sees others
+    "own": 1.5,  # a Deck card in the half's own 60, shared out among the halves that hold it
+}
+# What a card says about its Deck, and how loudly. `dull`: Normal Monsters and
+# ordinary Spells and Traps, which every Deck has.
+TAGS = {"race": 1.0, "attr": 0.5, "kind": 0.6, "sub": 0.8, "lv": 2.5, "toon": 2.5}
+DULL = 0.25
+LOOSE = 0.4  # its Type or Attribute, for an archetype's half: it is about its own cards
+DULL_TAGS = {"kind:spell", "kind:trap", "sub:normal spell", "sub:normal trap", "sub:normal"}
 # The card on each half's wrapper: always in its shared 30, so a hybrid that
 # shows it holds it. A Duel Spirit's is the Spirit, which its packs never hold.
 COVER = {

@@ -3,6 +3,7 @@
     python tools/spirit/make_packs.py make    # draft them all from pack_recipes.py
     python tools/spirit/make_packs.py make armory veto   # only these halves
     python tools/spirit/make_packs.py check   # the rules every half keeps
+    python tools/spirit/make_packs.py shop weevil        # what Pack 2 would be for a Deck
     python tools/spirit/make_packs.py page    # docs/spirit/packs.html
 
 `make` writes assets/data/spirit/packs.json, the same for the same recipes and
@@ -14,6 +15,7 @@ halves it is given by name. `make` needs scipy; the rest doesn't.
 """
 import hashlib
 import json
+import math
 import random
 import re
 import sqlite3
@@ -503,7 +505,7 @@ def draft(cards, links, rolls):
         own = [c for c in cards if c.name.lower() != r["name"].lower() and not ("staples" in r and too_good(c.name, r["staples"]))]
         h.fill(own, lambda c: fits(c, **rule), r["mix"], first)
 
-    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
+    doc = {"_note": "The halves Spirit Mode's packs are built from (docs/spirit/PACKS.md). Drafted by tools/spirit/make_packs.py; once `fixed` is true they are only edited by hand. `share`: with the half's 30 when it comes second. `home`: this half is the card's home. `plain`: one of a Duel Spirit's 20 Normal Monsters. `staple`: one of its 10 staple Spells and Traps. `art`: its picture, if not the usual one. `fits` and `shop`: how the shop's second pack follows the Deck. `extra`: one of its 20 odd ones (a Duel Spirit's 10).",
            "fixed": False, "halves": []}
     recipe = {r["id"]: r for r in recipes.SPIRITS}
     for h in halves.values():
@@ -544,10 +546,96 @@ def draft(cards, links, rolls):
     return doc
 
 
+def tags(c):
+    """What a card says about the Deck it is in."""
+    if not c.monster:
+        return [f"kind:{c.kind}"] + [f"sub:{s} {c.kind}" for s in c.sub]
+    out = [f"race:{c.race}", f"attr:{c.attr}"] + [f"sub:{s}" for s in c.sub if s in ("flip", "union", "spirit", "normal", "ritual", "fusion")]
+    return out + ["lv"] * bool(family(c.name)) + ["toon"] * ("toon" in c.sub)
+
+
+def profiles(halves, cards):
+    """For each half a shop's Pack 2 can follow the Deck to: the tags it has
+    more of than the game's cards do, and how much each counts."""
+    by_id, every = {c.id: c for c in cards}, Counter(t for c in cards for t in tags(c))
+    out = {}
+    for h in halves:
+        if h["kind"] == "spirit":
+            continue
+        n = Counter(t for c in h["cards"] if themed(c) for t in tags(by_id[c["id"]]))
+        w = {t: recipes.TAGS[t.split(":")[0]] * k / SIZE * math.log2(max(1, k / SIZE * len(cards) / every[t])) for t, k in n.items()}
+        size = math.sqrt(sum(v * v for v in w.values())) or 1
+        w = {t: v / size for t, v in w.items() if v / size > 0.05}
+        # (The Attributes' halves and the like are no card's home: those are about just that.)
+        loose = h["kind"] == "archetype" and any(c.get("home") for c in h["cards"])
+        quiet = lambda t: recipes.DULL if t in recipes.DULL_TAGS else recipes.LOOSE if loose and t[:5] in ("race:", "attr:") else 1
+        out[h["id"]] = {t: round(v * quiet(t), 3) for t, v in sorted(w.items())}
+    return out
+
+
+def follow(deck, halves, by_id):
+    """The chance of each half as Pack 2's first when it follows `deck` (card
+    ids, a copy each)."""
+    rule, deck = recipes.SHOP, [by_id[i] for i in deck if i in by_id]
+    bodies = {h["id"]: {c["id"] for c in h["cards"] if themed(c)} for h in halves if "fits" in h}
+    held = Counter(i for b in bodies.values() for i in b)
+    w = {}
+    for h in halves:
+        if "fits" in h:
+            w[h["id"]] = sum(sum(h["fits"].get(t, 0) for t in tags(c)) + (rule["own"] / held[c.id] if c.id in bodies[h["id"]] else 0) for c in deck) ** rule["power"]
+    total, most = sum(w.values()), rule["most"] / 100
+    if not total:
+        return {h: 1 / len(w) for h in w}
+    w = {h: v / total for h, v in w.items()}
+    top = set()
+    while over := {h for h, v in w.items() if v > most + 1e-9}:  # what is over goes to the rest
+        top |= over
+        rest = sum(v for h, v in w.items() if h not in top)
+        if not rest:
+            break
+        w = {h: most if h in top else v * (1 - most * len(top)) / rest for h, v in w.items()}
+    return w
+
+
+def test_decks(cards):
+    """Decks to try the shop with: name -> card ids."""
+    names, out = {c.name: c.id for c in cards}, {}
+    pick = lambda n, want: [c.id for c in sorted((c for c in cards if want(c)), key=lambda c: noise("deck", c.id))[:n]]
+    basics = pick(10, lambda c: c.kind == "spell" and "normal" in c.sub) + pick(6, lambda c: c.kind == "trap")
+    lv = [c.id for c in cards if family(c.name) in ("Silent Swordsman", "Mystic Swordsman", "Armed Dragon", "Horus the Black Flame Dragon")]
+    out["LV monsters, some Warriors"] = lv + [names["Level Up!"]] * 2 + pick(12, lambda c: c.race == "warrior" and c.starter) + basics
+    for t in ("dragon", "zombie", "warrior", "spellcaster", "machine"):
+        out[f"{t.title()}s"] = pick(24, lambda c: c.race == t and not c.extra_deck) + basics
+    for p in sorted((ROOT / "assets/data/rogue/opponents").glob("*.json")):
+        o = json.loads(p.read_text(encoding="utf8"))
+        d = max((d for d in o["decks"] if d.get("main")), key=lambda d: d["tier"], default=None)
+        if d:
+            out[f"{o['name']}: {d['name'].split(' - ')[-1]}" if d.get("name") else o["name"]] = [c["id"] for c in d["main"] for _ in range(c["count"])]
+    return out
+
+
+def shop(*args):
+    """What Pack 2 would be for a Deck: the test Decks, or those `args` name."""
+    halves, (cards, _) = json.loads(OUT.read_text(encoding="utf8"))["halves"], load()
+    by_id, name = {c.id: c for c in cards}, {h["id"]: h["name"] for h in halves}
+    print(f"Pack 2 follows the Deck {', '.join(map(str, recipes.SHOP['follow']))}% of the time after Duels 1 to 8. When it does:")
+    for deck, ids in test_decks(cards).items():
+        if not args or any(a.lower() in deck.lower() for a in args):
+            w = sorted(follow(ids, halves, by_id).items(), key=lambda x: -x[1])
+            print(f"  {deck[:46]:46}  {', '.join(f'{name[h]} {v:.0%}' for h, v in w[:6])}")
+
+
 def write(doc):
     """One card a line, so a change to a pack reads well in a diff."""
+    cards, _ = load()
+    fits = profiles(doc["halves"], cards)
+    doc["shop"] = recipes.SHOP
+    for i, h in enumerate(doc["halves"]):
+        h.pop("fits", None)
+        if h["id"] in fits:  # before the long list of cards
+            doc["halves"][i] = {**{k: v for k, v in h.items() if k != "cards"}, "fits": fits[h["id"]], "cards": h["cards"]}
     j = lambda x: json.dumps(x, ensure_ascii=False)
-    out = [f'{{"_note": {j(doc["_note"])},\n"fixed": {j(doc["fixed"])},\n"halves": [']
+    out = [f'{{"_note": {j(doc["_note"])},\n"fixed": {j(doc["fixed"])},\n"shop": {j(doc["shop"])},\n"halves": [']
     blocks = []
     for h in doc["halves"]:
         head = ", ".join(f"{j(k)}: {j(v)}" for k, v in h.items() if k != "cards")
@@ -607,6 +695,16 @@ def check():
         if abs(mean - r["staples"]) > WOBBLE / 2:
             bad.append(f"{h['id']}: staples rate {mean:.0f}, not about {r['staples']}")
         bad += [f"{h['id']}: {c['name']} is too good for it" for c in h["cards"] if too_good(c["name"], r["staples"])]
+    want = profiles(doc["halves"], cards)
+    if doc.get("shop") != recipes.SHOP or any(h.get("fits") != want.get(h["id"]) for h in doc["halves"]):
+        bad.append("what each half fits is out of date: make_packs.py make")
+    for h in doc["halves"]:  # a Deck of the half's own cards must lead to it
+        if h["id"] in want:
+            w = follow([c["id"] for c in h["cards"] if c.get("share")], doc["halves"], by_id)
+            if sum(v > w[h["id"]] + 1e-9 for v in w.values()) >= 5:
+                bad.append(f"{h['id']}: a Deck of its own cards leads elsewhere: {sorted(w, key=w.get)[:-6:-1]}")
+            if max(w.values()) > recipes.SHOP["most"] / 100 + 1e-6 or abs(sum(w.values()) - 1) > 1e-6:
+                bad.append(f"{h['id']}: chances wrong for a Deck of its cards")
     odds(doc["halves"], by_id)
     for b in bad:
         print("BAD", b)
@@ -657,16 +755,16 @@ def odds(halves, by_id):
 def page():
     doc = json.loads(OUT.read_text(encoding="utf8"))
     cards, _ = load()
-    info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter), f"{c.id}_{recipes.ART[c.id]}" if c.id in recipes.ART else c.id] for c in cards}
-    data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), 2 if c.get("plain") else 3 if c.get("staple") else int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0))] for h in doc["halves"]]
+    info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter), f"{c.id}_{recipes.ART[c.id]}" if c.id in recipes.ART else c.id, tags(c)] for c in cards}
+    data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), 2 if c.get("plain") else 3 if c.get("staple") else int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0)), h.get("fits")] for h in doc["halves"]]
     html = (Path(__file__).parent / "packs_page.html").read_text(encoding="utf8")
     j = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    PAGE.write_text(html.replace("/*DATA*/", f"const H={j(data)},C={j(info)};"), encoding="utf8", newline="\n")
+    PAGE.write_text(html.replace("/*DATA*/", f"const H={j(data)},C={j(info)},RULE={j(recipes.SHOP)},DECKS={j(test_decks(cards))};"), encoding="utf8", newline="\n")
     print(PAGE)
 
 
 if __name__ == "__main__":
-    commands = {"make": make, "check": check, "page": page}
-    if len(sys.argv) < 2 or sys.argv[1] not in commands or (len(sys.argv) > 2 and sys.argv[1] != "make"):
+    commands = {"make": make, "check": check, "shop": shop, "page": page}
+    if len(sys.argv) < 2 or sys.argv[1] not in commands or (len(sys.argv) > 2 and sys.argv[1] not in ("make", "shop")):
         sys.exit(__doc__)
     commands[sys.argv[1]](*sys.argv[2:])

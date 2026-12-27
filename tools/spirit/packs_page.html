@@ -25,6 +25,7 @@
   .first { color:var(--a); } .second { color:var(--b); } .odd { color:var(--x); }
   .shop { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .shop button { padding:12px; text-align:left; } .shop b { display:block; font-size:16px; }
   #info { position:fixed; right:18px; bottom:18px; width:340px; background:#0e1822f5; border:1px solid var(--line); border-radius:6px; padding:12px; display:none; pointer-events:none; }
+  .shop .why { display:block; color:var(--dim); margin-top:2px; }
 </style>
 </head>
 <body>
@@ -37,9 +38,12 @@
 <main>
   <div class="bar">
     <select id="who" aria-label="Duel Spirit"></select>
-    <button id="roll">Roll a shop</button>
-    <span id="odds" style="color:var(--dim)">Any pack: 90% hybrid, 10% pure. Packs 1 and 2: 10% are another Duel Spirit's. Pack 3: always your Spirit's.</span>
+    <select id="deck" aria-label="Deck of the last Duel" style="max-width:300px"></select>
+    <select id="duel" aria-label="Which shop"></select>
+    <button id="roll">Win the Duel</button>
+    <button id="reroll">Reroll</button>
   </div>
+  <p id="odds" style="margin:8px 0"></p>
   <div class="shop" id="shop"></div>
   <div style="margin-top:18px"><h2 id="title"></h2><p id="about"></p></div>
   <div class="bar"><button id="pure">Make it pure</button><button id="swap">Swap halves</button><button id="open">Open one</button></div>
@@ -104,20 +108,52 @@ function open1() {
   while (got.length < 9) { const n = got.length; draw(i => i[2] === 'c'); if (n === got.length) break; }
   $('pack').textContent = ''; section('', 'Opened', got.reverse());
 }
-function roll() {
-  const other = H.filter(h => h[2] !== 'spirit').map(h => h[0]), me = $('who').value, out = [];
-  const two = a => { let b; do b = rand(other); while (b === a); return [a, b]; };
-  const pack = a => Math.random() < .1 ? [a, null] : two(a);
-  while (out.length < 2) {
-    const p = pack(Math.random() < .1 ? rand(H.filter(h => h[2] === 'spirit' && h[0] !== me && !h[5]))[0] : rand(other));
-    if (!out.some(o => o[0] === p[0])) out.push(p);
+// As `follow` in make_packs.py: each half's chance to be Pack 2's first when it follows the Deck.
+const BODY = {}, HELD = {};
+for (const h of H) if (h[6]) { BODY[h[0]] = new Set(h[4].filter(c => !c[4]).map(c => c[0])); for (const i of BODY[h[0]]) HELD[i] = (HELD[i] || 0) + 1; }
+function follow(deck) {
+  const ids = Object.keys(BODY), most = RULE.most / 100, sum = w => Object.values(w).reduce((a, b) => a + b, 0), w = {}, top = new Set();
+  for (const h of ids) w[h] = deck.filter(i => C[i]).reduce((s, i) => s + C[i][10].reduce((t, k) => t + (by[h][6][k] || 0), 0) + (BODY[h].has(i) ? RULE.own / HELD[i] : 0), 0) ** RULE.power;
+  const total = sum(w);
+  for (const h of ids) w[h] = total ? w[h] / total : 1 / ids.length;
+  for (;;) {
+    const over = ids.filter(h => w[h] > most + 1e-9);
+    if (!over.length) return w;
+    over.forEach(h => top.add(h));
+    const left = ids.filter(h => !top.has(h)), rest = left.reduce((s, h) => s + w[h], 0);
+    if (!rest) return w;
+    for (const h of left) w[h] *= (1 - most * top.size) / rest;
+    top.forEach(h => w[h] = most);
   }
-  out.push(pack(me));
-  $('shop').textContent = '';
-  for (const [a, b] of out) { const t = el('button'); t.append(el('b', 'first', by[a][1]), el('span', b ? 'second' : '', b ? '+ ' + by[b][1] : 'Pure')); t.onclick = () => { A = a; B = b; show(); }; $('shop').append(t); }
 }
+const any = H.filter(h => !h[5]).map(h => h[0]), other = any.filter(h => by[h][2] !== 'spirit');
+function shop(me, deck, duel) { // duel 0: a reroll, all random
+  const out = [], fresh = p => p.filter(h => h !== (duel ? me : null) && !out.some(o => o[0] === h));
+  const second = a => { if (Math.random() < .1) return null; let b; do b = rand(other); while (b === a); return b; };
+  const add = (a, why) => out.push([a, second(a), why]);
+  add(rand(fresh(any)), 'random');
+  if (duel && Math.random() * 100 < RULE.follow[duel - 1]) {
+    const w = follow(deck), p = fresh(Object.keys(w)); let x = Math.random() * p.reduce((s, h) => s + w[h], 0);
+    add(p.find(h => (x -= w[h]) <= 0) || p[0], 'your Deck');
+  } else add(rand(fresh(any)), 'random');
+  if (duel) add(me, 'your Spirit'); else add(rand(fresh(any)), 'random');
+  return out;
+}
+function odds() {
+  const w = follow(DECKS[$('deck').value]), f = RULE.follow[$('duel').value - 1];
+  $('odds').textContent = `Pack 2 follows the Deck ${f}% of the time after Duel ${$('duel').value}. When it does: ` + Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([h, v]) => `${by[h][1]} ${Math.round(v * 100)}%`).join(', ');
+}
+function roll(reroll) {
+  odds(); $('shop').textContent = '';
+  for (const [a, b, why] of shop($('who').value, DECKS[$('deck').value], reroll ? 0 : +$('duel').value)) {
+    const t = el('button'); t.append(el('b', 'first', by[a][1]), el('span', b ? 'second' : '', b ? '+ ' + by[b][1] : 'Pure'), el('small', 'why', why));
+    t.onclick = () => { A = a; B = b; show(); }; $('shop').append(t);
+  }
+}
+for (const d in DECKS) { const o = el('option', '', d); o.value = d; $('deck').append(o); }
+for (let n = 1; n <= RULE.follow.length; n++) { const o = el('option', '', 'After Duel ' + n); o.value = n; $('duel').append(o); }
 for (const h of H.filter(h => h[2] === 'spirit')) { const o = el('option', '', h[1]); o.value = h[0]; $('who').append(o); }
-$('who').value = A; $('find').oninput = list; $('roll').onclick = roll; $('open').onclick = open1; $('who').onchange = roll;
+$('who').value = A; $('find').oninput = list; $('roll').onclick = () => roll(); $('reroll').onclick = () => roll(true); $('deck').onchange = $('duel').onchange = () => roll(); $('open').onclick = open1; $('who').onchange = () => roll();
 $('pure').onclick = () => { B = null; show(); }; $('swap').onclick = () => { [A, B] = [B, A]; show(); };
 roll(); show();
 </script>
