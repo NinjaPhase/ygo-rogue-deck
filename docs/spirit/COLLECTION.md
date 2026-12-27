@@ -10,7 +10,7 @@ the save slot. Its mockup is `docs/design/ui/collection/`.
 | **Sigils** | Spirit Mode's groups, 16 to a page, their sigils, and the best Rank reached. A sigil never seen is a black shape; a group is named once one of its sigils was seen or it reached a Rank |
 | **Achievements** | Spirit Mode's (Spirits, Groups, Feats, Discoveries, Hidden) and Rogue Mode's (Duelists, Feats, Challenge, Sigils), with what each unlocks |
 
-LT / RT (keys 1 / 2) change tab, LB / RB the group or set, X the mode, and Y
+LB / RB (keys Q / W) change tab, LT / RT (1 / 2) the group or set, X the mode, and Y
 moves to a Spirit's buffs.
 
 **NEW** marks an achievement earned and not highlighted yet; the title counts

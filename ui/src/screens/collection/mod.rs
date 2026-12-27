@@ -255,20 +255,20 @@ pub(crate) fn press(this: &mut AppView, b: PadButton, cx: &mut Context<AppView>)
     let Some(s) = this.collection() else { return false };
     let step = |at: usize, n: usize, back: bool| if back { (at + n - 1) % n.max(1) } else { (at + 1) % n.max(1) };
     let done = match (b, s.tab) {
-        (PadButton::Lt | PadButton::Rt, tab) => {
+        (PadButton::Lb | PadButton::Rb, tab) => {
             let at = Tab::ALL.iter().position(|&t| t == tab).unwrap_or(0);
-            set_tab(this, Tab::ALL[step(at, Tab::ALL.len(), b == PadButton::Lt)], cx);
+            set_tab(this, Tab::ALL[step(at, Tab::ALL.len(), b == PadButton::Lb)], cx);
             true
         }
-        (PadButton::Lb | PadButton::Rb, Tab::Sigils) if groups > 0 => {
-            let to = step(s.group, groups, b == PadButton::Lb);
+        (PadButton::Lt | PadButton::Rt, Tab::Sigils) if groups > 0 => {
+            let to = step(s.group, groups, b == PadButton::Lt);
             choose_group(this, to);
             settle(this, tile_key(0), to, cx);
             true
         }
-        (PadButton::Lb | PadButton::Rb, Tab::Achievements) => {
+        (PadButton::Lt | PadButton::Rt, Tab::Achievements) => {
             let all = sets(s.set.mode());
-            let to = step(set_place(s.set), all.len(), b == PadButton::Lb);
+            let to = step(set_place(s.set), all.len(), b == PadButton::Lt);
             choose_set(this, all[to]);
             settle(this, tile_key(0), to, cx);
             true
@@ -284,7 +284,7 @@ pub(crate) fn press(this: &mut AppView, b: PadButton, cx: &mut Context<AppView>)
             close(this, cx);
             true
         }
-        (PadButton::X | PadButton::Y | PadButton::Lb | PadButton::Rb | PadButton::Start | PadButton::Select, _) => return true,
+        (PadButton::X | PadButton::Y | PadButton::Lt | PadButton::Rt | PadButton::Start | PadButton::Select, _) => return true,
         _ => return false,
     };
     if done {
@@ -302,8 +302,8 @@ pub(crate) fn controls(this: &AppView, s: &CollectionState) -> Vec<(PadButton, &
             let open = this.data_for(Mode::Spirit).is_ok_and(|d| in_game(&d).nth(s.spirit).is_some_and(|c| c.unlocked(&this.profile)));
             v.extend(open.then_some((PadButton::Y, "Look at buffs")));
         }
-        Tab::Sigils => v.extend([(PadButton::Lb, ""), (PadButton::Rb, "Group")]),
-        Tab::Achievements => v.extend([(PadButton::Lb, ""), (PadButton::Rb, "Set"), (PadButton::X, "Spirit / Rogue")]),
+        Tab::Sigils => v.extend([(PadButton::Lt, ""), (PadButton::Rt, "Group")]),
+        Tab::Achievements => v.extend([(PadButton::Lt, ""), (PadButton::Rt, "Set"), (PadButton::X, "Spirit / Rogue")]),
     }
     v.push((PadButton::B, "Back"));
     v
@@ -355,14 +355,14 @@ pub(crate) fn render(s: &CollectionState, profile: &Profile, rogue: &RogueData, 
         .child(nav::button(Target::new("col-back").mouse_only(), cy::Btn::new("col-back").icon("arrow_back").label("Back").small(), false, cx, |this, _, cx| close(this, cx)));
     let news = all.iter().any(|a| profile.is_news(a));
     let pad = cx.global::<PadNav>();
-    let (lt, rt) = (nav::glyph(&dirs.glyphs, pad, PadButton::Lt), nav::glyph(&dirs.glyphs, pad, PadButton::Rt));
+    let (lb, rb) = (nav::glyph(&dirs.glyphs, pad, PadButton::Lb), nav::glyph(&dirs.glyphs, pad, PadButton::Rb));
     let tabs: Vec<_> = Tab::ALL.into_iter().map(|t| tab(t, t == s.tab, news && t == Tab::Achievements, cx)).collect();
     div()
         .size_full()
         .relative()
         .font_family(theme::MONO)
         .child(head)
-        .child(h_flex().absolute().left(px(40.0)).right(px(40.0)).top(px(92.0)).h(px(34.0)).gap(px(10.0)).items_center().child(lt).children(tabs).child(rt))
+        .child(h_flex().absolute().left(px(40.0)).right(px(40.0)).top(px(92.0)).h(px(34.0)).gap(px(10.0)).items_center().child(lb).children(tabs).child(rb))
         .child(h_flex().absolute().left(px(40.0)).right(px(40.0)).top(px(140.0)).bottom(px(14.0)).gap(px(16.0)).items_stretch().child(body))
 }
 

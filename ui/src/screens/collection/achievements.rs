@@ -1,5 +1,5 @@
 //! The Achievements tab: Spirit or Rogue Mode's (X), a set at a time
-//! (LB / RB), and the one highlighted.
+//! (LT / RT), and the one highlighted.
 
 use super::*;
 use crate::screens::spirit::portrait;
