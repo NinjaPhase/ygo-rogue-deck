@@ -103,9 +103,8 @@ fn ranks_and_buffs_are_kept() {
     st.group_ranks.insert("dojo".into(), 1);
     p.note_spirit_duel(&run, &duel(true, false, &[], &st));
     assert_eq!(get(&p, "rank:dojo").have, 3);
-    assert_eq!((get(&p, "rank:dojo").name, get(&p, "find:buffs").have), ("???".to_string(), 1), "none of its sigils was seen");
-    p.see(&spirit_data().sigils.iter().find(|s| s.groups.iter().any(|g| g == "dojo")).unwrap().id);
-    assert_eq!((get(&p, "rank:dojo").name, get(&p, "find:groups").have > 0), ("Dojo".to_string(), true));
+    assert_eq!((get(&p, "rank:dojo").name, get(&p, "find:buffs").have), ("Dojo".to_string(), 1), "known by its Rank, though none of its sigils was seen");
+    assert_eq!(get(&p, "find:groups").have, 1);
     assert!(p.buffs_offered.contains("lifeline") && !p.buffs_taken.contains("lifeline"));
 }
 
