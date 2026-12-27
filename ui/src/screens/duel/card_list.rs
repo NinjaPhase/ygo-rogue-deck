@@ -69,6 +69,10 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
         } else {
             TileState::Off
         };
+        // The opponent's Set monster (a Tribute by Soul Exchange, beside the
+        // GY's by Family Plot): its back, and nothing about it.
+        let hidden = r.player == crate::battle::AI_SEAT && b.duel.field_card(r).is_some_and(|f| !f.position.is_face_up());
+        let known = (!hidden).then_some(id);
         let count = counts.get(i).copied().unwrap_or(1);
         let badge = (count > 1).then(|| {
             div()
@@ -87,12 +91,13 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
         });
         let body = match b.sigil_badge(id) {
             Some(s) => ask::sigil_tile(("pick-card", i), TILE, s, badge),
+            None if hidden => ask::tile_body(("pick-card", i), TILE, ask.card_path(None), state, badge),
             None => ask::tile_body(("pick-card", i), TILE, ask.card_at(r, id), state, badge),
         };
         // Pointing at a card shows it in the info panel, as the highlight does.
         let target = Target::new(("pick-card", i)).layer(2).primary_if(i == first).scroll(scroll).focus_on_hover().on_focus(move |this, _, _| {
             if let Some(b) = this.battle_mut() {
-                b.detail = Some(id);
+                b.detail = known;
                 b.detail_at = Some(r);
             }
         });
@@ -101,7 +106,7 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
                 if can {
                     b.click(Some(r));
                 }
-                b.detail = Some(id);
+                b.detail = known;
                 b.detail_at = Some(r);
             }
         });

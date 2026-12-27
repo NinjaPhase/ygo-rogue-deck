@@ -1,0 +1,89 @@
+{
+  "name": "Spirit Mode, Outbreak",
+  "desc": "Outbreak III: each monster you destroy by battle can come to your side, in the position you choose, and attack at once. Robber's Sack (RB) takes one from their GY, once per Duel. Skilled Dark Magician is a focus monster: its battle damage sends the top card of their Deck to the GY (Bite Mark). Quarantine Sign: 100 ATK for each monster in your GY.",
+  "mode": "spirit",
+  "character": "dark_magician",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "unmarked_grave",
+    "robbers_sack",
+    "bite_mark",
+    "quarantine_sign"
+  ],
+  "deck": [
+    "Skull Servant",
+    "Skull Servant",
+    "Skull Servant",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Royal Keeper",
+    "Royal Keeper",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Spirit Reaper",
+    "Spirit Reaper",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Ryu Kokki",
+    "Ryu Kokki",
+    "Vampire Lord",
+    "Vampire Lord",
+    "Despair from the Dark",
+    "Despair from the Dark",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Dark Magician",
+    "Dark Magician",
+    "Pot of Greed",
+    "Monster Reborn",
+    "Dark Hole",
+    "Heavy Storm",
+    "Book of Life",
+    "Book of Life",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Dark Core",
+    "Call of the Haunted",
+    "Sakuretsu Armor"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Dark Core",
+        "Pot of Greed"
+      ],
+      "monsters": [
+        "Skilled Dark Magician",
+        "Master Kyonshee"
+      ],
+      "grave": [
+        "Skull Servant",
+        "Clown Zombie"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Celtic Guardian",
+        "Mystical Elf",
+        {
+          "card": "Man-Eater Bug",
+          "pos": "set"
+        }
+      ],
+      "grave": [
+        "Summoned Skull",
+        "Luster Dragon"
+      ]
+    }
+  }
+}

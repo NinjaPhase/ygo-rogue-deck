@@ -1,0 +1,87 @@
+{
+  "name": "Spirit Mode, Graverise",
+  "desc": "Graverise III: from the Sigils button (RB) raise any Zombie or Spellcaster from your GY. Then use Dark Hole or Compulsory Evacuation Device: Unmarked Grave asks whether it goes to the GY instead of being banished. The opponent's Set Jar of Greed and Torrential Tribute are for Will-o'-the-Wisp: it asks before negating the first one used against a raise. Grave Soil gives what you raised 200 ATK.",
+  "mode": "spirit",
+  "character": "dark_magician",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "grave_soil",
+    "shovel",
+    "will_o_the_wisp",
+    "unmarked_grave"
+  ],
+  "deck": [
+    "Skull Servant",
+    "Skull Servant",
+    "Skull Servant",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Royal Keeper",
+    "Royal Keeper",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Spirit Reaper",
+    "Spirit Reaper",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Ryu Kokki",
+    "Ryu Kokki",
+    "Vampire Lord",
+    "Vampire Lord",
+    "Despair from the Dark",
+    "Despair from the Dark",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Dark Magician",
+    "Dark Magician",
+    "Pot of Greed",
+    "Monster Reborn",
+    "Dark Hole",
+    "Heavy Storm",
+    "Book of Life",
+    "Book of Life",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Dark Core",
+    "Call of the Haunted",
+    "Sakuretsu Armor"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Dark Hole",
+        "Dark Core",
+        "Pot of Greed"
+      ],
+      "spell_traps": [
+        "Compulsory Evacuation Device"
+      ],
+      "grave": [
+        "Skull Servant",
+        "Clown Zombie",
+        "Ryu Kokki",
+        "Despair from the Dark",
+        "Dark Magician"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Celtic Guardian"
+      ],
+      "spell_traps": [
+        "Jar of Greed",
+        "Torrential Tribute"
+      ]
+    }
+  }
+}

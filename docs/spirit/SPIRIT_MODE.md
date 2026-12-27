@@ -51,12 +51,12 @@ are left out: what they would do to groups isn't ruled yet.
 | `core/src/rogue/sigil_run.rs` | What sigils and Ranks do outside Duels (`RunEffect`) |
 | `core/src/rogue/spoils.rs` | The card roulette; its screen is `ui/src/screens/rogue/spoils.rs` |
 | `ui/src/screens/spirit/` | Its screens. The shop, packs, roulette and Duel are Rogue's |
-| `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color` |
+| `tools/spirit/make_icons.py` | Bakes the icons of groups and buffs (`assets/img/icons/spirit/`) from the icon font: run it after changing a `glyph` or `color`, with the ids of new ones |
 | `tools/spirit/make_pack_image.py` | Bakes the picture of a Spirit's own booster from its cutout, beside those icons |
 | `core/tests/it/spirit_effects.rs`, `spirit_run.rs` | Every effect; the run, with whole runs played by the AI (`SPIRIT_RUNS=30` for more) |
 | `assets/data/spirit/spirits/` | Each Spirit, in the list's order: `focus` in words, `races` and `max_level` for the engine, `relic` (its starting sigil), `locked` |
 | `assets/img/spirits/` | The Spirits' cutouts (`portrait`). A locked one is blacked out by the game (`ui/src/screens/spirit/cutout.rs`) |
-| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, Round Table, Lone Wolf, Manifest, Little Army, Giant Slayers, Hornet Nest, Jack-in-the-Box, Breath with Backdraft, Dragonriders, Spelleater, and a Duel as Command Knight, Baby Dragon, Blue-Eyes White Dragon, Red-Eyes Black Dragon, Gaia the Dragon Champion and Curse of Dragon |
+| `seeds/spirit_*.json` | Between Duels, the shop, a buff to choose, a Duel, a Duel with coins, the card roulette, Old Guard, Storybook, Round Table, Lone Wolf, Manifest, Little Army, Giant Slayers, Hornet Nest, Jack-in-the-Box, Breath with Backdraft, Dragonriders, Spelleater, Graverise, Burial Ground, Possession, Outbreak, and a Duel as Command Knight, Baby Dragon, Blue-Eyes White Dragon, Red-Eyes Black Dragon, Gaia the Dragon Champion and Curse of Dragon |
 
 Saves are its own (`spirit-1.dat`...), beside Rogue Mode's.
 

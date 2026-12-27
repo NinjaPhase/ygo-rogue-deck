@@ -186,7 +186,7 @@ fn sigils_fill_the_slots_then_become_spares() {
     assert_eq!(ranks(&s), [("arcana".into(), 1), ("reflection_mirror".into(), 1), ("hornet_nest".into(), 1)]);
     // Neither is offered again.
     let left = data.obtainable(&run(&s).all_sigils());
-    assert_eq!(left.len(), 94);
+    assert_eq!(left.len(), 108);
     assert!(!left.contains(&"whetstone".to_string()) && !left.contains(&"arcana".to_string()));
 
     let r = s.rogue.as_mut().unwrap();

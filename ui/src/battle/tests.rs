@@ -762,7 +762,8 @@ fn sigil_battle(ids: &[&str], hand: &[CardId], extra: &[CardId]) -> Battle {
     let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
     db.load_scripts_from(format!("{ROOT}/assets/data/cards")).unwrap();
     let data = duel_core::rogue::RogueData::load(format!("{ROOT}/assets/data/rogue")).unwrap();
-    let mine: Vec<_> = ids.iter().map(|id| data.sigil(id).unwrap().duel_card(&db).unwrap()).collect();
+    let spirit = duel_core::rogue::RogueData::load_spirit(format!("{ROOT}/assets/data/rogue"), format!("{ROOT}/assets/data/spirit")).unwrap();
+    let mine: Vec<_> = ids.iter().map(|id| data.sigil(id).or_else(|| spirit.sigil(id)).unwrap().duel_card(&db).unwrap()).collect();
     let decks = [db.random_deck(40, 3, 5), db.random_deck(40, 3, 6)];
     let cfg = DuelConfig { seed: 5, first_player: HUMAN, sigils: [mine, Vec::new()], ..Default::default() };
     let (duel, events) = Duel::new(db, decks, cfg).unwrap();
@@ -954,4 +955,30 @@ fn sigils_of_one_phase_go_on_the_chain_together_unasked() {
     }
     assert_eq!(b.duel.players[AI_SEAT].lp, 8000 - 400);
     assert_eq!(b.duel.players[HUMAN].hand.len(), 1);
+}
+
+/// Family Plot: the list of the GY covers the field, so the monsters there
+/// that can be Tributed are in it too.
+#[test]
+fn tributes_from_the_gy_and_the_field_are_in_one_list() {
+    const DESPAIR: CardId = 71200730; // Despair from the Dark, zombie L8
+    const SERVANT: CardId = 32274490;
+    const CELTIC: CardId = 91152256;
+    let mut b = sigil_battle(&["family_plot"], &[DESPAIR], &[]);
+    put(&mut b, HUMAN, 1, CELTIC);
+    b.duel.players[HUMAN].graveyard = vec![SERVANT, SERVANT].into();
+    b.forget_legal();
+    b.click(Some(CardRef::hand(HUMAN, 0)));
+    let i = b.menu.as_ref().unwrap().items.iter().position(|i| i.label.contains("Summon")).unwrap();
+    b.choose_menu(i);
+    let (celtic, first) = (CardRef::monster(HUMAN, 1), CardRef::grave(HUMAN, 0));
+    assert_eq!(listed(&b), [celtic, first, CardRef::grave(HUMAN, 1)]);
+    b.click(Some(celtic));
+    // The one picked stays in it, checked.
+    let (_, cards) = b.card_list().unwrap();
+    assert!(cards.iter().any(|c| c.0 == celtic && c.3 && !c.2) && listed(&b).len() == 2);
+    b.click(Some(first));
+    assert!(b.selection.is_none());
+    assert_eq!(b.duel.players[HUMAN].monsters[1].as_ref().map(|m| m.card), Some(DESPAIR));
+    assert_eq!((b.duel.players[HUMAN].banished.to_vec(), b.duel.players[HUMAN].graveyard.to_vec()), (vec![SERVANT], vec![SERVANT, CELTIC]));
 }

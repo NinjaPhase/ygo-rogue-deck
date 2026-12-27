@@ -1,6 +1,6 @@
 # Zombie monsters
 
-**Draft, being refined: neither the groups nor the sigils are agreed or in the game yet.**
+All four groups and all 14 sigils are in the game. Their Tainted forms aren't: no sigil's are.
 
 Your GY is a second hand. Raise it, fill it, or spend it, and turn what your opponent
 loses.
@@ -67,20 +67,20 @@ What your Zombies defeat joins them. Pool: 5%. Asks you to: win battles.
 
 | In game | Sigil | Effect | Tainted | Groups | Rarity |
 |:-:|---|---|---|---|---|
-|  | **Grave Soil** | Monsters you control that were Special Summoned from the GY gain 200 ATK. | **Barren Soil:** Other monsters you control lose 200 ATK. | Graverise, Little Army | Common |
-|  | **Shovel** | Once per turn, you can discard cards and/or banish cards you control (max. 2 in total); send 1 Zombie monster from your Deck to the GY, based on the number of those cards. ● 0: Level 4 or lower. ● 1: Level 6 or lower. ● 2: Level 7 or higher. | **Rusty Shovel:** Each time you use this effect, lose 300 LP. | Graverise, Burial Ground | Super |
-|  | **Will-o'-the-Wisp** | Once per turn, if your opponent activates a Trap Card in response to a monster being Special Summoned from your GY, or to an effect that would Special Summon a monster from your GY: You can negate the activation, and if you do, destroy that card. | **Fading Wisp:** This effect can be used only twice per Duel. | Graverise, Burial Ground | Rare |
-|  | **Unmarked Grave** | Once per turn, if a monster you control would be banished, you can send that monster to the GY instead. | **Shallow Grave:** This effect can be used only once per Duel. | Graverise, Outbreak | Ultra |
-|  | **Robber's Sack** | Once per Duel, you can Special Summon 1 monster from your opponent's GY to your field. That monster is treated as a Zombie monster. | **Torn Sack:** That monster cannot attack this turn. | Graverise, Outbreak | Super |
-|  | **Bite Mark** | Each time a focus monster you control inflicts battle damage to your opponent, your opponent sends the top card of their Deck to the GY. | **Faint Mark:** This effect applies only once per turn. | Outbreak, Rift | Common |
-|  | **Quarantine Sign** | Zombie or focus monsters you control gain 100 ATK for each monster in your GY (max. 800). | **Plague Sign:** Monsters your opponent controls gain 100 ATK for each Effect Monster in your opponent's GY (max. 400). | Outbreak, Burial Ground | Rare |
-|  | **Coffin Nail** | At the start of the Duel: Send 2 random Zombie monsters from your Deck to the GY. | **Bent Nail:** Send 1 monster instead of 2. | Burial Ground, Possession | Rare |
-|  | **Funeral Procession** | Once per turn, if a Zombie monster you control is sent to the GY: You can send 1 Zombie monster with a different name from your Deck to the GY. | **Thin Procession:** Only Level 4 or lower monsters can be sent. | Burial Ground, Reflection Mirror | Rare |
-|  | **Bandage Roll** | Once per turn, if a Zombie monster you control is flipped face-up: You can add 1 Zombie monster from your GY to your hand. | **Frayed Bandage:** You cannot Summon or Set the monster added by this effect this turn. | Burial Ground, Jack-in-the-Box | Rare |
-|  | **Family Plot** | You can banish monsters from your GY as Tributes for the Tribute Summon of a Zombie or focus monster. | **Disputed Plot:** A monster Tribute Summoned this way cannot attack this turn. | Possession, Beanstalk | Super |
-|  | **Jack-o'-Lantern** | Zombie monsters you control gain 200 ATK/DEF. | **Rotten Lantern:** Each time a Zombie monster you control is destroyed, lose 200 LP. | Possession, Nightfall | Common |
-|  | **Spirit Board** | Once per turn, if a monster is banished from your GY: Draw 1 card. | **Cracked Board:** Then place 1 card from your hand on the bottom of your Deck. | Possession, Twilight | Super |
-|  | **Cold Spot** | Each time a monster is banished from your GY, monsters your opponent controls lose 200 ATK until the end of this turn. | **Draught:** Monsters you control lose 100 ATK until the end of this turn too. | Possession, Mudslide | Common |
+| ✅ | **Grave Soil** | Monsters you control that were Special Summoned from the GY gain 200 ATK. | **Barren Soil:** Other monsters you control lose 200 ATK. | Graverise, Little Army | Common |
+| ✅ | **Shovel** | Once per turn, you can discard cards and/or banish cards you control (max. 2 in total); send 1 Zombie monster from your Deck to the GY, based on the number of those cards. ● 0: Level 4 or lower. ● 1: Level 6 or lower. ● 2: Level 7 or higher. | **Rusty Shovel:** Each time you use this effect, lose 300 LP. | Graverise, Burial Ground | Super |
+| ✅ | **Will-o'-the-Wisp** | Once per turn, if your opponent activates a Trap Card in response to a monster being Special Summoned from your GY, or to an effect that would Special Summon a monster from your GY: You can negate the activation, and if you do, destroy that card. | **Fading Wisp:** This effect can be used only twice per Duel. | Graverise, Burial Ground | Rare |
+| ✅ | **Unmarked Grave** | Once per turn, if a monster you control would be banished, you can send that monster to the GY instead. | **Shallow Grave:** This effect can be used only once per Duel. | Graverise, Outbreak | Ultra |
+| ✅ | **Robber's Sack** | Once per Duel, you can Special Summon 1 monster from your opponent's GY to your field. That monster is treated as a Zombie monster. | **Torn Sack:** That monster cannot attack this turn. | Graverise, Outbreak | Super |
+| ✅ | **Bite Mark** | Each time a focus monster you control inflicts battle damage to your opponent, your opponent sends the top card of their Deck to the GY. | **Faint Mark:** This effect applies only once per turn. | Outbreak, Rift | Common |
+| ✅ | **Quarantine Sign** | Zombie or focus monsters you control gain 100 ATK for each monster in your GY (max. 800). | **Plague Sign:** Monsters your opponent controls gain 100 ATK for each Effect Monster in your opponent's GY (max. 400). | Outbreak, Burial Ground | Rare |
+| ✅ | **Coffin Nail** | At the start of the Duel: Send 2 random Zombie monsters from your Deck to the GY. | **Bent Nail:** Send 1 monster instead of 2. | Burial Ground, Possession | Rare |
+| ✅ | **Funeral Procession** | Once per turn, if a Zombie monster you control is sent to the GY: You can send 1 Zombie monster with a different name from your Deck to the GY. | **Thin Procession:** Only Level 4 or lower monsters can be sent. | Burial Ground, Reflection Mirror | Rare |
+| ✅ | **Bandage Roll** | Once per turn, if a Zombie monster you control is flipped face-up: You can add 1 Zombie monster from your GY to your hand. | **Frayed Bandage:** You cannot Summon or Set the monster added by this effect this turn. | Burial Ground, Jack-in-the-Box | Rare |
+| ✅ | **Family Plot** | You can banish monsters from your GY as Tributes for the Tribute Summon of a Zombie or focus monster. | **Disputed Plot:** A monster Tribute Summoned this way cannot attack this turn. | Possession, Beanstalk | Super |
+| ✅ | **Jack-o'-Lantern** | Zombie monsters you control gain 200 ATK/DEF. | **Rotten Lantern:** Each time a Zombie monster you control is destroyed, lose 200 LP. | Possession, Nightfall | Common |
+| ✅ | **Spirit Board** | Once per turn, if a monster is banished from your GY: Draw 1 card. | **Cracked Board:** Then place 1 card from your hand on the bottom of your Deck. | Possession, Twilight | Super |
+| ✅ | **Cold Spot** | Each time a monster is banished from your GY, monsters your opponent controls lose 200 ATK until the end of this turn. | **Draught:** Monsters you control lose 100 ATK until the end of this turn too. | Possession, Mudslide | Common |
 
 Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 
@@ -126,35 +126,22 @@ chained to the effect that Summons, such as Graverise. You choose when to use it
 | **Graverise** + **Nightfall** | 49 of the 61 Zombies are DARK |
 | **Outbreak** and **Rift** | Against each other: Rift can banish the monster you wanted to take. Bite Mark feeds both |
 
-## To settle
+## Still to do
 
-- **Which groups to keep?** (Suggested: all four. If fewer, save Outbreak for Vampire Lord.)
+- **Nightfall** is Jack-o'-Lantern's second group, once it is refined. Twilight (Spirit Board) and Mudslide
+  (Cold Spot) follow. Until then those three count only for Possession.
 - **Three Spirits use this file:** [Skull Servant](../spirits/35_skull_servant.md) (your own
   GY), [Vampire Lord](../spirits/15_vampire_lord.md) (your opponent's GY) and
   [Pumpking](../spirits/34_pumpking_the_king_of_ghosts.md) (Zombies and Plants).
-- **Build Nightfall with this file?** (Suggested: yes, for the DARK Zombies and
-  Jack-o'-Lantern's second group.)
-- **Shovel's cost and Unmarked Grave:** if you banish a monster to pay, can Unmarked Grave
-  send it to the GY instead? (Suggested: no, a cost must be paid as written.)
-- **Shovel's cost and face-down cards:** can a Set card be banished to pay? (Suggested: yes,
-  any card you control.)
+- **The numbers** are first guesses, none measured.
+- **Quarantine Sign** (max. 800, Rare) is weaker than Black Ribbon, which gives the same 100 ATK to
+  all your monsters, with no maximum, and is only Common.
 - **Funeral Procession** sends a Zombie of any Level for free, while Shovel charges cards for
-  Level 5 or higher. (Suggested: keep it so. It needs a Zombie to fall first, and one raised by
-  Graverise doesn't count, as it is banished.)
-- **Quarantine Sign is now a weaker Black Ribbon**, which gives the same 100 ATK to all your
-  monsters, with no maximum, and is only Common. (Suggested: 200 ATK for each monster, max.
-  1000. Raising a monster then costs each Zombie 200 ATK.)
-- **Will-o'-the-Wisp's** new rarity (Rare, was Common) is my proposal.
+  Level 5 or higher. It needs a Zombie to fall first, and one raised by Graverise counts only
+  with Unmarked Grave.
 - **Unmarked Grave** lets Graverise raise the same monster every turn. If that is too
   strong, make it once per Duel.
-- **Monsters that can't be Special Summoned** ("Dark Dust Spirit"), or only in their own way
-  ("Vampire Genesis"): Graverise doesn't raise them. (Suggested: keep it so.)
-- **Family Plot:** can you banish 1 monster and Tribute another for the same Summon?
-  (Suggested: yes.) Does Beanstalk II count what a banished monster had gained?
-  (Suggested: no, it lost that when it left the field.)
-- **Outbreak** with Tokens and monsters that don't reach the GY: nothing to take.
-- **Sending the top cards** can run you out of cards: a Deck can be as small as 20.
-  [Skull Servant](../spirits/35_skull_servant.md)'s passive shuffles everything back
-  once per Duel. For any other Spirit it stays a risk, so Rank I of Burial Ground is your choice
-  each turn.
-- **The numbers** are first guesses, none measured.
+- **Sending the top cards** can run you out of cards: a Deck can be as small as 20. Rank I of
+  Burial Ground is your choice each turn.
+
+The rulings are in `docs/cards/CARD_INTERPRETATIONS.md`, section 14, from `graverise-banishes`.

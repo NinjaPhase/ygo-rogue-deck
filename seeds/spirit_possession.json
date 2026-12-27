@@ -1,0 +1,85 @@
+{
+  "name": "Spirit Mode, Possession",
+  "desc": "Possession III: attack, and each battle asks whether to banish a monster from your GY for all of its ATK. Spirit Board draws for the first each turn, Cold Spot weakens their monsters each time. Family Plot: Normal Summon Despair from the Dark or Ryu Kokki with Tributes from your GY, your field, or both.",
+  "mode": "spirit",
+  "character": "dark_magician",
+  "seed": 7,
+  "round": 6,
+  "sigils": [
+    "coffin_nail",
+    "family_plot",
+    "spirit_board",
+    "cold_spot"
+  ],
+  "deck": [
+    "Skull Servant",
+    "Skull Servant",
+    "Skull Servant",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Clown Zombie",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Master Kyonshee",
+    "Royal Keeper",
+    "Royal Keeper",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Pyramid Turtle",
+    "Spirit Reaper",
+    "Spirit Reaper",
+    "Vampire Lady",
+    "Vampire Lady",
+    "Ryu Kokki",
+    "Ryu Kokki",
+    "Vampire Lord",
+    "Vampire Lord",
+    "Despair from the Dark",
+    "Despair from the Dark",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Skilled Dark Magician",
+    "Dark Magician",
+    "Dark Magician",
+    "Pot of Greed",
+    "Monster Reborn",
+    "Dark Hole",
+    "Heavy Storm",
+    "Book of Life",
+    "Book of Life",
+    "Mystical Space Typhoon",
+    "Mystical Space Typhoon",
+    "Dark Core",
+    "Call of the Haunted",
+    "Sakuretsu Armor"
+  ],
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Despair from the Dark",
+        "Ryu Kokki"
+      ],
+      "monsters": [
+        "Clown Zombie",
+        "Skull Servant"
+      ],
+      "grave": [
+        "Summoned Skull",
+        "Ryu Kokki",
+        "Master Kyonshee",
+        "Clown Zombie",
+        "Pot of Greed"
+      ]
+    },
+    "them": {
+      "monsters": [
+        "Summoned Skull",
+        "Dark Magician",
+        "Celtic Guardian"
+      ]
+    }
+  }
+}

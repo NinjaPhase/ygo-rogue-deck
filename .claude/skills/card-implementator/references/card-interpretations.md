@@ -1520,5 +1520,38 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   review)
 - `baby-steps` - Only the destruction is stopped: the battle damage is still
   taken. (for review)
+- `graverise-banishes` - Banished wherever it would go: the hand, the Deck and as
+  a Tribute too. Not once it was turned face-down. A monster that can't be
+  Special Summoned isn't offered. (for review)
+- `treated-as-a-zombie` - Outbreak's and Robber's Sack's monsters keep their own
+  Type as well, until they leave the field or are turned face-down. (for review)
+- `outbreak-needs-the-gy` - A Token, or a monster that was banished or returned
+  instead, isn't offered. From Rank II its player chooses the position. (for
+  review)
+- `possession-battles` - A direct attack is a battle too, and so is being
+  attacked. Asked at damage calculation; the banished monster's original ATK
+  counts. (for review)
+- `burial-ground-together` - Monsters destroyed together are judged as the effect
+  began: those that fill the GY to 10 don't protect the others. The same goes for
+  every "cannot be destroyed by card effects". (for review)
+- `unmarked-grave-asks-first` - Its player is asked before the monster leaves, so
+  its effects in the GY work as usual. Of several, it saves one. Declined, it
+  isn't used. It can't help while something banishes everything sent to the GY.
+  A monster "banished until" later stays in the GY. (for review)
+- `unmarked-grave-and-costs` - A cost is paid as written: a monster banished to
+  pay for Shovel can't be saved. A raised monster Tributed can be: it was
+  Tributed all the same. (for review)
+- `shovel-pays-with-any-card` - Any card its player controls can be banished, a
+  Set one too, but not a Token. Only as many as leave a Zombie to send can be
+  paid, and that monster is chosen as it resolves. (for review)
+- `will-o-the-wisp-answers` - A Trap Card used on the Summon itself, or chained
+  directly to an effect that could Special Summon from its player's GY, also one
+  that could take it from elsewhere instead. (for review)
+- `family-plot-tributes` - Monsters from the GY and the field can be mixed. It is
+  a Tribute Summon; those from the GY are banished, not Tributed, so Beanstalk
+  and effects of Tributed monsters don't count them. Not for a Set. With no free
+  zone, one must come from the player's field. (for review)
+- `bite-mark-focus` - Focus monsters only: a Zombie counts only when Zombies are
+  the Duel Spirit's focus. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

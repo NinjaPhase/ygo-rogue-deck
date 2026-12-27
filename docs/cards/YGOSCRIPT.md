@@ -1866,6 +1866,21 @@ How Spelleater applies a Spell Card is in `engine/spelleater.rs` (its script onl
 A ridden Dragon is a card of its own with both cards' effects (`core/src/ridden.rs`): compare
 ids with `ridden::same`, or take the Dragon's with `ridden::plain`.
 
+The Zombie sigils' (`docs/spirit/sigils/14_zombies.md`), in `core/src/engine/graves.rs` but for the simplest:
+
+| Word | |
+|---|---|
+| `when(battles($user))` | a face-up monster of the player's is in a battle that reaches damage calculation (a direct attack too), once for each of the two; `$event.card` the monster, `$event.by` the other. `boost(..., until = damage_calculation)` lasts until the end of the Damage Step (Possession) |
+| `answers_a_raise()` | a condition, with `when(card_activated($opp))`: that card answers a monster's Special Summon from the user's GY, or is chained to an effect that could Special Summon one from there (Will-o'-the-Wisp). An effect that can says so by itself: the compiler looks for `special_summon` of what comes from a GY |
+| `banish_when_it_leaves(cards)` | an action: those face-up monsters are banished when they leave the field. `$out` is the cards (Graverise) |
+| `also_treated_as(cards, ZOMBIE)` | an action: those monsters have that Type too while they are face-up on the field (Outbreak, Robber's Sack) |
+| `sent_to_graveyard_instead_of_banished(filter)` | `continuous:`; if a monster it holds for would be banished, not as a cost, its player can send it to the GY instead. Asked before anything moves, by trying the step on a copy of the Duel (Unmarked Grave, with `limit: once_per_turn;`) |
+| `can_tribute_from_graveyard_for(filter)` | `continuous:`; monsters in the player's GY can be banished as Tributes for the Tribute Summon, not the Set, of a monster in the hand it holds for (Family Plot). `Action::NormalSummon` numbers them from `action::GRAVE_TRIBUTE` |
+
+A cost that banishes a card whose ATK the effect needs notes it first:
+`cost: [ keep(select(...), 1), remember(sum(original_atk, $out.1)), banish($out.1) ];`, then
+`declared()`. `$out.1` is where the card was.
+
 ### Recipes: common sigil shapes
 
 Each is a sigil or curse of the game, whole. Copy the nearest, then look up in

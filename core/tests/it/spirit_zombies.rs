@@ -631,3 +631,82 @@ fn outbreak_takes_nothing_that_didnt_reach_the_gy() {
     run(&mut d);
     assert_eq!((monsters(&d, 0), banished(&d, 1)), (vec![CLOWN], vec![FANG]));
 }
+
+/// Banished "until the End Phase": sent to the GY, it stays there.
+#[test]
+fn unmarked_grave_and_a_card_that_would_return() {
+    const TRANSPORTER: CardId = 36261276; // Interdimensional Matter Transporter
+    for save in [true, false] {
+        let mut d = spirit(&["unmarked_grave"], &[]);
+        place(&mut d, 0, 0, CELTIC, ATT);
+        set_trap(&mut d, 0, 0, TRANSPORTER);
+        d.apply(Action::Activate { source: st(0, 0), targets: vec![mon(0, 0)] }).unwrap();
+        assert_eq!(deciding(&mut d, save), 1);
+        assert_eq!(in_grave(&d, 0, CELTIC), save);
+        next_turn(&mut d, Phase::Main1);
+        assert_eq!((monsters(&d, 0).contains(&CELTIC), in_grave(&d, 0, CELTIC)), (!save, save));
+    }
+}
+
+/// In the opponent's turn too, and it is this sigil's player who is asked.
+#[test]
+fn unmarked_grave_answers_in_the_opponents_turn() {
+    let (mut d, _) = raised(&["graverise:1", "unmarked_grave"], &[], SERVANT);
+    turn_to(&mut d, 1);
+    d.players[1].hand = vec![DARK_HOLE].into();
+    let source = hand_ref(&d, 1, DARK_HOLE);
+    d.apply(Action::Activate { source, targets: vec![] }).unwrap();
+    while !matches!(d.prompt().kind, PromptKind::Pick { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    assert_eq!(d.prompt().player, 0);
+    assert_eq!(deciding(&mut d, true), 1);
+    assert!(in_grave(&d, 0, SERVANT) && d.turn_player == 1);
+}
+
+/// The AI plays Zombie Decks with these sigils, some at random each time,
+/// against cards that banish and destroy: no Duel gets stuck
+/// (`ZOMBIE_DUELS=120` for more).
+#[test]
+fn zombie_duels_play_to_the_end() {
+    use duel_core::ai::{Agent, RuleAgent};
+    use rand::seq::SliceRandom;
+    use rand::SeedableRng;
+    let sigils = [
+        "grave_soil", "shovel", "will_o_the_wisp", "unmarked_grave", "robbers_sack", "bite_mark", "quarantine_sign", "coffin_nail", "funeral_procession", "bandage_roll", "family_plot",
+        "jack_o_lantern", "spirit_board", "cold_spot",
+    ];
+    let ranks = ["graverise:1", "graverise:3", "burial_ground:3", "possession:1", "possession:3", "outbreak:1", "outbreak:3"];
+    let agent = RuleAgent::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/ai/2004.json")).unwrap();
+    let duels: u64 = std::env::var("ZOMBIE_DUELS").ok().and_then(|n| n.parse().ok()).unwrap_or(12);
+    std::thread::scope(|t| {
+        for part in 0..6 {
+            let agent = agent.clone();
+            t.spawn(move || {
+                for seed in (0..duels).filter(|n| n % 6 == part) {
+                    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
+                    let mut ids: Vec<&str> = ranks.choose_multiple(&mut rng, 3).copied().collect();
+                    ids.sort_unstable();
+                    ids.dedup_by_key(|id| id.split(':').next().unwrap());
+                    ids.extend(sigils.choose_multiple(&mut rng, 5));
+                    let (mine, groups) = cards(&ids);
+                    let three = [SERVANT, CLOWN, KYONSHEE, RYU, DESPAIR, SKILLED, DARK_CORE, TORRENTIAL, EVACUATION, JAR, DD_LADY];
+                    let mut deck: Vec<CardId> = three.iter().flat_map(|&c| [c; 3]).collect();
+                    deck.extend([DM, DARK_HOLE, CROSSOUT, BOOK_OF_MOON, SOUL_RELEASE, POT, LIGHT_BANISHER]);
+                    let cfg = DuelConfig { seed, sigils: [mine, Vec::new()], spirits: [Some(dark_magician(groups)), None], ..Default::default() };
+                    let mut d = Duel::new(db(), [deck.clone(), deck], cfg).unwrap().0;
+                    let (mut a, mut b) = (agent.clone(), agent.clone());
+                    let mut seats: [&mut dyn Agent; 2] = [&mut a, &mut b];
+                    log::play(&mut d, &mut seats, None, 20_000);
+                    assert!(d.result.is_some(), "{seed} {ids:?}: stuck on {:?}", d.prompt());
+                    for p in 0..2 {
+                        let pl = &d.players[p];
+                        let all = pl.deck.len() + pl.hand.len() + pl.graveyard.len() + pl.banished.len();
+                        let field = (0..2).flat_map(|q| d.players[q].monsters.iter().flatten().chain(d.players[q].spell_traps.iter().flatten())).count();
+                        assert!(all <= 40 && all + field >= 40, "{seed} {ids:?}: a card was lost or doubled ({all} and {field})");
+                    }
+                }
+            });
+        }
+    });
+}
