@@ -4,7 +4,9 @@
 sets and the duelists' boosters.
 
 To look at every half, pair two, roll a shop or open a pack, open
-[packs.html](packs.html) in a browser. It needs the art in `assets/`.
+[packs.html](packs.html) in a browser. To open a Duel Spirit's starting packs and compare
+them with today's, open [starting_packs.html](starting_packs.html). Both need the art in
+`assets/`.
 
 ## How a pack is made
 
@@ -168,4 +170,5 @@ given by name, and any other change is made there by hand.
 - **Hybrids with a Duel Spirit second:** possible on the page, never rolled in a shop.
 - **Sigils that change rerolls:** none yet. Two that fit: pack 2 still follows your Deck, or
   pack 3 stays your Spirit's.
-- **Starting packs:** which halves each Duel Spirit starts with.
+- **Starting packs:** which halves each Duel Spirit starts with. Suggested: two pure packs of
+  its own and two of another half (`START` in the recipes).

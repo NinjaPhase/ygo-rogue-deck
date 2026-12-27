@@ -4,7 +4,7 @@
     python tools/spirit/make_packs.py make armory veto   # only these halves
     python tools/spirit/make_packs.py check   # the rules every half keeps
     python tools/spirit/make_packs.py shop weevil        # what Pack 2 would be for a Deck
-    python tools/spirit/make_packs.py page    # docs/spirit/packs.html
+    python tools/spirit/make_packs.py page    # docs/spirit/packs.html and starting_packs.html
 
 `make` writes assets/data/spirit/packs.json, the same for the same recipes and
 cards, and says what changed. With it:
@@ -29,6 +29,7 @@ import pack_recipes as recipes  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/data/spirit/packs.json"
 PAGE = ROOT / "docs/spirit/packs.html"
+START_PAGE = ROOT / "docs/spirit/starting_packs.html"
 SIZE, SHARE, EXTRAS = 60, 30, 20
 PREMIUM_EXTRAS = 6
 PLAIN, PLAIN_HIGH = 20, 4  # a Duel Spirit's Normal Monsters; those of Level 5 or 6
@@ -68,6 +69,8 @@ class Card:
     extra_deck = property(lambda c: "fusion" in c.sub)
     # Opens a Duel: the run's packs give up to three of these each.
     starter = property(lambda c: c.monster and c.level <= 4 and not {"fusion", "ritual"} & set(c.sub))
+    # As the game counts them (`is_starter`, core/src/rogue/packs.rs).
+    opens = property(lambda c: c.starter and c.level > 0 and "cannot be normal summoned" not in c.text.lower())
 
 
 def load():
@@ -755,15 +758,49 @@ def odds(halves, by_id):
     print(f"a Duel Spirit's own cards, of 9 opened: {core / n:.1f} pure, {spirit_core / n:.1f} hybrid")
 
 
+def starting(cards):
+    """What each Duel Spirit starts with, as the starting packs' page needs
+    it, and the sets it starts with today: code -> name, picture, cards."""
+    known, db = {c.id for c in cards}, sqlite3.connect(f"file:{ROOT.as_posix()}/assets/data/cards/cards.db?mode=ro", uri=True)
+    short = lambda r: {"short_print": "c", "secret": "x"}.get(r, r[0])
+    rules, shop = (json.loads((ROOT / f"assets/data/rogue/{f}.json").read_text(encoding="utf8")) for f in ("packs", "shop"))
+    starts, sets = [], {}
+    for p in sorted((ROOT / "assets/data/spirit/spirits").glob("*.json")):
+        s = json.loads(p.read_text(encoding="utf8"))
+        kit = s["loadouts"][0]
+        second = recipes.START[s["id"]]
+        starts.append({"id": s["id"], "name": s["name"], "races": [recipes.RACE_AS.get(r, r) for r in s["spirit"].get("races", [])], "staples": kit["staples"], "today": kit["packs"],
+                       "packs": [[s["id"], ""]] * 2 + [[second, ""]] * 2})
+        for code in kit["packs"]:
+            own = ROOT / f"assets/data/cards/packs/{code}.json"
+            if code in sets:
+                continue
+            if own.exists():
+                f = json.loads(own.read_text(encoding="utf8"))
+                sets[code] = {"name": f["name"], "image": f["pack_image"], "own": f.get("kind", "character") == "character", "cards": [[c["id"], short(c["rarity"]), c.get("weight", 1)] for c in f["cards"]]}
+            else:
+                name, image = db.execute("SELECT name, pack_image FROM sets WHERE code = ?", (code,)).fetchone()
+                rows = db.execute("SELECT card_id, rarity FROM set_cards WHERE set_code = ? ORDER BY number", (code,)).fetchall()
+                rows += [(int(i), r) for i, r in rules["extra_cards"].get(code, {}).items() if int(i) not in dict(rows)]
+                sets[code] = {"name": name, "image": image, "own": False, "cards": [[i, short(r), shop["card_weights"].get(str(i), 1)] for i, r in rows]}
+            if gone := [c[0] for c in sets[code]["cards"] if c[0] not in known]:
+                print(f"  {code}: left out, not cards here: {gone}")
+                sets[code]["cards"] = [c for c in sets[code]["cards"] if c[0] in known]
+    return starts, sets
+
+
 def page():
     doc = json.loads(OUT.read_text(encoding="utf8"))
     cards, _ = load()
-    info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter), f"{c.id}_{recipes.ART[c.id]}" if c.id in recipes.ART else c.id, tags(c)] for c in cards}
+    info = {c.id: [c.name, c.kind[0], {"short_print": "c", "secret": "x"}.get(c.rarity, c.rarity[0]), c.race or "/".join(c.sub), c.attr or "", c.level, c.atk, c.text, int(c.starter), f"{c.id}_{recipes.ART[c.id]}" if c.id in recipes.ART else c.id, tags(c), int(c.opens)] for c in cards}
     data = [[h["id"], h["name"], h["kind"], h.get("about") or " & ".join(t.replace("winged", "winged beast").title() for t in h.get("themes", [])), [[c["id"], c.get("weight", 1), int(c.get("share", 0)), int(c.get("home", 0)), 2 if c.get("plain") else 3 if c.get("staple") else int(c.get("extra", 0))] for c in h["cards"]], int(h.get("draft", 0)), h.get("fits")] for h in doc["halves"]]
-    html = (Path(__file__).parent / "packs_page.html").read_text(encoding="utf8")
     j = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    PAGE.write_text(html.replace("/*DATA*/", f"const H={j(data)},C={j(info)},RULE={j(recipes.SHOP)},DECKS={j(test_decks(cards))};"), encoding="utf8", newline="\n")
-    print(PAGE)
+    starts, sets = starting(cards)
+    good = {c.id: RATING[c.name] for c in cards if c.name in RATING}
+    for template, out, extra in (("packs_page.html", PAGE, f"RULE={j(recipes.SHOP)},DECKS={j(test_decks(cards))}"), ("start_page.html", START_PAGE, f"START={j(starts)},SETS={j(sets)},GOOD={j(good)}")):
+        html = (Path(__file__).parent / template).read_text(encoding="utf8")
+        out.write_text(html.replace("/*DATA*/", f"const H={j(data)},C={j(info)},{extra};"), encoding="utf8", newline="\n")
+        print(out)
 
 
 if __name__ == "__main__":

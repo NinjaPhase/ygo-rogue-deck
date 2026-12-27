@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Starting packs</title>
+<!-- Made by tools/spirit/make_packs.py page from start_page.html: edit that. -->
+<style>
+  :root { --bg:#0b1118; --panel:#121c27; --line:#24384a; --ink:#dbe8f2; --dim:#8aa0b3; --a:#4fd6ff; --b:#ffb454; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 "Segoe UI",system-ui,sans-serif; display:grid; grid-template-columns:330px 1fr; height:100vh; }
+  aside { border-right:1px solid var(--line); overflow-y:auto; padding:12px; } main { overflow-y:auto; padding:12px 16px; }
+  h1 { font-size:18px; margin:0 0 8px; } h2 { font-size:14px; margin:14px 0 6px; color:var(--dim); font-weight:600; }
+  button, select { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:4px 8px; }
+  button { cursor:pointer; } button:hover, button:focus-visible, select:focus-visible { border-color:var(--a); outline:none; }
+  button.on { border-color:var(--a); color:var(--a); } button.main { background:var(--a); color:#06222c; font-weight:600; border-color:var(--a); padding:6px 14px; }
+  .who { display:grid; grid-template-columns:1fr 1fr; gap:4px; } .who button { text-align:left; }
+  .slot { display:grid; grid-template-columns:16px 1fr 1fr; gap:4px; align-items:center; margin-bottom:4px; } .slot select { width:100%; min-width:0; } .slot span { color:var(--dim); }
+  .bar { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  table { border-collapse:collapse; width:100%; } td, th { text-align:right; padding:2px 4px; border-bottom:1px solid var(--line); font-weight:400; } td:first-child, th:first-child { text-align:left; } th { color:var(--dim); }
+  .row { display:flex; gap:10px; align-items:center; margin-bottom:8px; } .wrapper { position:relative; width:70px; height:140px; flex:none; } .wrapper img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .cards { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:6px; flex:1; max-width:1000px; }
+  .card { border:2px solid var(--line); border-radius:4px; background:var(--panel); position:relative; font-size:11px; line-height:1.2; } .card img { width:100%; aspect-ratio:1; display:block; object-fit:cover; } .card div { padding:3px; height:32px; overflow:hidden; }
+  .card.m { border-color:#a9763f; } .card.s { border-color:#2f9e83; } .card.t { border-color:#b3487f; } .card.premium::after { content:attr(data-r); position:absolute; top:2px; right:2px; background:#000c; color:#ffd76a; padding:0 4px; border-radius:3px; }
+  .card.good div { color:var(--b); }
+  #info { position:fixed; right:18px; bottom:18px; width:340px; background:#0e1822f5; border:1px solid var(--line); border-radius:6px; padding:12px; display:none; pointer-events:none; }
+  p { margin:4px 0; color:var(--dim); }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Starting packs</h1>
+  <div class="who" id="who"></div>
+  <h2>The four packs</h2>
+  <div id="slots"></div>
+  <div class="bar"><button class="main" id="open">Open them</button><button id="reset">Suggested</button><button id="today">Today's</button></div>
+  <h2>Over 1,000 starts</h2>
+  <table id="stats"></table>
+  <h2>Seen most often</h2>
+  <p id="often"></p>
+</aside>
+<main>
+  <div id="packs"></div>
+  <p id="sum"></p>
+</main>
+<div id="info"></div>
+<script>
+/*DATA*/
+const $ = id => document.getElementById(id), by = Object.fromEntries(H.map(h => [h[0], h])), R = { r: 'R', s: 'SR', u: 'UR', x: 'ScR' };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+let who = START[0], slots = [];
+// A pack is [first half, second or ''] or ['set:CODE', '']. Its cards: [id, rarity, weight].
+function cardsOf([a, b]) {
+  if (a.startsWith('set:')) return SETS[a.slice(4)].cards;
+  const first = by[a][4], have = new Set(first.map(c => c[0]));
+  return [...first, ...(b ? by[b][4].filter(c => c[2] && !have.has(c[0])) : [])].map(c => [c[0], C[c[0]][2], c[1]]);
+}
+// As PackRules::open (core/src/rogue/packs.rs), "premium_starters".
+function prepare(p) {
+  const all = cardsOf(p), once = cs => { const seen = new Set(); return cs.filter(c => !seen.has(C[c[0]][0]) && seen.add(C[c[0]][0])); };
+  const common = once(all.filter(c => c[1] === 'c')), rare = once(all.filter(c => c[1] !== 'c'));
+  return { common, rare, basic: once(p[0].startsWith('set:') && SETS[p[0].slice(4)].own ? common : [...common, ...rare]).filter(c => C[c[0]][11]) };
+}
+function openPack({ common, rare, basic }) {
+  const used = new Set(), draw = pool => {
+    const p = pool.filter(c => !used.has(C[c[0]][0])); if (!p.length) return null;
+    let w = Math.random() * p.reduce((s, c) => s + c[2], 0); const c = p.find(c => (w -= c[2]) <= 0) || p[p.length - 1]; used.add(C[c[0]][0]); return c;
+  };
+  const top = draw(rare.length ? rare : common), got = [], n = Math.min(3, basic.length) - (C[top[0]][11] ? 1 : 0);
+  while (got.length < n) { const c = draw(basic); if (!c) break; got.push(c); }
+  while (got.length < 8) { const c = draw(common) || draw([...common, ...rare]); if (!c) break; got.push(c); }
+  return [...got, top];
+}
+const MEASURES = [
+  ['Monsters', ids => ids.filter(i => C[i][1] === 'm').length], ['Spells', ids => ids.filter(i => C[i][1] === 's').length], ['Traps', ids => ids.filter(i => C[i][1] === 't').length],
+  ['Level 4 or lower', ids => ids.filter(i => C[i][11]).length], ['ATK of the best 8 of those', ids => { const a = ids.filter(i => C[i][11]).map(i => C[i][6]).sort((x, y) => y - x).slice(0, 8); return a.reduce((s, x) => s + x, 0) / (a.length || 1); }],
+  ['Level 5 or higher', ids => ids.filter(i => C[i][1] === 'm' && C[i][5] > 4).length],
+  ["Of the Spirit's Types", ids => who.races.length ? ids.filter(i => who.races.includes(C[i][3])).length : NaN], ["In the Spirit's 60", ids => ids.filter(i => who.body.has(i)).length], ['Strong staples (75+)', ids => ids.filter(i => GOOD[i] >= 75).length], ['Rare or better', (ids, p) => p.flat().filter(c => c[1] !== 'c').length],
+];
+function many(packs, n = 1000) {
+  const ps = packs.map(prepare), sum = MEASURES.map(() => 0), seen = {};
+  for (let k = 0; k < n; k++) {
+    const got = ps.map(openPack), ids = [...who.staples, ...got.flat().map(c => c[0])];
+    MEASURES.forEach((m, i) => sum[i] += m[1](ids, got)); for (const i of new Set(got.flat().map(c => c[0]))) seen[i] = (seen[i] || 0) + 1;
+  }
+  return { mean: sum.map(s => s / n), often: Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([i, k]) => `${C[i][0]} ${Math.round(k / n * 100)}%`) };
+}
+function wrapper([a, b]) {
+  const w = el('div', 'wrapper'), base = '../../assets/img/packs/';
+  for (const f of a.startsWith('set:') ? [SETS[a.slice(4)].image] : b ? [`spirit/${a}_first.webp`, `spirit/${b}_second.webp`] : [`spirit/${a}_pure.webp`]) { const i = el('img'); i.alt = ''; i.src = base + f; w.append(i); }
+  return w;
+}
+function tile([id, r]) {
+  const i = C[id], d = el('div', 'card ' + i[1] + (r !== 'c' ? ' premium' : '') + (GOOD[id] >= 75 ? ' good' : '')), img = el('img'); d.dataset.r = R[r] || '';
+  img.alt = ''; img.src = '../../assets/img/cards_cropped/' + i[9] + '.jpg'; d.append(img, el('div', '', i[0]));
+  d.onmouseenter = () => { const t = $('info'); t.replaceChildren(el('b', '', i[0]), el('p', '', [i[4], i[3], i[1] === 'm' ? 'Level ' + i[5] + ', ' + i[6] + ' ATK' : { s: 'Spell', t: 'Trap' }[i[1]]].filter(Boolean).join(' · ')), el('div', '', i[7])); t.style.display = 'block'; };
+  d.onmouseleave = () => $('info').style.display = 'none';
+  return d;
+}
+function open4() {
+  const got = slots.map(p => openPack(prepare(p))), ids = [...who.staples, ...got.flat().map(c => c[0])], box = $('packs'); box.replaceChildren();
+  got.forEach((cs, k) => { const r = el('div', 'row'), g = el('div', 'cards'); g.append(...cs.map(tile)); r.append(wrapper(slots[k]), g); box.append(r); });
+  const r = el('div', 'row'), g = el('div', 'cards'), l = el('div', '', 'Always'); l.style.cssText = 'width:70px;color:var(--dim)'; g.append(...who.staples.map(i => tile([i, C[i][2]]))); r.append(l, g); box.append(r);
+  $('sum').textContent = `This start, ${ids.length} cards: ` + MEASURES.map(m => [m[0], Math.round(m[1](ids, got))]).filter(m => !isNaN(m[1])).map(m => m.join(' ')).join(' · ');
+}
+function measure() {
+  const now = many(who.today.map(c => ['set:' + c, ''])), mine = many(slots), t = $('stats'); t.replaceChildren();
+  const head = el('tr'); head.append(el('th', '', 'A start has'), el('th', '', 'These'), el('th', '', "Today's")); t.append(head);
+  MEASURES.forEach((m, i) => { const r = el('tr'), f = x => isNaN(x) ? '–' : x > 100 ? Math.round(x) : x.toFixed(1); r.append(el('td', '', m[0]), el('td', '', f(mine.mean[i])), el('td', '', f(now.mean[i]))); t.append(r); });
+  $('often').textContent = mine.often.join(', ');
+}
+function show() {
+  $('who').replaceChildren(...START.map(s => { const b = el('button', s === who ? 'on' : '', s.name); b.onclick = () => pick(s); return b; }));
+  $('slots').replaceChildren(...slots.map((p, k) => {
+    const r = el('div', 'slot'), a = el('select'), b = el('select'), opt = (s, v, t) => { const o = el('option', '', t); o.value = v; s.append(o); };
+    a.setAttribute('aria-label', `Pack ${k + 1}`); b.setAttribute('aria-label', `Pack ${k + 1}, second half`);
+    for (const h of H) opt(a, h[0], h[1]); for (const c in SETS) opt(a, 'set:' + c, SETS[c].name);
+    opt(b, '', 'Pure'); for (const h of H) if (h[2] !== 'spirit' && h[0] !== p[0]) opt(b, h[0], '+ ' + h[1]);
+    a.value = p[0]; b.value = p[1]; b.disabled = p[0].startsWith('set:');
+    a.onchange = () => { slots[k] = [a.value, a.value.startsWith('set:') || a.value === p[1] ? '' : p[1]]; show(); }; b.onchange = () => { slots[k] = [p[0], b.value]; show(); };
+    r.append(el('span', '', String(k + 1)), a, b); return r;
+  }));
+  open4(); measure();
+}
+const suggested = () => slots = who.packs.map(p => [...p]);
+function pick(s) { who = s; suggested(); show(); }
+for (const s of START) s.body = new Set(by[s.id][4].filter(c => !c[4]).map(c => c[0]));
+$('open').onclick = open4; $('reset').onclick = () => { suggested(); show(); }; $('today').onclick = () => { slots = who.today.map(c => ['set:' + c, '']); show(); };
+pick(START[0]);
+</script>
+</body>
+</html>

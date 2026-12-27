@@ -58,6 +58,17 @@ ABOUT = {
 AGAINST = {"Dragon Capture Jar", "Exile of the Wicked", "Warrior Elimination", "Eradicating Aerosol", "Acid Rain", "Last Day of Witch", "Eternal Drought", "Fish Depth Charge", "Breath of Light", "Eternal Rest", "Cold Wave", "Non-Spellcasting Area", "Gravedigger Ghoul"}
 # The second picture of a card already here (Arkana's Dark Magician).
 SAME_CARD = {36996508}
+# The four packs a Duel Spirit starts a run with, suggested: two of its own and
+# two of these, all pure. To try others: docs/spirit/starting_packs.html.
+START = {
+    "command_knight": "warpath",
+    "baby_dragon": "high_roller",
+    "dark_magician": "magical_sword",
+    "blue_eyes_white_dragon": "sky_lords",
+    "red_eyes_black_dragon": "special_talents",
+    "gaia_the_dragon_champion": "dragon_riders",
+    "curse_of_dragon": "dragon_sorcery",
+}
 # Monsters whose home is this two-Type half, whatever their text says.
 HOME = {"Breaker the Magical Warrior": "magical_sword"}  # its cover
 # Pack 2 in the shop after a Duel (docs/spirit/PACKS.md, "In the shop").
