@@ -14,6 +14,8 @@ each script's header has its full usage.
   [ygo-rogue-duelist](https://github.com/Thronior/ygo-rogue-duelist) (CC0).
   They are re-run when upstream changes or a missing card arrives.
 - `dev/` drives a running game, for checking changes by hand or by script.
+- `art.py` keeps the art as numbered versions (`art-v1`, ...) in a private repo; `art.lock` names the one
+  this commit goes with. `check` compares yours with it, `upload` makes yours the next version, `download` fetches it.
 - `release.py` builds the release, `dist/ygo-rogue.zip`, for Windows and Linux (see the README's Building).
 
 ## cards/: the card database (`assets/data/cards/cards.db`)
