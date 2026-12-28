@@ -111,8 +111,8 @@ impl AppInfo {
     /// This build.
     pub fn current() -> Self {
         Self {
-            version: env!("CARGO_PKG_VERSION").to_string(),
-            commit: option_env!("DUEL_GIT_COMMIT").filter(|c| !c.is_empty()).map(str::to_string),
+            version: crate::version::NUMBER.to_string(),
+            commit: crate::version::COMMIT.map(str::to_string),
         }
     }
 }

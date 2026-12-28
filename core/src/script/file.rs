@@ -28,8 +28,7 @@ const SPAN_SIZE: usize = 8 + 8 + 2 + 4;
 
 /// The game's version as the files carry it (rule `file-version`).
 pub fn game_version() -> [u8; 3] {
-    let mut v = env!("CARGO_PKG_VERSION").split('.').map(|p| p.parse::<u8>().unwrap_or(0));
-    [v.next().unwrap_or(0), v.next().unwrap_or(0), v.next().unwrap_or(0)]
+    crate::version::numbers(crate::version::NUMBER)
 }
 
 /// One source-map span: the bytes `start..end` of `cards.dat` came from

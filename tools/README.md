@@ -17,7 +17,7 @@ each script's header has its full usage.
 - `art.py` keeps the art in a private repo of its own; `art.lock` names the commit there that goes with this
   one. `check` compares yours with it, `upload` saves yours, `download` fetches it, `merge` puts two branches'
   new art together, and `tag` makes it the next version (`art-v2`, ...) once its pull request is merged.
-- `release.py` builds the release, `dist/ygo-rogue.zip`, for Windows and Linux (see the README's Building).
+- `release.py` builds the release, `dist/ygo-rogue.zip`, for Windows and Linux; GitHub runs it for each version tag (`docs/RELEASING.md`).
 
 ## cards/: the card database (`assets/data/cards/cards.db`)
 

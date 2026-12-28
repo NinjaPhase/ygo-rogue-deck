@@ -1,4 +1,6 @@
-//! Puts the git commit in `DUEL_GIT_COMMIT` (for duel log headers), and
+//! Puts the git commit in `DUEL_GIT_COMMIT` (`version`: for duel log headers,
+//! and the title screen of a build that isn't a release), checks the tag a
+//! release is built with (`DUEL_VERSION`, from the environment only), and
 //! builds in what the game is configured with at build time:
 //!
 //! - `DUEL_TELEMETRY_URL`: the telemetry server (none: logs are never sent).
@@ -18,6 +20,13 @@ const BUILT_IN: [&str; 4] = ["DUEL_TELEMETRY_URL", "DUEL_TELEMETRY_KEY", "DUEL_S
 
 fn main() {
     println!("cargo:rerun-if-env-changed=DUEL_GIT_COMMIT");
+    println!("cargo:rerun-if-env-changed=DUEL_VERSION");
+    if let Ok(tag) = std::env::var("DUEL_VERSION")
+        && !tag.is_empty()
+        && !is_version(&tag)
+    {
+        panic!("DUEL_VERSION is {tag:?}: it must be a release's tag, such as v0.4.0");
+    }
     // Watched only once it is there: cargo reruns a build script every time
     // for a missing file. A new `.env` is picked up by the next change to a
     // watched variable or file (or `cargo clean -p duel_core`).
@@ -70,6 +79,19 @@ fn main() {
     if let Some(commit) = git(&["rev-parse", "--short", "HEAD"]) {
         println!("cargo:rustc-env=DUEL_GIT_COMMIT={commit}");
     }
+}
+
+/// Whether `tag` is `vX.Y.Z`, or `vX.Y.Z-beta.1` for a pre-release (semver, and
+/// each number fits the byte the compiled scripts have for it).
+fn is_version(tag: &str) -> bool {
+    let v = tag.strip_prefix('v').unwrap_or(tag);
+    let (release, pre) = v.split_once('-').map_or((v, None), |(r, p)| (r, Some(p)));
+    let plain = |n: &str| n == "0" || !n.starts_with('0');
+    let digits = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
+    let numbers: Vec<&str> = release.split('.').collect();
+    numbers.len() == 3
+        && numbers.iter().all(|n| digits(n) && plain(n) && n.parse::<u8>().is_ok())
+        && pre.is_none_or(|p| p.split('.').all(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') && (!digits(id) || plain(id))))
 }
 
 /// `.env` at the repository root, as `(key, value)` pairs.

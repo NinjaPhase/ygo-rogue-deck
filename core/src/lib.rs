@@ -24,6 +24,7 @@ pub mod save;
 pub mod story;
 pub mod settings_file;
 pub mod state;
+pub mod version;
 #[cfg(feature = "update")]
 pub mod update;
 

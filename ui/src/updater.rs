@@ -40,9 +40,9 @@ fn writable(dir: &Path) -> bool {
     ok
 }
 
-/// The version this is: `v0.1.1`.
+/// The version this is: a release's tag (`v0.4.0`), else the commit.
 pub fn version() -> String {
-    format!("v{}", env!("CARGO_PKG_VERSION"))
+    duel_core::version::label().to_string()
 }
 
 /// Start the game again, with the same arguments.
