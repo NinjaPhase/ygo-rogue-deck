@@ -2,7 +2,7 @@
 
 The Spirit for Insect monsters.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|

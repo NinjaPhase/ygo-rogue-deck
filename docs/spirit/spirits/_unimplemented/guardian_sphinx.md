@@ -2,7 +2,7 @@
 
 The Spirit for Rock monsters.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -20,7 +20,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 - **Main idea:** Face-down monsters and DEF.
 - **Side idea:** Attacking with DEF.
 - It turns itself face-down every turn, as
-  [Jack-in-the-Box](../sigils/02_level_3_or_lower.md) wants.
+  [Jack-in-the-Box](../../sigils/02_level_3_or_lower.md) wants.
 
 ## To settle
 

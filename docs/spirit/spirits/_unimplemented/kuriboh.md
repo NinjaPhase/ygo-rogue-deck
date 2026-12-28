@@ -2,7 +2,7 @@
 
 Survive with a field of small monsters.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -24,8 +24,8 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 ## How it plays
 
 The focus is a Level, not a Type, so the groups in [Level 3 or
-lower](../sigils/02_level_3_or_lower.md) and every focus group fit. With [Reflection
-Mirror](../sigils/08_spellcasters_and_spells.md), each small monster sent to the GY
+lower](../../sigils/02_level_3_or_lower.md) and every focus group fit. With [Reflection
+Mirror](../../sigils/08_spellcasters_and_spells.md), each small monster sent to the GY
 threatens a Spell/Trap Card.
 
 ## To settle

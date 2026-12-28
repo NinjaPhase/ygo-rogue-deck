@@ -2,7 +2,7 @@
 
 The Spirit for Plant monsters.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -21,7 +21,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 - **Main idea:** Your own Tokens.
 - **Side idea:** Blooming: trading Tokens for Plants.
 - It is Level 3 and leaves 2 Tokens, so the groups in [Level 3 or
-  lower](../sigils/02_level_3_or_lower.md) fit too.
+  lower](../../sigils/02_level_3_or_lower.md) fit too.
 
 ## To settle
 

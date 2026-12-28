@@ -73,7 +73,7 @@ they name.
 Bite Mark, your starting sigil, sends a card each time a Zombie's attack does damage, so hit often
 rather than hard: many small attacks send more cards than a big one. Take the best monster that
 falls, get stronger for the rest, and win by damage or by an empty Deck. The theme for your own GY
-is [Skull Servant](35_skull_servant.md)'s.
+is [Skull Servant](05_skull_servant.md)'s.
 
 ## How fast their Deck runs out
 

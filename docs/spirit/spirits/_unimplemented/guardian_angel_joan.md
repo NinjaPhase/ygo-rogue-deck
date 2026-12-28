@@ -2,7 +2,7 @@
 
 The Spirit for Fairy monsters.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 
 - **Main idea:** Gaining LP.
 - **Side idea:** "The Sanctuary in the Sky".
-- It is a LIGHT monster that gains LP, as [Daylight](../sigils/04_light_and_dark.md)
+- It is a LIGHT monster that gains LP, as [Daylight](../../sigils/04_light_and_dark.md)
   wants.
 
 ## To settle

@@ -2,7 +2,7 @@
 
 Swarm: small Spellcasters avenge each other.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -26,5 +26,5 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 ## How it plays
 
 Like her card, she grows stronger from those who fell, so small Spellcasters can be
-traded freely. [Reflection Mirror](../sigils/08_spellcasters_and_spells.md) makes each
+traded freely. [Reflection Mirror](../../sigils/08_spellcasters_and_spells.md) makes each
 one lost cost your opponent too.

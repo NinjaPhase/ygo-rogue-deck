@@ -1,4 +1,4 @@
-//! Vampire Lord in a Duel (`docs/spirit/spirits/15_vampire_lord.md`).
+//! Vampire Lord in a Duel (`docs/spirit/spirits/08_vampire_lord.md`).
 
 use super::*;
 use duel_core::action::THEIR_GRAVE_TRIBUTE;

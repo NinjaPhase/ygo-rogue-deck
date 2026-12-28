@@ -2,7 +2,7 @@
 
 The Spirit for Fiend monsters.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -15,8 +15,8 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 - **Main idea:** Tributes.
 - **Side idea:** Making your opponent discard.
 - It is a DARK Normal Monster, as "Dark Magician" is, so [Storybook and Old
-  Guard](../sigils/01_normal_monsters.md) and
-  [Nightfall](../sigils/04_light_and_dark.md) work for it.
+  Guard](../../sigils/01_normal_monsters.md) and
+  [Nightfall](../../sigils/04_light_and_dark.md) work for it.
 
 ## To settle
 

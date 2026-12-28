@@ -2,7 +2,7 @@
 
 Tempo: break their Spell/Trap Cards, then attack.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -29,5 +29,5 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 
 A Spellcaster called a warrior: the Spirit for a Deck of both Types. An Equip Spell Card
 places a counter and arms a monster, which joins
-[Arcana](../sigils/08_spellcasters_and_spells.md) and
-[Armory](../sigils/09_warriors_and_equips.md).
+[Arcana](../../sigils/08_spellcasters_and_spells.md) and
+[Armory](../../sigils/09_warriors_and_equips.md).

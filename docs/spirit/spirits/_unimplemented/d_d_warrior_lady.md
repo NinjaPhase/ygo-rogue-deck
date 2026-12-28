@@ -2,7 +2,7 @@
 
 Attrition: leave them nothing to bring back.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -27,7 +27,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 ## How it plays
 
 Even a lost battle is a trade. The answer to Zombies and other GY Decks, with
-[Rift](../sigils/09_warriors_and_equips.md).
+[Rift](../../sigils/09_warriors_and_equips.md).
 
 ## To settle
 

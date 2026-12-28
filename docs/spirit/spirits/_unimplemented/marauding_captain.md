@@ -2,7 +2,7 @@
 
 Swarm: a squad of small Warriors.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -27,8 +27,8 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 
 ## How it plays
 
-The army is the weapon: [Round Table](../sigils/09_warriors_and_equips.md) for the
-Warriors, [Little Army](../sigils/02_level_3_or_lower.md) for the small ones.
+The army is the weapon: [Round Table](../../sigils/09_warriors_and_equips.md) for the
+Warriors, [Little Army](../../sigils/02_level_3_or_lower.md) for the small ones.
 
 ## To settle
 

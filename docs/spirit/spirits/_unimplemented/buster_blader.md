@@ -2,7 +2,7 @@
 
 One armed champion.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -26,10 +26,10 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 ## How it plays
 
 Everything goes on one Warrior, as [Armory and Lone
-Wolf](../sigils/09_warriors_and_equips.md) want. Losing it hurts.
+Wolf](../../sigils/09_warriors_and_equips.md) want. Losing it hurts.
 
 ## To settle
 
 - Slayer's Tally counts your opponent's GY, which
-  [Rift](../sigils/09_warriors_and_equips.md) empties.
+  [Rift](../../sigils/09_warriors_and_equips.md) empties.
 - Heavy Swing does what Dojo's Rank I does for every Warrior monster.

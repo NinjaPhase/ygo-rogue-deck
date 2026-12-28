@@ -2,7 +2,7 @@
 
 Growth: the Spirit levels up during the run.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -30,7 +30,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 After each of the first two Shadow Duels it levels up, as well as gaining a buff.
 
 It needs a group about "LV" monsters (RPG Expert, which isn't in the [list of
-groups](../COMMON_SIGILS.md) yet): battles won place EXP Counters on the Duel Spirit,
+groups](../../COMMON_SIGILS.md) yet): battles won place EXP Counters on the Duel Spirit,
 and removing them levels up a monster.
 
 ## To settle

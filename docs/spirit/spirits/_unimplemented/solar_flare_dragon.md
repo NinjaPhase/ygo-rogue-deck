@@ -2,7 +2,7 @@
 
 The Spirit for Pyro monsters.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -20,7 +20,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 - **Main idea:** Effect damage.
 - **Side idea:** Banishing from your GY.
 - It is a FIRE monster that deals effect damage, as
-  [Brushfire](../sigils/05_elements.md) wants.
+  [Brushfire](../../sigils/05_elements.md) wants.
 
 ## To settle
 

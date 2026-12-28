@@ -1,4 +1,4 @@
-//! Skull Servant in a Duel (`docs/spirit/spirits/35_skull_servant.md`).
+//! Skull Servant in a Duel (`docs/spirit/spirits/05_skull_servant.md`).
 
 use super::*;
 use duel_core::action::{GRAVE_HAND, GRAVE_TRIBUTE};

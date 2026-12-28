@@ -2,7 +2,7 @@
 
 Luck: coin tosses and die rolls.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -26,7 +26,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 ## How it plays
 
 It needs a group about coins and dice (High Roller, which isn't in the [list of
-groups](../COMMON_SIGILS.md) yet): bad results place Luck Counters on the Duel Spirit,
+groups](../../COMMON_SIGILS.md) yet): bad results place Luck Counters on the Duel Spirit,
 and removing them repeats a toss or roll.
 
 ## To settle

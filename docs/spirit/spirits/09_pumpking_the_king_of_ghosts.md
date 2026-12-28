@@ -59,5 +59,5 @@ Plants give them a way back.
   public release.)
 - **Sigils for Plants:** effects of the [Zombie sigils](../sigils/14_zombies.md) that say "focus
   monster" include Plants for this Spirit; those that say only "Zombie" don't. Plants could get
-  a file of their own, with [Dandylion](23_dandylion.md)'s ideas.
+  a file of their own, with [Dandylion](_unimplemented/dandylion.md)'s ideas.
 - **The numbers** are first guesses, none measured.

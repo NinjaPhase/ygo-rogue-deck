@@ -1,5 +1,5 @@
 //! Pumpking the King of Ghosts in a Duel
-//! (`docs/spirit/spirits/34_pumpking_the_king_of_ghosts.md`).
+//! (`docs/spirit/spirits/09_pumpking_the_king_of_ghosts.md`).
 
 use super::*;
 

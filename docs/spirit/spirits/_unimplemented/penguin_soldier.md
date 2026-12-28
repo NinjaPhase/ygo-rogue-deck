@@ -2,7 +2,7 @@
 
 The Spirit for Aqua monsters.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -18,7 +18,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 
 - **Main idea:** Returning monsters to the hand.
 - **Side idea:** "Umi".
-- It is a Level 2 FLIP monster, as [Jack-in-the-Box](../sigils/02_level_3_or_lower.md)
+- It is a Level 2 FLIP monster, as [Jack-in-the-Box](../../sigils/02_level_3_or_lower.md)
   wants.
 
 ## To settle

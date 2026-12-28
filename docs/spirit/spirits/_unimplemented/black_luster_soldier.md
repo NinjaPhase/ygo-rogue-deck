@@ -2,7 +2,7 @@
 
 Rituals and Equips: one giant.
 
-The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
+The rules every Duel Spirit follows are in [SPIRITS.md](../../SPIRITS.md).
 
 | | |
 |---|---|
@@ -26,9 +26,9 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 ## How it plays
 
 Find the Ritual, Summon one giant, then arm it. The mirror of
-[Relinquished](04_relinquished.md).
+[Relinquished](relinquished.md).
 
 ## To settle
 
-- Light and Dark and [Twilight](../sigils/04_light_and_dark.md)'s Rank II both banish
+- Light and Dark and [Twilight](../../sigils/04_light_and_dark.md)'s Rank II both banish
   LIGHT and DARK monsters from your GY.
