@@ -852,3 +852,140 @@ fn deed_gaia_rides_and_the_curse_eats() {
     };
     assert!(eaten(CURSE) && !eaten(SPEAR));
 }
+
+// ------------------------------------------------------------ Mastery
+
+fn sorted(mut ids: Vec<CardId>) -> Vec<CardId> {
+    ids.sort_unstable();
+    ids
+}
+
+#[test]
+fn deed_the_chick_grows_up() {
+    for by_chick in [true, false] {
+        let mut d = dragon(RED_EYES, &[], &[RED_EYES]);
+        if by_chick {
+            place(&mut d, 0, 0, CHICK, ATT);
+            let targets = options_at(&d, mon(0, 0)).remove(0);
+            d.apply(Action::Activate { source: mon(0, 0), targets }).unwrap();
+            playing_out(&mut d, true);
+        } else {
+            (0..2).for_each(|z| place(&mut d, 0, z, CHICK, ATT));
+            summon(&mut d, RED_EYES);
+            run(&mut d);
+        }
+        assert_eq!(monsters(&d, 0), [RED_EYES]);
+        assert_eq!(d.spirit_deeds(0), if by_chick { vec!["chick_grew_up"] } else { vec![] });
+    }
+}
+
+#[test]
+fn deed_the_winning_field() {
+    let won = |mine: &[CardId]| {
+        let mut d = warriors(&[], &[OOKAZI]);
+        mine.iter().enumerate().for_each(|(z, &id)| place(&mut d, 0, z, id, ATT));
+        d.players[1].lp = 100;
+        assert!(d.spirit_deeds(0).is_empty());
+        cast(&mut d, OOKAZI);
+        assert!(d.is_over());
+        d.spirit_deeds(0)
+    };
+    assert_eq!(won(&[CELTIC; 5]), ["five_warriors_won"]);
+    assert!(won(&[CELTIC; 4]).is_empty() && won(&[CELTIC, CELTIC, CELTIC, CELTIC, FANG]).is_empty());
+    assert_eq!(won(&[BLUE_EYES; 3]), ["three_blue_eyes_won"]);
+    assert!(won(&[BLUE_EYES; 2]).is_empty());
+}
+
+#[test]
+fn deed_six_counters_are_removed() {
+    let mut d = stocked(&["spell_fed_wings"], &[CURSE], 3);
+    for n in 1..=3 {
+        d.players[0].hand = vec![CURSE].into();
+        d.players[0].monsters.iter_mut().for_each(|m| *m = None);
+        counters(&mut d, 3);
+        let (hand_idx, had) = (d.players[0].hand.iter().position(|&c| c == CURSE).unwrap(), d.spirit_counters(0));
+        d.apply(Action::NormalSummon { hand_idx, tributes: vec![] }).unwrap();
+        run(&mut d);
+        assert_eq!(d.spirit_counters(0), had - 2);
+        assert_eq!(d.spirit_deeds(0).contains(&"six_counters"), n == 3, "{n}");
+        turn_to(&mut d, 1);
+        turn_to(&mut d, 0);
+    }
+}
+
+#[test]
+fn deed_the_champion_enters() {
+    let mut d = rides(2, &[], &[GAIA]);
+    place(&mut d, 0, 0, CURSE, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    ride(&mut d, 1, &[mon(0, 0), CardRef::hand(0, 0), mon(0, 1)]);
+    use_sigil(&mut d, 0);
+    playing_out(&mut d, true);
+    assert_eq!(monsters(&d, 0), [CHAMPION]);
+    assert!(d.spirit_deeds(0).contains(&"champion_entered") && !d.spirit_deeds(0).contains(&"swallowed_fusion"));
+    // Not by Polymerization.
+    let mut d = champion(&[], &[POLY, CURSE, GAIA]);
+    play_card(&mut d, POLY);
+    assert_eq!(monsters(&d, 0), [CHAMPION]);
+    assert!(d.spirit_deeds(0).is_empty());
+}
+
+#[test]
+fn deed_a_ridden_dragon_wins() {
+    for ridden in [true, false] {
+        let mut d = rides(2, &[], &[CELTIC]);
+        place(&mut d, 0, 0, SPEAR, ATT);
+        if ridden {
+            ride(&mut d, 1, &[mon(0, 0), CardRef::hand(0, 0)]);
+        }
+        to_battle(&mut d);
+        d.players[1].lp = 100;
+        super::attack(&mut d, 0, AttackTarget::Direct);
+        assert!(d.is_over());
+        assert_eq!(d.spirit_deeds(0).contains(&"ridden_dragon_won"), ridden);
+    }
+}
+
+#[test]
+fn deed_a_swallowed_spell_wins() {
+    // From the Dragon, and from the hand.
+    for swallowed in [true, false] {
+        let mut d = dragon(CURSE, &["spelleater:1"], &[OOKAZI]);
+        if swallowed {
+            fed(&mut d, 0, OOKAZI, 3);
+            d.players[1].lp = 100;
+            use_sigil(&mut d, 0);
+            run(&mut d);
+        } else {
+            d.players[1].lp = 100;
+            cast(&mut d, OOKAZI);
+        }
+        assert!(d.is_over());
+        assert_eq!(d.spirit_deeds(0).contains(&"swallowed_spell_won"), swallowed);
+    }
+}
+
+/// "Curse of Dragon" fuses with the "Polymerization" it was holding.
+#[test]
+fn deed_the_curse_becomes_what_it_ate() {
+    // It eats the one that fused "Thousand Dragon" first.
+    let mut d = dragon(CURSE, &["spelleater:1"], &[POLY, BABY, WIZARD]);
+    d.players[0].extra = vec![THOUSAND, CHAMPION].into();
+    place(&mut d, 0, 0, CURSE, ATT);
+    let source = hand_ref(&d, 0, POLY);
+    let targets = options_at(&d, source).remove(0);
+    d.apply(Action::Activate { source, targets }).unwrap();
+    to_position(&mut d);
+    d.apply(Action::ChoosePosition { defense: false }).unwrap();
+    run_to_pick(&mut d);
+    d.apply(Action::Pick { card: mon(0, 0) }).unwrap();
+    run(&mut d);
+    assert_eq!(swallowed(&d, 0), [POLY]);
+    d.players[0].monsters[0].as_mut().unwrap().spell_counters = 3;
+    give(&mut d, GAIA);
+    use_sigil(&mut d, 0);
+    playing_out(&mut d, true);
+    assert_eq!(sorted(monsters(&d, 0)), sorted(vec![CHAMPION, THOUSAND]));
+    assert!(in_grave(&d, 0, CURSE) && in_grave(&d, 0, GAIA) && in_grave(&d, 0, POLY));
+    assert!(d.spirit_deeds(0).contains(&"swallowed_fusion") && !d.spirit_deeds(0).contains(&"champion_entered"));
+}

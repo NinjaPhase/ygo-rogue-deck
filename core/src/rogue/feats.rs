@@ -78,6 +78,48 @@ pub const HIDDEN: &[(&str, Option<&str>)] = &[
     ("zombies_ate_the_plant", Some("pumpking_the_king_of_ghosts")),
 ];
 
+/// Each Duel Spirit's own achievements: the Spirit, what was done in a Duel
+/// as it (`Duel::spirit_deeds`; `three_pumpkins` is `DuelStats`'s), and what
+/// must be won for it to count. Kept in [`super::Profile::feats`] by
+/// [`mastery_feat`].
+pub const MASTERY: &[(&str, &str, Needs)] = &[
+    ("command_knight", "five_warriors_won", Needs::Nothing),
+    ("baby_dragon", "small_one_won", Needs::Run),
+    ("dark_magician", "six_counters", Needs::Nothing),
+    ("red_eyes_black_dragon", "chick_grew_up", Needs::Nothing),
+    ("blue_eyes_white_dragon", "three_blue_eyes_won", Needs::Nothing),
+    ("skull_servant", "servant_won", Needs::Nothing),
+    ("skull_servant", "deck_refilled", Needs::Nothing),
+    ("gaia_the_dragon_champion", "champion_entered", Needs::Nothing),
+    ("gaia_the_dragon_champion", "ridden_dragon_won", Needs::Nothing),
+    ("curse_of_dragon", "swallowed_spell_won", Needs::Nothing),
+    ("curse_of_dragon", "swallowed_fusion", Needs::Nothing),
+    ("vampire_lord", "won_by_deck_out", Needs::Nothing),
+    ("vampire_lord", "theirs_won", Needs::Nothing),
+    ("pumpking_the_king_of_ghosts", "pumpking_rose", Needs::Nothing),
+    ("pumpking_the_king_of_ghosts", "three_pumpkins", Needs::Nothing),
+];
+
+/// What must be won for one of [`MASTERY`] to count. (A deed that is a won
+/// Duel is only ever noted for its winner.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Needs {
+    Nothing,
+    /// The run, with that Duel.
+    Run,
+}
+
+/// The name of one of [`MASTERY`] in [`super::Profile::feats`]: a hidden
+/// achievement may be for the same deed.
+pub fn mastery_feat(deed: &str) -> String {
+    format!("mastery:{deed}")
+}
+
+/// ... and of a Duel won as `spirit` with its own monster on the field.
+pub fn in_person_feat(spirit: &str) -> String {
+    format!("in_person:{spirit}")
+}
+
 /// Counts that add up across runs: credited to the profile once each.
 pub(super) const COUNTERS: &[&str] = &["dice_rolled", "coins_tossed", "singles_bought"];
 

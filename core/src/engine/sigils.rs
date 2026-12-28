@@ -182,6 +182,8 @@ pub(super) struct SigilState {
     /// How often each player Special Summoned each Zombie from their GY.
     pub(super) comebacks: Vec<(PlayerId, crate::pile::Uid, u32)>,
     pub(super) treats: [[bool; 3]; 2],
+    /// The Spell Counters each player removed.
+    pub(super) counters_spent: [u32; 2],
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }

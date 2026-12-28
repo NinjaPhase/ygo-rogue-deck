@@ -318,6 +318,7 @@ fn deed_won_with_one_of_theirs() {
         super::attack(&mut d, z, if direct { AttackTarget::Direct } else { AttackTarget::Monster(0) });
         assert!(d.is_over());
         assert_eq!(d.spirit_deeds(0).contains(&"won_with_theirs"), want, "{theirs} {direct}");
+        assert_eq!(d.spirit_deeds(0).contains(&"theirs_won"), theirs, "{direct}: against a monster too");
     }
     // Without winning, it doesn't count.
     let mut d = lord(&[FEEDS, "graverise:1"], &[]);

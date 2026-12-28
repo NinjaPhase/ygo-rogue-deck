@@ -27,6 +27,11 @@ const RED_EYES: [CardId; 3] = [74677422, 64335804, 96561011];
 const VAMPIRE_GENESIS: CardId = 22056710;
 const VAMPIRE_BABY: CardId = 56387350;
 const SKULL_SERVANT: CardId = 32274490;
+const BLUE_EYES: CardId = 89631139;
+const BLACK_DRAGONS_CHICK: CardId = 36262024;
+const GAIA_THE_DRAGON_CHAMPION: CardId = 66889139;
+const PUMPKING: CardId = 29155212;
+const PUMPKIN_TOKEN: CardId = 190000062;
 
 /// The original ATK of what "Vampire Baby" takes, and of what "Skull Servant"
 /// destroys, at least; and the monsters raised for Back to Work.
@@ -35,6 +40,8 @@ const SERVANT_FELLS: i32 = 3000;
 const RAISES: u32 = 5;
 /// How often the same Zombie comes back to unlock Pumpking.
 const COMEBACKS: u32 = 3;
+/// The Spell Counters removed in one Duel for Counter Spell.
+const SPENT: u32 = 6;
 
 impl Duel {
     fn my_rule(&self, kind: u16, r: CardRef) -> bool {
@@ -222,10 +229,11 @@ impl Duel {
         if self.has_players_rule(p, players_rule::TWO_SWALLOWED) { 2 } else { 1 }
     }
 
-    // ---- Unlocks and hidden achievements ----
+    // ---- Unlocks and achievements ----
 
     /// What `p` did this Duel that can open a Duel Spirit (the names of
-    /// `rogue::DEEDS`) or earns a hidden achievement (`rogue::HIDDEN`).
+    /// `rogue::DEEDS`) or earns an achievement (`rogue::HIDDEN`,
+    /// `rogue::MASTERY`).
     pub fn spirit_deeds(&self, p: PlayerId) -> Vec<&'static str> {
         self.lasting.sigils.deeds[p].clone()
     }
@@ -249,6 +257,15 @@ impl Duel {
             let (p, by) = (r.player, m.summoned_by);
             if self.is_card(r, COMMAND_KNIGHT) && by.is_some_and(|b| self.name_key(b) == self.name_key(MARAUDING_CAPTAIN)) {
                 self.deed(p, "captain_called_knight");
+            }
+            if self.is_card(r, RED_EYES[0]) && by.is_some_and(|b| self.name_key(b) == self.name_key(BLACK_DRAGONS_CHICK)) {
+                self.deed(p, "chick_grew_up");
+            }
+            if self.is_card(r, GAIA_THE_DRAGON_CHAMPION) && by.is_some_and(|b| self.sigil_name(b) == Some("rider_and_mount")) {
+                self.deed(p, "champion_entered");
+            }
+            if self.is_card(r, PUMPKING) && by.is_some_and(|b| self.sigil_name(b) == Some("haunted_patch")) {
+                self.deed(p, "pumpking_rose");
             }
             if self.is_card(r, TOON_DRAGON) {
                 self.deed(p, "toon_dragon_summoned");
@@ -322,6 +339,74 @@ impl Duel {
         {
             self.deed(by.player, "servant_felled_a_giant");
         }
+    }
+
+    /// The monster at `by` just inflicted battle damage, as an attacker or
+    /// attacked: did it win the Duel?
+    pub(super) fn note_battle_win(&mut self, by: CardRef) {
+        let p = by.player;
+        if !matches!(self.result, Some(DuelResult::Win { winner, .. }) if winner == p) {
+            return;
+        }
+        if (1..=3).contains(&self.level_of(by)) {
+            self.deed(p, "small_one_won");
+        }
+        if self.is_card(by, SKULL_SERVANT) {
+            self.deed(p, "servant_won");
+        }
+        if self.is_dragon(by) && self.equipped_with_warrior(by) {
+            self.deed(p, "ridden_dragon_won");
+        }
+        if self.field_card(by).is_some_and(|m| m.raised_by == Some(p)) {
+            self.deed(p, "theirs_won");
+        }
+    }
+
+    /// `winner` just won: what they control.
+    pub(super) fn note_winning_field(&mut self, winner: PlayerId) {
+        if self.spirit(winner).is_none() {
+            return;
+        }
+        let up: Vec<CardRef> = (0..MONSTER_ZONES).map(|z| CardRef::monster(winner, z)).filter(|&r| self.field_card(r).is_some_and(|m| m.position.is_face_up())).collect();
+        if up.iter().filter(|&&r| self.races_of(r).iter().any(|t| t.eq_ignore_ascii_case("warrior"))).count() >= 5 {
+            self.deed(winner, "five_warriors_won");
+        }
+        if up.iter().filter(|&&r| self.is_card(r, BLUE_EYES)).count() >= 3 {
+            self.deed(winner, "three_blue_eyes_won");
+        }
+    }
+
+    /// The effect resolving is a Spell Card's that Spelleater applied.
+    fn spelleater_applies(&self) -> bool {
+        self.lasting.sigils.applying.is_some_and(|g| self.sigil_name(g) == Some("spelleater"))
+    }
+
+    /// The effect of a card just inflicted damage to `p`.
+    pub(super) fn note_burn_win(&mut self, p: PlayerId) {
+        let by = opponent(p);
+        if matches!(self.result, Some(DuelResult::Win { winner, .. }) if winner == by) && self.effect_player == Some(by) && self.spelleater_applies() {
+            self.deed(by, "swallowed_spell_won");
+        }
+    }
+
+    /// `p` Fusion Summoned the monster at `r` with the card `by`.
+    pub(super) fn note_fused(&mut self, p: PlayerId, r: CardRef, by: CardId) {
+        if self.name_key(by) == self.name_key(POLYMERIZATION) && self.is_card(r, GAIA_THE_DRAGON_CHAMPION) && self.spelleater_applies() {
+            self.deed(p, "swallowed_fusion");
+        }
+    }
+
+    /// `p` removed `n` Spell Counters.
+    pub(super) fn note_counters(&mut self, p: PlayerId, n: u32) {
+        self.lasting.sigils.counters_spent[p] += n;
+        if self.lasting.sigils.counters_spent[p] >= SPENT {
+            self.deed(p, "six_counters");
+        }
+    }
+
+    /// The face-up "Pumpkin Tokens" `p` controls.
+    pub fn pumpkins(&self, p: PlayerId) -> u32 {
+        (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).filter(|&r| self.is_card(r, PUMPKIN_TOKEN)).count() as u32
     }
 
     /// The attacking monster at `by` just inflicted battle damage, with a

@@ -640,6 +640,7 @@ impl Duel {
         let z = self.vm_special_summon(me, fusion, position, true, by, procedure, ev)?;
         let at = CardRef::monster(me, z);
         self.fusion_mats.push((self.tracked(at)?, mats));
+        self.note_fused(me, at, by);
         Some(at)
     }
 

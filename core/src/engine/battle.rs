@@ -701,6 +701,9 @@ impl Duel {
                         self.effect_player = before;
                     }
                     self.lasting.damage_by = None;
+                    if !over && !as_effect {
+                        self.note_battle_win(source);
+                    }
                     if !over && source == a_ref {
                         self.note_last_attack(source, d_battler.is_none());
                     }

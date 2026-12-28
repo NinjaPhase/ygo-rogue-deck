@@ -14,6 +14,8 @@ use crate::engine::TOP_RANK;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AchievementSet {
     Spirits,
+    InPerson,
+    Mastery,
     Groups,
     SpiritFeats,
     Discoveries,
@@ -25,7 +27,7 @@ pub enum AchievementSet {
 }
 
 impl AchievementSet {
-    pub const SPIRIT: [Self; 5] = [Self::Spirits, Self::Groups, Self::SpiritFeats, Self::Discoveries, Self::Hidden];
+    pub const SPIRIT: [Self; 7] = [Self::Spirits, Self::InPerson, Self::Mastery, Self::Groups, Self::SpiritFeats, Self::Discoveries, Self::Hidden];
     pub const ROGUE: [Self; 4] = [Self::Duelists, Self::Feats, Self::Challenge, Self::Sigils];
 
     pub fn mode(self) -> Mode {
@@ -35,6 +37,8 @@ impl AchievementSet {
     pub fn name(self) -> &'static str {
         match self {
             Self::Spirits => "Spirits",
+            Self::InPerson => "In Person",
+            Self::Mastery => "Mastery",
             Self::Groups => "Groups",
             Self::SpiritFeats | Self::Feats => "Feats",
             Self::Discoveries => "Discoveries",
@@ -48,6 +52,8 @@ impl AchievementSet {
     pub fn icon(self) -> &'static str {
         match self {
             Self::Spirits => "auto_awesome",
+            Self::InPerson => "person",
+            Self::Mastery => "star",
             Self::Groups => "layers",
             Self::SpiritFeats | Self::Feats => "military_tech",
             Self::Discoveries => "visibility",
@@ -96,13 +102,49 @@ const SPIRIT_FEATS: &[(&str, &str, &str, u32, &str)] = &[
     ("spirit_five_groups", "Spread Thin", "category", 1, "Have 5 active groups at the same time"),
     ("spirit_six_sigils", "Full Circuit", "diamond", 1, "Win a Duel with 6 sigils in slots"),
     ("spirit_one_sigil", "Less Is More", "remove_circle", 1, "Win a Shadow Duel with only 1 sigil in a slot"),
-    ("spirit_in_person", "In Person", "person", 1, "Win a Duel while you control a monster with your Duel Spirit's name"),
     ("spirit_overkill", "Overkill", "bolt", 1, "Inflict 5000 or more damage at once"),
     ("spirit_untouched", "Untouched", "shield", 1, "Win a Shadow Duel without losing LP"),
     ("spirit_back_to_work", "Back to Work", "replay", 1, "Special Summon 5 monsters from a GY in the same Duel"),
     ("spirit_cemetery", "Crowded Cemetery", "deceased", 1, "Have 20 monsters in your GY at the same time"),
-    ("spirit_second_wind", "Second Wind", "refresh", 1, "Win a Duel after Skull Servant's passive shuffled cards into your empty Deck"),
     ("spirit_max_coins", "Hoarder's Luck", "monetization_on", 300, "Hold 300 coins at once"),
+];
+
+/// Each Spirit's own ([`super::MASTERY`]): the deed, name, icon, text.
+const MASTERY_NAMES: &[(&str, &str, &str, &str)] = &[
+    ("five_warriors_won", "Full Formation", "group", "Win a Duel while you control 5 Warrior monsters"),
+    ("small_one_won", "Small but Mighty", "trending_up", "Win a run whose last damage is battle damage from your Level 3 or lower monster"),
+    ("six_counters", "Counter Spell", "auto_awesome", "Remove 6 Spell Counters in the same Duel"),
+    ("chick_grew_up", "They Grow Up So Fast", "favorite", "Summon \"Red-Eyes Black Dragon\" with the effect of \"Black Dragon's Chick\""),
+    ("three_blue_eyes_won", "Three of a Kind", "stacks", "Win a Duel while you control 3 \"Blue-Eyes White Dragon\""),
+    ("servant_won", "Bone to Pick", "skull", "Win a Duel by battle damage from your \"Skull Servant\""),
+    ("deck_refilled", "From the Top", "refresh", "Have cards shuffled into your empty Deck by your Duel Spirit's passive effect"),
+    (
+        "champion_entered",
+        "Champion's Entrance",
+        "crown",
+        "Fusion Summon \"Gaia the Dragon Champion\" by sending \"Curse of Dragon\" and the \"Gaia The Fierce Knight\" equipped to it to the GY",
+    ),
+    ("ridden_dragon_won", "Dragonback", "swords", "Win a Duel by battle damage from your Dragon monster equipped with a Warrior monster"),
+    ("swallowed_spell_won", "Heartburn", "local_fire_department", "Win a Duel by the damage of a Spell Card applied by Spelleater"),
+    ("swallowed_fusion", "You Are What You Eat", "sync", "Fusion Summon \"Gaia the Dragon Champion\" with a \"Polymerization\" applied by Spelleater"),
+    ("won_by_deck_out", "Bled Dry", "style", "Win a Duel because your opponent cannot draw a card"),
+    ("theirs_won", "Family Feud", "back_hand", "Win a Duel by battle damage from a monster you Special Summoned from your opponent's GY"),
+    ("pumpking_rose", "Long Live the King", "crown", "Special Summon \"Pumpking the King of Ghosts\" from your GY with your Duel Spirit's passive effect"),
+    ("three_pumpkins", "Big Agriculture", "category", "Control 3 \"Pumpkin Tokens\" at the same time"),
+];
+
+/// A Duel won as each Spirit with its own monster on the field.
+const IN_PERSON_NAMES: &[(&str, &str)] = &[
+    ("command_knight", "Leading from the Front"),
+    ("baby_dragon", "Bring Your Child to Work"),
+    ("dark_magician", "The Man Behind the Magic"),
+    ("red_eyes_black_dragon", "Seeing Red"),
+    ("blue_eyes_white_dragon", "Blue Sky Thinking"),
+    ("skull_servant", "Skeleton Staff"),
+    ("gaia_the_dragon_champion", "Reigning Champion"),
+    ("curse_of_dragon", "Blessing in Disguise"),
+    ("vampire_lord", "Lord of the Manor"),
+    ("pumpking_the_king_of_ghosts", "Head of the Patch"),
 ];
 
 /// The hidden ones ([`super::HIDDEN`]), shown only once earned.
@@ -231,6 +273,30 @@ fn spirit_mode(p: &Profile, data: &RogueData) -> Vec<Achievement> {
         let a = Achievement::new(Spirits, format!("spirit:{}", c.id), name, icon, text, yes(p.spirits_won.contains(&c.id)), 1);
         out.push(Achievement { about: Some(c.id.clone()), reward: won_as(data, &c.id), ..a });
     }
+    for c in in_game(data) {
+        let have = p.feat(&super::in_person_feat(&c.id));
+        // A Spirit with no name here still has its achievement.
+        let named = IN_PERSON_NAMES.iter().find(|n| n.0 == c.id).map_or(c.name.as_str(), |n| n.1);
+        let (name, icon, text) = if c.unlocked(p) || have > 0 {
+            (named, "person", format!("Win a Duel with {} as your Duel Spirit while you control its monster", c.name))
+        } else {
+            ("???", "lock", "Win a Duel with a Spirit you haven't unlocked while you control its monster".to_string())
+        };
+        out.push(Achievement { about: Some(c.id.clone()), ..Achievement::new(InPerson, format!("in_person:{}", c.id), name, icon, text, have, 1) });
+    }
+    for c in in_game(data) {
+        for &(_, deed, _) in super::MASTERY.iter().filter(|m| m.0 == c.id) {
+            let Some(&(_, name, icon, text)) = MASTERY_NAMES.iter().find(|n| n.0 == deed) else { continue };
+            let mut have = p.feat(&super::mastery_feat(deed));
+            if deed == "deck_refilled" {
+                // Second Wind, which this one took the place of.
+                have = have.max(p.feat("spirit_second_wind"));
+            }
+            // It may tell what a riddle asks.
+            let (name, icon, text) = if c.unlocked(p) || have > 0 { (name, icon, text) } else { ("???", "lock", "Something only a Spirit you haven't unlocked can do") };
+            out.push(Achievement { about: Some(c.id.clone()), ..Achievement::new(Mastery, format!("mastery:{deed}"), name, icon, text, have, 1) });
+        }
+    }
     for g in of_kind(data, SigilKind::Group) {
         let (name, icon, text) = if p.knows_group(data, &g.id) {
             (g.name.as_str(), g.glyph.as_str(), format!("Reach Rank III in {}", g.name))
@@ -250,10 +316,20 @@ fn spirit_mode(p: &Profile, data: &RogueData) -> Vec<Achievement> {
     let top = groups.iter().filter(|g| p.spirit_ranks.get(&g.id).is_some_and(|&r| r >= TOP_RANK)).count() as u32;
     let taken = of_kind(data, SigilKind::Buff).filter(|b| p.buffs_taken.contains(&b.id)).count() as u32;
     let third = (sigils as f32 / 3.0).round() as u32;
+    let used = real_sigils(data).filter(|s| p.sigils_won.contains(&s.id)).count() as u32;
+    let all_groups = groups.len() as u32;
+    let won_with = groups.iter().filter(|g| p.groups_won.contains(&g.id)).count() as u32;
+    let some_groups = (all_groups as f32 / 3.0).round() as u32;
     for (id, name, icon, text, have, need) in [
         ("third", "Curious", "visibility", format!("See {third} different sigils"), seen, third),
         ("two_thirds", "Collector", "visibility", format!("See {} different sigils", third * 2), seen, third * 2),
         ("sigils", "Every Sigil", "workspace_premium", "See every sigil".into(), seen, sigils),
+        ("used_third", "Apprentice", "swords", format!("Win Duels with {third} different sigils in your slots"), used, third),
+        ("used_two_thirds", "Practitioner", "swords", format!("Win Duels with {} different sigils in your slots", third * 2), used, third * 2),
+        ("used_sigils", "Master of Sigils", "military_tech", "Win Duels with every sigil in your slots".into(), used, sigils),
+        ("groups_third", "Good Company", "group", format!("Win Duels with {some_groups} different groups active"), won_with, some_groups),
+        ("groups_two_thirds", "Well Connected", "group", format!("Win Duels with {} different groups active", some_groups * 2), won_with, some_groups * 2),
+        ("groups_won", "Friends in Every Circle", "trophy", "Win Duels with every group active".into(), won_with, all_groups),
         ("groups", "Every Group", "layers", "See a sigil of every group".into(), known, groups.len() as u32),
         ("buffs", "Every Buff", "add_circle", "Take every buff".into(), taken, of_kind(data, SigilKind::Buff).count() as u32),
         ("ranks", "Every Rank", "trophy", "Reach Rank III in every group".into(), top, groups.len() as u32),

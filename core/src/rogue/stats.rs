@@ -186,6 +186,8 @@ pub struct DuelStats {
     /// seen.
     pub magicians: bool,
     pub own_spirit: bool,
+    /// The most "Pumpkin Tokens" controlled at the same time.
+    pub most_pumpkins: u32,
     /// Times each card was Summoned, Set or activated by the player
     /// (Golden Card Sleeve).
     pub used_by: BTreeMap<CardId, u32>,
@@ -518,6 +520,7 @@ impl DuelStats {
             }
             self.magicians |= duel.controls_all(me, &MAGICIANS);
             self.own_spirit = duel.controls_own_spirit(me);
+            self.most_pumpkins = self.most_pumpkins.max(duel.pumpkins(me));
         }
         self.grave_monsters = duel.players[me].graveyard.iter().filter(|&&id| duel.card(id).is_some_and(|c| c.is_monster())).count() as u32;
         self.most_grave_monsters = self.most_grave_monsters.max(self.grave_monsters);
