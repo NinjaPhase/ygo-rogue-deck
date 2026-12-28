@@ -9,7 +9,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Card** | "Skull Servant" (32274490): Level 1 DARK Zombie, 300 ATK / 200 DEF, Normal Monster |
 | **Focus** | Zombie monsters |
 | **Unlocked by** | Winning a run as Red-Eyes Black Dragon |
-| **Packs** | 2 [Skull Servant](../PACKS.md), Armored Undead + random, Grave Pact + random, with 3 "Skull Servant", 1 "Pyramid Turtle" and 1 "Book of Life" |
+| **Packs** | 2 [Skull Servant](../PACKS.md), Armored Undead + random, Grave Pact + random, with 2 "Skull Servant" and 1 "Foolish Burial" |
 | **Passive** | You can Normal Summon Zombie monsters from your GY as if they were in your hand, but banish them when they leave the field. Monsters you control with your Duel Spirit's name gain 500 ATK for each monster with your Duel Spirit's name in your GY. Once per Duel, if you would draw a card while there are no cards in your Deck, first shuffle all cards from your GY and all your banished cards into your Deck. |
 | **Starting sigil** | [Coffin Nail](../sigils/14_zombies.md#sigils) |
 

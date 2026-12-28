@@ -153,7 +153,7 @@ fn the_three_zombies_and_what_opens_them() {
     }
     let cards: [(&str, &str, &[(CardId, u32)]); 3] = [
         ("vampire_lord", "bite_mark", &[(53839837, 1), (77044671, 1), (26495087, 1)]),
-        ("skull_servant", "coffin_nail", &[(32274490, 3), (77044671, 1), (2204140, 1)]),
+        ("skull_servant", "coffin_nail", &[(32274490, 2), (81439173, 1)]),
         ("pumpking_the_king_of_ghosts", "growth_chart", &[(29155212, 1), (62121, 1), (15341821, 1)]),
     ];
     for (who, sigil, cards) in cards {
