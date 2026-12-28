@@ -3222,7 +3222,7 @@ impl Duel {
         // From a GY (Card of Safe Return): whose, and whether a chain still
         // has links to resolve after this one (its "when" misses then).
         if r.loc == Location::Grave {
-            self.note_raised(p);
+            self.note_raised(p, r.player, moved);
             self.from_grave.push((moved.uid, r.player, !self.chain.is_empty()));
         }
         // Vampire Lord: a Zombie from there stays one.

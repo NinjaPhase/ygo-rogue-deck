@@ -99,7 +99,6 @@ const SPIRIT_FEATS: &[(&str, &str, &str, u32, &str)] = &[
     ("spirit_in_person", "In Person", "person", 1, "Win a Duel while you control a monster with your Duel Spirit's name"),
     ("spirit_overkill", "Overkill", "bolt", 1, "Inflict 5000 or more damage at once"),
     ("spirit_untouched", "Untouched", "shield", 1, "Win a Shadow Duel without losing LP"),
-    ("won_by_deck_out", "Out of Cards", "style", 1, "Win a Duel because your opponent cannot draw a card"),
     ("spirit_back_to_work", "Back to Work", "replay", 1, "Special Summon 5 monsters from a GY in the same Duel"),
     ("spirit_cemetery", "Crowded Cemetery", "deceased", 1, "Have 20 monsters in your GY at the same time"),
     ("spirit_second_wind", "Second Wind", "refresh", 1, "Win a Duel after Skull Servant's passive shuffled cards into your empty Deck"),
@@ -120,6 +119,7 @@ const HIDDEN_NAMES: &[(&str, &str, &str, &str)] = &[
     ),
     ("gaia_rode_curse", "The Proper Champion", "crown", "Equip \"Gaia The Fierce Knight\" to \"Curse of Dragon\""),
     ("curse_ate_polymerization", "Gaia the Rejected Knight", "heart_broken", "Equip \"Polymerization\" to \"Curse of Dragon\""),
+    ("won_by_deck_out", "Out of Cards", "style", "Win a Duel because your opponent cannot draw a card"),
     ("vampire_genesis_summoned", "Grandfather Clause", "crown", "Banish \"Vampire Lord\" to Summon \"Vampire Genesis\""),
     ("won_with_theirs", "That Was Yours?", "back_hand", "Win a Duel by attacking directly with a monster you Special Summoned from your opponent's GY"),
     ("vampire_baby_took", "Baby's First Word Was \"Mine\"", "favorite", "Take a monster with 1500 or more original ATK with the effect of \"Vampire Baby\""),
@@ -265,7 +265,8 @@ fn spirit_mode(p: &Profile, data: &RogueData) -> Vec<Achievement> {
         let id = format!("hidden:{deed}");
         out.push(if p.feat(deed) > 0 {
             let who = who.and_then(|w| data.character(w)).map(|c| format!(", with {} as your Duel Spirit", c.name)).unwrap_or_default();
-            Achievement::new(Hidden, id, name, icon, format!("{text}{who}"), 1, 1)
+            let reward = opens(data, |r| matches!(r, UnlockRule::Feat { metric, .. } if metric == deed));
+            Achievement { reward, ..Achievement::new(Hidden, id, name, icon, format!("{text}{who}"), 1, 1) }
         } else {
             Achievement { veiled: true, ..Achievement::new(Hidden, id, "???", "help", "A hidden achievement. It is shown once you earn it", 0, 1) }
         });

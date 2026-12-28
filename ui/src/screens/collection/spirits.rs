@@ -122,10 +122,7 @@ fn stage(v: View, c: &CharacterDef) -> Div {
 fn detail(v: View, c: &CharacterDef, cx: &mut Context<AppView>) -> Div {
     let pane = pane(DETAIL_W).gap(px(11.0));
     let Some(spirit) = c.spirit.as_ref().filter(|_| c.unlocked(v.profile)) else {
-        let how = match c.unlock.as_deref() {
-            Some("???") | None => "???".to_string(),
-            Some(u) => format!("{}.", u.trim_end_matches('.')),
-        };
+        let how = c.how_to_unlock().unwrap_or_default();
         return pane.child(sect("How to unlock")).child(body_text(how, theme::c(theme::LIME))).child(fine("Its passive, starting sigil and buffs are shown once it is unlocked.".into()));
     };
     let buffs = || v.spirit.sigils.iter().filter(|b| b.kind == SigilKind::Buff && b.implemented);

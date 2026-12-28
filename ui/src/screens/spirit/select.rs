@@ -129,7 +129,7 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
                 .child(portrait(dirs, who, 300.0, 300.0, true))
                 .child(cy::bold(20.0).mt_2().child("LOCKED"))
                 .child(div().text_color(theme::muted()).child(format!("Focus: {}", spirit.focus)))
-                .children(who.unlock.clone().map(|u| div().text_size(px(15.0)).text_color(theme::c(0xffb0bf)).child(u))),
+                .children(who.how_to_unlock().map(|u| div().text_size(px(15.0)).text_color(theme::c(0xffb0bf)).child(u))),
         );
     };
     // A long passive leaves less room: smaller text, packs and cards.

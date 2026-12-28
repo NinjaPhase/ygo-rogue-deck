@@ -3,7 +3,8 @@
   "name": "Vampire Lord",
   "portrait": "vampire_lord.png",
   "status": "playable",
-  "unlock": "Win a Duel because your opponent cannot draw a card",
+  "unlock": "I will take every last one you have",
+  "unlocked": "Win a Duel because your opponent cannot draw a card",
   "unlock_by": {
     "feat": {
       "metric": "won_by_deck_out",

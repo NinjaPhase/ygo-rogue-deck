@@ -4,9 +4,9 @@ A run played as a **Duel Spirit**. It is Rogue Mode's run (nine Duels, its
 opponents, shop, LP, card roulette and Shadow Duel curses) with sigils
 of its own that go in a few **slots**, form **groups**, and **buffs** for the
 Spirit in place of cursed sigils. Command Knight and Baby Dragon can be played;
-Dark Magician, Blue-Eyes White Dragon, Red-Eyes Black Dragon, Skull Servant and Pumpking are unlocked by
-winning a run with another Spirit, Gaia the Dragon Champion, Curse of Dragon and Vampire Lord by
-something done in a Duel, which the game doesn't tell.
+Dark Magician, Blue-Eyes White Dragon, Red-Eyes Black Dragon and Skull Servant are unlocked by
+winning a run with another Spirit, Gaia the Dragon Champion, Curse of Dragon, Vampire Lord and
+Pumpking by something done in a Duel, for which the game gives only a riddle.
 
 Its packs are its own too, each made of two halves: [PACKS.md](PACKS.md).
 
@@ -33,7 +33,7 @@ A won run is noted in the profile (`Profile::spirits_won`), which can unlock
 another Spirit: `unlock` (the text) and `unlock_by` in its file, as for Rogue's
 duelists. So can what is done in a Duel (`DEEDS` in `core/src/rogue/feats.rs`,
 `Duel::spirit_deeds`): `unlock_by: {"feat": ...}`, whose screen comes after that Duel. A Spirit whose `unlock` is
-"???" has `unlocked` too, what its unlock screen says. After a won run the screen comes after Finish run (`ui/src/screens/unlock.rs`, with
+a riddle has `unlocked` too, what its unlock screen says: the riddle is then shown in quotation marks. After a won run the screen comes after Finish run (`ui/src/screens/unlock.rs`, with
 `spirit/unlock.rs`); `seeds/spirit_unlock.json` is one attack away from it.
 
 What every run adds up to, and its achievements: [COLLECTION.md](COLLECTION.md).

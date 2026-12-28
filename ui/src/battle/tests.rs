@@ -1119,3 +1119,17 @@ fn unmarked_grave_asks_on_the_field() {
         assert_eq!((p.graveyard.contains(&SERVANT), p.banished.contains(&SERVANT)), (save, !save));
     }
 }
+
+/// Only zones can be shut: a click on the 9th or later sigil (they, the buffs
+/// and the groups are one list) or card of a pile crashed the game.
+#[test]
+fn a_card_far_down_a_list_can_be_clicked() {
+    let mut b = battle(3);
+    for loc in [Location::Sigil, Location::Grave, Location::Deck, Location::Hand, Location::Banished, Location::Extra] {
+        for idx in [0, 7, 8, 40] {
+            let r = CardRef { player: HUMAN, loc, idx };
+            assert!(!b.shut(r));
+            b.click(Some(r));
+        }
+    }
+}

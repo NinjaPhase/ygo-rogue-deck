@@ -6,7 +6,7 @@ the save slot. Its mockup is `docs/design/ui/collection/`.
 
 | Tab | What it shows |
 |---|---|
-| **Spirits** | Every Duel Spirit in the game: its picture, passive, starting sigil and buffs. A locked one is a black shape with how to unlock it. A buff never offered is "???" |
+| **Spirits** | Every Duel Spirit in the game: its picture, passive, starting sigil and buffs. A locked one is a black shape with how to unlock it, or a riddle. A buff never offered is "???" |
 | **Sigils** | Spirit Mode's groups in one scrolling list, their sigils, and the best Rank reached. A sigil never seen is a black shape; a group is named once one of its sigils was seen or it reached a Rank |
 | **Achievements** | Spirit Mode's (Spirits, Groups, Feats, Discoveries, Hidden) and Rogue Mode's (Duelists, Feats, Challenge, Sigils), with what each unlocks |
 
@@ -61,5 +61,7 @@ the Collection existed is not NEW.
   a `deed_*` test with its near misses.
 - **A Spirit feat:** note it in `Profile::note_spirit_duel`, and add its row in
   `achievements.rs`. One whose count is named as a Spirit's `unlock_by` feat shows
-  that Spirit as its reward (Out of Cards): never add one for a secret unlock.
+  that Spirit as its reward: never add one for a Spirit with a riddle. A hidden
+  achievement may be for one (Out of Cards), as it shows its reward only once
+  earned.
 - Every icon must be in `cy::glyph` (a test checks).

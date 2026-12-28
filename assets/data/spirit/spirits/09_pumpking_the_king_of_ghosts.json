@@ -3,9 +3,13 @@
   "name": "Pumpking the King of Ghosts",
   "portrait": "pumpking_the_king_of_ghosts.png",
   "status": "playable",
-  "unlock": "Win a run with Skull Servant",
+  "unlock": "Once is luck. Twice is stubborn. Three times, and he wants a crown",
+  "unlocked": "Special Summon the same Zombie monster from your GY 3 times in one Duel",
   "unlock_by": {
-    "won_as": "skull_servant"
+    "feat": {
+      "metric": "zombie_rose_thrice",
+      "target": 1
+    }
   },
   "spirit": {
     "card": 29155212,

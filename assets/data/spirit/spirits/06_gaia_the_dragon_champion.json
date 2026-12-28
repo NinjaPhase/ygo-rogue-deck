@@ -3,7 +3,7 @@
   "name": "Gaia the Dragon Champion",
   "portrait": "gaia_the_dragon_champion.png",
   "status": "playable",
-  "unlock": "???",
+  "unlock": "We don't need hooves where we're going",
   "unlocked": "Equip a Warrior monster to a Dragon monster with Dragonriders",
   "unlock_by": {
     "feat": {

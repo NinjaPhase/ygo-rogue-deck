@@ -3,9 +3,9 @@
   "name": "Skull Servant",
   "portrait": "skull_servant.png",
   "status": "playable",
-  "unlock": "Win a run with Command Knight",
+  "unlock": "Win a run with Red-Eyes Black Dragon",
   "unlock_by": {
-    "won_as": "command_knight"
+    "won_as": "red_eyes_black_dragon"
   },
   "spirit": {
     "card": 32274490,
