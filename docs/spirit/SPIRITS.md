@@ -93,7 +93,7 @@ built, its file moves up into `spirits/` with the number of its file in `assets/
   | **Blue-Eyes White Dragon** | Winning a run as Dark Magician | How |
   | **Skull Servant** | Winning a run as Red-Eyes Black Dragon | How |
   | **Gaia the Dragon Champion** | Equipping a Warrior monster to a Dragon monster with Dragonriders | "We don't need hooves where we're going" |
-  | **Curse of Dragon** | Winning a Duel in which your Dragon swallowed a Spell Card | "Spyro Spell Supercharge" |
+  | **Curse of Dragon** | Winning a Duel in which your Dragon swallowed a Spell Card | "Spell-induced Indigestion" |
   | **Vampire Lord** | Winning a Duel because the opponent cannot draw a card | "I will take every last one you have" |
   | **Pumpking the King of Ghosts** | Special Summoning the same Zombie monster from your GY 3 times in one Duel | "Once is luck. Twice is stubborn. Three times, and he wants a crown" |
 

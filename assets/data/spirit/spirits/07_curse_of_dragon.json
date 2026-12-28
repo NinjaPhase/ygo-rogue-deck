@@ -3,7 +3,7 @@
   "name": "Curse of Dragon",
   "portrait": "curse_of_dragon.png",
   "status": "playable",
-  "unlock": "Spyro Spell Supercharge",
+  "unlock": "Spell-induced Indigestion",
   "unlocked": "Win a Duel in which your Dragon swallowed a Spell Card",
   "unlock_by": {
     "feat": {
