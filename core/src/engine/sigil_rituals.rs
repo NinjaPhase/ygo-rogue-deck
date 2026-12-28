@@ -9,7 +9,7 @@ use crate::script::op::players_rule;
 impl Duel {
     pub(super) fn ritual_monster(&self, p: PlayerId, r: CardRef) -> bool {
         r.player == p
-            && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Ritual) && !self.summon_banned(p, c.id))
+            && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Ritual) && !self.summon_barred(p, c.id))
             && !(self.prohibitions() && self.prohibited_at(r))
     }
 
@@ -83,7 +83,7 @@ impl Duel {
     fn ritual_field_fine(&self, p: PlayerId, set: &[CardRef], ritual: Option<CardId>) -> bool {
         let freed = set.iter().filter(|r| r.loc == Location::Monster && r.player == p).count();
         let extras = self.ritual_extras(p);
-        self.has_room(p, freed) && !ritual.is_some_and(|id| self.cannot_place(p, id, true, set)) && (extras.is_empty() || set.iter().any(|r| extras.contains(r)))
+        ritual.map_or_else(|| self.has_room(p, freed), |id| self.takes(p, id, set)) && (extras.is_empty() || set.iter().any(|r| extras.contains(r)))
     }
 
     /// Whether `picked` (among `cands`) can grow into what a Ritual Summon
@@ -214,12 +214,17 @@ impl Duel {
             return Some(Vec::new());
         }
         // Then its position, face-up Attack or Defense
-        // (`Action::ChoosePosition` resumes here, the picks kept).
-        if ctx.positions.is_empty() {
+        // (`Action::ChoosePosition` resumes here, the picks kept), or the
+        // Dragon it rides instead.
+        if !self.take_seat(id, &picked, ctx) {
+            return None;
+        }
+        let rides = self.only_rides(me, id);
+        if !rides && ctx.positions.is_empty() {
             self.choosing_position = Some((me, ctx.card, id));
             return None;
         }
-        let defense = ctx.positions.remove(0);
+        let defense = !rides && ctx.positions.remove(0);
         ctx.picked.clear();
         ctx.pick_done = false;
         let is = self.tracked(monster);

@@ -72,7 +72,8 @@ impl Duel {
     fn riders_fit(&self, p: PlayerId, dragon: CardRef, riders: &[CardRef]) -> bool {
         let mut levels = self.levels_riding(dragon, p);
         levels.extend(riders.iter().map(|&r| self.riding_level(r, p)));
-        !riders.is_empty() && riders.len() <= self.players[p].free_spell_trap_zones() && (self.levels_fit(p, dragon, &levels, true) || matches!(riders, [r] if self.old_friends(dragon, *r)))
+        let tributes = self.riding_tributes(p, riders);
+        !riders.is_empty() && riders.len() <= self.players[p].free_spell_trap_zones() && (tributes == 0 || tributes <= self.tributes_to_ride(p, dragon, riders).len()) && (self.levels_fit(p, dragon, &levels, true) || matches!(riders, [r] if self.old_friends(dragon, *r)))
     }
 
     /// The focus monsters `p`'s Dragonriders can equip.
@@ -121,9 +122,20 @@ impl Duel {
             return false;
         }
         if fits {
+            let tributes = self.riding_tributes(me, riders);
+            if ctx.aside.len() < tributes {
+                let options = self.tributes_to_ride(me, dragon, riders);
+                let what = if tributes == 1 { "1 monster".to_string() } else { format!("{tributes} monsters") };
+                self.picking = Some(Picking { aside: true, ..Picking::new(me, ctx.card, format!("Choose {what} to Tribute, to equip from your hand"), options, tributes, tributes) });
+                return false;
+            }
             let riders: Vec<Tracked> = riders.iter().filter_map(|&r| self.tracked(r)).collect();
+            let tributed = std::mem::take(&mut ctx.aside);
+            if !tributed.is_empty() {
+                self.tribute_cards(&tributed, ev);
+            }
             for t in riders {
-                if let Some(r) = self.find(t) {
+                if let Some(r) = self.find(t).filter(|_| self.field_card(dragon).is_some()) {
                     self.mount(r, dragon, me, ev);
                 }
             }
@@ -176,6 +188,81 @@ impl Duel {
             self.happenings.push(Happening::Equipped { at: to, card: m });
         }
         self.equip_news(me, card, false);
+    }
+
+    // ---- Gaia the Dragon Champion's passive: Warriors only ride ----
+
+    /// `p` can't Summon the monster `card`: a Warrior, which only rides
+    /// Dragons (`warriors_only_ride()`), but for Dragonriders' Rank III.
+    pub(super) fn only_rides(&self, p: PlayerId, card: CardId) -> bool {
+        !self.players[p].sigils.is_empty()
+            && self.card(card).is_some_and(|c| c.is_monster() && c.race.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("warrior")))
+            && self.has_players_rule(p, players_rule::WARRIORS_ONLY_RIDE)
+    }
+
+    /// The Tributes it takes to equip `riders`: 1 for each Level 5 or higher
+    /// Warrior from the hand.
+    fn riding_tributes(&self, p: PlayerId, riders: &[CardRef]) -> usize {
+        riders.iter().filter(|&&r| r.loc == Location::Hand && self.level_of(r) >= 5 && self.card_at(r).is_some_and(|id| self.only_rides(p, id))).count()
+    }
+
+    /// What can be Tributed for `riders` of the Dragon at `dragon`.
+    fn tributes_to_ride(&self, p: PlayerId, dragon: CardRef, riders: &[CardRef]) -> Vec<CardRef> {
+        if self.no_tributes() {
+            return Vec::new();
+        }
+        (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).filter(|r| self.field_card(*r).is_some() && *r != dragon && !riders.contains(r) && self.can_be_tributed(*r)).collect()
+    }
+
+    /// The Dragons a Warrior of `p`'s can ride instead of being Ritual or
+    /// Fusion Summoned, once the cards at `gone` have left: any Level, with a
+    /// seat free (rule `ritual-and-fusion-riders`).
+    pub(super) fn seats(&self, p: PlayerId, gone: &[CardRef]) -> Vec<CardRef> {
+        if self.players[p].free_spell_trap_zone().is_none() || self.rider_rank(p) == 0 {
+            return Vec::new();
+        }
+        let most = if self.has_players_rule(p, players_rule::TWO_RIDERS) { 2 } else { 1 };
+        self.mounts(p).into_iter().filter(|&d| !gone.contains(&d) && self.riders_of(d).len() < most).collect()
+    }
+
+    /// `p`'s field takes the monster `card`, Ritual or Fusion Summoned, once
+    /// the cards at `gone` have left it: a zone for it, or a Dragon to ride.
+    pub(super) fn takes(&self, p: PlayerId, card: CardId, gone: &[CardRef]) -> bool {
+        if self.only_rides(p, card) {
+            return !self.seats(p, gone).is_empty();
+        }
+        self.has_room(p, gone.iter().filter(|r| r.loc == Location::Monster && r.player == p).count()) && !self.cannot_place(p, card, true, gone)
+    }
+
+    /// `card` is about to be Ritual or Fusion Summoned with the cards at
+    /// `gone`: if it rides a Dragon instead, the user picks which (kept for
+    /// `fuse` and `ritual_out`). `false`: it waits for the pick.
+    pub(super) fn take_seat(&mut self, card: CardId, gone: &[CardRef], ctx: &mut Ctx) -> bool {
+        self.lasting.sigils.seat = None;
+        if !self.only_rides(ctx.me, card) {
+            return true;
+        }
+        let options = self.seats(ctx.me, gone);
+        let picked = ctx.aside.first().copied().filter(|r| options.contains(r));
+        if picked.is_none() && options.len() > 1 {
+            self.picking = Some(Picking { good: true, aside: true, ..Picking::new(ctx.me, ctx.card, "Choose the Dragon monster to equip it to".into(), options, 1, 1) });
+            return false;
+        }
+        ctx.aside.clear();
+        self.lasting.sigils.seat = picked.or(options.first().copied());
+        true
+    }
+
+    /// The Ritual or Fusion Monster at `r` rides the Dragon at `dragon`. It
+    /// counts as Summoned properly, for Rank III.
+    pub(super) fn ride_instead(&mut self, r: CardRef, dragon: CardRef, me: PlayerId, ev: &mut Vec<Event>) {
+        let before = self.riders_of(dragon);
+        self.mount(r, dragon, me, ev);
+        if let Some(at) = self.riders_of(dragon).into_iter().find(|at| !before.contains(at))
+            && let Some(f) = self.field_card_mut(at)
+        {
+            f.proper = true;
+        }
     }
 
     // ---- Reins ----
@@ -277,7 +364,7 @@ impl Duel {
         let rule = |k| self.summon_rule(f.card, k).is_some();
         self.players[p].free_monster_zone().is_some()
             && !self.special_locked(p, 0)
-            && !self.summon_banned(p, f.card)
+            && !self.summon_barred(p, f.card)
             && !self.cannot_place(p, f.card, true, &[])
             && !(self.prohibitions() && self.prohibited_at(r))
             && !rule(summon_rule::NO_SPECIAL_SUMMON)

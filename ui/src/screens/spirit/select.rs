@@ -135,8 +135,9 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
     // A long passive leaves less room: smaller text, packs and cards.
     let passive = data.sigil(&spirit.passive).map(|p| p.text()).unwrap_or_default();
     let long = passive.len() > 260;
+    let longest = passive.len() > 500;
     let by = if long { 0.72 } else { 1.0 };
-    let body = |t: String| div().w_full().p(px(10.0)).border_1().border_color(theme::cya(0.25)).bg(theme::ca(0x020a10, 0.5)).text_size(px(if long { 12.5 } else { 13.5 })).line_height(px(if long { 16.0 } else { 18.0 })).child(t);
+    let body = |t: String| div().w_full().p(px(10.0)).border_1().border_color(theme::cya(0.25)).bg(theme::ca(0x020a10, 0.5)).text_size(px(if longest { 12.0 } else if long { 12.5 } else { 13.5 })).line_height(px(if longest { 15.0 } else if long { 16.0 } else { 18.0 })).child(t);
     let sets: Vec<_> = l.packs.iter().map(|code| (code.clone(), db.set(code))).collect();
     let mid = (sets.len() as f32 - 1.0) / 2.0;
     let fan = div().relative().flex_none().w(px(190.0 * by)).h(px(114.0 * by)).children(sets.iter().enumerate().filter_map(|(k, (_, s))| Some((k, (*s)?))).flat_map(|(k, s)| {
@@ -154,7 +155,7 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
     let left = v_flex()
         .flex_1()
         .min_w_0()
-        .gap(px(if passive.len() > 200 { 7.0 } else { 14.0 }))
+        .gap(px(if longest { 5.0 } else if passive.len() > 200 { 7.0 } else { 14.0 }))
         .child(
             v_flex().gap(px(6.0)).child(cy::title(&who.name, 26.0)).child(cy::section_head("target", "Focus")).child(div().text_size(px(14.0)).child(spirit.focus.clone())),
         )

@@ -2423,7 +2423,7 @@ impl Duel {
         // Kaiser Colosseum, Rivalry of Warlords: once those are gone.
         if eff.trigger == Trigger::Procedure && !eff.field_effect {
             let to = if eff.to_opponent { opponent(me) } else { me };
-            out.retain(|t| !self.cannot_place(to, id, true, t));
+            out.retain(|t| !self.only_rides(to, id) && !self.cannot_place(to, id, true, t));
         }
         // Metalsilver Armor: not one monster but its own.
         if !self.is_sigil(source) && !out.iter().all(Vec::is_empty) {
@@ -3181,7 +3181,7 @@ impl Duel {
         }
         // Dark Magic Curtain: no other Summons this turn. Jam Breeding
         // Machine: only its Tokens.
-        if self.special_locked(p, by) || self.card_at(r).is_some_and(|c| self.summon_banned(p, c)) {
+        if self.special_locked(p, by) || self.card_at(r).is_some_and(|c| if self.sigil_name(by) == Some("dragonriders") { self.summon_barred(p, c) } else { self.summon_banned(p, c) }) {
             return None;
         }
         // Shield Breaker, amplified.
@@ -3735,6 +3735,14 @@ impl Duel {
                 // Prohibition: neither the Fusion Monster nor its materials
                 // can be used.
                 if self.prohibitions() && (self.prohibited_at(fusion) || materials.iter().any(|&r| self.prohibited_at(r))) {
+                    return true;
+                }
+                // The Dragon it rides instead of being Summoned.
+                if !self.take_seat(self.card_at(fusion).unwrap_or_default(), materials, ctx) {
+                    st.pc = i.at;
+                    return false;
+                }
+                if self.lasting.sigils.seat.is_none() && self.card_at(fusion).is_some_and(|id| self.only_rides(me, id)) {
                     return true;
                 }
                 // Cybernetic Fusion Support: a material from the GY uses it,

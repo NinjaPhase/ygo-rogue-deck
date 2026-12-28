@@ -3643,9 +3643,9 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   face-up focus monster, not a Token, or at Rank II one in the hand. Levels are
   as they are then, and aren't checked again. (for review)
 - `gaia-rides-his-dragon` - "Gaia The Fierce Knight" can ride "Curse of Dragon"
-  whatever their Levels, alone on it, by Dragonriders and by Reins. A secret: no
-  text in the game says so (user). Not "Swift Gaia the Fierce Knight". (for
-  review)
+  whatever their Levels, alone on it, by Dragonriders and by Reins. A secret:
+  only Gaia the Dragon Champion's own passive hints at it (user). Not "Swift Gaia the
+  Fierce Knight". (for review)
 - `dragonriders-gain-effects` - The Dragon has its rider's effects after its own,
   and "this card" in them is the Dragon (user). Both answer the same event. If
   its effects are negated, so are those. Not its effects for being Summoned or
@@ -3669,9 +3669,24 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   use 1 less, never Spell Counters. (for review)
 - `black-flame-instead-of-attacking` - Red-Eyes Black Dragon's passive can't
   target a Dragon that attacked this turn, as Breath can't. (for review)
-- `gaia-from-dragon-and-warrior` - The passive's monsters are sent to the GY as
-  its cost, and aren't Fusion Materials. A rider counts only with the Dragon it
-  rides. The zone they leave can be used. (for review)
+- `gaia-from-his-mount` - Gaia the Dragon Champion's passive sends "Curse of
+  Dragon" and the "Gaia The Fierce Knight" that rides it to the GY as its cost:
+  they aren't Fusion Materials. The zone they leave can be used. (for review)
+- `gaia-counts-as-two-sigils` - His Duel Spirit counts as 2 Dragonriders sigils
+  in the Rank, in no slot, and can't be taken out. (user)
+- `warriors-only-ride` - His player can't Normal, Flip or Special Summon Warrior
+  monsters, by any card, Tokens too. They can Set them (user), and an effect can
+  turn them face-up. Dragonriders' Rank III still Special Summons them (user).
+  What a monster's Type is printed as counts. (for review)
+- `riding-from-the-hand-tributes` - A Level 5 or higher Warrior takes 1 Tribute,
+  as it is equipped: any other monster its player controls, a Set one too, but
+  not the Dragon. A Tribute, not a Tribute Summon; the Normal Summon isn't used.
+  With two riders, 1 for each. (for review)
+- `ritual-and-fusion-riders` - A Warrior that would be Ritual or Fusion Summoned
+  by his player is equipped instead: it isn't Summoned, needs no Monster Zone,
+  and doesn't use Dragonriders' once per turn. The Dragon is their pick, of any
+  Level, with a seat free and not one of the Tributes or materials; with none
+  they can't start. It counts as Summoned properly for Rank III. (for review)
 - `legendary-three-counts` - Every copy in the hand, on the field and in the GY
   counts, also Set ones and one that rides a Dragon. Not banished ones. (for
   review)

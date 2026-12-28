@@ -21,6 +21,7 @@ const BABY_DRAGON: CardId = 88819587;
 const TIME_WIZARD: CardId = 71625222;
 const POLYMERIZATION: CardId = 24094653;
 const CURSE_OF_DRAGON: CardId = 28279543;
+const GAIA_THE_FIERCE_KNIGHT: CardId = 6368038;
 /// "Red-Eyes Black Dragon", its Black Metal form and its Darkness form.
 const RED_EYES: [CardId; 3] = [74677422, 64335804, 96561011];
 const VAMPIRE_GENESIS: CardId = 22056710;
@@ -120,14 +121,13 @@ impl Duel {
     /// Of the Fusion Monsters at `fusions` in `p`'s Extra Deck, those that
     /// can be Fusion Summoned once the cards at `gone` have left.
     pub(super) fn fusions_by(&self, p: PlayerId, fusions: &[CardRef], gone: &[CardRef]) -> Vec<CardRef> {
-        let freed = gone.iter().filter(|r| r.loc == Location::Monster && r.player == p).count();
-        if self.summons_shut(p) || self.extra_locked(p) || !self.has_room(p, freed) {
+        if self.summons_shut(p) || self.extra_locked(p) {
             return Vec::new();
         }
         let banned = self.prohibitions();
         let can = |&r: &CardRef| {
             r.loc == Location::Extra
-                && self.card_at(r).is_some_and(|id| self.card(id).is_some_and(|c| c.is_extra_deck()) && !(banned && self.prohibited_name(id)) && !self.special_only(id) && !self.summon_banned(p, id) && !self.cannot_place(p, id, true, gone))
+                && self.card_at(r).is_some_and(|id| self.card(id).is_some_and(|c| c.is_extra_deck()) && !(banned && self.prohibited_name(id)) && !self.special_only(id) && !self.summon_barred(p, id) && self.takes(p, id, gone))
         };
         fusions.iter().copied().filter(can).collect()
     }
@@ -145,22 +145,22 @@ impl Duel {
             self.picking = Some(Picking { good: true, ..Picking::new(ctx.me, ctx.card, "Choose a Fusion Monster to Fusion Summon".into(), options, 1, 1) });
             return false;
         };
+        if !self.take_seat(self.card_at(fusion).unwrap_or_default(), &[], ctx) {
+            return false;
+        }
         ctx.picked.clear();
         ctx.pick_done = false;
         self.fuse(ctx.me, fusion, &[], false, ctx.card, ctx.procedure, ev);
         true
     }
 
-    /// `dragon_and_rider(cards, n)`: the cards, if they are a Dragon monster
-    /// of `p`'s and a Warrior monster of theirs, or one riding that Dragon,
-    /// with total Levels of `n` or more; else none.
-    pub(super) fn dragon_and_rider(&self, cards: &[CardRef], p: PlayerId, n: i32) -> Vec<CardRef> {
+    /// `gaia_and_his_mount(cards)`: the cards, if they are a face-up "Curse of
+    /// Dragon" of `p`'s and the "Gaia The Fierce Knight" that rides it; else
+    /// none.
+    pub(super) fn gaia_and_his_mount(&self, cards: &[CardRef], p: PlayerId) -> Vec<CardRef> {
         let &[a, b] = cards else { return Vec::new() };
-        let up = |r: CardRef| r.player == p && r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up());
-        let warrior = |r: CardRef| self.races_of(r).iter().any(|t| t.eq_ignore_ascii_case("warrior"));
-        let pair = |dragon: CardRef, w: CardRef| up(dragon) && self.is_dragon(dragon) && warrior(w) && (up(w) || self.riders_of(dragon).contains(&w));
-        let levels = i32::from(self.level_of(a)) + i32::from(self.level_of(b));
-        if a != b && levels >= n && (pair(a, b) || pair(b, a)) { cards.to_vec() } else { Vec::new() }
+        let pair = |dragon: CardRef, rider: CardRef| dragon.player == p && self.holds(dragon, CURSE_OF_DRAGON) && self.holds(rider, GAIA_THE_FIERCE_KNIGHT) && self.riders_of(dragon).contains(&rider);
+        if pair(a, b) || pair(b, a) { cards.to_vec() } else { Vec::new() }
     }
 
     // ---- Breathing from the hand ----

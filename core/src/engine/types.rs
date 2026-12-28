@@ -621,6 +621,8 @@ pub(super) struct Picking {
     /// only cards that still leave a way to have them all; `picked` holds
     /// the picks.
     pub(super) fusion: Option<CardId>,
+    /// A question beside the effect's own picks: these go to `Ctx::aside`.
+    pub(super) aside: bool,
 }
 
 impl Picking {
@@ -644,6 +646,7 @@ impl Picking {
             attack: None,
             distinct: false,
             fusion: None,
+            aside: false,
         }
     }
 

@@ -216,7 +216,8 @@ impl Affinity<'_> {
         let mut out = HashMap::new();
         let w = &self.data.weights;
         // The groups active in the last Duel.
-        let active: Vec<&str> = self.data.group_ranks(&self.stocking).into_iter().filter(|g| g.rank > 0).map(|g| g.group.id.as_str()).collect();
+        let counted: Vec<String> = self.stocking.iter().chain(&self.passive).cloned().collect();
+        let active: Vec<&str> = self.data.group_ranks(&counted).into_iter().filter(|g| g.rank > 0).map(|g| g.group.id.as_str()).collect();
         for key in options {
             if w.shop.contains(key) {
                 let base = SHOP_RELIC_WEIGHT * self.economy_factor(key, shop);

@@ -80,17 +80,26 @@ sigil black_flame {
     }
 }
 
-// Gaia the Dragon Champion's. The Warrior may be the Dragon's rider.
+// Gaia the Dragon Champion's. That it counts as 2 Dragonriders sigils is its
+// `groups` in passives.json; how Warriors ride is the engine's (riders.rs).
 sigil rider_and_mount {
     effect {
-        label: "You can send 1 Dragon monster you control and 1 Warrior monster you control, or 1 equipped to that Dragon monster by Dragonriders, whose total Levels are 7 or more to the GY; Fusion Summon 1 \"Gaia the Dragon Champion\" from your Extra Deck.";
+        label: "You cannot Normal Summon, Flip Summon or Special Summon Warrior monsters, except by Dragonriders' Rank III effect. To equip a Level 5 or higher one from your hand, Tribute 1 monster. If you would Ritual or Fusion Summon one, equip it to 1 Dragon monster you control of any Level instead.";
+        continuous: [ warriors_only_ride() ];
+    }
+    effect {
+        label: "You can send 1 \"Curse of Dragon\" you control and 1 \"Gaia The Fierce Knight\" equipped to it to the GY; Fusion Summon 1 \"Gaia the Dragon Champion\" from your Extra Deck.";
         cost: [
-            keep(select(monster & (race == DRAGON | race == WARRIOR), 2, $user.monster_zone | $user.spell_trap_zone), 1),
-            needs(dragon_and_rider($out.1, 7)),
+            keep(select(monster & (name == curse_of_dragon | name == gaia_the_fierce_knight), 2, $user.monster_zone | $user.spell_trap_zone), 1),
+            needs(gaia_and_his_mount($out.1)),
             needs(fusions_by(all(name == gaia_the_dragon_champion, $user.extra_deck), $out.1)),
             send_to_graveyard($out.1)
         ];
         resolve: [ fusion_summon_one_of(all(name == gaia_the_dragon_champion, $user.extra_deck)) ];
+    }
+    effect {
+        label: "\"Gaia the Dragon Champion\" you control gains 550 ATK.";
+        continuous: [ boost(name == gaia_the_dragon_champion & controlled, 550, 0) ];
     }
 }
 

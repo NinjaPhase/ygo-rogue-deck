@@ -9,8 +9,8 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Card** | "Gaia the Dragon Champion" (66889139): Level 7 WIND Dragon, 2600 ATK / 2100 DEF, Fusion Monster ("Gaia The Fierce Knight" + "Curse of Dragon") |
 | **Focus** | Warrior and Dragon monsters |
 | **Unlocked by** | Equipping a Warrior monster to a Dragon monster with Dragonriders, in any run. Unlocked at the end of that Duel, won or lost. The game says only "We don't need hooves where we're going" |
-| **Passive** | You can send 1 Dragon monster you control and 1 Warrior monster you control, or 1 equipped to that Dragon monster by Dragonriders, whose total Levels are 7 or more to the GY; Fusion Summon 1 "Gaia the Dragon Champion" from your Extra Deck. |
-| **Starting sigil** | [Roll Call](../sigils/09_warriors_and_equips.md#sigils) |
+| **Passive** | Your Duel Spirit counts as 2 Dragonriders sigils. You cannot Normal Summon, Flip Summon or Special Summon Warrior monsters, except by Dragonriders' Rank III effect. To equip a Level 5 or higher one from your hand, Tribute 1 monster. If you would Ritual or Fusion Summon one, equip it to 1 Dragon monster you control of any Level instead. You can send 1 "Curse of Dragon" you control and 1 "Gaia The Fierce Knight" equipped to it to the GY; Fusion Summon 1 "Gaia the Dragon Champion" from your Extra Deck. "Gaia the Dragon Champion" you control gains 550 ATK. |
+| **Starting sigil** | [Stirrups](../sigils/12_dragons.md#sigils) |
 | **Packs** | 2 [Gaia the Dragon Champion](../PACKS.md), Dragon Riders + random, Melting Pot + random |
 | **Staples** | "Gaia the Dragon Champion", "Gaia The Fierce Knight", "Curse of Dragon" |
 
@@ -24,15 +24,28 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 
 ## How it plays
 
-[Dragonriders](../sigils/12_dragons.md#groups) is the main group. A Warrior riding a Dragon is
-strong now, or becomes "Gaia the Dragon Champion". His card starts in the Extra Deck, and
-[Manifest](../sigils/11_duel_spirit.md#groups) can Special Summon it from there.
+[Dragonriders](../sigils/12_dragons.md#groups) is the main group, and starts at Rank II: his Spirit
+counts as 2 of its sigils and Stirrups is the third. His Warriors never walk, they only ride: a
+Warrior in the hand is ATK for a Dragon, and a Dragon is what the Deck can't do without.
 
+- **3150 ATK:** what "Curse of Dragon" has with "Gaia The Fierce Knight" on it (2000 + half of
+  2300), and what "Gaia the Dragon Champion" has with his 550, so becoming him never costs ATK.
+  He has 2100 DEF, not 1500, and a Level 5 to 7 Warrior can ride him in turn.
+- **A Tribute for a big Warrior**, 1 whatever its Level. It doesn't use the Normal Summon.
+  Warriors can still be Set, as a wall or to be that Tribute.
+- **Rank III** is the only way his Warriors stand on the field.
+- **Ritual and Fusion Warriors** ("Black Luster Soldier") ride a Dragon of any Level and don't use
+  Dragonriders' once per turn. They take the ritual or materials as always, and a Dragon with no
+  rider that isn't one of those.
+- His card starts in the Extra Deck, and [Manifest](../sigils/11_duel_spirit.md#groups) can Special
+  Summon it from there.
 - **The unlock:** Command Knight can do it, as only focus monsters ride.
 - **A secret** (decided, in the game): "Gaia The Fierce Knight" can ride "Curse of Dragon", though
-  he is Level 7 and it is Level 5. No text says so. Born to Ride does it for every other pair.
+  he is Level 7 and it is Level 5. Only this passive hints at it, once he is unlocked. Born to Ride
+  does it for every other pair.
 
 ## To settle
 
 - With Dragon monsters in his focus, Dragons can ride each other too.
 - A 4th buff, if every Spirit should have 4.
+- Too many Warriors and no Dragon is a dead hand. His own pack has 35 different Dragons and 28 Warriors.

@@ -148,6 +148,9 @@ pub(super) struct SigilState {
     /// The Normal Spells that resolved and wait on the field for Spelleater,
     /// and what asks about the last one.
     pub(super) held: Vec<Tracked>,
+    /// The Dragon the monster being Ritual or Fusion Summoned rides instead
+    /// (Gaia the Dragon Champion's Warriors).
+    pub(super) seat: Option<CardRef>,
     pub(super) swallowing: Vec<Todo>,
     /// The monster being taken off the field was destroyed (Dragonriders'
     /// Rank III).
