@@ -94,7 +94,8 @@ fn polymerization_fusion_summons_from_hand_and_field() {
     place(&mut d, 0, 0, MASAKI, Position::FaceUpAttack);
     let fusion = vec![CardRef::extra(0, 0), CardRef::hand(0, 1), CardRef::monster(0, 0)];
     assert_eq!(options(&d, poly), vec![fusion.clone()]);
-    let ev = d.apply(Action::Activate { source: poly, targets: fusion }).unwrap();
+    d.apply(Action::Activate { source: poly, targets: fusion }).unwrap();
+    let ev = d.apply(Action::ChoosePosition { defense: false }).unwrap();
     assert!(ev.iter().any(|e| matches!(e, Event::FusionSummon { card: FLAME_SWORDSMAN, .. })));
     assert!(d.players[0].extra.is_empty());
     assert!(d.players[0].monsters.iter().flatten().any(|m| m.card == FLAME_SWORDSMAN && m.proper));

@@ -377,7 +377,7 @@ fn drive(b: &mut Battle, stop: impl Fn(&Battle) -> bool) {
             continue;
         }
         let legal = b.duel.legal_actions();
-        let a = [Action::Pass, Action::NextPhase, Action::EndTurn].into_iter().find(|a| legal.contains(a));
+        let a = [Action::Pass, Action::ChoosePosition { defense: false }, Action::NextPhase, Action::EndTurn].into_iter().find(|a| legal.contains(a));
         b.apply(a.unwrap_or_else(|| panic!("no way on from {:?} ({:?})", b.duel.prompt(), b.duel.phase)));
     }
     panic!("never got there");
@@ -768,9 +768,13 @@ fn spirit_battle(ids: &[&str], hand: &[CardId], extra: &[CardId], card: Option<C
     db.load_scripts_from(format!("{ROOT}/assets/data/cards")).unwrap();
     let data = duel_core::rogue::RogueData::load(format!("{ROOT}/assets/data/rogue")).unwrap();
     let spirit = duel_core::rogue::RogueData::load_spirit(format!("{ROOT}/assets/data/rogue"), format!("{ROOT}/assets/data/spirit")).unwrap();
-    let mine: Vec<_> = ids.iter().map(|id| data.sigil(id).or_else(|| spirit.sigil(id)).unwrap().duel_card(&db).unwrap()).collect();
+    // `dragonriders:2` is that group at Rank II.
+    let ranked: Vec<(&str, u32)> = ids.iter().map(|id| id.split_once(':').map_or((*id, 0), |(id, n)| (id, n.parse().unwrap()))).collect();
+    let groups: Vec<String> = ranked.iter().filter(|(_, n)| *n > 0).map(|(id, _)| id.to_string()).collect();
+    let mine: Vec<_> = ranked.iter().map(|&(id, n)| SigilCard { carried: n, ..data.sigil(id).or_else(|| spirit.sigil(id)).unwrap().duel_card(&db).unwrap() }).collect();
     let decks = [db.random_deck(40, 3, 5), db.random_deck(40, 3, 6)];
-    let cfg = DuelConfig { seed: 5, first_player: HUMAN, sigils: [mine, Vec::new()], spirits: [card.map(|card| DuelSpirit { card, ..Default::default() }), None], ..Default::default() };
+    let races = |card: CardId| spirit.characters.iter().filter_map(|c| c.spirit.as_ref()).find(|s| s.card == card).map(|s| s.races.clone()).unwrap_or_default();
+    let cfg = DuelConfig { seed: 5, first_player: HUMAN, sigils: [mine, Vec::new()], spirits: [card.map(|card| DuelSpirit { card, races: races(card), groups: groups.clone(), ..Default::default() }), None], ..Default::default() };
     let (duel, events) = Duel::new(db, decks, cfg).unwrap();
     let ai = RuleAgent::load(format!("{ROOT}/assets/data/ai/2004.json")).unwrap();
     let mut b = Battle::new(duel, events, ai, "Opponent".into());
@@ -1132,4 +1136,42 @@ fn a_card_far_down_a_list_can_be_clicked() {
             b.click(Some(r));
         }
     }
+}
+
+/// Dragonriders from a hand monster's own menu, first in it: the Dragon,
+/// then a Tribute. Cancelled before the Dragon is picked, nothing is used.
+#[test]
+fn a_warrior_rides_from_its_own_menu() {
+    const CURSE: CardId = 28279543; // Curse of Dragon
+    const KNIGHT: CardId = 6368038; // Gaia The Fierce Knight
+    const CELTIC: CardId = 91152256;
+    let mut b = spirit_battle(&["rider_and_mount", "dragonriders:2"], &[KNIGHT, CELTIC], &[], Some(66889139));
+    b.duel.players[HUMAN].monsters[0] = Some(duel_core::state::FieldCard::new(CURSE, Position::FaceUpAttack, 0));
+    b.duel.players[HUMAN].monsters[1] = Some(duel_core::state::FieldCard::new(CELTIC, Position::FaceDownDefense, 0));
+    b.forget_legal();
+    let labels = |b: &Battle, i: usize| b.commands_for(CardRef::hand(HUMAN, i)).into_iter().map(|m| m.label).collect::<Vec<_>>();
+    assert_eq!(labels(&b, 0)[0], "Ride a Dragon", "{:?}", labels(&b, 0));
+    let open = |b: &mut Battle| {
+        b.click(Some(CardRef::hand(HUMAN, 0)));
+        b.choose_menu(0);
+        assert_eq!(b.selection.as_ref().map(|s| b.selection_options(s)), Some(vec![CardRef::monster(HUMAN, 0)]));
+    };
+    open(&mut b);
+    b.cancel();
+    assert!(b.selection.is_none() && b.duel.prompt().kind == PromptKind::Idle && labels(&b, 0)[0] == "Ride a Dragon");
+    open(&mut b);
+    b.click(Some(CardRef::monster(HUMAN, 0)));
+    for _ in 0..12 {
+        b.tick();
+    }
+    // Only the Tribute is left to pick.
+    assert!(b.duel.players[HUMAN].hand.contains(&KNIGHT));
+    b.click(Some(CardRef::monster(HUMAN, 1)));
+    for _ in 0..12 {
+        b.tick();
+    }
+    assert!(b.duel.players[HUMAN].spell_traps.iter().flatten().any(|c| c.card == KNIGHT && c.rider));
+    assert!(b.duel.players[HUMAN].graveyard.contains(&CELTIC) && b.riding.is_empty());
+    // Once per turn.
+    assert!(!labels(&b, 0).contains(&"Ride a Dragon".to_string()));
 }

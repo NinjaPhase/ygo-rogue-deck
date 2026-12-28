@@ -145,12 +145,14 @@ impl Duel {
             self.picking = Some(Picking { good: true, ..Picking::new(ctx.me, ctx.card, "Choose a Fusion Monster to Fusion Summon".into(), options, 1, 1) });
             return false;
         };
-        if !self.take_seat(self.card_at(fusion).unwrap_or_default(), &[], ctx) {
+        let id = self.card_at(fusion).unwrap_or_default();
+        if !self.take_seat(id, &[], ctx) {
             return false;
         }
+        let Some(defense) = self.fusion_position(id, ctx) else { return false };
         ctx.picked.clear();
         ctx.pick_done = false;
-        self.fuse(ctx.me, fusion, &[], false, ctx.card, ctx.procedure, ev);
+        self.fuse(ctx.me, fusion, &[], false, defense, ctx.card, ctx.procedure, ev);
         true
     }
 

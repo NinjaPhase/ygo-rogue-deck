@@ -331,6 +331,34 @@ fn gaias_big_warriors_take_a_tribute_from_the_hand() {
     assert!(usable(&d, 0));
 }
 
+/// Pass the windows, using what triggered, until a battle position (or anything else) is asked.
+fn to_position(d: &mut Duel) {
+    loop {
+        match d.prompt().kind {
+            PromptKind::Window { .. } => d.apply(Action::Pass).unwrap(),
+            PromptKind::ChooseTargets { source } => d.apply(Action::Activate { source, targets: vec![] }).unwrap(),
+            _ => return,
+        };
+    }
+}
+
+/// Dragons carry riders; they never ride one another.
+#[test]
+fn gaias_dragons_never_ride() {
+    let mut d = rides(2, &[], &[SPEAR]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    place(&mut d, 0, 1, SPEAR, ATT);
+    assert!(!usable(&d, 1) && d.mounts_for(0, CardRef::hand(0, 0)).is_empty());
+    // Only the Warrior is offered; for a Spirit without the rule, a Dragon
+    // rides too.
+    d.players[0].hand = vec![SPEAR, CELTIC].into();
+    assert_eq!(d.mounts_for(0, CardRef::hand(0, 1)), [mon(0, 0), mon(0, 1)]);
+    assert!(d.mounts_for(0, CardRef::hand(0, 0)).is_empty() && usable(&d, 1));
+    let mut d = champion(&["dragonriders:2"], &[SPEAR]);
+    place(&mut d, 0, 0, SPEAR, ATT);
+    assert_eq!(d.mounts_for(0, CardRef::hand(0, 0)), [mon(0, 0)]);
+}
+
 #[test]
 fn the_fierce_knight_on_curse_of_dragon_becomes_gaia() {
     let mut d = rides(2, &[], &[GAIA]);
@@ -340,6 +368,10 @@ fn the_fierce_knight_on_curse_of_dragon_becomes_gaia() {
     ride(&mut d, 1, &[mon(0, 0), CardRef::hand(0, 0), mon(0, 1)]);
     assert_eq!(options_at(&d, sigil(0)).len(), 1);
     use_sigil(&mut d, 0);
+    to_position(&mut d);
+    // Its player picks the battle position.
+    assert!(matches!(d.prompt().kind, PromptKind::ChoosePosition { monster: CHAMPION, .. }));
+    d.apply(Action::ChoosePosition { defense: true }).unwrap();
     run(&mut d);
     assert_eq!(monsters(&d, 0), [CHAMPION]);
     let z = d.players[0].monsters.iter().position(Option::is_some).unwrap();
@@ -811,6 +843,8 @@ fn deed_gaia_rides_and_the_curse_eats() {
         let source = hand_ref(&d, 0, POLY);
         let targets = options_at(&d, source).remove(0);
         d.apply(Action::Activate { source, targets }).unwrap();
+        to_position(&mut d);
+        d.apply(Action::ChoosePosition { defense: false }).unwrap();
         run_to_pick(&mut d);
         d.apply(Action::Pick { card: mon(0, 0) }).unwrap();
         run(&mut d);

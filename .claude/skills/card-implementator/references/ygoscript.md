@@ -1279,6 +1279,7 @@ The Dragon sigils' (`docs/spirit/sigils/12_dragons.md`), in the file's order:
 | `opponent_fills_behind_monsters()` | the opponent's Spell/Trap Cards go behind their monsters first (Chimney) |
 | `swallows_opponents_spells()`, `swallowed_counters_from_anywhere()` | what Magpie Feather and Deep Gullet change about Spelleater |
 | `warriors_only_ride()` | the user can't Summon Warrior monsters, but by Dragonriders' Rank III: they ride from the hand (Level 5 or higher: Tribute 1 monster), and instead of a Ritual or Fusion Summon (Gaia the Dragon Champion) |
+| `dragons_never_ride()` | the user's Dragonriders can't equip Dragon monsters (Gaia the Dragon Champion) |
 | `rider_one_level_higher()`, `two_riders()`, `strong_warriors_ride_any()` | what Stirrups, Two-Seat Saddle and Born to Ride change about Dragonriders |
 | `rider_sent_instead(filter)` | as `equip_sent_instead`, with a rider (Leap Clear) |
 | `two_swallowed_spells()`, `applied_spell_can_stay(filter)` | what Second Stomach and Never Full change about Spelleater |

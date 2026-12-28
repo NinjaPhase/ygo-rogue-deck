@@ -82,7 +82,8 @@ impl Duel {
         if self.rider_rank(p) >= 2 {
             out.extend((0..self.players[p].hand.len()).map(|i| CardRef::hand(p, i)));
         }
-        out.retain(|&r| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster() && !c.is_token()) && self.is_focus(r, p));
+        let no_dragons = self.has_players_rule(p, players_rule::DRAGONS_NEVER_RIDE);
+        out.retain(|&r| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster() && !c.is_token()) && self.is_focus(r, p) && !(no_dragons && self.is_dragon(r)));
         out
     }
 
@@ -96,6 +97,15 @@ impl Duel {
 
     fn mounts_to_ride(&self, p: PlayerId) -> Vec<CardRef> {
         self.mounts(p).into_iter().filter(|&d| !self.next_riders(p, d, &[]).is_empty()).collect()
+    }
+
+    /// The Dragons the monster at `r` can ride by `p`'s Dragonriders, whether
+    /// or not it was used this turn (for the monster's own menu).
+    pub fn mounts_for(&self, p: PlayerId, r: CardRef) -> Vec<CardRef> {
+        if self.rider_rank(p) == 0 {
+            return Vec::new();
+        }
+        self.mounts(p).into_iter().filter(|&d| self.next_riders(p, d, &[]).contains(&r)).collect()
     }
 
     pub(super) fn can_mount(&self, p: PlayerId) -> bool {

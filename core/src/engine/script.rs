@@ -3722,7 +3722,12 @@ impl Duel {
                 if self.prohibitions() && self.prohibited_at(fusion) {
                     return true;
                 }
-                self.vm_special_summon(me, fusion, Position::FaceUpAttack, false, ctx.card, false, ev);
+                let Some(defense) = self.fusion_position(self.card_at(fusion).unwrap_or_default(), ctx) else {
+                    st.pc = i.at;
+                    return false;
+                };
+                let position = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                self.vm_special_summon(me, fusion, position, false, ctx.card, false, ev);
             }
             Op::FusionSummon | Op::FusionSummonBanish => {
                 let banish = i.op == Op::FusionSummonBanish;
@@ -3748,6 +3753,13 @@ impl Duel {
                 // Cybernetic Fusion Support: a material from the GY uses it,
                 // and all are banished.
                 let support = materials.iter().any(|r| r.loc == Location::Grave);
+                if support && !self.lasting.fusion_support.contains(&(me, self.turn)) {
+                    return true;
+                }
+                let Some(defense) = self.fusion_position(self.card_at(fusion).unwrap_or_default(), ctx) else {
+                    st.pc = i.at;
+                    return false;
+                };
                 if support {
                     let turn = self.turn;
                     match self.lasting.fusion_support.iter().position(|&e| e == (me, turn)) {
@@ -3757,7 +3769,7 @@ impl Duel {
                         None => return true,
                     }
                 }
-                self.fuse(me, fusion, materials, banish || support, ctx.card, false, ev);
+                self.fuse(me, fusion, materials, banish || support, defense, ctx.card, false, ev);
             }
             Op::Draw => {
                 let count = int(pop()).max(0);

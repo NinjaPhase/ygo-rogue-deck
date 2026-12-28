@@ -173,6 +173,8 @@ pub(crate) fn unlock_kit(who: &CharacterDef, db: &CardDb, data: &RogueData, dirs
     let passive = data.sigil(&spirit.passive).map(|p| p.text()).unwrap_or_default();
     // Room for the Continue button under a long passive.
     let long = passive.len() > 150;
+    // A very long one: smaller, and no packs (the choice of Spirits has them).
+    let longest = passive.len() > 400;
     let sigil = data.sigil(&l.relic).map(|s| {
         let head = h_flex()
             .justify_between()
@@ -210,11 +212,11 @@ pub(crate) fn unlock_kit(who: &CharacterDef, db: &CardDb, data: &RogueData, dirs
                     .border_1()
                     .border_color(theme::cya(0.25))
                     .bg(theme::ca(0x020a10, 0.5))
-                    .text_size(px(13.5))
-                    .line_height(px(18.0))
+                    .text_size(px(if longest { 12.0 } else { 13.5 }))
+                    .line_height(px(if longest { 14.5 } else { 18.0 }))
                     .child(passive),
             )
-            .child(kit_cards(l, if long { 0.6 } else if sigil.is_some() { 0.78 } else { 1.0 }, db, dirs).pl(px(12.0)))
+            .children((!longest).then(|| kit_cards(l, if long { 0.6 } else if sigil.is_some() { 0.78 } else { 1.0 }, db, dirs).pl(px(12.0))))
             .children(sigil),
     )
 }

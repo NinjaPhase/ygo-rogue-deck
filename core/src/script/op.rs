@@ -3109,6 +3109,9 @@ pub mod players_rule {
     /// Fusion Summon (Gaia the Dragon Champion). Read by the engine
     /// (riders.rs).
     pub const WARRIORS_ONLY_RIDE: i32 = 50;
+    /// Their Dragonriders can't equip Dragon monsters: Dragons carry riders
+    /// (Gaia the Dragon Champion).
+    pub const DRAGONS_NEVER_RIDE: i32 = 51;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 11] = [
         ("equip_cards_hold_spell_counters", EQUIPS_HOLD_COUNTERS),
@@ -3124,8 +3127,9 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 35] = [
+    pub const PLAIN: [(&str, i32); 36] = [
         ("warriors_only_ride", WARRIORS_ONLY_RIDE),
+        ("dragons_never_ride", DRAGONS_NEVER_RIDE),
         ("passive_uses_opponents_graveyard", FEEDS_ON_OPPONENT),
         ("opponents_graveyard_is_zombie", THEIR_GRAVE_IS_ZOMBIE),
         ("strong_warriors_ride_any", WARRIORS_RIDE_ANY),

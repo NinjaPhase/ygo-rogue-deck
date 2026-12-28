@@ -157,7 +157,11 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
         .min_w_0()
         .gap(px(if longest { 5.0 } else if passive.len() > 200 { 7.0 } else { 14.0 }))
         .child(
-            v_flex().gap(px(6.0)).child(cy::title(&who.name, 26.0)).child(cy::section_head("target", "Focus")).child(div().text_size(px(14.0)).child(spirit.focus.clone())),
+            v_flex().gap(px(6.0)).child(cy::title(&who.name, 26.0)).map(|d| {
+                let (head, focus) = (cy::section_head("target", "Focus"), div().text_size(px(14.0)).child(spirit.focus.clone()));
+                // Beside its heading, to leave a very long passive the room.
+                if longest { d.child(h_flex().gap(px(16.0)).items_center().child(head).child(focus)) } else { d.child(head).child(focus) }
+            }),
         )
         .child(part("auto_awesome", "Passive").child(body(passive)))
         .child(part("layers", "Starting packs").child(h_flex().gap(px(20.0)).items_center().child(fan).child(names)))

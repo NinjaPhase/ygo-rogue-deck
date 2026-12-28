@@ -226,6 +226,9 @@ PSCT punctuation says where each part of the text goes.
 - `summon-position-is-chosen` - `special_summon(...)` without `position =`
   lets the player choose face-up Attack or Defense. Write `position =`
   only when the card says so (Monster Reborn doesn't). (user, was D52a)
+- `fusion-position-is-chosen` - A Fusion Summon, and "The Light - Hex-Sealed
+  Fusion"'s Special Summon, lets the player choose face-up Attack or Defense,
+  as the monster is Summoned. Scripts write nothing for it. (user)
 - `confirm-ritual-tributes` - Ritual Tributes are always confirmed
   ("Tribute these cards?"), never automatic. (user, was D104)
 - `offer-only-what-can-finish` - A choice the player can't finish isn't
@@ -1496,6 +1499,8 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   monsters, by any card, Tokens too. They can Set them (user), and an effect can
   turn them face-up. Dragonriders' Rank III still Special Summons them (user).
   What a monster's Type is printed as counts. (for review)
+- `dragons-never-ride` - Gaia the Dragon Champion's player can't equip a Dragon
+  monster by Dragonriders (user): what is a Dragon as it would be equipped.
 - `riding-from-the-hand-tributes` - A Level 5 or higher Warrior takes 1 Tribute,
   as it is equipped: any other monster its player controls, a Set one too, but
   not the Dragon. A Tribute, not a Tribute Summon; the Normal Summon isn't used.

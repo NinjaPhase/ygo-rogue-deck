@@ -81,10 +81,16 @@ sigil black_flame {
 }
 
 // Gaia the Dragon Champion's. That it counts as 2 Dragonriders sigils is its
-// `groups` in passives.json; how Warriors ride is the engine's (riders.rs).
+// `groups` in passives.json; how Warriors ride (its bullets on Tributes, and on
+// Ritual and Fusion Summons) is the engine's, by `warriors_only_ride()`
+// (riders.rs).
 sigil rider_and_mount {
     effect {
-        label: "You cannot Normal Summon, Flip Summon or Special Summon Warrior monsters, except by Dragonriders' Rank III effect. To equip a Level 5 or higher one from your hand, Tribute 1 monster. If you would Ritual or Fusion Summon one, equip it to 1 Dragon monster you control of any Level instead.";
+        label: "You cannot equip Dragon monsters by Dragonriders.";
+        continuous: [ dragons_never_ride() ];
+    }
+    effect {
+        label: "You cannot Normal, Flip or Special Summon Warrior monsters, except by Dragonriders' Rank III effect.";
         continuous: [ warriors_only_ride() ];
     }
     effect {
