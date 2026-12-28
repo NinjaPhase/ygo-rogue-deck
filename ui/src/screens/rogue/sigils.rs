@@ -185,16 +185,16 @@ pub(crate) fn sigil_column(state: &RogueState, run: &RogueRun, db: &CardDb, data
                 .border_b_1()
                 .border_color(theme::cya(0.25))
                 .child(cy::ico("auto_awesome", 18.0).text_color(theme::cy()))
-                .child(cy::label("Sigils"))
+                .child(cy::label(run.called().titles))
                 .child(div().flex_1())
                 .child(div().px_2().bg(theme::cya(0.14)).text_sm().child(owned.len().to_string())),
         )
         .child(v_flex().flex_1().min_h_0().gap_2().children(rows))
-        .when(owned.is_empty(), |d| d.child(div().text_sm().text_color(theme::muted()).child("No sigils yet. The shop sells them.")))
+        .when(owned.is_empty(), |d| d.child(div().text_sm().text_color(theme::muted()).child(format!("No {} yet. The shop sells them.", run.called().many))))
         .child(sigil_info(state, run, db, data, &owned, dir, cx))
 }
 
-/// SIGIL INFO: the checked sigil's icon in a square, its name and what it
+/// RELIC INFO: the checked sigil's icon in a square, its name and what it
 /// does in a scrolling box beside it (laid out like the duelist screen's
 /// starting relic); before one is checked, the same layout left empty. The
 /// fusions it is a material of are tiles in the head; one pointed at (or
@@ -210,7 +210,7 @@ pub(crate) fn sigil_info(state: &RogueState, run: &RogueRun, db: &CardDb, data: 
         .items_center()
         .min_h(px(22.0))
         .child(cy::ico(if cursed.is_some() { "skull" } else { "info" }, 16.0).text_color(if cursed.is_some() { theme::c(theme::BLOOD) } else { theme::cy() }))
-        .child(cy::label(if cursed.is_some() { "Cursed sigil" } else { "Sigil info" }).when(cursed.is_some(), |d| d.text_color(theme::c(theme::BLOOD))))
+        .child(cy::label(if cursed.is_some() { "Cursed relic" } else { run.called().info }).when(cursed.is_some(), |d| d.text_color(theme::c(theme::BLOOD))))
         .child(div().flex_1())
         .children(tiles.map(|t| t.pt_0()));
     // Nothing checked: the same layout, empty (a dash for the name).

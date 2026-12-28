@@ -1,4 +1,4 @@
-//! Bakes the names, texts and colours of the game's sigils, groups, buffs,
+//! Bakes the names, texts and colours of the game's relics, sigils, groups, buffs,
 //! duelists and Duel Spirits into the server (`catalog.json`), from the
 //! game's own data. And lists the dashboard's built files (`web/dist`, by
 //! `npm run build`) to embed (`web.rs`); none if it isn't built.
@@ -82,7 +82,7 @@ fn main() {
             "characters": part(&["spirit/spirits"]),
         },
         "rogue": {
-            "sigils": part(&["rogue/sigils"]),
+            "sigils": part(&["rogue/relics"]),
             "groups": {},
             "buffs": {},
             "characters": part(&["rogue/characters"]),

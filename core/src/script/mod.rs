@@ -117,7 +117,7 @@ impl Idents {
     }
 }
 
-/// The ids `sigil` and `curse` blocks may name: those of Rogue Mode's data
+/// The ids `relic`, `sigil` and `curse` blocks may name: those of the modes' data
 /// (`RogueData::script_ids`).
 #[derive(Debug, Clone, Default)]
 pub struct SigilIds {
@@ -193,7 +193,7 @@ fn compile_blocks(sources: &[(String, String)], idents: &Idents, ids: Option<&Si
             let ids = ids.expect("filtered");
             let (known, what) = match d.kind {
                 BlockKind::Curse => (&ids.curses, "curse"),
-                _ => (&ids.sigils, "sigil"),
+                _ => (&ids.sigils, "relic or sigil"),
             };
             let err = |msg: String| Error { file: name.clone(), line: d.pos.line, col: d.pos.col, msg };
             if !known.contains(&d.ident) {
@@ -395,11 +395,11 @@ mod tests {
     fn a_sigil_error_names_the_place() {
         let one = "sigil dark_orb { effect { continuous: [ boost(controlled, 1, 1) ]; } }\n";
         for (src, line, msg) in [
-            ("\nsigil dork_orb { }".to_string(), 2, "no sigil has the id `dork_orb`"),
+            ("\nsigil dork_orb { }".to_string(), 2, "no relic or sigil has the id `dork_orb`"),
             ("curse dark_orb { }".to_string(), 1, "no curse has the id `dark_orb`"),
             (format!("{one}{one}"), 2, "already scripted at s.ygo:1"),
             ("sigil dark_orb { materials: [x]; }".to_string(), 1, "a sigil is not a card"),
-            ("sigil dark_orb { summon { } }".to_string(), 1, "a sigil is not a card"),
+            ("relic dark_orb { summon { } }".to_string(), 1, "a relic is not a card"),
             ("sigil dark_orb { amplified { } }".to_string(), 1, "only a curse"),
         ] {
             let e = compile_sigils(&src).unwrap_err();

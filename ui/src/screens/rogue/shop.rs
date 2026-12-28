@@ -187,13 +187,13 @@ pub(crate) fn shop_screen(state: &RogueState, save: &SaveData, db: &CardDb, data
                         .track_scroll(scroll)
                         .child(shelf(themed_head(guided.is_some(), &first_title), first))
                         .child(shelf(cy::section_head("style", second_title), second))
-                        .children(extra.map(|rows| shelf(cy::section_head("auto_awesome", "Sigil stock"), rows)))
+                        .children(extra.map(|rows| shelf(cy::section_head("auto_awesome", &format!("{} stock", run.called().title)), rows)))
                         .child(
                             h_flex()
                                 .items_start()
                                 .gap(px(40.0))
                                 .child(shelf(cy::section_head("inventory_2", "Packs"), packs))
-                                .child(shelf(cy::section_head("auto_awesome", "Sigils"), sigils)),
+                                .child(shelf(cy::section_head("auto_awesome", run.called().titles), sigils)),
                         ),
                 )
                 .child(info_panel),
@@ -351,7 +351,7 @@ fn sigil_shelf(shop: &Shop, cx: &mut Context<AppView>) -> Div {
         .collect();
     let row = h_flex().w(px(row_w(SIGIL_SLOTS.max(offered.len()), SIGIL_TILE_W, SIGIL_GAP))).flex_none().gap(px(SIGIL_GAP));
     if offered.is_empty() {
-        return row.text_sm().text_color(theme::muted()).child("No sigils for sale.");
+        return row.text_sm().text_color(theme::muted()).child(format!("No {} for sale.", run.called().many));
     }
     row.children(offered.into_iter().map(|(i, sigil, sold)| {
         // Bought already, or given up to a fusion: sold.
@@ -394,7 +394,7 @@ fn sigil_shelf(shop: &Shop, cx: &mut Context<AppView>) -> Div {
 }
 
 /// A full-width label bar over the info panel's name ("BOOSTER PACK",
-/// "SIGIL"), as the rarity tag over a card's.
+/// "RELIC"), as the rarity tag over a card's.
 fn kind_bar(text: &str, bg: Hsla) -> Div {
     div()
         .w_full()
@@ -628,7 +628,7 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
                 .size_full()
                 .gap(px(8.0))
                 .child(div().relative().h(px(HERO_H)).flex_none().flex().items_center().justify_center().child(hex).children(tiles.take().map(|t| div().absolute().top(px(10.0)).right(px(0.0)).child(t))))
-                .child(div().pt_1().flex_none().child(kind_bar("Sigil", theme::c(theme::LIME))))
+                .child(div().pt_1().flex_none().child(kind_bar(run.called().title, theme::c(theme::LIME))))
                 .child(name_line(state, &sigil.name))
                 .child(body)
                 .children(run.spirit.as_ref().map(|_| crate::screens::spirit::shop_groups(run, data, sigil)))
@@ -674,7 +674,7 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
         .p(px(20.0))
         .child(cy::plate(cy::CUT * 1.4, cy::Paint::panel()))
         .children(info.is_none().then(|| {
-            div().font_family(theme::MONO).text_sm().text_color(theme::muted()).child("Point at a card, pack or sigil to see it here.")
+            div().font_family(theme::MONO).text_sm().text_color(theme::muted()).child(format!("Point at a card, pack or {} to see it here.", run.called().one))
         }))
         .children(info)
 }
@@ -696,7 +696,7 @@ fn header(shop: &Shop, cx: &mut Context<AppView>) -> Div {
         .border_color(theme::cya(0.38))
         .child(cy::ico("storefront", 32.0).text_color(theme::cy()))
         .child(cy::glow(|| cy::title("Shop", 30.0), theme::cy().opacity(0.6)))
-        .child(cy::kicker("Buy cards, packs and sigils"))
+        .child(cy::kicker(format!("Buy cards, packs and {}", run.called().many)))
         .child(div().flex_1())
         .child(nav::button(
             Target::new("shop-reroll").scroll(scroll),

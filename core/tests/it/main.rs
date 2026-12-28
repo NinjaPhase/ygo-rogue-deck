@@ -21,6 +21,7 @@ mod partial_sets;
 mod offer_weights;
 mod phases;
 mod ready;
+mod relic_words;
 mod relations;
 mod replay;
 mod rogue;

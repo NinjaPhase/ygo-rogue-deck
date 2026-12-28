@@ -10,7 +10,8 @@ export interface Data { r: Report; c: Catalog; mode: string; slow?: Slowdowns; l
 export interface Kpi { label: string; value: string; sub: string; bad?: boolean }
 export interface Tab<T = any> {
   id: string;
-  label: string;
+  /** Some are named by the mode. */
+  label: string | ((mode: string) => string);
   kpis: (d: Data) => [Kpi, Kpi, Kpi, Kpi];
   rows: (d: Data) => T[];
   id_of: (row: T) => string;
@@ -91,7 +92,7 @@ export const Page: Component<{ def: PageDef }> = props => {
 
       <section class="box grid grid-cols-[minmax(0,1fr)] grid-rows-[52px_minmax(0,1fr)_48px]" aria-label={props.def.label(dash.mode())}>
         <div class="flex items-center justify-between gap-3 border-b border-line px-3 max-lg:overflow-x-auto">
-          <Segments label="Views" width="w-[148px]" items={props.def.tabs} at={tab().id} onPick={id => dash.set("tab", id === props.def.tabs[0].id ? "" : id)} />
+          <Segments label="Views" width="w-[148px]" items={props.def.tabs.map(t => ({ id: t.id, label: typeof t.label === "string" ? t.label : t.label(dash.mode()) }))} at={tab().id} onPick={id => dash.set("tab", id === props.def.tabs[0].id ? "" : id)} />
           <label class={["flex h-8 max-w-48 min-w-32 flex-1 items-center gap-1.5 border border-line bg-ink px-2 focus-within:border-cy", { invisible: !!tab().alone }]}>
             <Icon name="filter_list" class="text-dim" />
             <input type="search" placeholder="Find" aria-label="Find a row" value={find()} onInput={e => setFind(e.currentTarget.value)} class="w-full min-w-0 bg-transparent outline-none placeholder:text-faint" />

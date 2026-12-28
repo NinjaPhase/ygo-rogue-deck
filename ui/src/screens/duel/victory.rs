@@ -38,6 +38,7 @@ pub(crate) fn victory_tally_secs(score: &rogue::Scorecard) -> f32 {
 pub(crate) fn victory_screen(
     meta: &(String, String, bool),
     score: &rogue::Scorecard,
+    called: &rogue::Called,
     notice: Option<&str>,
     lp: Option<&str>,
     scroll: &ScrollHandle,
@@ -80,7 +81,7 @@ pub(crate) fn victory_screen(
                     .font_family(theme::DISPLAY)
                     .font_weight(FontWeight::BOLD)
                     .text_color(theme::cy())
-                    .child(cy::spaced(&section.title().to_uppercase(), 11.0, 0.2)),
+                    .child(cy::spaced(&section.title(called).to_uppercase(), 11.0, 0.2)),
             );
             for line in rows {
                 // Wiped in from the left in five steps, as the mockup's rows.
@@ -343,7 +344,7 @@ impl AppView {
                 }
                 let meta = self.reward_meta.clone().unwrap_or_else(|| (String::new(), r.clone(), false));
                 let bg = self.paths.ui_img.join(if meta.2 { "bg_shadow.png" } else { "bg.png" });
-                overlay.child(victory_screen(&meta, score, self.reward_notice.as_deref(), self.reward_lp.as_deref(), &self.reward_scroll, t, bg, cx))
+                overlay.child(victory_screen(&meta, score, b.called(), self.reward_notice.as_deref(), self.reward_lp.as_deref(), &self.reward_scroll, t, bg, cx))
             }
             None => overlay
                 .child(div().text_3xl().font_bold().text_color(white()).child(r))

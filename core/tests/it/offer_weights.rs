@@ -172,7 +172,7 @@ fn only_the_first_shop_slots_use_the_full_weighting() {
     let s = yugi_save(&db, &data, &[("Celtic Guardian", 20)]);
     let aff = s.affinity(&db, &data).unwrap();
     // The first sigils only, so the counts don't shift as sigils are added.
-    let core: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(format!("{ROOT}/assets/data/rogue/sigils/00_core.json")).unwrap()).unwrap();
+    let core: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(format!("{ROOT}/assets/data/rogue/relics/00_core.json")).unwrap()).unwrap();
     let opts: Vec<String> = aff.offerable().into_iter().filter(|id| core.iter().any(|s| s["id"] == id.as_str())).collect();
     let count = |taken: usize| {
         let mut rng = ChaCha8Rng::seed_from_u64(3);

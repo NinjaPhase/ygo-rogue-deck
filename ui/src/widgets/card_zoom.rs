@@ -50,6 +50,8 @@ pub struct CardZoom<'a> {
     /// ATK / DEF with sigils (`None`: as printed).
     pub stats: Option<(i32, i32)>,
     pub sigils: Vec<SigilBonus>,
+    /// What they are called.
+    pub called: &'static duel_core::rogue::Called,
     /// The sigils' sum ("+1,600 ATK · +400 DEF").
     pub sigil_total: String,
     pub copies: Option<Copies>,
@@ -179,7 +181,7 @@ pub fn card_zoom(
         .child(cy::title(&c.name, 26.0).truncate())
         .child(meta_line_sized(c, 15.0, 22.0, 22.0, true))
         .children(stats)
-        .children(sigil_list(&z.sigils, &z.sigil_total, z.sigil_scroll))
+        .children(sigil_list(&z.sigils, z.called, &z.sigil_total, z.sigil_scroll))
         .child(text_box("zoom-text", c.text.clone(), theme::fg(), 16.0, z.text_scroll))
         .child(foot);
 

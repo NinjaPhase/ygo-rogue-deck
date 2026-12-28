@@ -2,7 +2,7 @@
 //! between rounds and sigils (lasting boosts that exist only in this mode).
 //!
 //! Sigils, rounds and opponents are data, loaded from a directory (`assets/data/rogue/`
-//! in the repo): `sigils/*.json` (every sigil, in file order), `rounds.json` (each round's
+//! in the repo): `relics/*.json` (every relic, in file order), `rounds.json` (each round's
 //! LP, Shadow Duel and deck tier, in order), `opponents/*.json` (one
 //! duelist per file, with a fixed deck for each tier they duel in; before
 //! each duel a few with a deck for the round's tier are offered, see
@@ -16,6 +16,7 @@
 
 mod achievements;
 mod affinity;
+mod called;
 mod challenge;
 mod character;
 mod choice;
@@ -38,6 +39,7 @@ mod systems;
 
 pub use achievements::*;
 pub use affinity::*;
+pub use called::*;
 pub use challenge::*;
 pub use character::*;
 pub use choice::*;

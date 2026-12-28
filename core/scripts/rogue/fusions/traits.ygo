@@ -1,13 +1,13 @@
-// Fusion sigils that change what monsters are: Types and Attributes.
+// Fusion relics that change what monsters are: Types and Attributes.
 
-sigil attribute_mutation {
+relic attribute_mutation {
     effect {
         label: "All your monsters are treated as having every Attribute.";
         continuous: [ attribute_everywhere($user, every) ];
     }
 }
 
-sigil unstable_dna {
+relic unstable_dna {
     effect {
         label: "At the start of each Duel, declare 1 Type and 1 Attribute.";
         maintenance: true;
@@ -24,7 +24,7 @@ sigil unstable_dna {
     }
 }
 
-sigil genetic_override {
+relic genetic_override {
     effect {
         label: "All your monsters, wherever they are, are treated as every Type and Attribute.";
         continuous: [ race_everywhere($user, every), attribute_everywhere($user, every) ];

@@ -1,13 +1,13 @@
-// Fusion sigils that only give ATK/DEF.
+// Fusion relics that only give ATK/DEF.
 
-sigil chaos_orb {
+relic chaos_orb {
     effect {
         label: "LIGHT and DARK monsters you control gain 400 ATK/DEF.";
         continuous: [ boost((attribute == LIGHT | attribute == DARK) & controlled, 400, 400) ];
     }
 }
 
-sigil masterwork_blade {
+relic masterwork_blade {
     effect {
         label: "Monsters you control gain 800 ATK.";
         continuous: [ boost(controlled, 800, 0) ];

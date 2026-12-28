@@ -1,27 +1,27 @@
-// Cursed sigils that only change ATK/DEF.
+// Cursed relics that only change ATK/DEF.
 
-sigil brittle_armor {
+relic brittle_armor {
     effect {
         label: "Monsters you control gain 900 DEF. Monsters you control lose 300 ATK.";
         continuous: [ boost(controlled, -300, 900) ];
     }
 }
 
-sigil cracked_sword {
+relic cracked_sword {
     effect {
         label: "Monsters you control gain 300 ATK. Monsters you control lose 1000 DEF.";
         continuous: [ boost(controlled, 300, -1000) ];
     }
 }
 
-sigil golden_grave {
+relic golden_grave {
     effect {
         label: "Monsters you control lose 400 DEF.";
         continuous: [ boost(controlled, 0, -400) ];
     }
 }
 
-sigil ashen_nursery {
+relic ashen_nursery {
     effect {
         label: "Level 3 or lower monsters you control gain 700 ATK.";
         continuous: [ boost(level <= 3 & controlled, 700, 0) ];
@@ -32,7 +32,7 @@ sigil ashen_nursery {
     }
 }
 
-sigil giants_oath {
+relic giants_oath {
     effect {
         label: "Level 5 or higher monsters you control gain 800 ATK.";
         continuous: [ boost(level >= 5 & controlled, 800, 0) ];
@@ -43,7 +43,7 @@ sigil giants_oath {
     }
 }
 
-sigil commoners_chain {
+relic commoners_chain {
     effect {
         label: "Normal Monsters you control gain 300 ATK/DEF.";
         continuous: [ boost(monster & normal & controlled, 300, 300) ];

@@ -4,12 +4,12 @@ A Rogue run starts on **Choose a duelist** (`ui/src/screens/rogue/character.rs`;
 the design is "Starting character" in `docs/design/ui-themes`). The duelist's
 loadout gives the run:
 
-- its **first sigil** (the loadout's relic),
+- its **first relic**,
 - its **staple cards** (straight into the trunk),
 - its **starting packs** (opened free on the next screen; often the duelist's own
   booster, a custom pack),
 - what the run is offered: the duelist's own booster is sold in the last pack slot
-  of every shop, and the loadout's hidden favourite sigils weigh at least ×2 in every
+  of every shop, and the loadout's hidden favourite relics weigh at least ×2 in every
   offer (see [OFFER_WEIGHTS.md](OFFER_WEIGHTS.md)).
 
 Characters and their boosters are data. Nothing about a duelist is in code.
@@ -55,17 +55,17 @@ One file per duelist. `NN` orders the grid (6 to a row).
 | `loadouts` | At least one for a playable duelist. Only the first is offered; Loadout II is drawn locked. |
 | `loadouts[].packs` | Set codes opened at the start, in order (a code may repeat). Any set in the card database, or a custom pack. Usually 4. Empty only with `random_packs` or `copies_deck`. |
 | `loadouts[].random_packs` | Ryou Bakura: the start opens 4 different random sets instead: any booster on sale or any duelist's booster, never a pack only some shops sell. |
-| `loadouts[].copies_deck` | Copycat: no starting packs. Each duel is played with the opponent's Deck plus one Copycat (one of three replaced); the run's own Deck is ignored, the shop sells it sigils only, and a won duel gives no card spoils. |
+| `loadouts[].copies_deck` | Copycat: no starting packs. Each duel is played with the opponent's Deck plus one Copycat (one of three replaced); the run's own Deck is ignored, the shop sells it relics only, and a won duel gives no card spoils. |
 | `loadouts[].staples` | Card ids (passcodes) given at the start. Each must be in `cards.db`. |
-| `loadouts[].relic` | A sigil id from `assets/data/rogue/sigils/*.json` (or one of its `aliases`). |
-| `loadouts[].favored` | Sigil ids this loadout favours: at least ×2 in every sigil offer. Hidden from players. Written by `tools/rogue/import_weights.py` from ygo-rogue-duelist's `data/loadout-relics.json`. |
+| `loadouts[].relic` | A relic id from `assets/data/rogue/relics/*.json` (or one of its `aliases`). |
+| `loadouts[].favored` | Relic ids this loadout favours: at least ×2 in every relic offer. Hidden from players. Written by `tools/rogue/import_weights.py` from ygo-rogue-duelist's `data/loadout-relics.json`. |
 | `source_pack` | For a `soon` duelist: their booster in ygo-rogue-duelist's `data/packs.json`, for importing. |
-| `relic_hint` | The relic the design gives them, for a `soon` duelist (may not be a sigil yet). |
+| `relic_hint` | The relic the design gives them, for a `soon` duelist (may not be in the game yet). |
 | `todo` | Work left on the duelist, for the roadmap; the game ignores them. |
 
 `RogueData::load` (`core/src/rogue/data.rs`) reads the folder. It fails on a
 duplicate id, a playable duelist without a loadout, a loadout without packs, or
-a relic or favourite that isn't a sigil.
+a relic or favourite that isn't in the game.
 
 ### A duelist's booster: `assets/data/cards/packs/<CODE>.json`
 
@@ -111,9 +111,9 @@ duelist's own booster twice and the variant's two supporting packs; three of tho
 upstream's themed packs (Stone and Steel, Storm Tide, Savage Wilds), imported like a booster.
 The script also applies upstream's two later changes to main loadouts: Pegasus's Ritual build
 (his Toon build is his Loadout II) and Marik's Burn Proficiency. Loadout II has no `favored`
-sigils yet.
+relics yet.
 
-Ryou Bakura's Loadout II, Fortune's Favorite, has `booster_relics` (booster code → sigil ids)
+Ryou Bakura's Loadout II, Fortune's Favorite, has `booster_relics` (booster code → relic ids)
 in place of packs and a relic: when the packs open, one booster is drawn from it and opened
 4 times, and the run gains one of its relics. The table is upstream's `pack_main_relics` (the
 archetype relics with at least 2 of the booster's cards, near the best fit), written by
@@ -142,8 +142,8 @@ that feat reaches `target` (upstream's `character_progression.py`, ported in
 | `five_banished` | Anubis | a won duel in which your effects banished 5+ cards |
 | `fusion_win` | Shadi | a won duel with a Fusion Summon |
 | `sixty_win` | PaniK | a duel won with a 60-card Main Deck |
-| `relic_variety` | Dartz (6) | the most different sigils held after a duel |
-| `relicless_shop` | Rafael | a run won without buying a sigil |
+| `relic_variety` | Dartz (6) | the most different relics held after a duel |
+| `relicless_shop` | Rafael | a run won without buying a relic |
 | `normal_win` | Ryou Bakura | a won duel with only monsters in the Main Deck |
 
 Copycat's upstream unlock is "Beat the World Champion". The World Champion
@@ -164,15 +164,15 @@ Challenge Lv. 5 opens it.
    worth shipping yet. Import the sets they come from first (see
    `tools/README.md`), then
    `python tools/rogue/import_character_pack.py --refresh`.
-3. **Make sure the relic exists** as a sigil in `assets/data/rogue/sigils/*.json`. If
-   it doesn't, add the sigil first (ygo-rogue-duelist's relics are in `tools/sigils/relics.json`).
+3. **Make sure the relic exists** in `assets/data/rogue/relics/*.json`. If
+   it doesn't, add the relic first (ygo-rogue-duelist's relics are in `tools/relics/relics.json`).
 4. **Write the loadout.** For an upstream duelist, run
    `python tools/rogue/import_loadouts.py --only <id>`: it writes their loadout
    (name, packs, staples, relic) and unlock from upstream's data, by the
    duelist's upstream index in `tools/rogue/upstream_roster.py`. By hand: name,
    `packs`, `staples` (passcodes in `cards.db`) and `relic`, `"status": "playable"`,
    and their `unlock_by`. Then run `python tools/rogue/import_weights.py` to give it
-   its `favored` sigils (it also refreshes `weights.json` and every loadout's
+   its `favored` relics (it also refreshes `weights.json` and every loadout's
    favourites: keep only what you meant to change).
 5. **Check the booster's cards:** `python tools/rogue/characters_report.py --audit <CODE>`
    lists the cards with no effect or no test. Check each against its text, and test it
@@ -180,7 +180,7 @@ Challenge Lv. 5 opens it.
 6. **Test:** `cargo test -p duel_core --test it -- characters`. It checks the portrait,
    every pack code, pack art, staples and relic.
 7. **Regenerate the roadmap's character section:** `python tools/rogue/characters_report.py --write`.
-8. **Look at it:** start a Rogue save and check the kit panel, the 4 packs and the run's first sigil.
+8. **Look at it:** start a Rogue save and check the kit panel, the 4 packs and the run's first relic.
 
 A new duelist not in the mockup's roster also needs a portrait in
 `assets/img/duelists/` and a file name number that puts them where they belong on the grid.

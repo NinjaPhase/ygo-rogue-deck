@@ -6,7 +6,7 @@ Reads upstream's `data/character-variants.json` (at the pinned commit) and
 writes `loadouts[1]` into each character file, as upstream's
 `character_variants.install` builds it: the duelist's own booster twice and
 the variant's two supporting packs, its signature cards as staples, and its
-starting relic as a sigil. Upstream's `pack_additions` are dropped (upstream
+starting relic as our relic of that name. Upstream's `pack_additions` are dropped (upstream
 drops them too). Loadout II opens once a run is won as that duelist at
 Challenge Lv. 2 (`LOADOUT_II_LEVEL` in core).
 
@@ -33,8 +33,8 @@ from upstream_roster import UPSTREAM, pack_code  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 DB = ROOT / "assets/data/cards/cards.db"
 CHARS = ROOT / "assets/data/rogue/characters"
-SIGILS = ROOT / "assets/data/rogue/sigils"
-RELICS = ROOT / "tools/sigils/relics.json"
+RELICS = ROOT / "assets/data/rogue/relics"
+CATALOG = ROOT / "tools/relics/relics.json"
 SKIP = {"copycat", "dueling_engine"}
 # character_variants.install's changes to main loadouts, by our id.
 MAIN = {
@@ -56,8 +56,8 @@ def main() -> None:
     args = ap.parse_args()
 
     variants = json.loads(raw(args.commit, "data/character-variants.json"))["variants"]
-    relics = json.loads(RELICS.read_text(encoding="utf-8"))["relics"]
-    ours = [s for f in sorted(SIGILS.glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))]
+    relics = json.loads(CATALOG.read_text(encoding="utf-8"))["relics"]
+    ours = [s for f in sorted(RELICS.glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))]
     by_name = {s["name"]: s["id"] for s in ours}
     con = sqlite3.connect(DB)
     card_ids: dict[str, list[int]] = {}
@@ -74,7 +74,7 @@ def main() -> None:
     def relic(key: str) -> str:
         name = relics.get(key, {}).get("name")
         if name not in by_name:
-            sys.exit(f"upstream relic {key!r} ({name}) is not one of our sigils")
+            sys.exit(f"upstream relic {key!r} ({name}) is not one of our relics")
         return by_name[name]
 
     def staple(name: str) -> int:

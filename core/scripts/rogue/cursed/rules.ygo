@@ -1,6 +1,6 @@
-// Cursed sigils that raise or lower ATK/DEF and add a lasting rule (attacks, protection, positions).
+// Cursed relics that raise or lower ATK/DEF and add a lasting rule (attacks, protection, positions).
 
-sigil warriors_vow {
+relic warriors_vow {
     effect {
         label: "Monsters you control gain 200 ATK.";
         continuous: [ boost(controlled, 200, 0) ];
@@ -11,7 +11,7 @@ sigil warriors_vow {
     }
 }
 
-sigil reckless_spear {
+relic reckless_spear {
     effect {
         label: "Monsters you control can attack directly.";
         continuous: [ can_attack_directly(face_up & controlled) ];
@@ -22,7 +22,7 @@ sigil reckless_spear {
     }
 }
 
-sigil barbarians_rage {
+relic barbarians_rage {
     effect {
         label: "Attack Position monsters your opponent controls must attack, if able.";
         continuous: [ must_attack(attack_position & !controlled) ];
@@ -33,7 +33,7 @@ sigil barbarians_rage {
     }
 }
 
-sigil iron_silence {
+relic iron_silence {
     effect {
         label: "Monsters you control gain 600 ATK/DEF.";
         continuous: [ boost(controlled, 600, 600) ];
@@ -44,7 +44,7 @@ sigil iron_silence {
     }
 }
 
-sigil shield_bash {
+relic shield_bash {
     effect {
         label: "Defense Position monsters you control can attack, using their DEF for damage calculation.";
         continuous: [ attack_in_defense_with_def(face_up & controlled) ];
@@ -55,7 +55,7 @@ sigil shield_bash {
     }
 }
 
-sigil conscription_drum {
+relic conscription_drum {
     effect {
         label: "You can Normal Summon or Set 1 additional monster each turn.";
         continuous: [ normal_summons_per_turn(2) ];
@@ -66,7 +66,7 @@ sigil conscription_drum {
     }
 }
 
-sigil anime_rule_3 {
+relic anime_rule_3 {
     effect {
         label: "You can Normal Summon or Set Level 5 or higher monsters without Tributing.";
         continuous: [ summon_or_set_without_tributing(owned & level >= 5) ];
@@ -77,7 +77,7 @@ sigil anime_rule_3 {
     }
 }
 
-sigil berserkers_pact {
+relic berserkers_pact {
     effect {
         label: "Monsters you control can make 1 more attack during each Battle Phase than they otherwise could.";
         continuous: [ one_more_attack(face_up & controlled) ];
@@ -92,7 +92,7 @@ sigil berserkers_pact {
     }
 }
 
-sigil narrow_gate {
+relic narrow_gate {
     // Both players', at once: the rule closes them for each.
     effect {
         label: "Your opponent cannot use their leftmost and rightmost Main Monster Zones and Spell & Trap Zones.";
@@ -100,7 +100,7 @@ sigil narrow_gate {
     }
 }
 
-sigil spell_sanctuary {
+relic spell_sanctuary {
     effect {
         label: "You can activate Set Spell Cards during either player's turn, as if they were Quick-Play Spell Cards.";
         continuous: [ set_spells_act_as_quick_play() ];

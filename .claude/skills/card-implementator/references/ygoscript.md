@@ -10,7 +10,7 @@ The skill's files go together:
 | File | What it is |
 |---|---|
 | `SKILL.md` | The workflow: list a set, script it, compile, test, seed, commit |
-| `references/sigils.md` | The workflow for Rogue Mode's sigils and curses |
+| `references/relics.md` | The workflow for Rogue Mode's relics and curses |
 | `references/ygoscript.md` | The language: every field and function, with examples and recipes |
 | `references/card-interpretations.md` | What card text means, and the rulings, as keyed rules (`pick-by-default`) |
 | `references/sources.md` | Where card lists, text, rulings and ygopro scripts come from |
@@ -58,9 +58,9 @@ card like yours.
 | `core/src/engine/script.rs` | The VM and every action |
 | `core/examples/ygoc.rs` | The compiler command |
 | `assets/data/cards/cards.dat`, `cards.idx` | The compiled output, committed |
-| `core/scripts/rogue/` | Rogue Mode's sigils and curses (section 9b) |
+| `core/scripts/rogue/` | Rogue Mode's relics and curses (section 9b) |
 | `core/scripts/spirit/` | Spirit Mode's sigils, groups, passives and buffs (section 9b, "Spirit Mode") |
-| `assets/data/cards/sigils.dat`, `sigils.idx` | The compiled sigils and curses, committed |
+| `assets/data/cards/sigils.dat`, `sigils.idx` | The compiled relics, sigils and curses, committed |
 
 ```sh
 # Compile everything (also updates cards.db's `unimplemented` column)
@@ -581,13 +581,17 @@ compiles as if written out.
 
 ---
 
-## 9b. Sigils and curses (Rogue Mode)
+## 9b. Relics, sigils and curses
 
-A Rogue Mode sigil or curse is scripted like a card, in
+Rogue Mode has relics, Spirit Mode has sigils ([Spirit Mode](#spirit-mode), below). They
+are one thing to the language but for the block's first word: `relic dark_orb { ... }`,
+`sigil pot_luck { }`. In this section and in the engine's names, "sigil" means either.
+
+A Rogue Mode relic or curse is scripted like a card, in
 `core/scripts/rogue/<kind>/<group>.ygo`. Read section 14 of
 CARD_INTERPRETATIONS.md first: it is **not a card**.
 
-`<kind>` is `sigils`, `fusions` (fused sigils), `cursed` (cursed sigils) or
+`<kind>` is `relics`, `fusions` (fused relics), `cursed` (cursed relics) or
 `curses`. `<group>` is what its main effect does:
 
 | File | Holds those that |
@@ -617,7 +621,7 @@ effect gets a new group file with a first line saying what it holds; `ygoc`
 reads every `.ygo` file under `core/scripts`.
 
 ```
-sigil tribute_power {
+relic tribute_power {
     effect {
         label: "Level 5 or higher monsters you control gain 400 ATK.";
         continuous: [ boost(level >= 5 & controlled, 400, 0) ];
@@ -638,7 +642,7 @@ curse frailty {
 }
 ```
 
-- **The name is its `id`** in `assets/data/rogue/sigils/*.json` or
+- **The name is its `id`** in `assets/data/rogue/relics/*.json` or
   `curses.json`. An id that isn't there, or one scripted twice, is a compile
   error naming the place.
 - **Only `effect` blocks.** No `summon`, `materials` or `lists`. Procs and
@@ -652,7 +656,7 @@ curse frailty {
 - **`amplified { ... }`** (curses only) holds every effect it has from
   Challenge level 2, in place of the others. Needed when the data's
   `amplified` changes what it does in a Duel, not only its numbers in the run.
-- **`opponents { ... }`** (sigils only), written the same way, holds what the
+- **`opponents { ... }`** (relics only), written the same way, holds what the
   sigil does for the opponent who has it from Challenge level 5
   (`TYPE_SIGILS`, `core/src/rogue/challenge.rs`), when that isn't what it does
   for the player: Dragon Crest gives them 300 ATK, not 400 ATK/DEF. Its number
@@ -923,7 +927,7 @@ curse frailty {
   hand"). It isn't tied to the first turn: with none in the Deck nothing
   triggers and the use is kept.
   ```
-  sigil final_hour {
+  relic final_hour {
       effect {
           label: "...";
           condition: [ during(($user | $opp).standby_phase), count(name == final_countdown & addable, $user.deck) > 0 ];
@@ -936,7 +940,7 @@ curse frailty {
     Extra Deck monster, and the Deck under `only_draws_from_deck()`).
   - `random(...)` when the text says "at random" or names one card;
     `select(..., select = true)` when the player chooses.
-  - Its copies share the use ("This applies to all ... sigils"):
+  - Its copies share the use ("This applies to all ... relics"):
     `limit: once_per_duel_by_name`.
   - Placed, not activated ("Place it face-up in your Spell & Trap Zone"):
     `place_face_up(...)`, with `free_spell_trap_zones($user) > 0` as a
@@ -993,7 +997,7 @@ curse frailty {
 ### Effects that trigger
 
 ```
-sigil dragons_claws {
+relic dragons_claws {
     effect {
         label: "Each time a Dragon monster you control destroys an opponent's monster by battle, inflict 500 damage to your opponent.";
         condition: [ when(destroys_by_battle($user.monster_zone)), count(race == DRAGON, $event.by) > 0 ];
@@ -1043,7 +1047,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
   `sigil-copies-have-their-own-uses`). "Each time" has none.
 - **`limit: once_per_turn_by_name`** or **`once_per_duel_by_name`**: one use
   between all the copies its player has, for a text that says "(This applies
-  to all ... sigils.)" (rule `sigil-copies-that-share`: Solemn Relic).
+  to all ... relics.)" (rule `sigil-copies-that-share`: Solemn Relic).
 - **Declared as the Duel starts** (rule `sigils-declare-as-the-duel-starts`):
   an effect with `when(duel_start())`, `maintenance: true;` and `declare(race)`
   or `declare(attribute)`; `declare_second(...)` for a second one. The sigil
@@ -1061,7 +1065,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 ### Effects you activate
 
 ```
-sigil dragon_blood_fusion {
+relic dragon_blood_fusion {
     effect {
         label: "Once per turn: You can banish 1 ...; Special Summon 1 ...";
         limit: once_per_turn;
@@ -1072,8 +1076,8 @@ sigil dragon_blood_fusion {
 ```
 
 An effect with no `when(...)` or `during(...)` is one its player starts in
-their own Main Phase, from the Duel screen's Sigils button (RB), or the
-Extra Deck's Sigil button (`EXTRA_DECK_SIGILS` in
+their own Main Phase, from the Duel screen's Relics button (RB; Sigils in Spirit Mode), or the
+Extra Deck's Relic button (`EXTRA_DECK_SIGILS` in
 `ui/src/battle/commands.rs`). With
 `speed: quick;` it can also answer a chain, in either turn.
 
@@ -1137,7 +1141,7 @@ Once compiled, a sigil or curse with a script is offered in the game
 (`RogueData::gate`), and a fusion is made once the fusion itself has one.
 
 ```sh
-cargo run -p duel_core --example ygoc -- --check sigils     # or curses: what is left
+cargo run -p duel_core --example ygoc -- --check relics     # or curses: what is left
 cargo run -p duel_core --example ygoc -- --disasm frailty+  # `+`: the amplified version
 python tools/rogue/parity_path.py                           # update PARITY_PATH.md
 ```
@@ -1313,7 +1317,7 @@ this section what your text says differently.
 | "monsters you control" | `controlled` in a lasting effect, `$user.monster_zone` elsewhere |
 | "Dark Magician" monster (a name in quotes, no "named") | `monster & archetype("Dark Magician")`; one card by its whole name, `name == dark_magician` |
 | "Once per turn:", "Once per Duel:" | `limit: once_per_turn;`, `limit: once_per_duel;` |
-| "(This applies to all ... sigils.)" | `once_per_turn_by_name`, `once_per_duel_by_name` |
+| "(This applies to all ... relics.)" | `once_per_turn_by_name`, `once_per_duel_by_name` |
 | "Each time ...", "If ...:" , "When ...:" | the event in `condition:`; no `limit:` unless the text has one |
 | "You can" | `optional: true;` and `prompt: "...?";` (not for an effect you activate) |
 | "target" | `target(...)`; without the word, `select(...)` |
@@ -1323,10 +1327,10 @@ this section what your text says differently.
 | "(rounded down)" | nothing: dividing does it. "(rounded up)": `(n + 1) / 2` |
 | "(max. 500)" | `max = 500` |
 
-**ATK/DEF for each of something, with a maximum** (`sigils/counted.ygo`)
+**ATK/DEF for each of something, with a maximum** (`relics/counted.ygo`)
 
 ```
-sigil prismatic_menagerie {
+relic prismatic_menagerie {
     effect {
         label: "Monsters you control gain 100 ATK for each different Type among face-up monsters you control (max. 500).";
         continuous: [ boost(controlled, 100, 0, per = different(race, face_up, $user.monster_zone), max = 500) ];
@@ -1336,10 +1340,10 @@ sigil prismatic_menagerie {
 
 `per =` counts. Leave `max =` out when the text gives none.
 
-**ATK/DEF while something is true** (`sigils/conditional.ygo`)
+**ATK/DEF while something is true** (`relics/conditional.ygo`)
 
 ```
-sigil last_word {
+relic last_word {
     effect {
         label: "While you have no cards in your hand, monsters you control gain 700 ATK.";
         continuous: [ boost(controlled, 700, 0, while = count(card, $user.hand) == 0) ];
@@ -1349,24 +1353,24 @@ sigil last_word {
 
 `while =`. A second boost with other terms is a second `boost(...)` in the same list.
 
-**A lasting rule, a number of times a turn** (`sigils/rules.ygo`)
+**A lasting rule, a number of times a turn** (`relics/rules.ygo`)
 
 ```
-sigil restless_stone {
+relic restless_stone {
     effect {
-        label: "Once per turn, a Rock monster you control can change its battle position the turn it was Summoned or Set. (This applies to all Restless Stone sigils.)";
+        label: "Once per turn, a Rock monster you control can change its battle position the turn it was Summoned or Set. (This applies to all Restless Stone relics.)";
         limit: once_per_turn_by_name;
         continuous: [ can_change_position_at_once(race == ROCK & controlled) ];
     }
 }
 ```
 
-"(This applies to all ... sigils.)" is `_by_name`. A rule with no number of times has no `limit:`.
+"(This applies to all ... relics.)" is `_by_name`. A rule with no number of times has no `limit:`.
 
-**Something in a phase, once per turn** (`sigils/phases.ygo`)
+**Something in a phase, once per turn** (`relics/phases.ygo`)
 
 ```
-sigil photosynthesis {
+relic photosynthesis {
     effect {
         label: "Once per turn, during your Standby Phase: Gain 300 LP for each face-up Plant monster you control.";
         condition: [ during($user.standby_phase), count(face_up & race == PLANT, $user.monster_zone) > 0 ];
@@ -1381,7 +1385,7 @@ What must be true to use it goes after the `during(...)`.
 **"Each time ..."** (`fusions/destroyed.ygo`)
 
 ```
-sigil inferno_crown {
+relic inferno_crown {
     effect {
         label: "FIRE monsters you control gain 400 ATK/DEF.";
         continuous: [ boost(attribute == FIRE & controlled, 400, 400) ];
@@ -1396,10 +1400,10 @@ sigil inferno_crown {
 
 The first condition is the event, the next what it must have happened to. No `limit:`, and no `optional:` because the text has no "You can".
 
-**"Once per turn, when you Summon ...: You can target ..."** (`sigils/summons.ygo`)
+**"Once per turn, when you Summon ...: You can target ..."** (`relics/summons.ygo`)
 
 ```
-sigil tailwind {
+relic tailwind {
     effect {
         label: "Once per turn, when you Normal or Flip Summon a WIND monster: You can target 1 Spell/Trap your opponent controls; return it to the hand.";
         condition: [ when(summoned($user, NORMAL | FLIP)), count(face_up & attribute == WIND, $event.card) > 0 ];
@@ -1416,10 +1420,10 @@ sigil tailwind {
 
 "You can" is `optional: true;` with a `prompt:`; "target" is `target(...)`.
 
-**Add a card from the Deck, or one that mentions a name** (`sigils/summons.ygo`)
+**Add a card from the Deck, or one that mentions a name** (`relics/summons.ygo`)
 
 ```
-sigil magicians_bond {
+relic magicians_bond {
     effect {
         label: "Once per turn, if you Normal or Special Summon a \"Dark Magician\" monster: You can add 1 \"Dark Magician\" monster or card that mentions it from your Deck to your hand.";
         condition: [
@@ -1443,7 +1447,7 @@ A card that "mentions" a name has it in quotes in its text. List those cards by 
 **Special Summon from the Deck for a monster lost** (`fusions/destroyed.ygo`)
 
 ```
-sigil storm_conduit {
+relic storm_conduit {
     effect {
         label: "Thunder monsters you control gain 600 ATK. Thunder monsters you control gain 300 more ATK for each other face-up Thunder monster on the field.";
         continuous: [
@@ -1465,7 +1469,7 @@ sigil storm_conduit {
 **Two things, each done if it can be** (`fusions/summons.ygo`)
 
 ```
-sigil immortal_dark_magic {
+relic immortal_dark_magic {
     effect {
         label: "Spellcaster and \"Dark Magician\" monsters you control gain 600 ATK.";
         continuous: [ boost((race == SPELLCASTER | archetype("Dark Magician")) & controlled, 600, 0) ];
@@ -1508,10 +1512,10 @@ sigil immortal_dark_magic {
 
 Each half is in an `if(...)`, and the condition holds when either can be done.
 
-**A card brought in as the Duel starts** (`sigils/start.ygo`)
+**A card brought in as the Duel starts** (`relics/start.ygo`)
 
 ```
-sigil final_hour {
+relic final_hour {
     effect {
         label: "Once per Duel, during either player's Standby Phase, if you have \"Final Countdown\" in your Deck: Add it to your hand.";
         condition: [ during(($user | $opp).standby_phase), count(name == final_countdown & addable, $user.deck) > 0 ];
@@ -1523,10 +1527,10 @@ sigil final_hour {
 
 See "A card brought in as the Duel starts" above for the rest.
 
-**An effect you activate, with a cost** (`sigils/activated.ygo`)
+**An effect you activate, with a cost** (`relics/activated.ygo`)
 
 ```
-sigil dragon_blood_fusion {
+relic dragon_blood_fusion {
     effect {
         label: "Once per turn: You can banish 1 \"Blue-Eyes\" or \"Red-Eyes\" monster you control; Special Summon 1 Fusion Monster from your Extra Deck that lists the banished monster as Fusion Material, ignoring its Summoning conditions.";
         limit: once_per_turn;
@@ -1536,12 +1540,12 @@ sigil dragon_blood_fusion {
 }
 ```
 
-No `when(...)`: it is used from the Sigils button. The cost's filter names what the resolution will need.
+No `when(...)`: it is used from the Relics button. The cost's filter names what the resolution will need.
 
 **Damage changed** (`cursed/damage.ygo`)
 
 ```
-sigil duelists_wager {
+relic duelists_wager {
     effect {
         label: "Battle damage you inflict is increased by 50%.";
         continuous: [ battle_damage_taken($opp, 3 / 2) ];
@@ -1553,12 +1557,12 @@ sigil duelists_wager {
 }
 ```
 
-A cursed sigil: its boon and its curse are two effects, each with its own part of the text.
+A cursed relic: its boon and its curse are two effects, each with its own part of the text.
 
 **A Type or Attribute declared as the Duel starts** (`fusions/traits.ygo`)
 
 ```
-sigil unstable_dna {
+relic unstable_dna {
     effect {
         label: "At the start of each Duel, declare 1 Type and 1 Attribute.";
         maintenance: true;
@@ -1578,10 +1582,10 @@ sigil unstable_dna {
 
 The other effects read `declared()` and `declared_second()`.
 
-**A Token with the stats of another card** (`sigils/tokens.ygo`)
+**A Token with the stats of another card** (`relics/tokens.ygo`)
 
 ```
-sigil moth_brood {
+relic moth_brood {
     effect {
         label: "Once per turn, during your Standby Phase, if you control a face-up Insect monster: Special Summon 1 \"Moth Token\" with the same Level and Type as the face-up Insect monster you control with the highest ATK, and half its ATK/DEF (rounded up).";
         condition: [ during($user.standby_phase), count(face_up & race == INSECT, $user.monster_zone) > 0 ];
@@ -1643,7 +1647,7 @@ summon_tokens(clone_token, 1, position = attack,
   starting without a free Monster Zone. When something comes before it that
   should happen anyway, put it in `if(free_zones($user) > 0, [ ... ])`
   (Eternal Garden's LP).
-- Examples: `core/scripts/rogue/sigils/tokens.ygo` and `fusions/tokens.ygo`;
+- Examples: `core/scripts/rogue/relics/tokens.ygo` and `fusions/tokens.ygo`;
   tests: `core/tests/it/sigils_tokens.rs`.
 
 ### What the Duel screen shows

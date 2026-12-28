@@ -17,7 +17,8 @@ pub enum Section {
 }
 
 impl Section {
-    pub fn title(self) -> &'static str {
+    /// Its heading, `called` as the run's mode has it.
+    pub fn title(self, called: &super::Called) -> &'static str {
         match self {
             Section::Victory => "Victory",
             Section::Pace => "Pace",
@@ -27,7 +28,7 @@ impl Section {
             Section::Feats => "Feats",
             Section::HiddenFeats => "Hidden feats",
             Section::Cap => "Limit",
-            Section::Sigils => "Sigils",
+            Section::Sigils => called.titles,
         }
     }
 }

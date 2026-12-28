@@ -3,7 +3,7 @@
 A run played as a **Duel Spirit**. It is Rogue Mode's run (nine Duels, its
 opponents, packs, shop, LP, card roulette and Shadow Duel curses) with sigils
 of its own that go in a few **slots**, form **groups**, and **buffs** for the
-Spirit in place of cursed sigils. Command Knight and Baby Dragon can be played;
+Spirit in place of cursed relics. Command Knight and Baby Dragon can be played;
 Dark Magician, Blue-Eyes White Dragon, Red-Eyes Black Dragon, Skull Servant and Pumpking are unlocked by
 winning a run with another Spirit, Gaia the Dragon Champion, Curse of Dragon and Vampire Lord by
 something done in a Duel, which the game doesn't tell.

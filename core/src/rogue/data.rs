@@ -331,15 +331,15 @@ pub(crate) fn tokens_file(dir: impl AsRef<Path>) -> Result<Vec<TokenEntry>, Duel
 }
 
 impl RogueData {
-    /// Read every `dir/sigils/*.json` and `dir/opponents/*.json`, and the rest.
+    /// Read every `dir/relics/*.json` and `dir/opponents/*.json`, and the rest.
     pub fn load(dir: impl AsRef<Path>) -> Result<Self, DuelError> {
         let dir = dir.as_ref();
         let read = |name: &str| -> Result<String, DuelError> {
             crate::plat::fs::read_to_string(dir.join(name)).map_err(|e| bad(format!("{name}: {e}")))
         };
-        // `sigils/*.json` in file order, each a list (ids unique across them).
+        // `relics/*.json` in file order, each a list (ids unique across them).
         let mut sigils: Vec<SigilDef> = Vec::new();
-        for f in json_files(&dir.join("sigils"))? {
+        for f in json_files(&dir.join("relics"))? {
             let text = crate::plat::fs::read_to_string(&f)?;
             let list: Vec<SigilDef> =
                 serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", f.display())))?;
@@ -426,7 +426,7 @@ impl RogueData {
         }
         // One script file holds both modes' sigils, by id.
         if let Some(s) = sigils.iter().find(|s| from.sigil(&s.id).is_some() || from.curse(&s.id).is_some()) {
-            return Err(bad(format!("spirit: {:?} is a sigil or curse of Rogue Mode too", s.id)));
+            return Err(bad(format!("spirit: {:?} is a relic or curse of Rogue Mode too", s.id)));
         }
         let kind = |id: &str| sigils.iter().find(|s| s.id == id).map(|s| s.kind);
         if let Some((s, g)) = sigils.iter().flat_map(|s| s.groups.iter().chain(&s.needs).map(move |g| (s, g))).find(|(_, g)| kind(g) != Some(super::SigilKind::Group)) {
@@ -469,7 +469,7 @@ impl RogueData {
         Ok(data)
     }
 
-    /// The ids both modes' `sigil` and `curse` blocks may name: this set's
+    /// The ids both modes' `relic`, `sigil` and `curse` blocks may name: this set's
     /// and `other`'s.
     pub fn script_ids_with(&self, other: &Self) -> crate::script::SigilIds {
         let mut ids = self.script_ids();
@@ -491,7 +491,7 @@ impl RogueData {
             .chain(&weights.economy);
         for id in named {
             if self.sigil(id).is_none() {
-                return Err(bad(format!("weights.json: {id:?} is not a sigil")));
+                return Err(bad(format!("weights.json: {id:?} is not a relic or sigil")));
             }
         }
         self.weights = weights;
@@ -536,10 +536,10 @@ impl RogueData {
             }
             for l in &c.loadouts {
                 if !((l.one_booster() || c.spirit.is_some()) && l.relic.is_empty()) && self.sigil(&l.relic).is_none() {
-                    return Err(bad(format!("{}: relic {:?} is not a sigil", c.id, l.relic)));
+                    return Err(bad(format!("{}: relic {:?} is not in the data", c.id, l.relic)));
                 }
                 if let Some(s) = l.booster_relics.values().flatten().find(|s| self.sigil(s).is_none()) {
-                    return Err(bad(format!("{}: booster relic {s:?} is not a sigil", c.id)));
+                    return Err(bad(format!("{}: booster relic {s:?} is not in the data", c.id)));
                 }
                 if l.booster_relics.values().any(Vec::is_empty) {
                     return Err(bad(format!("{}: a booster in {:?} has no relics", c.id, l.name)));
@@ -548,7 +548,7 @@ impl RogueData {
                     return Err(bad(format!("{}: loadout {:?} has no packs", c.id, l.name)));
                 }
                 if let Some(s) = l.favored.iter().find(|s| self.sigil(s).is_none()) {
-                    return Err(bad(format!("{}: favored {s:?} is not a sigil", c.id)));
+                    return Err(bad(format!("{}: favored {s:?} is not in the data", c.id)));
                 }
             }
         }
@@ -589,7 +589,7 @@ impl RogueData {
                 return Err(bad(format!("category id {:?} is used twice", c.id)));
             }
             if let Some(s) = c.sigils.all().find(|s| self.sigil(s).is_none()) {
-                return Err(bad(format!("category {}: {s:?} is not a sigil", c.id)));
+                return Err(bad(format!("category {}: {s:?} is not a relic", c.id)));
             }
             c.cards.sort_unstable();
             c.cards.dedup();
@@ -619,7 +619,7 @@ impl RogueData {
         for s in &sigils {
             for id in std::iter::once(&s.id).chain(&s.aliases) {
                 if !ids.insert(id.as_str()) {
-                    return Err(bad(format!("sigil id {id:?} is used twice")));
+                    return Err(bad(format!("relic or sigil id {id:?} is used twice")));
                 }
             }
         }

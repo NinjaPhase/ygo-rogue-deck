@@ -44,14 +44,14 @@ impl ChoiceKind {
     /// What the choice screen asks.
     pub fn prompt(self) -> &'static str {
         match self {
-            ChoiceKind::Sigil => "Choose 1 sigil to gain",
+            ChoiceKind::Sigil => "Choose 1 relic to gain",
             ChoiceKind::Card => "Choose any card to add to your card pool",
             ChoiceKind::Archetype => "Choose an archetype",
             ChoiceKind::Race => "Choose a monster Type",
             ChoiceKind::Coin => "Choose the face your coins will favour",
             ChoiceKind::Die => "Choose the number your dice will favour",
             ChoiceKind::DeckCard => "Choose a card from your Deck",
-            ChoiceKind::CopySigil => "Choose a sigil to copy this Duel",
+            ChoiceKind::CopySigil => "Choose a relic to copy this Duel",
             ChoiceKind::LootCard => "Choose a card from your opponent's Deck",
         }
     }

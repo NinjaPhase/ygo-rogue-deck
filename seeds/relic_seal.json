@@ -1,6 +1,6 @@
 {
-  "name": "Relic Seal chains up half of your sigils",
-  "desc": "As the Duel opens the curse's skull slams down over your sigils and chains up four of the seven. Duel Information lists those in grey, Sealed by Relic Seal.",
+  "name": "Relic Seal chains up half of your relics",
+  "desc": "As the Duel opens the curse's skull slams down over your relics and chains up four of the seven. Duel Information lists those in grey, Sealed by Relic Seal.",
   "seed": 7,
   "round": 2,
   "character": "yami_yugi",

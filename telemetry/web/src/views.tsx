@@ -47,12 +47,15 @@ const LogLink = (props: { id: string }) => (
     <Icon name="visibility" />{props.id ? "Open this Duel's log" : "This Duel's log isn't here"}
   </a>
 );
+/** What a mode calls them: Rogue Mode has relics, Spirit Mode sigils. */
+const called = (mode: string) => (mode === "rogue" ? "Relic" : "Sigil");
+const kindOf = (kind: string, mode: string) => (kind === "sigil" ? called(mode) : kind[0].toUpperCase() + kind.slice(1));
 const record = (t: Tally) => `${num(t.won)} of ${num(t.n)}`;
 
 const BuildOf = (props: { d: Data; build: Build; character: string | null; title: string }) => (
   <Section title={props.title}>
     <Show when={props.d.mode === "spirit"} fallback={
-      <p>{props.build.sigils.length ? props.build.sigils.map(s => name(props.d, "sigils", s)).join(", ") : "No sigils recorded."}</p>
+      <p>{props.build.sigils.length ? props.build.sigils.map(s => name(props.d, "sigils", s)).join(", ") : "No relics recorded."}</p>
     }>
       <Circuit catalog={props.d.c} mode={props.d.mode} build={props.build} character={props.character} />
       <div class="mt-1"><For each={props.build.groups ?? []}>{g => <GroupTag catalog={props.d.c} mode={props.d.mode} id={g[0]} rank={g[1]} />}</For></div>
@@ -142,7 +145,7 @@ const early: Tab<Early> = {
   rows: d => d.r.early, id_of: e => `${e.kind}:${e.id}`, few: e => few(e.with),
   words: (e, d) => name(d, `${e.kind}s`, e.id),
   columns: d => [
-    text("name", "In force by Duel 4", 28, e => name(d, `${e.kind}s`, e.id)), text("kind", "What", 12, e => e.kind[0].toUpperCase() + e.kind.slice(1)),
+    text("name", "In force by Duel 4", 28, e => name(d, `${e.kind}s`, e.id)), text("kind", "What", 12, e => kindOf(e.kind, d.mode)),
     count("n", "Runs", 10, e => e.with.n), share("with", "Completed", 15, e => won(e.with), "Runs that had it by Duel 4"), share("without", "Without", 13, e => won(e.without), "Runs that didn't"),
     mark("lift", "Difference", 22, e => apart(e.with, e.without)),
   ],
@@ -153,7 +156,7 @@ const early: Tab<Early> = {
     const x = entry(d.c, d.mode, `${e.kind}s`, e.id);
     return (
       <>
-        <Head title={x.name} sub={`${e.kind[0].toUpperCase()}${e.kind.slice(1)}, in ${plural(e.with.n, "run")} by Duel 4`} text={x.text} />
+        <Head title={x.name} sub={`${kindOf(e.kind, d.mode)}, in ${plural(e.with.n, "run")} by Duel 4`} text={x.text} />
         <Groups d={d} ids={x.groups ?? []} />
         <Section title="Runs completed"><Facts rows={[["With it", `${pct(won(e.with))} (${record(e.with)})`], ["Without it", `${pct(won(e.without))} (${record(e.without)})`]]} /></Section>
       </>
@@ -292,31 +295,31 @@ const pairs: Tab<Pair> = {
 };
 
 // ---- Sigils and buffs
-const pieceTab = (kind: "sigils" | "buffs", label: string): Tab<Piece> => ({
-  id: kind, label, few: p => few(p.active),
+const pieceTab = (kind: "sigils" | "buffs"): Tab<Piece> => ({
+  id: kind, label: kind === "sigils" ? m => `${called(m)}s` : "Buffs", few: p => few(p.active),
   kpis: d => {
     const list = d.r[kind], ok = (p: Piece) => !few(p.active), title = (p: Piece) => name(d, kind, p.id);
     const passed = best(list, p => -rate(p.taken, p.offered), p => p.offered >= FEW);
-    const one = kind === "sigils" ? "sigil" : "buff";
+    const one = kind === "sigils" ? called(d.mode).toLowerCase() : "buff";
     return [
       top(`Best ${one}`, list, p => lift(p.active), ok, title), top(`Worst ${one}`, list, p => lift(p.active), ok, title, true),
       passed ? kpi("Least wanted", title(passed), `Taken ${num(passed.taken)} of ${num(passed.offered)} times`) : kpi("Least wanted", "–", `None offered ${FEW} times yet`),
-      kpi(`${kind === "sigils" ? "Sigils" : "Buffs"} seen`, num(list.length), `of ${num(Object.keys(d.c[d.mode]?.[kind] ?? {}).length)} in the game`),
+      kpi(`${kind === "sigils" ? `${called(d.mode)}s` : "Buffs"} seen`, num(list.length), `of ${num(Object.keys(d.c[d.mode]?.[kind] ?? {}).length)} in the game`),
     ];
   },
   rows: d => d.r[kind], id_of: p => p.id, words: (p, d) => `${name(d, kind, p.id)} ${entry(d.c, d.mode, kind, p.id).groups?.map(g => name(d, "groups", g)).join(" ") ?? ""}`,
   columns: d => [
-    text("name", label.slice(0, -1), 26, p => name(d, kind, p.id)), count("offered", "Offered", 13, p => p.offered), share("taken", "Taken", 10, p => rate(p.taken, p.offered), "Of the times it was offered", false),
+    text("name", kind === "sigils" ? called(d.mode) : "Buff", 26, p => name(d, kind, p.id)), count("offered", "Offered", 13, p => p.offered), share("taken", "Taken", 10, p => rate(p.taken, p.offered), "Of the times it was offered", false),
     count("n", "Duels", 10, p => p.active.n, "With it in force"), share("won", "Won", 11, p => won(p.active)), mark("lift", "Against average", 30, p => lift(p.active), LIFT),
   ],
   sort: { id: "lift", up: false },
   note: kind === "sigils" ? `In Spirit Mode only the sigils in slots count. ${FEW_NOTE}` : FEW_NOTE,
-  empty: [`No ${kind} in these Duels`, kind === "buffs" ? "Buffs are Spirit Mode's, after a won Shadow Duel." : "Sigils are recorded from this update on."],
+  empty: [kind === "sigils" ? "No relics or sigils in these Duels" : "No buffs in these Duels", kind === "buffs" ? "Buffs are Spirit Mode's, after a won Shadow Duel." : "They are recorded from this update on."],
   detail: (p, d) => {
     const x = entry(d.c, d.mode, kind, p.id);
     return (
       <>
-        <Head title={x.name} sub={x.spirit ? `${who(d, x.spirit)}'s own` : kind === "sigils" ? "Sigil" : "Any Spirit's buff"} text={x.text} />
+        <Head title={x.name} sub={x.spirit ? `${who(d, x.spirit)}'s own` : kind === "sigils" ? called(d.mode) : "Any Spirit's buff"} text={x.text} />
         <Groups d={d} ids={x.groups ?? []} />
         <Section title="In force"><Facts rows={[["Duels won", `${pct(won(p.active))} (${record(p.active)})`], ["Expected of those rounds", pct(rate(p.active.exp, p.active.n))]]} /></Section>
         <Show when={kind === "sigils" && d.mode === "spirit"}>
@@ -536,7 +539,7 @@ export const PAGES: PageDef[] = [
   { path: "/runs", icon: "flag", label: () => "Runs", tabs: [runs] },
   { path: "/spirits", icon: "auto_awesome", label: m => (m === "spirit" ? "Duel Spirits" : "Duelists"), tabs: [characters] },
   { path: "/groups", icon: "stacks", label: () => "Groups", tabs: [groups, pairs] },
-  { path: "/sigils", icon: "diamond", label: () => "Sigils", tabs: [pieceTab("sigils", "Sigils"), pieceTab("buffs", "Buffs")] },
+  { path: "/sigils", icon: "diamond", label: m => `${called(m)}s`, tabs: [pieceTab("sigils"), pieceTab("buffs")] },
   { path: "/cards", icon: "style", label: () => "Cards", tabs: [cards] },
   { path: "/opponents", icon: "swords", label: () => "Opponents", tabs: [opponents, fairness] },
   { path: "/duels", icon: "sports_esports", label: () => "Duels", tabs: [duels, losses] },

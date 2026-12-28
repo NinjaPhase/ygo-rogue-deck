@@ -189,7 +189,7 @@ pub fn render(f: &FusionAnim, data: &RogueData, dir: &Path, text_scroll: &Scroll
                 .items_center()
                 .justify_center()
                 .gap_2()
-                .child(div().text_sm().text_color(hsla(0.0, 0.0, 1.0, 0.6 * dim)).child("Sigil Fusion"))
+                .child(div().text_sm().text_color(hsla(0.0, 0.0, 1.0, 0.6 * dim)).child("Relic Fusion"))
                 .child(stage)
                 .child(div().h(px(36.0 + 8.0 + TEXT_H + 4.0 + 8.0 + 44.0)).children(text)),
         )

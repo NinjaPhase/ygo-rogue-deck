@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use duel_core::rogue::Called;
 use gpui_kit::*;
 use crate::scale::px;
 use gpui_kit::base::{h_flex, v_flex};
@@ -60,7 +61,7 @@ fn strip(alpha: f32) -> Div {
 /// The list of `sigils`; `total` is the sum line shown over the chips
 /// ("+1,600 ATK · +400 DEF"); `scroll` scrolls the chips. `None` when
 /// there are no sigils.
-pub fn sigil_list(sigils: &[SigilBonus], total: &str, scroll: &ScrollHandle) -> Option<Div> {
+pub fn sigil_list(sigils: &[SigilBonus], called: &Called, total: &str, scroll: &ScrollHandle) -> Option<Div> {
     if sigils.is_empty() {
         return None;
     }
@@ -125,7 +126,7 @@ pub fn sigil_list(sigils: &[SigilBonus], total: &str, scroll: &ScrollHandle) -> 
                 .items_center()
                 .text_color(theme::fg())
                 .child(cy::ico("auto_awesome", 16.0).text_color(theme::c(theme::LIME)))
-                .child(cy::spaced(&format!("{} SIGILS", sigils.len()), 12.0, 0.12)),
+                .child(cy::spaced(&format!("{} {}", sigils.len(), called.uppers), 12.0, 0.12)),
         )
         .child(div().text_color(theme::c(theme::LIME)).child(total.to_string()));
     Some(

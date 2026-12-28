@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CHARS = ROOT / "assets/data/rogue/characters"
 PACKS = ROOT / "assets/data/cards/packs"
-SIGILS = ROOT / "assets/data/rogue/sigils"
+RELICS = ROOT / "assets/data/rogue/relics"
 DB = ROOT / "assets/data/cards/cards.db"
 ROADMAP = ROOT / "docs/ROADMAP.md"
 BEGIN, END = "<!-- characters:begin -->", "<!-- characters:end -->"
@@ -45,7 +45,7 @@ SCREEN_DONE = [
     "Ryou Bakura's random starting packs and Copycat's borrowed Decks.",
     "Loadout II (X): upstream's alternate loadouts, opened by a run won as the duelist at Challenge Lv. 2 "
     "([CHARACTERS.md](rogue/CHARACTERS.md)).",
-    "Loadout II's `favored` sigils (`import_weights.py` reads both loadouts).",
+    "Loadout II's `favored` relics (`import_weights.py` reads both loadouts).",
 ]
 SCREEN_TODO: list[str] = []
 
@@ -58,7 +58,7 @@ def report(open_only: bool = False) -> list[str]:
     """The report; `open_only`: only what is still to do (for ROADMAP.md)."""
     chars = load(CHARS)
     packs = {p["code"]: p for _, p in load(PACKS)}
-    sigils = {s["id"]: s["name"] for s in (s for f in sorted(SIGILS.glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8")))}
+    relics = {s["id"]: s["name"] for s in (s for f in sorted(RELICS.glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8")))}
     con = sqlite3.connect(DB)
     sets = {code: name for code, name in con.execute("SELECT code, name FROM sets")}
     con.close()
@@ -75,7 +75,7 @@ def report(open_only: bool = False) -> list[str]:
         if done:
             for lo in c.get("loadouts", []):
                 names = [sets.get(p, f"{p} (missing!)") for p in lo["packs"]]
-                relic = sigils.get(lo["relic"], f"{lo['relic']} (missing!)")
+                relic = relics.get(lo["relic"], f"{lo['relic']} (missing!)")
                 packs_text = ("4 random packs" if lo.get("random_packs") else
                               "no packs (borrows each opponent's Deck)" if lo.get("copies_deck") else
                               "one random booster, 4 times, and its relic" if lo.get("booster_relics") else
@@ -88,8 +88,8 @@ def report(open_only: bool = False) -> list[str]:
             line += f": booster {'`' + src + '`' if src else 'none to import'}"
             hint = c.get("relic_hint")
             if hint:
-                have = any(n.lower() == hint.lower() for n in sigils.values())
-                line += f"; relic {hint}{'' if have else ' (not a sigil yet)'}"
+                have = any(n.lower() == hint.lower() for n in relics.values())
+                line += f"; relic {hint}{'' if have else ' (not a relic yet)'}"
         rule = c.get("unlock_by")
         if rule and "won_as" in rule:
             line += f"; unlocked by a run won as `{rule['won_as']}`"

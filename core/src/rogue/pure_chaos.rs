@@ -770,7 +770,7 @@ fn write(sigil: &mut SigilDef, text: String, body: &str) {
 
 /// The YGOScript of a sigil whose one effect reads `text`.
 fn script(text: &str, body: &str) -> String {
-    format!("sigil pure_chaos {{\n    effect {{\n        label: {};\n        {body}\n    }}\n}}\n", quoted(text))
+    format!("relic pure_chaos {{\n    effect {{\n        label: {};\n        {body}\n    }}\n}}\n", quoted(text))
 }
 
 /// `text` as a YGOScript string.

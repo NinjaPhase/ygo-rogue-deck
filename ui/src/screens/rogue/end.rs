@@ -220,12 +220,12 @@ fn sigils_panel(run: &RogueRun, data: &RogueData, dirs: &Paths, scroll: &ScrollH
                 .border_b_1()
                 .border_color(theme::cya(0.2))
                 .child(cy::ico("auto_awesome", 16.0).text_color(theme::mg()))
-                .child(cy::label(if run.spirit.is_some() { "Sigils, groups, buffs" } else { "Sigils" }))
+                .child(cy::label(if run.spirit.is_some() { "Sigils, groups, buffs" } else { run.called().titles }))
                 .child(div().flex_1())
                 .child(div().px_2().bg(theme::cya(0.15)).font_family(theme::DISPLAY).text_xs().child((owned.len() + more.len()).to_string())),
         )
         .child(if owned.is_empty() && more.is_empty() {
-            div().text_sm().text_color(theme::muted()).child("No sigils this run.").into_any_element()
+            div().text_sm().text_color(theme::muted()).child(format!("No {} this run.", run.called().many)).into_any_element()
         } else {
             div()
                 .id("end-sigils")

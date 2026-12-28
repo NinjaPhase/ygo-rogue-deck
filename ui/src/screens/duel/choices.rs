@@ -245,7 +245,7 @@ fn card_rows(ask: &Ask, wp: &WindowPrompt, inner: f32, scroll: &ScrollHandle, cx
             CardKind::Monster => "Monster",
             CardKind::Spell => "Spell",
             CardKind::Trap => "Trap",
-            CardKind::Sigil => "Sigil",
+            CardKind::Sigil => b.called().title,
         });
         let content = h_flex()
             .size_full()

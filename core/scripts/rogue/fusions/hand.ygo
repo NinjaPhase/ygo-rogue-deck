@@ -1,6 +1,6 @@
-// Fusion sigils that change the opening hand, the hand size limit or the draws.
+// Fusion relics that change the opening hand, the hand size limit or the draws.
 
-sigil divine_archive {
+relic divine_archive {
     effect {
         label: "Draw 1 additional card for your normal draw during your Draw Phase.";
         continuous: [ extra_normal_draw(1) ];
@@ -11,7 +11,7 @@ sigil divine_archive {
     }
 }
 
-sigil mass_grave {
+relic mass_grave {
     effect {
         label: "Monsters you control gain 100 ATK/DEF for each monster in your GY (max. 1500).";
         continuous: [ boost(controlled, 100, 100, per = count(monster, $user.graveyard), max = 1500) ];
@@ -22,7 +22,7 @@ sigil mass_grave {
     }
 }
 
-sigil grimoire_of_greed {
+relic grimoire_of_greed {
     effect {
         label: "At the start of each Duel, draw 6 cards, then discard 5 cards.";
         condition: [ when(duel_start()) ];
@@ -30,7 +30,7 @@ sigil grimoire_of_greed {
     }
 }
 
-sigil destiny_draw {
+relic destiny_draw {
     effect {
         label: "Your opening hand contains 2 additional cards.";
         continuous: [ opening_hand(2) ];

@@ -1,12 +1,12 @@
-"""Import ygo-rogue-duelist's (CC0) offer weighting for our sigils.
+"""Import ygo-rogue-duelist's (CC0) offer weighting for our relics.
 
 ygo-rogue-duelist weighs every relic offer and shop single by the run's Deck
 (relic_affinity.py, archetype_relics.py, shop_rewards.py). This script reads
 the tables that drive it, without running the other repo's code (it walks
-their syntax trees with a small evaluator), maps each relic to our sigil by
-name (tools/sigils/relics.json), and writes:
+their syntax trees with a small evaluator), maps each relic to our relic by
+name (tools/relics/relics.json), and writes:
 
-- assets/data/rogue/weights.json: per sigil its Deck rules (RULES and
+- assets/data/rogue/weights.json: per relic its Deck rules (RULES and
   EXTRA_RULES), archetype card list (data/relic-theme-cards.json), rarity,
   named cards it needs, LP-recovery and economy flags; theme dampening; and
   each card's archetypes (set codes from data/cards.json) for weighting shop
@@ -15,8 +15,8 @@ name (tools/sigils/relics.json), and writes:
   loadout relics (data/loadout-relics.json), by the duelist's upstream index
   (upstream_roster.UPSTREAM).
 
-The shop categories and their sigil tiers are import_categories.py's.
-Only cards in cards.db are kept. Run it again after new sigils or cards.
+The shop categories and their relic tiers are import_categories.py's.
+Only cards in cards.db are kept. Run it again after new relics or cards.
 
 Usage (from the repo root):
     python tools/rogue/import_weights.py [--src CLONE] [--commit SHA]
@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DB = ROOT / "assets/data/cards/cards.db"
 ROGUE = ROOT / "assets/data/rogue"
 OUT = ROGUE / "weights.json"
-RELICS = ROOT / "tools/sigils/relics.json"
+RELICS = ROOT / "tools/relics/relics.json"
 COMMIT = "f9e1b5a933a6737e052614a941d2c27e7fda6d86"
 
 # Upstream Types as our cards.db spells them.
@@ -161,7 +161,7 @@ def main():
     con.close()
 
     relics = json.loads(RELICS.read_text(encoding="utf-8"))["relics"]
-    ours = [s for f in sorted((ROGUE / "sigils").glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))]
+    ours = [s for f in sorted((ROGUE / "relics").glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))]
     by_name = {s["name"]: s["id"] for s in ours}
     sid = {key: by_name[r["name"]] for key, r in relics.items() if r.get("name") in by_name}
 
@@ -221,7 +221,7 @@ def main():
         "family": sorted(mine(arch["FAMILY"])),
     }
     OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-    print(f"{OUT.relative_to(ROOT)}: {len(rules)} sigils with rules, {len(themes)} archetype lists, "
+    print(f"{OUT.relative_to(ROOT)}: {len(rules)} relics with rules, {len(themes)} archetype lists, "
           f"{len(card_sets)} card archetypes")
 
     # Hidden loadout relics, by the duelist's upstream index.

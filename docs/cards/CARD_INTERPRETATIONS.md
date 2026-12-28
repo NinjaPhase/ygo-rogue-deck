@@ -2896,9 +2896,10 @@ For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).
   effect is a script run by the VM, and each VM action is the engine's own
   code. (user, was D64)
 
-## 14. Sigils and curses
+## 14. Relics, sigils and curses
 
-How sigils and curses behave in a Duel. "Sigil" below means both.
+How Rogue Mode's relics, Spirit Mode's sigils and curses behave in a Duel. "Sigil" below
+means all three, as in the rules' keys.
 
 - `sigil-effects-use-the-chain` - A sigil's effect that triggers or is
   activated starts a chain, and players can respond to it like any other
@@ -2921,7 +2922,7 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   mandatory effects, the other player's mandatory effects, the turn player's
   optional ones, then the other player's. Nobody is asked to order sigils or
   curses: a player's go on in a fixed order, the curses first and then the
-  sigils, each as `curses.json` and `sigils/*.json` list them
+  sigils, each as `curses.json` and `relics/*.json` list them
   (`SigilCard::place`; for those in no list, their order in the sigil zone).
   (user) The last on resolves first, so a player's sigils work before what a
   curse does to them. (for review)
@@ -2983,7 +2984,7 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   its own declaration, kept all Duel. As upstream does. (user)
 - `sigil-copies-that-share` - The exceptions: these apply once however many
   copies there are. Their text says so right after the effect, as "(This
-  applies to all Stand Tall sigils.)"; write that note for any new one. (user)
+  applies to all Stand Tall relics.)"; write that note for any new one. (user)
   The list is read from upstream's code and the old engine. (user)
   - One use between the copies: Restless Stone, Let's Go Gambling, Court
     Audience (both effects), Harpie Lady Sisters' Nest (the protection).

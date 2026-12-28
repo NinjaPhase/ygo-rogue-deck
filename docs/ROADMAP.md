@@ -9,13 +9,13 @@ Only YGOScript runs in a duel ([cards/YGOSCRIPT.md](cards/YGOSCRIPT.md)).
 Every other card with an effect is `unimplemented` in `cards.db` (`ygoc`
 keeps the column up to date) and plays without its effect until it has a
 script. Their old JSON effects stay in the `effects` column as data.
-Every sigil, sigil fusion and curse has its duel effect in YGOScript again
-(`core/scripts/rogue/`, [cards/IMPLEMENTING_SIGILS.md](cards/IMPLEMENTING_SIGILS.md)).
+Every relic, relic fusion and curse has its duel effect in YGOScript again
+(`core/scripts/rogue/`, [cards/IMPLEMENTING_RELICS.md](cards/IMPLEMENTING_RELICS.md)).
 
 Until then the game hands out only what works (`CardDb::gate`,
 `RogueData::gate`; `DUEL_UNGATED=1` shows everything, to play-test): no pack
 with an unscripted card, no opponent deck with one (a round with no ready deck
-plays a lower tier's), no sigil or curse with a duel half, and a duelist's
+plays a lower tier's), no relic or curse with a duel half, and a duelist's
 loadout only when its packs, staples and relic all work ("Under
 Construction" otherwise). Rogue Mode stays Under Construction until one
 loadout is ready. **The order to script sets in, duelist by duelist, is
@@ -29,28 +29,28 @@ loadout is ready. **The order to script sets in, duelist by duelist, is
 Each is covered by tests but has not been played in a real run yet. Play it
 with `/run` (or `tools/dev/control.py`), and add what's wrong here.
 
-- **The sigil port in the UI:** a Rogue shop at the new prices, the sigil
-  stock row, the DECK tile, Deck Spyglass, and a duel with duel-effect sigils.
-- **The systems sigils** (`10_systems`): the choice screens when you gain
+- **The relic port in the UI:** a Rogue shop at the new prices, the relic
+  stock row, the DECK tile, Deck Spyglass, and a duel with duel-effect relics.
+- **The systems relics** (`10_systems`): the choice screens when you gain
   Relic Picker, Card Picker, Name Changer, DNA Rewrite, Weighted Coins/Dice and
   Golden Card Sleeve; Let's Go Gambling's retry prompt; Blank Relic's Orb after
   a duel; Magic Mirror; Bounty List in the trunk; Pure Chaos's text after each
   duel; Protection Charm in a Shadow Duel.
 - **The last fusions:** a fusion of fusions (Genetic Override), Copycat
   Mirror's pick before a duel, Lucky Loot's pick after a win, Jar of Greed's
-  free sigil in the shop, Divine Gambler's toss prompt, and Thousand-Hand
+  free relic in the shop, Divine Gambler's toss prompt, and Thousand-Hand
   Rite's Extra Deck.
-- **Cursed sigils, batches 6 and 7** (damage rules; battle and summon rules):
-  win round 3's Shadow Duel, reroll the offer once (Y) and take a sigil. Check
-  the red hub row and SIGIL INFO (short and long text), then the effect in the
+- **Cursed relics, batches 6 and 7** (damage rules; battle and summon rules):
+  win round 3's Shadow Duel, reroll the offer once (Y) and take a relic. Check
+  the red hub row and RELIC INFO (short and long text), then the effect in the
   next duel.
 
 ## Rogue Mode
 
-- **Cursed sigils:** what isn't here yet is listed in
-  [CURSED_SIGILS.md](rogue/CURSED_SIGILS.md#not-here-yet) (Relic Mirror's
+- **Cursed relics:** what isn't here yet is listed in
+  [CURSED_RELICS.md](rogue/CURSED_RELICS.md#not-here-yet) (Relic Mirror's
   copies for the boss, Copycat's and Dueling Engine's offer rules).
-- **Balance:** card, pack and sigil prices, reward amounts, and the opponents'
+- **Balance:** card, pack and relic prices, reward amounts, and the opponents'
   decks per round.
 - **Spirit Mode** ([spirit/SPIRIT_MODE.md](spirit/SPIRIT_MODE.md)): the other
   Duel Spirits (28 to come, not shown yet), the rest of the common sigils and groups

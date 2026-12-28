@@ -180,7 +180,7 @@ fn take_sigil(this: &mut AppView, id: &str) {
     match save.take_offered_sigil(&db, &data, id) {
         Ok(f) => state.fusion = f.map(FusionAnim::new),
         Err(()) => {
-            state.message = Some("That sigil isn't on offer.".into());
+            state.message = Some("That relic isn't on offer.".into());
             return;
         }
     }
@@ -228,7 +228,7 @@ fn copy_sigil(this: &mut AppView, id: String) {
     let Some((state, save)) = this.rogue_mut() else { return };
     match save.rogue.as_mut().map(|r| r.answer_copy(&id)) {
         Some(Ok(())) => persist(this),
-        _ => state.message = Some("That sigil can't be copied.".into()),
+        _ => state.message = Some("That relic can't be copied.".into()),
     }
 }
 
@@ -282,7 +282,7 @@ pub(crate) fn choice_screen(
     let kicker = match (asker, more) {
         (Some(s), 0) => s.name.clone(),
         (Some(s), n) => format!("{} · {n} more choice{} after this", s.name, if n == 1 { "" } else { "s" }),
-        (None, _) => "Sigil".into(),
+        (None, _) => "Relic".into(),
     };
     let head = h_flex()
         .w_full()

@@ -41,7 +41,7 @@ impl AchievementSet {
             Self::Hidden => "Hidden",
             Self::Duelists => "Duelists",
             Self::Challenge => "Challenge",
-            Self::Sigils => "Sigils",
+            Self::Sigils => "Relics",
         }
     }
 
@@ -296,12 +296,12 @@ fn rogue_mode(p: &Profile, data: &RogueData) -> Vec<Achievement> {
     };
     let (every, fusions, cursed) = (count(&|_| true), count(&|s| s.is_fusion()), count(&|s| s.cursed));
     for (id, name, icon, text, have, need) in [
-        ("50", "Sigil Spotter", "visibility", "See 50 different sigils", every.0, 50),
-        ("150", "Sigil Scholar", "visibility", "See 150 different sigils", every.0, 150),
-        ("300", "Sigil Archivist", "menu_book", "See 300 different sigils", every.0, 300),
-        ("all", "The Whole Archive", "workspace_premium", "See every sigil", every.0, every.1),
-        ("fusions", "Fusion Theorist", "science", "See every fusion sigil", fusions.0, fusions.1),
-        ("cursed", "Cursed Knowledge", "skull", "See every cursed sigil", cursed.0, cursed.1),
+        ("50", "Relic Spotter", "visibility", "See 50 different relics", every.0, 50),
+        ("150", "Relic Scholar", "visibility", "See 150 different relics", every.0, 150),
+        ("300", "Relic Archivist", "menu_book", "See 300 different relics", every.0, 300),
+        ("all", "The Whole Archive", "workspace_premium", "See every relic", every.0, every.1),
+        ("fusions", "Fusion Theorist", "science", "See every fusion relic", fusions.0, fusions.1),
+        ("cursed", "Cursed Knowledge", "skull", "See every cursed relic", cursed.0, cursed.1),
     ] {
         out.push(Achievement::new(Sigils, format!("sigils:{id}"), name, icon, text, have, need));
     }

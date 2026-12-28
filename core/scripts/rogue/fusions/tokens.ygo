@@ -1,6 +1,6 @@
-// Fusion sigils that Special Summon Tokens (see ../sigils/tokens.ygo).
+// Fusion relics that Special Summon Tokens (see ../relics/tokens.ygo).
 
-sigil scapegoat_pasture {
+relic scapegoat_pasture {
     // Plain Tokens: none of Scapegoat's restrictions.
     effect {
         label: "During your opponent's Standby Phase: Special Summon 1 \"Sheep Token\" (Beast/EARTH/Level 1/ATK 0/DEF 0) in Defense Position.";
@@ -18,7 +18,7 @@ sigil scapegoat_pasture {
     }
 }
 
-sigil insect_swarm {
+relic insect_swarm {
     effect {
         label: "Insect monsters you control gain 800 ATK/DEF.";
         continuous: [ boost(race == INSECT & controlled, 800, 800) ];
@@ -34,7 +34,7 @@ sigil insect_swarm {
     }
 }
 
-sigil eternal_garden {
+relic eternal_garden {
     effect {
         label: "Plant monsters you control gain 800 ATK.";
         continuous: [ boost(race == PLANT & controlled, 800, 0) ];
@@ -50,9 +50,9 @@ sigil eternal_garden {
     }
 }
 
-sigil machine_kings_coating {
+relic machine_kings_coating {
     effect {
-        label: "Once per Duel, during either player's Standby Phase, if you have \"Metalmorph\" in your Deck: Add it to your hand. (This applies to all Machine King's Coating sigils.)";
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Metalmorph\" in your Deck: Add it to your hand. (This applies to all Machine King's Coating relics.)";
         condition: [ during(($user | $opp).standby_phase), count(name == metalmorph & addable, $user.deck) > 0 ];
         limit: once_per_duel_by_name;
         resolve: [ add_to_hand(random(name == metalmorph & addable, 1, $user.deck)), shuffle_deck($user) ];

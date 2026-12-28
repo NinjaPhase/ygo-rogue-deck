@@ -36,14 +36,14 @@ Everything is optional. Cards are names (case ignored) or ids.
 | `challenge` | Challenge level (sets the run's LP as a run at it would start) |
 | `character` | the duelist you play as (`assets/data/rogue/characters/`), e.g. `"yami_yugi"` |
 | `lp` | your LP (the run's, carried into the duel) |
-| `sigils` | sigil ids (`assets/data/rogue/sigils/`) |
-| `shop_sigils` | sigil ids the shop stocks (screen `"shop"` only), in place of rolled ones |
+| `sigils` | the run's relics, by id (`assets/data/rogue/relics/`); in Spirit Mode its sigils |
+| `shop_sigils` | relic (or sigil) ids the shop stocks (screen `"shop"` only), in place of rolled ones |
 | `curses` | curse ids (`assets/data/rogue/curses.json`). Only a Shadow Duel has curses; one left without is given random ones |
 | `opponent`, `opponent_deck` | an opponent id (`assets/data/rogue/opponents/`) and which of their decks (0 first); left out: rolled for the round |
 | `deck`, `extra` | your Main and Extra Deck; no `deck`: 40 random cards. The deck rules aren't checked |
 | `coins` | the coins you hold |
 | `trunk` | cards added to the trunk, a copy per entry |
-| `run` | any other field of the saved run (`RogueRun`), by name, e.g. `{"chosen": {"dna_rewrite": {"race": "Dragon"}}}` for a sigil's choice |
+| `run` | any other field of the saved run (`RogueRun`), by name, e.g. `{"chosen": {"dna_rewrite": {"race": "Dragon"}}}` for a relic's choice |
 | `board` | the board to start from, below; left out: a normal turn 1 deal |
 | `name`, `desc` | notes, unused |
 
@@ -70,11 +70,11 @@ Everything is optional. Cards are names (case ignored) or ids.
 - A side's `deck` left out: its real Deck (yours, or the opponent's) less
   the cards the board put elsewhere, shuffled. `extra` left out: its real
   Extra Deck. `hand` left out: empty.
-- `lp` left out: the duel's starting LP (the run's, after sigils and curses).
+- `lp` left out: the duel's starting LP (the run's, after relics and curses).
 
-Sigils and curses with a script act in the Duel as usual (`ygoc --check
-sigils` and `curses` list them; `seeds/sigil_boosts.json` shows some at
-work). What a sigil does as the duel
+Relics, sigils and curses with a script act in the Duel as usual (`ygoc --check
+relics`, `sigils` and `curses` list them; `seeds/relic_boosts.json` shows some at
+work). What a relic does as the duel
 starts (a Token, a card to the hand) is laid over by the board, and a duel
 on a laid-out board isn't quick-saved (its record doesn't replay to it):
 quitting it ends it.

@@ -167,11 +167,11 @@ fn sigil_fan(ids: &[String], data: &RogueData, dir: &std::path::Path) -> Div {
 const DELETE_W: f32 = 460.0;
 const DELETE_H: f32 = 340.0;
 
-fn delete_text(info: &SlotInfo, data: Option<&RogueData>) -> String {
+fn delete_text(mode: Mode, info: &SlotInfo, data: Option<&RogueData>) -> String {
     let SlotInfo::Used(s) = info else { return "The save in this slot will be gone for good.".to_string() };
     let Some(r) = &s.rogue else { return "The save in this slot will be gone for good.".to_string() };
     let who = data.zip(r.character.as_deref()).and_then(|(d, id)| d.character(id)).map(|c| format!("{} · ", c.name)).unwrap_or_default();
-    let sigils = if r.sigils == 1 { "1 sigil".to_string() } else { format!("{} sigils", r.sigils) };
+    let sigils = format!("{} {}", r.sigils, if r.sigils == 1 { mode.called().one } else { mode.called().many });
     format!("{who}Round {} · {sigils} · {} coins. This run is gone for good.", r.round + 1, grouped(s.coins))
 }
 
@@ -276,7 +276,7 @@ impl AppView {
         let modal = confirm.map(|slot| {
             nav::modal_centred(
                 format!("Delete Slot {}?", slot + 1),
-                delete_text(&slots[slot], data),
+                delete_text(mode, &slots[slot], data),
                 vec![
                     nav::menu_item(Target::new("delete-yes").layer(1), "Delete", false, cx, move |this, _, cx| {
                         this.delete_slot(mode, slot, cx)

@@ -1,6 +1,6 @@
-// Cursed sigils about coins and dice, and those the run counts for.
+// Cursed relics about coins and dice, and those the run counts for.
 
-sigil jesters_coin {
+relic jesters_coin {
     effect {
         label: "At the start of your Standby Phase, toss a coin.";
         condition: [ during($user.standby_phase) ];
@@ -18,7 +18,7 @@ sigil jesters_coin {
     }
 }
 
-sigil graceful_skull_dice {
+relic graceful_skull_dice {
     effect {
         label: "The first time you roll a die each turn: Gain LP equal to the result x100. Your face-up monsters lose ATK equal to the result x100 until the end of this turn.";
         condition: [ when(rolled_die($user)) ];
@@ -30,9 +30,9 @@ sigil graceful_skull_dice {
     }
 }
 
-sigil ritual_scar {
+relic ritual_scar {
     effect {
-        label: "Monsters you control gain 100 ATK for each time you Ritual Summon a monster after getting this sigil, across all Duels.";
+        label: "Monsters you control gain 100 ATK for each time you Ritual Summon a monster after getting this relic, across all Duels.";
         continuous: [ boost(controlled, 100, 0, per = carried() + ritual_summons($user)) ];
     }
     effect {
@@ -41,7 +41,7 @@ sigil ritual_scar {
     }
 }
 
-sigil ominous_clock {
+relic ominous_clock {
     effect {
         label: "At the start of your opponent's Standby Phase, inflict 600 damage to them. Every 10 turns, across all your Duels, this drops by 100. Below 0, it heals them instead.";
         condition: [ during($opp.standby_phase) ];

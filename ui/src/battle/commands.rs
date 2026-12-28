@@ -53,7 +53,7 @@ pub struct Menu {
 }
 
 /// Sigils that Summon from the Extra Deck, or reveal a card in it: its menu
-/// has a "Sigil" button for them.
+/// has a "Relic" button for them ([`Battle::called`]).
 const EXTRA_DECK_SIGILS: &[&str] = &["fusion_time", "soul_fusion", "oblivion_fusion_destruction", "dragon_blood_fusion", "tainted_goddess_blessing"];
 
 /// Sigils with a button where they belong that the Sigils list (RB) leaves
@@ -271,7 +271,7 @@ impl Battle {
             return None;
         }
         let acts: Vec<Action> = self.sigil_acts().into_iter().filter(|a| !self.sigil_in(a, MOVED)).collect();
-        (!acts.is_empty()).then(|| Then::Select(Selection::new("Choose a sigil to use".into(), SelKind::Activation, acts)))
+        (!acts.is_empty()).then(|| Then::Select(Selection::new(format!("Choose a {} to use", self.called().one), SelKind::Activation, acts)))
     }
 
     /// Open the list of them (the Sigils button, RB). Whether there was
@@ -320,9 +320,9 @@ impl Battle {
             let only = sources.next().filter(|r| sources.all(|s| s == *r));
             let then = match only {
                 Some(r) => super::activation(r, acts, self.always_select(r), None),
-                None => (!acts.is_empty()).then(|| Then::Select(Selection::new("Choose a sigil to use".into(), SelKind::Activation, acts))),
+                None => (!acts.is_empty()).then(|| Then::Select(Selection::new(format!("Choose a {} to use", self.called().one), SelKind::Activation, acts))),
             };
-            items.extend(then.map(|then| MenuItem { label: "Sigil".into(), then }));
+            items.extend(then.map(|then| MenuItem { label: self.called().title.into(), then }));
         }
         items.push(MenuItem { label: "Check".into(), then: Then::Check(pile) });
         items

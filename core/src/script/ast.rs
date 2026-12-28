@@ -6,7 +6,8 @@ pub struct Pos {
     pub col: u32,
 }
 
-/// What a block scripts: `card`, `sigil` or `curse` (Rogue Mode's).
+/// What a block scripts: `card`, `relic` (Rogue Mode's), `sigil` (Spirit
+/// Mode's) or `curse`. A relic is a [`BlockKind::Sigil`] too.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum BlockKind {
     #[default]
@@ -15,8 +16,8 @@ pub enum BlockKind {
     Curse,
 }
 
-/// A `card`, `sigil` or `curse` block. A sigil or curse has effects only
-/// (it is not a card), and is named by its id in `assets/data/rogue`.
+/// A `card`, `relic`, `sigil` or `curse` block. All but a card have effects
+/// only, and are named by their id in `assets/data/rogue` or `spirit`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CardDef {
     pub kind: BlockKind,

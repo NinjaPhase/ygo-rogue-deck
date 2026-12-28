@@ -129,9 +129,9 @@ anything else needs a behaviour to be kept for the right time.
 In an attack, a face-down monster is taken to have
 `thresholds.face_down_power` (1400) too.
 
-## Sigils and curses
+## Relics, sigils and curses
 
-An opponent can have sigils too (Relic Mirror, Challenge Level 5). Most need
+"Sigil" here means a Rogue Mode relic too, as in the code. An opponent can have some (Relic Mirror, Challenge Level 5). Most need
 nothing here, because the AI asks the engine instead of reading a card's
 printed numbers:
 

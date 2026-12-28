@@ -114,6 +114,7 @@ pub(super) fn zoom_modal(view: TrunkView, cx: &mut Context<AppView>) -> Option<S
         set,
         stats,
         sigils,
+        called: save.mode.called(),
         sigil_total,
         copies: Some(Copies { in_deck: in_deck(save, shown.id), in_trunk: save.in_trunk(shown.id), owned: save.owned(shown.id) }),
         step: (z.cards.len() > 1).then(|| (z.at + 1, z.cards.len())),

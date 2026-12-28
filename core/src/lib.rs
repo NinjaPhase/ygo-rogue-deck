@@ -50,7 +50,7 @@ pub enum DuelError {
     Scripts(String),
     #[error("unknown card id {0}")]
     UnknownCard(CardId),
-    #[error("sigil or curse {0:?} has no script")]
+    #[error("relic, sigil or curse {0:?} has no script")]
     UnknownSigil(String),
     #[error("illegal action {0:?}")]
     IllegalAction(Action),

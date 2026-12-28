@@ -10,7 +10,7 @@ each script's header has its full usage.
 - `cards/` is how cards get in. Its `sql/effects/*.sql` files hold the old
   JSON effects, kept in `cards.db` as data: duels run only YGOScript
   (`docs/cards/YGOSCRIPT.md`).
-- `rogue/` and `sigils/` import Rogue Mode's content from
+- `rogue/` and `relics/` import Rogue Mode's content from
   [ygo-rogue-duelist](https://github.com/Thronior/ygo-rogue-duelist) (CC0).
   They are re-run when upstream changes or a missing card arrives.
 - `dev/` drives a running game, for checking changes by hand or by script.
@@ -70,21 +70,21 @@ See `docs/rogue/CHARACTERS.md` and `docs/rogue/OPPONENTS.md`.
 |---|---|
 | `import_character_pack.py` | Import a duelist's booster from ygo-rogue-duelist (`--pack DRAFT-SETO-KAIBA --code SETO-KAIBA [--where]`) as `assets/data/cards/packs/<CODE>.json`, with its art. Cards not in `cards.db` go to `pending`. `--refresh` moves pending cards that have since been imported into the pack. |
 | `import_opponents.py` | Import ygo-rogue-duelist's Rogue opponents: one file per duelist in `assets/data/rogue/opponents/` with a deck per tier, plus their portraits. Cards not in `cards.db` go to each deck's `pending`, listed in `docs/rogue/OPPONENT_CARDS_MISSING.md`. `--where` notes first prints; `--refresh` moves newly imported cards in; `--partial-sets` writes `tools/cards/partial_sets.json` from the pending cards. See `docs/rogue/OPPONENTS.md`. |
-| `import_weights.py` | Import ygo-rogue-duelist's offer weighting for our sigils (matched by name through `tools/sigils/relics.json`): `assets/data/rogue/weights.json` (Deck rules, archetype lists, rarity, named cards, LP and coin flags, each card's archetypes) and each loadout's hidden `favored` sigils. Reads their Python without running it. `--src` reads a local clone. See `docs/rogue/OFFER_WEIGHTS.md`. |
+| `import_weights.py` | Import ygo-rogue-duelist's offer weighting for our relics (matched by name through `tools/relics/relics.json`): `assets/data/rogue/weights.json` (Deck rules, archetype lists, rarity, named cards, LP and coin flags, each card's archetypes) and each loadout's hidden `favored` relics. Reads their Python without running it. `--src` reads a local clone. See `docs/rogue/OFFER_WEIGHTS.md`. |
 | `import_loadouts.py` | Write each duelist's Loadout I and unlock from ygo-rogue-duelist's data (`--only ID`, `--dry-run`); playable duelists are left alone, with any difference printed. |
 | `import_variants.py` | Write each duelist's Loadout II from their alternate loadouts (`data/character-variants.json`), and upstream's later Pegasus and Marik main-loadout changes. See `docs/rogue/CHARACTERS.md`. |
 | `import_fortune.py` | Write Ryou Bakura's Fortune's Favorite (his Loadout II): which archetype relics fit each duelist's booster, from upstream's `pack_main_relics`, run on a checkout (`--src CLONE`). |
 | `upstream_roster.py` | Our duelist ids → upstream's character indexes, and their pack ids → our set codes. |
-| `import_categories.py` | Import ygo-rogue-duelist's 82 shop categories (`shop_rewards.py`) as `assets/data/rogue/categories.json`: labels, offer weights, each category's cards (upstream's matching rules over upstream's card texts), shelf focus weights, Deck share, guaranteed cards, sigil tiers and retired ids. Reads their Python without running it. `--src` reads a local clone. See `docs/rogue/OFFER_WEIGHTS.md`. |
+| `import_categories.py` | Import ygo-rogue-duelist's 82 shop categories (`shop_rewards.py`) as `assets/data/rogue/categories.json`: labels, offer weights, each category's cards (upstream's matching rules over upstream's card texts), shelf focus weights, Deck share, guaranteed cards, relic tiers and retired ids. Reads their Python without running it. `--src` reads a local clone. See `docs/rogue/OFFER_WEIGHTS.md`. |
 | `import_shop_packs.py` | Import ygo-rogue-duelist's shop boosters as custom packs (`assets/data/cards/packs/<CODE>.json`, kind `pack`) and their single-card weights (`assets/data/rogue/shop.json`). Cards not in `cards.db` go to `pending`, listed in `docs/rogue/SHOP_PACK_CARDS_MISSING.md`; `--refresh` moves newly imported ones in. |
 | `import_stinkers.py` | Import the cards the Junk curse draws from (their Stinkers pack) into `assets/data/rogue/junk.json`; the ones `cards.db` lacks are listed in `docs/rogue/CURSES.md`. |
 | `characters_report.py` | Print each duelist's status, loadout and missing content. `--write` regenerates the "Starting characters" section of `docs/ROADMAP.md` (what is still open). |
 
-## sigils/: sigil data
+## relics/: relic data
 
 | | |
 |---|---|
-| `import_relics.py` | Build `relics.json`, the catalog of ygo-rogue-duelist's relics (our sigils): name, kind (regular, shadow, fused), price, text, art, fusion pieces. Reads their Python without running it. |
+| `import_relics.py` | Build `relics.json`, the catalog of ygo-rogue-duelist's relics: name, kind (regular, shadow, fused), price, text, art, fusion pieces. Reads their Python without running it. |
 | `relics.json` | That catalog, at the commit it was read from. |
 | `fetch_art.py` | Download each relic's picture from their `assets/relics/` into `assets/img/sigils/<Name>.png` (e.g. `DiamondAnkh.png`), leaving the game's own icons there alone. |
 

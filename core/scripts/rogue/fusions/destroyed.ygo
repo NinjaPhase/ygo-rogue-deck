@@ -1,6 +1,6 @@
-// Fusion sigils that answer a monster being destroyed.
+// Fusion relics that answer a monster being destroyed.
 
-sigil inferno_crown {
+relic inferno_crown {
     effect {
         label: "FIRE monsters you control gain 400 ATK/DEF.";
         continuous: [ boost(attribute == FIRE & controlled, 400, 400) ];
@@ -12,7 +12,7 @@ sigil inferno_crown {
     }
 }
 
-sigil storm_conduit {
+relic storm_conduit {
     effect {
         label: "Thunder monsters you control gain 600 ATK. Thunder monsters you control gain 300 more ATK for each other face-up Thunder monster on the field.";
         continuous: [

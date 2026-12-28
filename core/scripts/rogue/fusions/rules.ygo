@@ -1,6 +1,6 @@
-// Fusion sigils that raise or lower ATK/DEF and add a lasting rule (attacks, protection, positions).
+// Fusion relics that raise or lower ATK/DEF and add a lasting rule (attacks, protection, positions).
 
-sigil don_zaloogs_hideout {
+relic don_zaloogs_hideout {
     effect {
         label: "\"Dark Scorpion\" and \"Don Zaloog\" monsters you control gain 800 ATK.";
         continuous: [ boost((archetype("Dark Scorpion") | archetype("Don Zaloog")) & controlled, 800, 0) ];
@@ -11,7 +11,7 @@ sigil don_zaloogs_hideout {
     }
 }
 
-sigil amazoness_village {
+relic amazoness_village {
     effect {
         label: "\"Amazoness\" monsters you control gain 800 ATK.";
         continuous: [ boost(archetype("Amazoness") & controlled, 800, 0) ];
@@ -22,7 +22,7 @@ sigil amazoness_village {
     }
 }
 
-sigil giant_killers_cradle {
+relic giant_killers_cradle {
     effect {
         label: "Level 3 or lower monsters you control gain 1000 ATK.";
         continuous: [ boost(level <= 3 & controlled, 1000, 0) ];
@@ -33,7 +33,7 @@ sigil giant_killers_cradle {
     }
 }
 
-sigil commoners_crown {
+relic commoners_crown {
     effect {
         label: "Normal Monsters you control gain 1000 ATK/DEF.";
         continuous: [ boost(monster & normal & controlled, 1000, 1000) ];
@@ -44,7 +44,7 @@ sigil commoners_crown {
     }
 }
 
-sigil tyrants_throne {
+relic tyrants_throne {
     effect {
         label: "While you control exactly 1 monster, monsters you control gain 1200 ATK.";
         continuous: [ boost(controlled, 1200, 0, while = count(monster, $user.monster_zone) == 1) ];
@@ -58,7 +58,7 @@ sigil tyrants_throne {
     }
 }
 
-sigil gaia_plate {
+relic gaia_plate {
     effect {
         label: "Monsters you control gain 1500 DEF.";
         continuous: [ boost(controlled, 0, 1500) ];
@@ -70,7 +70,7 @@ sigil gaia_plate {
     }
 }
 
-sigil titans_covenant {
+relic titans_covenant {
     effect {
         label: "Level 5 or higher monsters you control gain 1200 ATK.";
         continuous: [ boost(level >= 5 & controlled, 1200, 0) ];
@@ -81,14 +81,14 @@ sigil titans_covenant {
     }
 }
 
-sigil invincible {
+relic invincible {
     effect {
         label: "Monsters you control cannot be targeted or destroyed by your opponent's Spell and Trap effects.";
         continuous: [ cannot_be_targeted_by_opponents_spell_traps(monster & controlled), cannot_be_destroyed_by_opponents_spell_traps(monster & controlled) ];
     }
 }
 
-sigil gaias_bulwark {
+relic gaias_bulwark {
     effect {
         label: "EARTH monsters you control gain 400 ATK/DEF.";
         continuous: [ boost(attribute == EARTH & controlled, 400, 400) ];
@@ -111,7 +111,7 @@ sigil gaias_bulwark {
     }
 }
 
-sigil spell_ambush {
+relic spell_ambush {
     effect {
         label: "During your opponent's turn, you can activate Set Spell Cards as if they were Quick-Play Spell Cards, even the turn they were Set.";
         continuous: [ set_spells_act_in_opponents_turn() ];
@@ -131,7 +131,7 @@ sigil spell_ambush {
     }
 }
 
-sigil fusion_gate {
+relic fusion_gate {
     effect {
         label: "Fusion Monsters you control gain 500 ATK.";
         continuous: [ boost(fusion & controlled, 500, 0) ];
@@ -147,7 +147,7 @@ sigil fusion_gate {
     }
 }
 
-sigil thousand_hand_rite {
+relic thousand_hand_rite {
     effect {
         label: "At the start of the Duel and of each Draw Phase, place all Ritual Monsters in your Main Deck in your Extra Deck. You can Ritual Summon them from there with Ritual Spell Cards, by Tributing monsters you control and/or banishing monsters from your hand or GY whose total Levels equal or exceed its Level.";
         continuous: [ rituals_wait_in_extra_deck() ];

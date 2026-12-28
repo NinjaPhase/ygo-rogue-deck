@@ -254,7 +254,7 @@ function renderDuel(lines, state) {
     const count = list => { const m = new Map(); list.forEach(c => m.set(c.name, (m.get(c.name) || 0) + 1)); return [...m].map(([n, k]) => `${k}× ${esc(n)}`).join(", "); };
     return `<details class="deck"><summary>${esc(h.seats[i].name)}'s deck: ${d.main.length} main, ${d.extra.length} extra</summary><p>${count(d.main)}</p>${d.extra.length ? `<p class="dim">Extra: ${count(d.extra)}</p>` : ""}</details>`;
   };
-  const boosts = h.rogue && h.rogue.boosts.length ? `<p class="dim">Sigils: ${h.rogue.boosts.map(esc).join("; ")}</p>` : "";
+  const boosts = h.rogue && h.rogue.boosts.length ? `<p class="dim">${h.mode === "spirit" ? "Sigils" : "Relics"}: ${h.rogue.boosts.map(esc).join("; ")}</p>` : "";
   main.innerHTML = `${h.decks.map(deck).join("")}${boosts}
     <div class="bar" id="fbar">
       ${["all", "ai", "human", "auto"].map(f => `<button data-f="${f}">${f}</button>`).join("")}
