@@ -71,7 +71,7 @@ fn other_game() -> &'static str {
 
 /// This build's version.
 pub fn current() -> Version {
-    Version::parse(env!("CARGO_PKG_VERSION")).expect("the crate's version is semver")
+    Version::parse(crate::version::NUMBER).expect("build.rs checks the version is semver")
 }
 
 /// A release's version from its tag (`v1.2.3`).

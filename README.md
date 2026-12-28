@@ -68,25 +68,24 @@ Run it from the repository root: the game reads its cards, art, sounds
 and Rogue Mode data from `assets/`, and keeps saves in `saves/` and duel
 logs in `logs/`.
 
-To make the release, one file for Windows and Linux (run it on Windows):
+Releases are made by GitHub: push a tag `vX.Y.Z` and it builds, tests, packs
+and publishes that version ([docs/RELEASING.md](docs/RELEASING.md)). The tag
+shows at the top right of the title screen; a build of your own shows its
+commit there. To make the same files yourself, on Windows:
 
 ```sh
-python tools/release.py
+python tools/release.py --tag vX.Y.Z
 ```
 
 It builds the game for Windows, and for Linux in WSL (whose Ubuntu needs
 Rust and the game's build libraries: see `tools/release.py`), without any
 path from your machine in either (your user name included), and packs both
 with their assets into `dist/ygo-rogue.zip`. Players unzip it and start
-`YGO Rogue.exe` on Windows, `run.sh` on Linux.
+`YGO Rogue.exe` on Windows, `run.sh` on Linux. Next to the zip it writes
+`manifest.json` (every file's sha256) and `vX.Y.Z.patch` (the files changed
+since the last release on GitHub, both games included).
 
-Releases update themselves. The version is the workspace's in `Cargo.toml`
-(semver, tagged `vX.Y.Z`): raise it before each release, and compile the
-card scripts again (`cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards`):
-the game only reads its own version's. Next to the zip
-the script writes `manifest.json` (every file's sha256) and `vX.Y.Z.patch`
-(the files changed since the last release on GitHub, both games included),
-and prints the `gh release create` line that publishes all three. On boot,
+Releases update themselves. On boot,
 the game finds the newest release above its own version, downloads the
 patches (or the zip, when that's smaller), installs them and starts again.
 Pre-releases count unless the player turns them off in Settings → Updates.

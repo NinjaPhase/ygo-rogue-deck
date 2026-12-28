@@ -2882,7 +2882,8 @@ For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).
   what their keys are). Sigils compile to `sigils.dat`/`sigils.idx`.
   (user, was D30, D32, D34, D36, D38)
 - `file-version` - The files carry the game's version as 3 bytes; the game
-  loads only its own version. Recompile after a version bump. (user, was
+  loads only its own version. A release compiles them for its tag
+  (`docs/RELEASING.md`); recompile after raising `Cargo.toml`'s. (user, was
   D35)
 - `the-compiler-ships` - The compiler is in the game (Pure Chaos compiles
   generated sigils on the spot); the build uses the same one. (user, was
