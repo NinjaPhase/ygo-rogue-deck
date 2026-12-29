@@ -8,6 +8,7 @@ pub mod datfile;
 pub mod effects;
 pub mod engine;
 pub mod event;
+pub mod halves;
 pub mod log;
 #[cfg(all(any(feature = "upload", feature = "update"), not(target_family = "wasm")))]
 pub mod net;

@@ -68,6 +68,7 @@ impl Duel {
     /// `p` removed `n` Spell Counters, from wherever.
     pub(super) fn counters_removed(&mut self, p: PlayerId, n: u32) {
         if n > 0 {
+            self.note_counters(p, n);
             self.sigils_hear(event::SPELL_COUNTERS_REMOVED, p, 0, None, News::amount(n as i32));
         }
     }

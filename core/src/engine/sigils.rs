@@ -148,6 +148,9 @@ pub(super) struct SigilState {
     /// The Normal Spells that resolved and wait on the field for Spelleater,
     /// and what asks about the last one.
     pub(super) held: Vec<Tracked>,
+    /// The Dragon the monster being Ritual or Fusion Summoned rides instead
+    /// (Gaia the Dragon Champion's Warriors).
+    pub(super) seat: Option<CardRef>,
     pub(super) swallowing: Vec<Todo>,
     /// The monster being taken off the field was destroyed (Dragonriders'
     /// Rank III).
@@ -176,7 +179,11 @@ pub(super) struct SigilState {
     /// How many monsters each player Special Summoned from a GY, and whether
     /// Trick or Treat sent them a Monster, a Spell and a Trap Card.
     pub(super) raised: [u32; 2],
+    /// How often each player Special Summoned each Zombie from their GY.
+    pub(super) comebacks: Vec<(PlayerId, crate::pile::Uid, u32)>,
     pub(super) treats: [[bool; 3]; 2],
+    /// The Spell Counters each player removed.
+    pub(super) counters_spent: [u32; 2],
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }

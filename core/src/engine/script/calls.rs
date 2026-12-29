@@ -248,6 +248,7 @@ impl Duel {
     /// asking has no cost that could make room for it.
     pub(super) fn placing_banned(&self, env: &Env, r: CardRef) -> bool {
         self.caged(r)
+            || r.loc != Location::Monster && self.card_at(r).is_some_and(|id| self.only_rides(env.me, id))
             || !env.costing
             && r.loc != Location::Monster
             && self.card_at(r).is_some_and(|id| self.cannot_place(env.me, id, true, &[]))
@@ -269,7 +270,7 @@ impl Duel {
                 r.loc == Location::Extra
                     && data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Fusion))
                     && self.card_at(r).is_some_and(|id| {
-                        !self.special_only(id) && self.summon_rule(id, FUSION_ONLY).is_none() && self.summon_rule(id, MATERIALS_ONLY).is_none() && !self.cannot_place(env.me, id, true, &[])
+                        !self.special_only(id) && self.summon_rule(id, FUSION_ONLY).is_none() && self.summon_rule(id, MATERIALS_ONLY).is_none() && !self.only_rides(env.me, id) && !self.cannot_place(env.me, id, true, &[])
                     })
             }
             card_test::UNION_FREE => r.loc == Location::Monster && self.unions_on(r).is_empty(),
@@ -716,10 +717,9 @@ impl Duel {
                 let fusions = as_cards(st.stack.pop());
                 Value::Cards(self.fusions_by(env.me, &fusions, &gone))
             }
-            "dragon_and_rider" => {
-                let n = as_int(st.stack.pop());
+            "gaia_and_his_mount" => {
                 let cards = as_cards(st.stack.pop());
-                Value::Cards(self.dragon_and_rider(&cards, env.me, n))
+                Value::Cards(self.gaia_and_his_mount(&cards, env.me))
             }
             "can_mount" => Value::Int(self.can_mount(env.me) as i32),
             "spelleater_rank" => Value::Int(self.spelleater_rank(env.me) as i32),

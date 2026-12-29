@@ -4,6 +4,7 @@ use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
 use crate::card::{CardDb, CardId, CardSet, Rarity, Region, SetKind};
+use crate::halves::ShopFor;
 
 use super::affinity::{Affinity, CATEGORY_RELIC_BOOST, CATEGORY_WEIGHTED_SLOTS, Tiers};
 use super::data::{CategoryDef, Guarantee, GuaranteeSlot, Guidance, RogueData};
@@ -12,6 +13,9 @@ use super::{DECK_PRICE, GUIDANCE_CHOICES, GUIDED_CARDS, SHOP_CARDS, SHOP_PACKS, 
 
 /// The sigils' stock draws from its own stream (`seed` xor this).
 const SIGIL_STOCK_STREAM: u64 = 0x7369_6769_6c73_746b;
+
+/// Spirit Mode's packs too, in the shop, on the paths and on a top-up.
+const SPIRIT_PACK_STREAM: u64 = 0x7370_6972_6974_7061;
 
 /// What the shop sells after a round. Kept in the save so it is not
 /// rerolled on reload; bought items stay listed as sold.
@@ -226,6 +230,18 @@ impl ShopOffer {
                 }
             }
         }
+        // Spirit Mode's own packs instead: a path's promise is kept once.
+        if let Some((halves, spirit)) = db.halves().zip(aff.spirit.as_deref()) {
+            let of = ShopFor {
+                spirit,
+                deck: aff.deck(),
+                duel: favor.then(|| aff.round()),
+                own: character,
+                first: guidance.filter(|_| favor).and_then(|g| g.pack.as_deref()).filter(|code| db.set(code).is_some()),
+                count: pack_sets.len(),
+            };
+            pack_sets = halves.shop(db, &of, &mut ChaCha8Rng::seed_from_u64(seed ^ SPIRIT_PACK_STREAM));
+        }
         let mut options = aff.offerable();
         let mut sigils: Vec<String> = Vec::new();
         if let Some(want) = guidance
@@ -346,6 +362,15 @@ impl ShopOffer {
     pub fn top_up_packs(&mut self, db: &CardDb, data: &RogueData, aff: &Affinity) {
         let extra: u32 = aff.stocking.iter().filter_map(|id| data.sigil(id)).flat_map(|s| &s.run).filter_map(|e| if let RunEffect::ShopPacks { count } = e { Some(*count) } else { None }).sum();
         let want = SHOP_PACKS + extra as usize;
+        if let Some(halves) = db.halves().filter(|_| aff.spirit.is_some()) {
+            let more = want.saturating_sub(self.packs.len());
+            let mut rng = self.buy_rng(SPIRIT_PACK_STREAM ^ self.packs.len() as u64);
+            let new = halves.random(more, self.pack_sets.iter().map(String::as_str), &mut rng);
+            self.pack_sets.resize(self.packs.len(), START_SET.to_string());
+            self.packs.resize(self.packs.len() + new.len(), false);
+            self.pack_sets.extend(new);
+            return;
+        }
         let mut rng = self.buy_rng(0x7061_636b ^ self.packs.len() as u64);
         let pool = random_pack_pool(db, data, aff, &mut rng);
         while self.packs.len() < want {
@@ -565,9 +590,15 @@ pub fn roll_guidance(db: &CardDb, data: &RogueData, aff: &Affinity, seed: u64) -
     // (Not a pack in only some shops, Stinkers: upstream's `reward_keys`.)
     let sets: Vec<&CardSet> = pack_sets(db).into_iter().filter(|s| s.shop_chance.is_none()).collect();
     let mut pool: Vec<&CardSet> = Vec::new();
+    // Spirit Mode's paths promise any of its own packs, whatever the Deck.
+    let spirit = db.halves().zip(aff.spirit.as_deref());
+    let mut promised = spirit.map(|(h, me)| h.promised(me, picks.len(), &mut ChaCha8Rng::seed_from_u64(seed ^ SPIRIT_PACK_STREAM)).into_iter());
     picks
         .into_iter()
         .map(|(category, sigil)| {
+            if let Some(packs) = &mut promised {
+                return Guidance { category, pack: packs.next(), sigil };
+            }
             if pool.is_empty() {
                 pool = sets.clone();
             }

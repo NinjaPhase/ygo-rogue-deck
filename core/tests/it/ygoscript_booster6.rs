@@ -137,7 +137,8 @@ fn a_substitute_stands_in_for_either_material() {
         assert_eq!(options.len(), 1, "{sub}: Flame Manipulator and the substitute");
         assert_eq!(options[0][0], CardRef::extra(0, 0));
         assert!(options[0].contains(&hand_ref(&d, 0, FLAME_MANIPULATOR)) && options[0].contains(&hand_ref(&d, 0, sub)));
-        let ev = d.apply(Action::Activate { source: poly, targets: options[0].clone() }).unwrap();
+        d.apply(Action::Activate { source: poly, targets: options[0].clone() }).unwrap();
+        let ev = d.apply(Action::ChoosePosition { defense: false }).unwrap();
         assert!(ev.iter().any(|e| matches!(e, Event::FusionSummon { card: FLAME_SWORDSMAN, .. })), "{sub}");
         assert!(d.players[0].graveyard.contains(&sub), "{sub} is a Fusion Material like the other");
         assert!(d.players[0].graveyard.contains(&FLAME_MANIPULATOR));
@@ -159,6 +160,7 @@ fn a_substitute_stands_in_for_a_material_of_another_fusion() {
     let options = options_at(&d, poly);
     assert_eq!(options.len(), 1);
     d.apply(Action::Activate { source: poly, targets: options[0].clone() }).unwrap();
+    d.apply(Action::ChoosePosition { defense: false }).unwrap();
     assert!(d.players[0].monsters.iter().flatten().any(|m| m.card == KAISER_DRAGON && m.proper));
     assert!(d.players[0].graveyard.contains(&GODDESS_WITH_THE_THIRD_EYE), "it took the place of the Winged Dragon");
 }

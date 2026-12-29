@@ -10,7 +10,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Focus** | Spellcaster monsters |
 | **Passive** | Your first Spell Card activated per turn places 1 Spell Counter on your Duel Spirit. Once per turn, you can remove 3 Spell Counters from your Duel Spirit; add 1 Spell Card from your GY to your hand. |
 | **Starting sigil** | [Violet Staff](../sigils/08_spellcasters_and_spells.md#sigils) |
-| **Packs** | ARKANA x2, MFC x2 |
+| **Packs** | 2 [Dark Magician](../PACKS.md), Magical Sword + random, Dragon Sorcery + random |
 | **Staples** | "Dark Magician", "Skilled Dark Magician", "Dark Magic Attack" |
 
 ## Own buffs

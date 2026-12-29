@@ -43,7 +43,8 @@ impl AppView {
     /// The right stick's lean `v` (up is positive): scrolls the win
     /// modal's scorecard, the duel's sigil drawer (while open) or card info
     /// text, the trunk's card text (the open card detail's, if any), the
-    /// shop's text, the Collection's or the run-over screen's sigils.
+    /// shop's text, a Spirit run's info box, the Collection's or the
+    /// run-over screen's sigils.
     pub(crate) fn scroll_reward(&mut self, v: f32) {
         let handle = match &self.screen {
             Screen::Trunk(t) => t.zoom.as_ref().map_or(&t.desc_scroll, |z| &z.text_scroll),
@@ -59,6 +60,9 @@ impl AppView {
             Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => &r.pack.text,
             Screen::Shop(s) if s.pack_view.is_some() => &s.pack.text,
             Screen::Rogue(r) if r.in_shop => &r.shop_text,
+            // Spirit Mode, Between Duels and the Loadout: what the info box
+            // describes (the passive, a sigil, a group, a buff).
+            Screen::Rogue(r) => &r.spirit.text,
             // Both of the details' boxes: seldom is more than one too long.
             Screen::Collection(s) => {
                 lean(&s.notes, v);

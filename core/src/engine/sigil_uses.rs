@@ -452,7 +452,7 @@ impl Duel {
         // Only a material on the field makes room, so without one in the
         // pool this is settled first.
         let on_field = |r: &CardRef| r.loc == Location::Monster;
-        let fits = |set: &[CardRef]| self.has_room(p, set.iter().filter(|r| on_field(r)).count()) && !self.cannot_place(p, fusion, true, set);
+        let fits = |set: &[CardRef]| self.takes(p, fusion, set);
         let settled = !pool.iter().chain(picked).any(on_field);
         if settled && !fits(&[]) {
             return false;
@@ -567,11 +567,16 @@ impl Duel {
             return None;
         }
         let materials: Vec<CardRef> = ctx.picked[1..].to_vec();
-        ctx.picked.clear();
         if !self.fusion_fine(me, id, &materials) {
+            ctx.picked.clear();
             return Some(Vec::new());
         }
-        Some(self.fuse(me, fusion, &materials, banish, ctx.card, ctx.procedure, ev).into_iter().collect())
+        if !self.take_seat(id, &materials, ctx) {
+            return None;
+        }
+        let defense = self.fusion_position(id, ctx)?;
+        ctx.picked.clear();
+        Some(self.fuse(me, fusion, &materials, banish, defense, ctx.card, ctx.procedure, ev).into_iter().collect())
     }
 
     /// `set` is all of the Fusion Materials of `fusion`.
@@ -579,11 +584,32 @@ impl Duel {
         set.len() == self.fusion_material_count(fusion) && self.fusion_completes(p, fusion, &[], set)
     }
 
-    /// Fusion Summon the monster at `fusion`, in the Extra Deck, with these
-    /// materials: sent to the GY, or banished (Fusion Gate).
+    /// The battle position the user picked for the Fusion Monster `card`
+    /// (`true`: Defense), about to be Summoned: rule
+    /// `fusion-position-is-chosen`. `None`: they are asked. A monster that
+    /// rides a Dragon instead needs none.
+    pub(super) fn fusion_position(&mut self, card: CardId, ctx: &mut Ctx) -> Option<bool> {
+        if self.only_rides(ctx.me, card) {
+            return Some(false);
+        }
+        if ctx.positions.is_empty() {
+            self.choosing_position = Some((ctx.me, ctx.card, card));
+            return None;
+        }
+        Some(ctx.positions.remove(0))
+    }
+
+    /// Fusion Summon the monster at `fusion`, in the Extra Deck, in face-up
+    /// Attack or (`defense`) Defense Position, with these materials: sent to the GY, or banished (Fusion Gate).
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn fuse(&mut self, me: PlayerId, fusion: CardRef, materials: &[CardRef], banish: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<CardRef> {
+    pub(super) fn fuse(&mut self, me: PlayerId, fusion: CardRef, materials: &[CardRef], banish: bool, defense: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<CardRef> {
         let fusion_card = self.card_at(fusion);
+        // It rides a Dragon instead.
+        let seat = self.lasting.sigils.seat.take();
+        let rides = fusion_card.is_some_and(|id| self.only_rides(me, id));
+        if rides && seat.is_none() {
+            return None;
+        }
         let mut mats = Vec::new();
         for (r, moved, _, owner) in self.take_all(materials, ev) {
             let card = moved.id;
@@ -606,9 +632,15 @@ impl Duel {
         if self.card_at(fusion) != fusion_card {
             return None;
         }
-        let z = self.vm_special_summon(me, fusion, Position::FaceUpAttack, true, by, procedure, ev)?;
+        if let Some(dragon) = seat.filter(|_| rides) {
+            self.ride_instead(fusion, dragon, me, ev);
+            return None;
+        }
+        let position = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
+        let z = self.vm_special_summon(me, fusion, position, true, by, procedure, ev)?;
         let at = CardRef::monster(me, z);
         self.fusion_mats.push((self.tracked(at)?, mats));
+        self.note_fused(me, at, by);
         Some(at)
     }
 
@@ -629,6 +661,15 @@ impl Duel {
     /// The Ritual Monster at `at` is Ritual Summoned, its Tributes gone.
     pub(super) fn ritual_out(&mut self, me: PlayerId, at: CardRef, defense: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<CardRef> {
         let id = self.card_at(at)?;
+        let seat = self.lasting.sigils.seat.take();
+        if self.only_rides(me, id) {
+            self.ride_instead(at, seat?, me, ev);
+            if at.loc == Location::Deck {
+                self.shuffle_deck(me);
+                ev.push(Event::DeckShuffled { player: me });
+            }
+            return None;
+        }
         let position = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
         let zone = self.vm_special_summon(me, at, position, false, by, procedure, ev)?;
         // Shown as a Ritual Summon, not a plain Special Summon.
@@ -652,14 +693,14 @@ impl Duel {
     /// Summon with no Tributes (Unbound Rite); none without that sigil.
     pub(super) fn free_rituals(&self, p: PlayerId) -> Vec<CardRef> {
         let free = self.sigil_effects(p).any(|(_, c)| matches!(c, Continuous::Rule { kind: rule::FREE_RITUAL_SPELLS, .. }));
-        if !free || self.summons_shut(p) || !self.has_room(p, 0) {
+        if !free || self.summons_shut(p) {
             return Vec::new();
         }
         let pl = &self.players[p];
         [(Location::Hand, pl.hand.len()), (Location::Deck, pl.deck.len()), (Location::Extra, pl.extra.len())]
             .into_iter()
             .flat_map(|(loc, n)| (0..n).map(move |i| CardRef::new(p, loc, i)))
-            .filter(|&r| self.ritual_monster(p, r) && self.card_at(r).is_some_and(|id| !self.cannot_place(p, id, true, &[])))
+            .filter(|&r| self.ritual_monster(p, r) && self.card_at(r).is_some_and(|id| self.takes(p, id, &[])))
             .collect()
     }
 
@@ -693,11 +734,16 @@ impl Duel {
             self.picking = Some(Picking { good: true, ..Picking::new(me, ctx.card, "Choose a Ritual Monster to Ritual Summon".into(), options, 1, 1) });
             return Err(false);
         };
-        if ctx.positions.is_empty() {
-            self.choosing_position = Some((me, ctx.card, self.card_at(monster).unwrap_or_default()));
+        let id = self.card_at(monster).unwrap_or_default();
+        if !self.take_seat(id, &[], ctx) {
             return Err(false);
         }
-        let defense = ctx.positions.remove(0);
+        let rides = self.only_rides(me, id);
+        if !rides && ctx.positions.is_empty() {
+            self.choosing_position = Some((me, ctx.card, id));
+            return Err(false);
+        }
+        let defense = !rides && ctx.positions.remove(0);
         ctx.picked.clear();
         ctx.pick_done = false;
         ctx.answers.clear();
@@ -710,14 +756,14 @@ impl Duel {
     /// with no materials (Fusion Gate): none that is only Summoned its own
     /// way (XYZ-Dragon Cannon).
     pub(super) fn bare_fusions(&self, p: PlayerId) -> Vec<CardRef> {
-        if self.summons_shut(p) || self.extra_locked(p) || !self.has_room(p, 0) {
+        if self.summons_shut(p) || self.extra_locked(p) {
             return Vec::new();
         }
         let banned = self.prohibitions();
         (0..self.players[p].extra.len())
             .map(|i| CardRef::extra(p, i))
             .filter(|&r| {
-                self.card_at(r).is_some_and(|id| self.card(id).is_some_and(|c| c.is_extra_deck()) && !(banned && self.prohibited_name(id)) && !self.special_only(id) && !self.summon_banned(p, id) && !self.cannot_place(p, id, true, &[]))
+                self.card_at(r).is_some_and(|id| self.card(id).is_some_and(|c| c.is_extra_deck()) && !(banned && self.prohibited_name(id)) && !self.special_only(id) && !self.summon_barred(p, id) && self.takes(p, id, &[]))
             })
             .collect()
     }
@@ -732,9 +778,14 @@ impl Duel {
             self.picking = Some(Picking { good: true, ..Picking::new(ctx.me, ctx.card, "Choose a Fusion Monster to Fusion Summon".into(), options, 1, 1) });
             return false;
         };
+        let id = self.card_at(fusion).unwrap_or_default();
+        if !self.take_seat(id, &[], ctx) {
+            return false;
+        }
+        let Some(defense) = self.fusion_position(id, ctx) else { return false };
         ctx.picked.clear();
         ctx.pick_done = false;
-        self.fuse(ctx.me, fusion, &[], false, ctx.card, ctx.procedure, ev);
+        self.fuse(ctx.me, fusion, &[], false, defense, ctx.card, ctx.procedure, ev);
         true
     }
 

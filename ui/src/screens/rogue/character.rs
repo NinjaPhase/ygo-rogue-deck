@@ -16,7 +16,7 @@ use crate::paths::{card_path, Paths};
 use crate::theme;
 use crate::gamepad::PadButton;
 use crate::widgets::card_detail::{card_image, text_box, text_box_with};
-use crate::widgets::tilted::tilted;
+use crate::widgets::tilted::tilted_pack;
 use crate::widgets::cy::{self, Btn};
 use crate::widgets::nav::{self, PadNav, Target};
 use super::actions::{choose_character, focus_duelist, step_challenge};
@@ -264,9 +264,8 @@ fn kit_panel(who: &CharacterDef, state: &RogueState, profile: &Profile, pick: Ch
             // The mockup's .pack-fan: each pack turned a little more,
             // about a point low in it, the last on top.
             let mid = (sets.len() as f32 - 1.0) / 2.0;
-            let fan = div().relative().flex_none().w(px(FAN_W)).h(px(FAN_H)).children(sets.iter().enumerate().filter_map(|(k, (_, s))| {
-                let path = dirs.packs.join(&(*s)?.pack_image);
-                tilted(&path, k as f32 * FAN_STEP + 22.0, 4.0, PACK_W, PACK_H, (k as f32 - mid) * FAN_DEG, (0.5, 0.9))
+            let fan = div().relative().flex_none().w(px(FAN_W)).h(px(FAN_H)).children(sets.iter().enumerate().filter_map(|(k, (_, s))| Some((k, (*s)?))).flat_map(|(k, s)| {
+                tilted_pack(&dirs.packs, s, k as f32 * FAN_STEP + 22.0, 4.0, PACK_W, PACK_H, (k as f32 - mid) * FAN_DEG, (0.5, 0.9))
             }));
             // The mockup's .pf-names: a numbered list, the numbers in the
             // display face.

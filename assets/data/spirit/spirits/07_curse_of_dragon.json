@@ -1,0 +1,40 @@
+{
+  "id": "curse_of_dragon",
+  "name": "Curse of Dragon",
+  "portrait": "curse_of_dragon.png",
+  "status": "playable",
+  "unlock": "Spell-induced Indigestion",
+  "unlocked": "Win a Duel in which your Dragon swallowed a Spell Card",
+  "unlock_by": {
+    "feat": {
+      "metric": "dragon_swallowed_spell",
+      "target": 1
+    }
+  },
+  "spirit": {
+    "card": 28279543,
+    "focus": "Dragon monsters",
+    "races": [
+      "dragon"
+    ],
+    "passive": "spell_fed_wings",
+    "holds_counters": true
+  },
+  "loadouts": [
+    {
+      "name": "Curse of Dragon",
+      "packs": [
+        "spirit:curse_of_dragon",
+        "spirit:curse_of_dragon",
+        "spirit:dragon_sorcery+?",
+        "spirit:sky_lords+?"
+      ],
+      "staples": [
+        28279543,
+        81385346,
+        28596933
+      ],
+      "relic": "silver_dragon_whistle"
+    }
+  ]
+}

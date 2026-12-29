@@ -63,6 +63,8 @@ pub fn load_db() -> Result<CardDb, String> {
     // The duelists' own boosters, next to the database.
     let packs = cards.parent().map(|d| d.join("packs")).unwrap_or_default();
     db.load_custom_packs(&packs).map_err(|e| e.to_string())?;
+    // Spirit Mode's packs.
+    db.load_halves(spirit_dir().join("packs.json")).map_err(|e| e.to_string())?;
     // Only what plays as printed is handed out (`DUEL_UNGATED=1`: all of
     // it, to play-test cards and sigils that aren't scripted yet).
     if std::env::var_os("DUEL_UNGATED").is_none_or(|v| v != "1") {

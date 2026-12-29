@@ -7,7 +7,7 @@
     python tools/art.py tag
 
 The art (`ART` in release.py: card artwork, portraits, packs, sigils, sounds,
-the field's skin) isn't in this repo. The art repo holds it, each file by its
+the field's skin; and the cutouts the packs are drawn from) isn't in this repo. The art repo holds it, each file by its
 path here, and `art.lock`, which is in this repo, names the commit there that
 goes with this one. You keep working in `assets/` as ever.
 
@@ -48,8 +48,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release import ART, ROOT  # noqa: E402  (what the game ships)
+from release import ART as SHIPPED, ROOT  # noqa: E402  (what the game ships)
 
+# And what its art is made from: the cutouts on Spirit Mode's packs.
+ART = SHIPPED + ["assets/img/pack_stars"]
 REPO = "NinjaPhase/ygo-rogue-art"
 LOCK = "art.lock"
 # Left by the system in folders it has shown.

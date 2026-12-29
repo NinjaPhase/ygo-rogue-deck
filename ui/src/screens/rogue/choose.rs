@@ -216,15 +216,22 @@ pub(crate) fn starter_screen(run: &RogueRun, db: &CardDb, data: &RogueData, cx: 
     let sub = match packs {
         Some(codes) => {
             let mut seen: Vec<(&str, usize)> = Vec::new();
-            for c in codes {
-                match seen.iter_mut().find(|(x, _)| x == c) {
+            // A Duel Spirit's packs by their first half, its own as "yours":
+            // the second is picked as they open.
+            let me = run.loadout_of(data).map(|(c, _)| format!("spirit:{}", c.id)).unwrap_or_default();
+            let firsts: Vec<&str> = codes.iter().map(|c| c.split_once('+').map_or(c.as_str(), |(first, _)| first)).collect();
+            for c in firsts {
+                match seen.iter_mut().find(|(x, _)| *x == c) {
                     Some((_, k)) => *k += 1,
                     None => seen.push((c, 1)),
                 }
             }
             seen.iter()
                 .map(|(c, k)| {
-                    let name = db.set(c).filter(|s| s.kind == duel_core::card::SetKind::Character).map_or(c.to_string(), |s| s.name.clone());
+                    if *c == me {
+                        return format!("{k}× your own");
+                    }
+                    let name = db.set(c).filter(|s| s.kind == duel_core::card::SetKind::Character || s.is_spirit()).map_or(c.to_string(), |s| s.name.clone());
                     if *k > 1 { format!("{k}× {name}") } else { name }
                 })
                 .collect::<Vec<_>>()

@@ -1,6 +1,6 @@
 {
   "name": "Spirit Mode, Gaia the Dragon Champion",
-  "desc": "As Gaia the Dragon Champion, with his 3 buffs: put any strong Warrior on any Dragon (Born to Ride), fuse them into Gaia, attack Defense Position monsters again (Spiral Charge), or send the rider so the Dragon survives (Leap Clear).",
+  "desc": "As Gaia the Dragon Champion, with his 3 buffs: his Warriors can't be Summoned, only Set, and ride from the hand. Tribute the Set one to put Gaia The Fierce Knight on Curse of Dragon, send both for Gaia with 3150 ATK, or Ritual Summon Black Luster Soldier onto a Dragon.",
   "mode": "spirit",
   "character": "gaia_the_dragon_champion",
   "seed": 7,
@@ -8,7 +8,7 @@
   "sigils": [
     "stirrups",
     "reins",
-    "roll_call"
+    "jousting_lance"
   ],
   "buffs": [
     "born_to_ride",
@@ -44,33 +44,40 @@
     "Trap Hole",
     "Pot of Greed",
     "Ookazi",
-    "Ookazi",
-    "Ookazi",
     "Hayabusa Knight",
     "Hayabusa Knight",
     "Hayabusa Knight",
-    "Marauding Captain",
     "Marauding Captain",
     "Marauding Captain",
     "Don Zaloog",
     "Don Zaloog",
-    "Heavy Storm"
+    "Heavy Storm",
+    "Black Luster Soldier",
+    "Black Luster Ritual",
+    "Buster Blader"
   ],
   "board": {
     "turn": 3,
     "active": "you",
     "phase": "main1",
     "you": {
-      "extra": ["Gaia the Dragon Champion"],
+      "extra": [
+        "Gaia the Dragon Champion"
+      ],
       "hand": [
+        "Gaia The Fierce Knight",
         "Don Zaloog",
-        "Fissure"
+        "Black Luster Ritual",
+        "Black Luster Soldier",
+        "Buster Blader"
       ],
       "monsters": [
         "Luster Dragon",
-        "Gaia The Fierce Knight",
         "Curse of Dragon",
-        "Hayabusa Knight"
+        {
+          "card": "Hayabusa Knight",
+          "pos": "set"
+        }
       ]
     },
     "them": {

@@ -40,7 +40,7 @@ pub(super) fn body(v: View, cx: &mut Context<AppView>) -> AnyElement {
         .map(|(i, a)| {
             let picked = v.chosen(i == at);
             let el = match a.set {
-                AchievementSet::Spirits => spirit_tile(v, i, a, picked),
+                AchievementSet::Spirits | AchievementSet::InPerson => spirit_tile(v, i, a, picked),
                 AchievementSet::Duelists => duelist_tile(v, i, a, picked),
                 _ => medal_tile(v, i, a, picked, list.len() > BIG),
             };
@@ -49,7 +49,7 @@ pub(super) fn body(v: View, cx: &mut Context<AppView>) -> AnyElement {
         })
         .collect();
     let tiles = match v.s.set {
-        AchievementSet::Spirits => grid(tiles, 3, 136.0, 10.0),
+        AchievementSet::Spirits | AchievementSet::InPerson => grid(tiles, 3, 136.0, 10.0),
         AchievementSet::Duelists => {
             // Those still to come, with nothing to win.
             tiles.extend(v.rogue.characters.iter().filter(|c| !in_game(v.rogue).any(|x| x.id == c.id)).map(|c| soon(v, c).into_any_element()));
@@ -132,7 +132,7 @@ fn set_row(v: View, i: usize, set: AchievementSet, cx: &mut Context<AppView>) ->
         .id(rail_key(i))
         .relative()
         .w_full()
-        .h(px(55.0))
+        .h(px(50.0))
         .px(px(12.0))
         .justify_center()
         .gap(px(8.0))
@@ -195,10 +195,15 @@ fn medal_tile(v: View, i: usize, a: &Achievement, picked: bool, small: bool) -> 
     let (fresh, st) = (v.profile.is_news(a), state(a));
     let edge = if picked { theme::cy() } else if fresh { theme::mg() } else if a.earned() { gold().opacity(0.45) } else { theme::cya(0.2) };
     let fill: Background = if a.earned() { linear_gradient(160.0, linear_color_stop(theme::ca(0x3c2e08, 0.7), 0.0), linear_color_stop(theme::ca(0x041620, 0.8), 0.6)) } else { dark_fill().into() };
+    let whose = person(v, a, a.about.as_ref()).filter(|_| a.set == AchievementSet::Mastery);
     let foot = if a.earned() {
         h_flex().gap(px(4.0)).items_center().text_color(gold()).font_family(theme::DISPLAY).child(cy::ico("check", 15.0)).child(cy::spaced("EARNED", 10.5, 0.14))
     } else if a.veiled {
         div().text_color(faint()).font_family(theme::DISPLAY).child(cy::spaced("HIDDEN", 10.5, 0.14))
+    } else if let Some(c) = whose {
+        // Done or not: whose it is says more than 0/1.
+        let open = c.unlocked(v.profile);
+        div().w_full().truncate().text_size(px(12.0)).text_color(if open { theme::cy() } else { faint() }).child(if open { c.name.clone() } else { "Locked Spirit".into() })
     } else {
         let count = div().flex_none().text_size(px(12.0)).text_color(if a.have > 0 { theme::cy() } else { faint() }).child(format!("{}/{}", a.have, a.need));
         h_flex().w_full().gap(px(8.0)).items_center().child(div().flex_1().child(bar(a.have as usize, a.need as usize, false))).child(count)
@@ -285,7 +290,7 @@ fn spirit_tile(v: View, i: usize, a: &Achievement, picked: bool) -> Stateful<Div
                 .bg(theme::ca(theme::BG, 0.85))
                 .font_family(theme::BODY)
                 .font_weight(FontWeight::BOLD)
-                .text_size(px(14.0))
+                .text_size(px(if a.set == AchievementSet::InPerson { 12.5 } else { 14.0 }))
                 .child(div().flex_1().min_w_0().truncate().child(a.name.clone()))
                 .child(cy::ico(icon, 18.0).text_color(color)),
         )
@@ -341,10 +346,10 @@ fn detail(v: View, a: &Achievement) -> Div {
         Medal::UnderWay => pill("trending_up", "In progress", theme::cy()),
         Medal::Locked => pill("lock", "Not yet", theme::muted()),
     };
-    let text = text_box("col-text", format!("{}.", a.text), theme::c(theme::LIME), lines(3), &v.s.text);
+    let text = text_box("col-text", format!("{}.", a.text), theme::c(theme::LIME), lines(if a.set == AchievementSet::Mastery { 5 } else { 3 }), &v.s.text);
     let gives = v.all.iter().any(|x| x.set == a.set && !x.reward.is_empty());
     let reward = gives.then(|| reward(v, a.reward.iter().filter_map(|id| person(v, a, Some(id))).collect()));
-    let about = person(v, a, a.about.as_ref()).filter(|_| matches!(a.set, AchievementSet::Spirits | AchievementSet::Duelists));
+    let about = person(v, a, a.about.as_ref()).filter(|_| matches!(a.set, AchievementSet::Spirits | AchievementSet::InPerson | AchievementSet::Duelists));
     let pane = pane(DETAIL_W);
     let Some(c) = about else {
         let head = h_flex().w_full().flex_none().h(px(84.0)).gap(px(14.0)).items_center().child(medal(mark(a), state(a), false, 84.0)).child(
@@ -366,10 +371,16 @@ fn detail(v: View, a: &Achievement) -> Div {
             .child(count.h(px(38.0)).items_center())
             .child(bar(a.have as usize, a.need as usize, a.earned()));
         let notes = note(v, a).map(|t| under("Details", text_box("col-notes", t, theme::muted(), lines(4), &v.s.notes)));
-        return pane.child(head).child(text).child(progress).children(reward).children(notes).children(mosaic(a));
+        let whose = person(v, a, a.about.as_ref()).filter(|c| a.set == AchievementSet::Mastery && c.unlocked(v.profile)).map(|c| under("Duel Spirit", rewarded(v, c, 76.0)));
+        return pane.child(head).child(text).child(progress).children(reward).children(whose).children(notes).children(mosaic(a));
     };
     let open = c.unlocked(v.profile);
-    let spirit = a.set == AchievementSet::Spirits;
+    let spirit = a.set != AchievementSet::Duelists;
+    let title = match a.set {
+        AchievementSet::InPerson => &a.name,
+        _ if spirit && !open => "???",
+        _ => &c.name,
+    };
     let who = if spirit {
         div().absolute().right(px(6.0)).top_0().bottom_0().flex().items_center().child(portrait(v.dirs, c, 170.0, 138.0, !open))
     } else {
@@ -395,7 +406,7 @@ fn detail(v: View, a: &Achievement) -> Div {
                 .bottom(px(10.0))
                 .gap(px(5.0))
                 .items_start()
-                .child(name_line(if spirit && !open { "???" } else { &c.name }, DETAIL_W - 54.0))
+                .child(name_line(title, DETAIL_W - 54.0))
                 .child(status.bg(theme::ca(theme::BG, 0.7))),
         );
     let pane = pane.child(picture).child(text);
@@ -447,6 +458,12 @@ fn note(v: View, a: &Achievement) -> Option<String> {
         (AchievementSet::Sigils, _) | (AchievementSet::Discoveries, "third" | "two_thirds" | "sigils") => {
             format!("A {} is seen once its picture has been shown: owned, in a shop, offered, or an opponent's.", a.set.mode().called().one)
         }
+        (AchievementSet::Mastery, _) => {
+            let c = person(v, a, a.about.as_ref())?;
+            if c.unlocked(v.profile) { format!("Counts only with {} as your Duel Spirit.", c.name) } else { "Unlock its Spirit to see what it is.".into() }
+        }
+        (AchievementSet::Discoveries, "used_third" | "used_two_thirds" | "used_sigils") => "Added up across runs. Every sigil in your slots counts when you win a Duel; spares don't.".into(),
+        (AchievementSet::Discoveries, "groups_third" | "groups_two_thirds" | "groups_won") => "Added up across runs. Every group at Rank I or higher in a Duel counts when you win it.".into(),
         (AchievementSet::Discoveries, "buffs") => "Buffs are offered after a won Shadow Duel.".into(),
         _ => return None,
     })

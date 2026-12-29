@@ -12,6 +12,8 @@ expect_cannot("activate", "Monster Reborn")
 expect_can("activate", "Polymerization")
 shot "zones full"
 activate "Polymerization"
+pass_until(0, "ChoosePosition")
+act('{"ChoosePosition":{"defense":false}}')
 pass_until(0, "Idle")
 shot "fused"
 local found = false

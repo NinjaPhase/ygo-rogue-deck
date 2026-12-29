@@ -250,7 +250,7 @@ impl Duel {
             Action::Pick { card } => {
                 let mut p = self.picking.take().expect("legal");
                 if let Some((_, ctx)) = self.vm_suspended.as_mut() {
-                    ctx.picked.push(card);
+                    if p.aside { ctx.aside.push(card) } else { ctx.picked.push(card) }
                 }
                 // A Ritual Summon's Tributes: more till Done (`Pass`).
                 if p.ritual.is_some() {

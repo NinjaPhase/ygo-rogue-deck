@@ -958,3 +958,30 @@ fn two_riders_both_answer() {
 
 #[path = "spirit_champions.rs"]
 mod champions;
+
+/// The board of a Duel whose game crashed as Dragonriders was used.
+#[test]
+fn command_knight_or_familiar_knight_rides_spirit_ryu() {
+    const RYU: CardId = 67957315;
+    for rider in [10375182, 89731911] {
+        let mut d = warriors(&["dragonriders:1", "round_table:2", "armory:1", "roll_call", "anvil", "whetstone", "lantern", "silver_dragon_whistle", "second_order", "outnumbered"], &[]);
+        place(&mut d, 0, 1, 89731911, ATT);
+        place(&mut d, 0, 2, RYU, ATT);
+        place(&mut d, 0, 3, 10375182, ATT);
+        let from = if rider == 10375182 { 3 } else { 1 };
+        ride(&mut d, 0, &[mon(0, 2), mon(0, from)]);
+        assert_eq!(riders(&d), [rider]);
+        next_turn(&mut d);
+        next_turn(&mut d);
+    }
+}
+
+/// Any monster in the game can ride: the Dragon's card can be made, and its
+/// effects looked at.
+#[test]
+fn every_monster_can_ride() {
+    let db = db();
+    let all: Vec<CardId> = db.all_ids().into_iter().filter(|&id| db.get(id).is_some_and(|c| c.is_monster() && !c.is_token())).collect();
+    let broken: Vec<String> = all.iter().filter(|&&id| std::panic::catch_unwind(|| duel_core::ridden::compose(&db, SPEAR, &[id])).is_err()).map(|&id| db.get(id).unwrap().name.clone()).collect();
+    assert!(broken.is_empty() && all.len() > 1000, "{} of {}: {broken:?}", broken.len(), all.len());
+}

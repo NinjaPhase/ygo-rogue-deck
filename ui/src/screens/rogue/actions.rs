@@ -178,7 +178,10 @@ pub(crate) fn choose_character(this: &mut AppView, id: &str, _window: &mut Windo
 /// Show packs in the opening modal.
 pub(crate) fn show_packs(this: &mut AppView, names: Vec<String>, packs: Vec<duel_core::save::OpenedPack>, before: &SaveData, window: &mut Window, cx: &mut Context<AppView>) {
     if let Some((state, _)) = this.rogue_mut() {
-        state.opening = Some(Opening::new(names, mark_new(packs, |id| before.owned(id) > 0)));
+        let codes = packs.iter().map(|p| p.set.clone()).collect();
+        let mut opening = Opening::new(names, mark_new(packs, |id| before.owned(id) > 0));
+        opening.codes = codes;
+        state.opening = Some(opening);
         state.message = None;
         state.focus.focus(window, cx);
     }

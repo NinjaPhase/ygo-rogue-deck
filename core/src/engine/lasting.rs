@@ -1191,6 +1191,7 @@ impl Duel {
                         attack: None,
                         distinct: false,
                         fusion: None,
+                        aside: false,
                     });
                     return;
                 }

@@ -67,6 +67,12 @@ pub struct Profile {
     pub buffs_offered: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub buffs_taken: BTreeSet<String>,
+    /// The sigils that were in slots, and the groups that were active, in a
+    /// won Duel of any Spirit run.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub sigils_won: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub groups_won: BTreeSet<String>,
     /// The earned achievements looked at in the Collection (the others are
     /// NEW). `None`: a profile from before it (see
     /// [`Profile::settle_looked`]).
@@ -139,20 +145,32 @@ impl Profile {
             let best = self.spirit_ranks.entry(group.clone()).or_default();
             *best = (*best).max(rank);
         }
-        let fought = run.spirit.as_ref().map_or(0, |s| s.fought.len());
         let won_run = run.stage == super::Stage::Won;
+        for &(spirit, deed, needs) in super::feats::MASTERY {
+            let done = d.deeds.contains(&deed) || deed == "three_pumpkins" && d.stats.most_pumpkins >= 3;
+            if done && Some(spirit) == who && (needs == super::Needs::Nothing || won_run) {
+                self.feats.insert(super::mastery_feat(deed), 1);
+            }
+        }
+        let slots: &[String] = run.spirit.as_ref().map_or(&[], |s| &s.fought);
+        if d.won {
+            if let Some(who) = who.filter(|_| d.stats.own_spirit) {
+                self.feats.insert(super::in_person_feat(who), 1);
+            }
+            self.sigils_won.extend(slots.iter().cloned());
+            self.groups_won.extend(d.stats.group_ranks.iter().filter(|g| *g.1 > 0).map(|g| g.0.clone()));
+        }
+        let fought = slots.len();
         for (feat, met) in [
             ("spirit_no_spares", won_run && run.spares().is_empty()),
             ("spirit_two_top_groups", d.stats.most_top_groups >= 2),
             ("spirit_five_groups", d.stats.most_groups >= 5),
             ("spirit_six_sigils", d.won && fought >= 6),
             ("spirit_one_sigil", d.won && d.boss && fought == 1),
-            ("spirit_in_person", d.won && d.stats.own_spirit),
             ("spirit_overkill", d.stats.largest_hit >= 5000),
             ("spirit_untouched", d.won && d.boss && d.stats.lp_losses == 0),
             ("spirit_back_to_work", d.deeds.contains(&"raised_five")),
             ("spirit_cemetery", d.stats.most_grave_monsters >= 20),
-            ("spirit_second_wind", d.won && d.deeds.contains(&"deck_refilled")),
         ] {
             if met {
                 self.feats.insert(feat.to_string(), 1);

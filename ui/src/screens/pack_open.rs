@@ -128,6 +128,8 @@ pub enum Cue {
 pub struct Opening {
     /// Each pack's set name.
     pub set_names: Vec<String>,
+    /// And its code, where the pack's wrapper is shown (Spirit Mode's own).
+    pub codes: Vec<String>,
     pub packs: Vec<Vec<PackCard>>,
     /// The pack on screen.
     pub pack: usize,
@@ -168,6 +170,7 @@ impl Opening {
             .map_or(1, |d| d.subsec_nanos());
         Self {
             set_names,
+            codes: Vec::new(),
             packs,
             pack: 0,
             clock: 0.0,
@@ -508,7 +511,7 @@ pub fn render(
     focus: &FocusHandle,
     db: &CardDb,
     img_dir: &Path,
-    _cover: &Path,
+    pack_dir: &Path,
     window: &mut Window,
     cx: &mut Context<AppView>,
 ) -> Stateful<Div> {
@@ -525,7 +528,7 @@ pub fn render(
         // `press_a`), X opens everything.
         let whole = Bounds::new(point(px(0.0), px(0.0)), window.viewport_size());
         nav::spot(Target::new("pack-reveal").layer(1), whole, cx, |_, _, _| {});
-        opening(o)
+        opening(o, db, pack_dir)
     };
     let modal = v_flex()
         .id("pack-modal")
@@ -588,10 +591,18 @@ pub fn render(
         .children((!o.done).then(|| overlay(o, db, &moments, area, (mx, my))))
 }
 
+/// An opened pack's wrapper, and the most cards that leave room for it.
+const WRAPPER_W: f32 = 92.0;
+const WRAPPER_CARDS: usize = 9;
+
 /// The opening's words: the set's name and the pack count. (The keys are
 /// in the controls ribbon.)
-fn opening(o: &Opening) -> Div {
-    v_flex().size_full().child(
+/// One of Spirit Mode's own packs shows its wrapper too, in the room left of
+/// the second row of cards.
+fn opening(o: &Opening, db: &CardDb, pack_dir: &Path) -> Div {
+    let set = o.codes.get(o.pack).and_then(|c| db.set(c)).filter(|s| s.is_spirit() && o.packs[o.pack].len() <= WRAPPER_CARDS);
+    let wrapper = set.map(|s| crate::widgets::card_detail::pack_picture(pack_dir, s, WRAPPER_W, WRAPPER_W * 2.0).absolute().left(px(4.0)).bottom(px(86.0)));
+    v_flex().relative().size_full().children(wrapper).child(
         h_flex()
             .justify_between()
             .child(crate::widgets::cy::title(o.set_names.get(o.pack).cloned().unwrap_or_default(), 22.0))

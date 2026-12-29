@@ -164,6 +164,12 @@ impl Battle {
             });
         }
 
+        // Dragonriders, from the hand: which Dragon it rides, first in the
+        // menu, before Set.
+        if let Some(sel) = self.ride_selection(r) {
+            items.insert(0, MenuItem { label: "Ride a Dragon".into(), then: Then::Select(sel) });
+        }
+
         // A summon procedure from the Deck (Metalzoa): on the monster it
         // Tributes.
         if r.loc == Location::Monster {
@@ -256,6 +262,56 @@ impl Battle {
             .into_iter()
             .filter(|a| matches!(a, Action::Activate { source, .. } if source.player == HUMAN && source.loc == Location::Sigil))
             .collect()
+    }
+
+    /// The human's Dragonriders, to use now.
+    fn dragonriders(&self) -> Option<Action> {
+        self.sigil_acts().into_iter().find(|a| self.sigil_in(a, &["dragonriders"]))
+    }
+
+    /// The Dragons the monster at `r` in the hand can ride now, to pick one:
+    /// nothing is used until then, so it can be cancelled.
+    fn ride_selection(&self, r: CardRef) -> Option<Selection> {
+        if r.player != HUMAN || r.loc != Location::Hand {
+            return None;
+        }
+        self.dragonriders()?;
+        let mounts: Vec<Action> = self.duel.mounts_for(HUMAN, r).into_iter().map(|card| Action::Pick { card }).collect();
+        let name = self.duel.card_at(r).and_then(|id| self.duel.card(id)).map(|c| c.name.clone()).unwrap_or_default();
+        (!mounts.is_empty()).then(|| Selection::new(format!("Choose the Dragon monster to equip with \"{name}\""), SelKind::Ride(r), mounts))
+    }
+
+    /// Use Dragonriders for `rider` to ride `dragon`: what it asks is
+    /// answered with them ([`Battle::riding_pick`]).
+    pub(super) fn ride(&mut self, rider: CardRef, dragon: CardRef) {
+        let (Some(a), Some(to), Some(who)) = (self.dragonriders(), self.duel.tracked(dragon), self.duel.tracked(rider)) else { return };
+        self.riding = vec![to, who];
+        self.apply(a);
+    }
+
+    /// The card Dragonriders asks for now, already picked in the rider's
+    /// menu. If it can't be picked any more, the player is asked.
+    pub(super) fn riding_pick(&mut self) -> Option<CardRef> {
+        if self.riding.is_empty() {
+            return None;
+        }
+        let prompt = self.duel.prompt();
+        match prompt.kind {
+            PromptKind::Pick { .. } if prompt.player == HUMAN => {
+                let next = self.riding.remove(0);
+                let found = self.duel.pick_options().into_iter().find(|&r| self.duel.tracked(r) == Some(next));
+                if found.is_none() {
+                    self.riding.clear();
+                }
+                found
+            }
+            // It never got that far.
+            PromptKind::Idle => {
+                self.riding.clear();
+                None
+            }
+            _ => None,
+        }
     }
 
     /// Whether `a` is an effect of one of the sigils `ids`.

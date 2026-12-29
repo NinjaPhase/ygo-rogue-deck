@@ -12,11 +12,12 @@ use crate::common::spirit_data;
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
 /// The cards as the game has them: with the packs, and gated.
-fn db() -> CardDb {
+pub fn db() -> CardDb {
     static DB: std::sync::OnceLock<CardDb> = std::sync::OnceLock::new();
     DB.get_or_init(|| {
         let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
         db.load_custom_packs(format!("{ROOT}/assets/data/cards/packs")).unwrap();
+        db.load_halves(format!("{ROOT}/assets/data/spirit/packs.json")).unwrap();
         db.gate();
         db
     })
@@ -30,13 +31,15 @@ fn started(seed: u64) -> SaveData {
 }
 
 /// [`started`], as `who`.
-fn started_as(who: &str, seed: u64) -> SaveData {
+pub fn started_as(who: &str, seed: u64) -> SaveData {
     let (db, data) = (db(), spirit_data());
     let mut s = SaveData::new(Mode::Spirit, 0, StartKind::Scratch, &db, Some(&data), seed);
     assert_eq!(run(&s).stage, Stage::ChooseCharacter);
     s.choose_character_at(&data, &all_open(), who, 0, 0, 0).unwrap();
     let packs = s.open_starting_packs(&db, &data, seed).unwrap();
-    assert_eq!(packs.iter().map(|p| p.set.clone()).collect::<Vec<_>>(), data.character(who).unwrap().loadouts[0].packs);
+    // As the loadout names them, any second half picked.
+    let named = &data.character(who).unwrap().loadouts[0].packs;
+    assert!(packs.len() == named.len() && packs.iter().zip(named).all(|(p, n)| p.set.starts_with(n.trim_end_matches('?')) && db.set(&p.set).is_some()));
     s.rogue.as_mut().unwrap().starter_packs_opened();
     s
 }
@@ -50,7 +53,7 @@ fn run(s: &SaveData) -> &RogueRun {
     s.rogue.as_ref().unwrap()
 }
 
-fn win(s: &mut SaveData, seed: u64) {
+pub fn win(s: &mut SaveData, seed: u64) {
     let st = DuelStats::new(4000);
     s.record_rogue_result(true, &Scorecard::flat("Win", 100), &st, &db(), &spirit_data(), seed);
 }
@@ -87,8 +90,8 @@ fn command_knight_and_baby_dragon_are_open() {
 /// A profile with every Spirit unlocked.
 fn all_open() -> Profile {
     let mut p = won_as("command_knight");
-    p.spirits_won.extend(["dark_magician", "baby_dragon", "skull_servant"].map(String::from));
-    p.note_deeds(true, &["warrior_rode_dragon", "dragon_swallowed_spell", "won_by_deck_out"]);
+    p.spirits_won.extend(["dark_magician", "baby_dragon", "red_eyes_black_dragon"].map(String::from));
+    p.note_deeds(true, &["warrior_rode_dragon", "dragon_swallowed_spell", "won_by_deck_out", "zombie_rose_thrice"]);
     p
 }
 
@@ -107,14 +110,14 @@ fn the_four_dragons_and_what_opens_them() {
     assert_eq!((after(true, "warrior_rode_dragon"), after(false, "warrior_rode_dragon")), (vec!["gaia_the_dragon_champion".to_string()], vec!["gaia_the_dragon_champion".to_string()]));
     assert_eq!((after(true, "dragon_swallowed_spell"), after(false, "dragon_swallowed_spell").len()), (vec!["curse_of_dragon".to_string()], 0));
     // The secret ones say how only once it is done.
-    for id in ["gaia_the_dragon_champion", "curse_of_dragon"] {
+    for id in ["gaia_the_dragon_champion", "curse_of_dragon", "vampire_lord", "pumpking_the_king_of_ghosts"] {
         let c = data.character(id).unwrap();
-        assert!(c.unlock.as_deref() == Some("???") && c.how_unlocked().len() > 10);
+        assert!(c.how_to_unlock().unwrap().starts_with('\u{201c}') && Some(c.how_unlocked()) != c.unlock.as_deref());
     }
     let cards: [(&str, &str, &[(CardId, u32)]); 4] = [
-        ("blue_eyes_white_dragon", "gold_dragon_whistle", &[(89631139, 3), (23995346, 1)]),
+        ("blue_eyes_white_dragon", "gold_dragon_whistle", &[(89631139, 2), (17655904, 1)]),
         ("red_eyes_black_dragon", "bronze_dragon_whistle", &[(74677422, 1), (36262024, 1), (52684508, 1)]),
-        ("gaia_the_dragon_champion", "roll_call", &[(66889139, 1), (6368038, 1), (28279543, 1)]),
+        ("gaia_the_dragon_champion", "stirrups", &[(66889139, 1), (6368038, 1), (28279543, 1)]),
         ("curse_of_dragon", "silver_dragon_whistle", &[(28279543, 1), (81385346, 1), (28596933, 1)]),
     ];
     for (who, sigil, cards) in cards {
@@ -132,8 +135,17 @@ fn the_three_zombies_and_what_opens_them() {
     let mut data = spirit_data();
     data.gate(&db());
     let open = |p: &Profile| -> Vec<String> { data.characters.iter().filter(|c| c.open(p) && c.unlock.is_some()).map(|c| c.id.clone()).collect() };
-    assert_eq!(open(&won_as("command_knight")), ["dark_magician", "skull_servant"]);
-    assert_eq!(open(&won_as("skull_servant")), ["pumpking_the_king_of_ghosts"]);
+    assert_eq!(open(&won_as("command_knight")), ["dark_magician"]);
+    assert_eq!(open(&won_as("red_eyes_black_dragon")), ["skull_servant"]);
+    assert!(open(&won_as("skull_servant")).is_empty());
+    for won in [true, false] {
+        let mut p = Profile::default();
+        p.note_deeds(won, &["zombie_rose_thrice"]);
+        assert_eq!(open(&p), ["pumpking_the_king_of_ghosts"]);
+    }
+    // Those with a riddle come after all the others.
+    let riddles: Vec<bool> = in_game(&data).map(|c| c.unlocked.is_some()).collect();
+    assert!(riddles.is_sorted() && riddles.contains(&true));
     for (won, opened) in [(true, vec!["vampire_lord".to_string()]), (false, vec![])] {
         let mut p = Profile::default();
         p.note_deeds(won, &["won_by_deck_out"]);
@@ -141,7 +153,7 @@ fn the_three_zombies_and_what_opens_them() {
     }
     let cards: [(&str, &str, &[(CardId, u32)]); 3] = [
         ("vampire_lord", "bite_mark", &[(53839837, 1), (77044671, 1), (26495087, 1)]),
-        ("skull_servant", "coffin_nail", &[(32274490, 3), (77044671, 1), (2204140, 1)]),
+        ("skull_servant", "coffin_nail", &[(32274490, 2), (81439173, 1)]),
         ("pumpking_the_king_of_ghosts", "growth_chart", &[(29155212, 1), (62121, 1), (15341821, 1)]),
     ];
     for (who, sigil, cards) in cards {
@@ -381,8 +393,9 @@ fn a_duel_has_the_spirit_its_groups_and_its_buffs() {
     assert_eq!(run(&s).slots(&data), 4);
 }
 
-/// Command Knight's own booster: Warriors and what names them, but no
-/// Command Knight.
+/// Command Knight's first booster (a run from before Spirit Mode's own
+/// packs may still sell it): Warriors and what names them, but no Command
+/// Knight.
 #[test]
 fn command_knights_pack_is_all_warriors() {
     let db = db();
@@ -396,10 +409,6 @@ fn command_knights_pack_is_all_warriors() {
         assert!(c.race.as_deref() == Some("warrior") || !c.is_monster() && names, "{}", c.name);
     }
     assert!(std::path::Path::new(&format!("{ROOT}/assets/img/packs")).join(&set.pack_image).is_file() || !std::path::Path::new(&format!("{ROOT}/assets/img/packs")).is_dir());
-    // The shop sells it as the run's own.
-    let mut s = started_as("command_knight", 5);
-    win(&mut s, 5);
-    assert!(s.shop_offer().unwrap().pack_sets.iter().any(|c| c == "COMMAND-KNIGHT"));
 }
 
 /// A run from before Runesmith's Hammer went and Manifest became a group.
