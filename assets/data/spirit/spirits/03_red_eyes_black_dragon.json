@@ -1,0 +1,35 @@
+{
+  "id": "red_eyes_black_dragon",
+  "name": "Red-Eyes Black Dragon",
+  "portrait": "red_eyes_black_dragon.png",
+  "status": "playable",
+  "unlock": "Win a run with Baby Dragon",
+  "unlock_by": {
+    "won_as": "baby_dragon"
+  },
+  "spirit": {
+    "card": 74677422,
+    "focus": "Dragon monsters",
+    "races": [
+      "dragon"
+    ],
+    "passive": "black_flame"
+  },
+  "loadouts": [
+    {
+      "name": "Red-Eyes Black Dragon",
+      "packs": [
+        "spirit:red_eyes_black_dragon",
+        "spirit:red_eyes_black_dragon",
+        "spirit:sky_lords+?",
+        "spirit:special_talents+?"
+      ],
+      "staples": [
+        74677422,
+        36262024,
+        52684508
+      ],
+      "relic": "bronze_dragon_whistle"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 //! Pumpking the King of Ghosts in a Duel
-//! (`docs/spirit/spirits/34_pumpking_the_king_of_ghosts.md`).
+//! (`docs/spirit/spirits/09_pumpking_the_king_of_ghosts.md`).
 
 use super::*;
 
@@ -13,6 +13,7 @@ const LADY: CardId = 26495087; // zombie L4 1550/1550
 const RYU: CardId = 57281778; // zombie L6 2400/2000
 const DESPAIR: CardId = 71200730; // zombie L8
 const TOKEN: CardId = 190000062;
+const REBORN: CardId = 83764718;
 const TRAP_HOLE: CardId = 4206964;
 const PATCH: &str = "haunted_patch";
 
@@ -185,6 +186,42 @@ fn haunted_castle_is_set_as_the_duel_starts() {
             }
         }
     }
+}
+
+// ------------------------------------------------------------ Achievements
+
+#[test]
+fn deed_pumpking_rises() {
+    // By the passive, another Zombie by it, and Pumpking by a card.
+    for (id, reborn, want) in [(PUMPKING, false, true), (LADY, false, false), (PUMPKING, true, false)] {
+        let mut d = king(&[PATCH], &[if reborn { REBORN } else { DARK_HOLE }]);
+        place(&mut d, 0, 0, POISON, ATT);
+        fill(&mut d, &[id]);
+        if reborn {
+            activate(&mut d, REBORN, vec![CardRef::grave(0, 0)]);
+        } else {
+            activate(&mut d, DARK_HOLE, vec![]);
+        }
+        playing_out(&mut d, true);
+        assert!(monsters(&d, 0).contains(&id));
+        assert_eq!(d.spirit_deeds(0), if want { vec!["pumpking_rose"] } else { vec![] }, "{id} {reborn}");
+    }
+}
+
+#[test]
+fn deed_three_pumpkins() {
+    let mut st = duel_core::rogue::DuelStats::new(8000);
+    let mut d = king(&["pumpkin_patch"], &[]);
+    (0..2).for_each(|z| place(&mut d, 0, z, TOKEN, ATT));
+    place(&mut d, 0, 2, DANDYLION, ATT);
+    place(&mut d, 1, 0, TOKEN, ATT);
+    st.observe(&d, 0);
+    assert_eq!(st.most_pumpkins, 2);
+    place(&mut d, 0, 3, TOKEN, ATT);
+    st.observe(&d, 0);
+    d.players[0].monsters[3] = None;
+    st.observe(&d, 0);
+    assert_eq!(st.most_pumpkins, 3);
 }
 
 // ----------------------------------------------------- Hidden achievements

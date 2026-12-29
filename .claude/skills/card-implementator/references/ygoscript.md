@@ -1248,7 +1248,7 @@ The Dragon sigils' (`docs/spirit/sigils/12_dragons.md`), in the file's order:
 | `tally()` | what this sigil has counted this Duel with `add_to_tally()` (Hidden Potential) |
 | `destroyed_in_defense()` | a condition: the monster `destroys_by_battle` is about was the one attacked, in Defense Position (Spiral Charge) |
 | `fusions_by(cards, leaving)` | of those Fusion Monsters in the Extra Deck, the ones the user could Fusion Summon once the other cards have left (Ultimate Fusion). In a cost, with `needs` |
-| `dragon_and_rider(cards, n)` | those 2 cards, if one is a Dragon the user controls and the other a Warrior they control or that rides it, with total Levels of `n` or more; else none (Gaia the Dragon Champion) |
+| `gaia_and_his_mount(cards)` | those 2 cards, if one is a "Curse of Dragon" the user controls and the other the "Gaia The Fierce Knight" that rides it; else none (Gaia the Dragon Champion) |
 | `appliable_spells(cards)` | of those, the Normal Spell Cards in a GY the user could apply now, cost and all |
 
 | Filter | A card that |
@@ -1278,6 +1278,8 @@ The Dragon sigils' (`docs/spirit/sigils/12_dragons.md`), in the file's order:
 | `one_breather_can_attack()`, `rested_breathe_double()`, `can_breathe_after_spell()` | what Second Wind, Held Breath and Aftertaste change about Breath |
 | `opponent_fills_behind_monsters()` | the opponent's Spell/Trap Cards go behind their monsters first (Chimney) |
 | `swallows_opponents_spells()`, `swallowed_counters_from_anywhere()` | what Magpie Feather and Deep Gullet change about Spelleater |
+| `warriors_only_ride()` | the user can't Summon Warrior monsters, but by Dragonriders' Rank III: they ride from the hand (Level 5 or higher: Tribute 1 monster), and instead of a Ritual or Fusion Summon (Gaia the Dragon Champion) |
+| `dragons_never_ride()` | the user's Dragonriders can't equip Dragon monsters (Gaia the Dragon Champion) |
 | `rider_one_level_higher()`, `two_riders()`, `strong_warriors_ride_any()` | what Stirrups, Two-Seat Saddle and Born to Ride change about Dragonriders |
 | `rider_sent_instead(filter)` | as `equip_sent_instead`, with a rider (Leap Clear) |
 | `two_swallowed_spells()`, `applied_spell_can_stay(filter)` | what Second Stomach and Never Full change about Spelleater |

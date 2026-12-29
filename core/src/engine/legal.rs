@@ -652,6 +652,12 @@ impl Duel {
     /// `p` can't Summon `card` now: a face-up card of theirs allows only
     /// another card (Jam Breeding Machine's `no_summons_except`).
     pub(super) fn summon_banned(&self, p: PlayerId, card: CardId) -> bool {
+        self.summon_barred(p, card) || self.only_rides(p, card)
+    }
+
+    /// [`Self::summon_banned`], but for monsters that ride a Dragon instead
+    /// of being Ritual or Fusion Summoned (see [`Self::takes`]).
+    pub(super) fn summon_barred(&self, p: PlayerId, card: CardId) -> bool {
         self.needs_face_up_card(p, card) || self.continuous().iter().any(|(q, _, c)| *q == p && matches!(c, Continuous::SummonsOnly { card: only } if *only != card))
     }
 
@@ -1559,6 +1565,9 @@ impl Duel {
                 continue;
             }
             if hex.is_some() {
+                if self.only_rides(p, fusion) {
+                    continue;
+                }
                 use crate::script::op::summon_rule::{FUSION_ONLY, FUSION_SUMMON_ONLY, MATERIAL_TYPE, NO_SPECIAL_SUMMON, OWN_PROCEDURE_ONLY};
                 let attribute_ok = self.card(fusion).is_some_and(|c| c.attribute.is_some() && c.attribute == hex_attribute);
                 if !attribute_ok || [FUSION_ONLY, FUSION_SUMMON_ONLY, MATERIAL_TYPE, NO_SPECIAL_SUMMON, OWN_PROCEDURE_ONLY].iter().any(|&r| self.summon_rule(fusion, r).is_some()) {
@@ -1586,7 +1595,7 @@ impl Duel {
                     let fits = match fields.iter().find(|(f, _)| *f == field) {
                         Some(&(_, ok)) => ok,
                         None => {
-                            let ok = self.has_room(p, field.len()) && !self.cannot_place(p, fusion, true, &field);
+                            let ok = self.takes(p, fusion, &field);
                             fields.push((field.clone(), ok));
                             ok
                         }
@@ -1610,7 +1619,7 @@ impl Duel {
                 let race = crate::effects::RACES.get((n & 0xFF) as usize).copied().unwrap_or_default();
                 let of: Vec<CardRef> = pool.iter().copied().filter(|&r| self.races_of(r).iter().any(|x| x.eq_ignore_ascii_case(race))).collect();
                 for set in combinations(&of, (n >> 8) as usize) {
-                    if !self.has_room(p, set.iter().filter(|r| r.loc == Location::Monster).count()) || self.cannot_place(p, fusion, true, &set) {
+                    if !self.takes(p, fusion, &set) {
                         continue;
                     }
                     let mut targets = vec![CardRef::extra(p, i)];
@@ -1667,10 +1676,11 @@ impl Duel {
                 }
                 // The Fusion Monster needs a zone: a material on the field
                 // frees one.
-                if pl.free_monster_zone().is_none() && !set.iter().any(|r| r.loc == Location::Monster) {
+                let rides = self.only_rides(p, fusion);
+                if !rides && pl.free_monster_zone().is_none() && !set.iter().any(|r| r.loc == Location::Monster) {
                     continue;
                 }
-                if self.cannot_place(p, fusion, true, &set) {
+                if if rides { self.seats(p, &set).is_empty() } else { self.cannot_place(p, fusion, true, &set) } {
                     continue;
                 }
                 let mut targets = vec![CardRef::extra(p, i)];

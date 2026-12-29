@@ -1,0 +1,39 @@
+{
+  "id": "vampire_lord",
+  "name": "Vampire Lord",
+  "portrait": "vampire_lord.png",
+  "status": "playable",
+  "unlock": "I will take every last one you have",
+  "unlocked": "Win a Duel because your opponent cannot draw a card",
+  "unlock_by": {
+    "feat": {
+      "metric": "won_by_deck_out",
+      "target": 1
+    }
+  },
+  "spirit": {
+    "card": 53839837,
+    "focus": "Zombie monsters",
+    "races": [
+      "zombie"
+    ],
+    "passive": "feeding_ground"
+  },
+  "loadouts": [
+    {
+      "name": "Vampire Lord",
+      "packs": [
+        "spirit:vampire_lord",
+        "spirit:vampire_lord",
+        "spirit:grave_pact+?",
+        "spirit:thieves_den+?"
+      ],
+      "staples": [
+        53839837,
+        77044671,
+        26495087
+      ],
+      "relic": "bite_mark"
+    }
+  ]
+}

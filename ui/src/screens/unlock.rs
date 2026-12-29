@@ -30,7 +30,7 @@ use crate::widgets::backdrop;
 use crate::widgets::card_detail::{card_image, text_box};
 use crate::widgets::cy::{self, Btn};
 use crate::widgets::nav::{self, Target};
-use crate::widgets::tilted::tilted;
+use crate::widgets::tilted::tilted_pack;
 use crate::files::{Files, img};
 
 /// Seconds until the reveal is over (A skips to here).
@@ -513,8 +513,8 @@ fn right_column(state: &UnlockState, who: &CharacterDef, now: usize, total: usiz
 pub(crate) fn kit_cards(l: &Loadout, size: f32, db: &CardDb, dirs: &Paths) -> Div {
     let sets: Vec<_> = l.packs.iter().filter_map(|code| db.set(code)).collect();
     let mid = (sets.len() as f32 - 1.0) / 2.0;
-    let fan = div().relative().flex_none().w(px(FAN_W * size)).h(px(FAN_H * size)).children(sets.iter().enumerate().filter_map(|(k, s)| {
-        tilted(&dirs.packs.join(&s.pack_image), (10.0 + k as f32 * 24.0) * size, 6.0 * size, PACK_W * size, PACK_H * size, (k as f32 - mid) * 7.0, (0.5, 1.2))
+    let fan = div().relative().flex_none().w(px(FAN_W * size)).h(px(FAN_H * size)).children(sets.iter().enumerate().flat_map(|(k, s)| {
+        tilted_pack(&dirs.packs, s, (10.0 + k as f32 * 24.0) * size, 6.0 * size, PACK_W * size, PACK_H * size, (k as f32 - mid) * 7.0, (0.5, 1.2))
     }));
     let note = if l.random_packs {
         format!("{} random packs", duel_core::rogue::START_PACKS)

@@ -13,7 +13,7 @@ use crate::app::AppView;
 use crate::gamepad::PadButton;
 use crate::paths::Paths;
 use crate::theme;
-use crate::widgets::card_detail::{PACK_RATIO, text_box, text_box_with};
+use crate::widgets::card_detail::{self, PACK_RATIO, text_box, text_box_with};
 use crate::widgets::cy::{self, Btn};
 use crate::widgets::modal::modal_shell;
 use crate::widgets::nav::{self, PadNav, Target};
@@ -143,7 +143,7 @@ pub(super) fn reward_lines(i: usize, p: &PathChoice, db: &CardDb, data: &RogueDa
             if let Some(s) = set {
                 v.push(
                     boost_line(
-                        img(dirs.packs.join(&s.pack_image)).w(px(14.0)).h(px(14.0 * PACK_RATIO)).flex_none().object_fit(ObjectFit::Contain).into_any_element(),
+                        card_detail::pack_picture(&dirs.packs, s, 14.0, 14.0 * PACK_RATIO).into_any_element(),
                         s.name.clone(),
                     )
                     .into_any_element(),

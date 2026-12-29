@@ -1182,7 +1182,7 @@ pub mod calls {
         // Those 2 cards, if one is a Dragon monster the user controls and the
         // other a Warrior monster they control or that rides it, with total
         // Levels of that much or more; else none (Gaia the Dragon Champion).
-        ("dragon_and_rider", "ci", 'c'),
+        ("gaia_and_his_mount", "c", 'c'),
         // The Rank of the user's Spelleater now: 0 while it isn't active.
         ("spelleater_rank", "", 'i'),
         // The user can use Spelleater's effect that applies a Spell Card's
@@ -3104,6 +3104,14 @@ pub mod players_rule {
     /// Monsters in the opponent's GY, and those they Special Summon from
     /// there, are also Zombie monsters (Vampire Lord).
     pub const THEIR_GRAVE_IS_ZOMBIE: i32 = 49;
+    /// Warrior monsters can't be Summoned: they ride Dragons, from the hand for
+    /// a Tribute if their Level is 5 or higher, and in place of a Ritual or
+    /// Fusion Summon (Gaia the Dragon Champion). Read by the engine
+    /// (riders.rs).
+    pub const WARRIORS_ONLY_RIDE: i32 = 50;
+    /// Their Dragonriders can't equip Dragon monsters: Dragons carry riders
+    /// (Gaia the Dragon Champion).
+    pub const DRAGONS_NEVER_RIDE: i32 = 51;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 11] = [
         ("equip_cards_hold_spell_counters", EQUIPS_HOLD_COUNTERS),
@@ -3119,7 +3127,9 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 34] = [
+    pub const PLAIN: [(&str, i32); 36] = [
+        ("warriors_only_ride", WARRIORS_ONLY_RIDE),
+        ("dragons_never_ride", DRAGONS_NEVER_RIDE),
         ("passive_uses_opponents_graveyard", FEEDS_ON_OPPONENT),
         ("opponents_graveyard_is_zombie", THEIR_GRAVE_IS_ZOMBIE),
         ("strong_warriors_ride_any", WARRIORS_RIDE_ANY),

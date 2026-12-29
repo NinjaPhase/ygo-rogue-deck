@@ -17,6 +17,9 @@ pub(super) struct Ctx {
     pub(super) stays: bool,
     /// Cards the player picked for a `select` waiting on them.
     pub(super) picked: Vec<CardRef>,
+    /// Those of a [`Picking`] that is `aside`: the Dragon a monster rides
+    /// instead of being Summoned, the Tributes for a rider.
+    pub(super) aside: Vec<CardRef>,
     /// The positions chosen for the monsters a `special_summon` is
     /// summoning, in order (Defense: true).
     pub(super) positions: Vec<bool>,
@@ -55,6 +58,7 @@ impl Ctx {
             link: None,
             stays: false,
             picked: Vec::new(),
+            aside: Vec::new(),
             positions: Vec::new(),
             players_chosen: Vec::new(),
             declared: Vec::new(),

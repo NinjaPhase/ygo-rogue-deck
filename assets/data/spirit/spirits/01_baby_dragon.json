@@ -13,10 +13,10 @@
     {
       "name": "Baby Dragon",
       "packs": [
-        "MOKUBA-KAIBA",
-        "MOKUBA-KAIBA",
-        "MRD",
-        "MRD"
+        "spirit:baby_dragon",
+        "spirit:baby_dragon",
+        "spirit:red_eyes_black_dragon",
+        "spirit:high_roller"
       ],
       "staples": [
         88819587,

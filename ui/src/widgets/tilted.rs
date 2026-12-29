@@ -38,6 +38,12 @@ pub fn tilted(path: &Path, left: f32, top: f32, w: f32, h: f32, deg: f32, pivot:
     Some(div().absolute().left(px(cx - side / 2.0)).top(px(cy - side / 2.0)).size(px(side)).child(img(picture).size_full()))
 }
 
+/// [`tilted`], a pack's picture: one [`Div`] a layer, the lowest first.
+#[allow(clippy::too_many_arguments)]
+pub fn tilted_pack(dir: &Path, set: &duel_core::card::CardSet, left: f32, top: f32, w: f32, h: f32, deg: f32, pivot: (f32, f32)) -> Vec<Div> {
+    set.pack_images().filter_map(|p| tilted(&dir.join(p), left, top, w, h, deg, pivot)).collect()
+}
+
 /// The turned picture, `side` logical pixels square (cached).
 fn turned(path: &Path, w: f32, h: f32, deg: f32, side: f32) -> Option<Arc<RenderImage>> {
     let key = (path.to_path_buf(), (deg * 10.0).round() as i32, (w * 10.0) as u32, (h * 10.0) as u32);

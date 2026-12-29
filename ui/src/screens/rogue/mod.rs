@@ -262,7 +262,7 @@ pub fn render(
     let modal = state
         .opening
         .as_ref()
-        .map(|o| pack_open::render(o, &state.focus, db, &dirs.img, &dirs.cover(), window, cx));
+        .map(|o| pack_open::render(o, &state.focus, db, &dirs.img, &dirs.packs, window, cx));
     let fusion = state.fusion.as_ref().map(|f| sigil_fusion::render(f, data, &dirs.sigils, &state.fusion_text, window, cx));
     // Card Picker's "Are you sure?".
     let pick_confirm = pending.and_then(|_| choice::confirm_modal(state, db, dirs, cx));

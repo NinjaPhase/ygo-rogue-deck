@@ -37,7 +37,7 @@ fn each_has_an_id_of_its_own_and_can_be_earned() {
     let count = |s: AchievementSet| list.iter().filter(|a| a.set == s).count();
     let data = spirit_data();
     assert_eq!((count(AchievementSet::Spirits), count(AchievementSet::Groups)), (in_game(&data).count(), data.sigils.iter().filter(|s| s.kind == SigilKind::Group).count()));
-    assert_eq!((count(AchievementSet::SpiritFeats), count(AchievementSet::Hidden)), (13, HIDDEN.len()));
+    assert_eq!((count(AchievementSet::SpiritFeats), count(AchievementSet::Hidden)), (10, HIDDEN.len()));
     // Every feat that unlocks a duelist has one, with that reward.
     for c in rogue_data().characters.iter().filter(|c| c.status == CharacterStatus::Playable && c.unlock_by.is_some()) {
         assert!(list.iter().any(|a| a.reward.contains(&c.id)), "{}", c.id);
@@ -86,17 +86,97 @@ fn spirit_feats() {
     assert!(earned(&over, &duel(true, true, &[], &st)).is_empty());
     assert_eq!(earned(&mid, &SpiritDuel { coins: 300, ..duel(false, false, &[], &st) }), ["Hoarder's Luck"]);
     (st.lp_losses, st.own_spirit, st.largest_hit, st.most_groups, st.most_top_groups) = (0, true, 5000, 5, 2);
-    assert_eq!(earned(&mid, &duel(true, true, &[], &st)), ["Double Circuit", "Spread Thin", "In Person", "Overkill", "Untouched"]);
+    assert_eq!(earned(&mid, &duel(true, true, &[], &st)), ["Double Circuit", "Spread Thin", "Overkill", "Untouched"]);
     assert_eq!(earned(&mid, &duel(false, true, &[], &st)), ["Double Circuit", "Spread Thin", "Overkill"]);
     let mut st = DuelStats::new(8000);
     st.lp_losses = 1;
-    let deeds = ["won_by_deck_out", "raised_five", "deck_refilled"];
-    assert_eq!(earned(&mid, &duel(true, false, &deeds, &st)), ["Out of Cards", "Back to Work", "Second Wind"]);
+    let deeds = ["raised_five", "deck_refilled"];
+    assert_eq!(earned(&mid, &duel(true, false, &deeds, &st)), ["Back to Work"]);
     assert_eq!(earned(&mid, &duel(false, false, &deeds, &st)), ["Back to Work"]);
     st.most_grave_monsters = 19;
     assert!(earned(&mid, &duel(true, false, &[], &st)).is_empty());
     st.most_grave_monsters = 20;
     assert_eq!(earned(&mid, &duel(false, false, &[], &st)), ["Crowded Cemetery"]);
+}
+
+/// Each Spirit's own count only as that Spirit, and say nothing while it is
+/// locked.
+#[test]
+fn mastery_is_each_spirits_own() {
+    let data = spirit_data();
+    let list = all(&Profile::default());
+    assert_eq!(list.iter().filter(|a| a.set == AchievementSet::Mastery).count(), MASTERY.len());
+    assert!(in_game(&data).all(|c| MASTERY.iter().any(|m| m.0 == c.id)), "a Spirit with none");
+    assert_eq!(get(&Profile::default(), "mastery:five_warriors_won").name, "Full Formation");
+    let shut = get(&Profile::default(), "mastery:won_by_deck_out");
+    assert!(shut.name == "???" && !shut.text.contains("draw"));
+    for &(who, deed, needs) in MASTERY {
+        let id = format!("mastery:{deed}");
+        let earned = |who: &str, stage: Stage| {
+            let mut run = run_as(who, 2);
+            run.stage = stage;
+            let mut st = DuelStats::new(8000);
+            st.most_pumpkins = if deed == "three_pumpkins" { 3 } else { 2 };
+            let mut p = Profile::default();
+            p.note_spirit_duel(&run, &duel(true, false, if deed == "three_pumpkins" { &[] } else { std::slice::from_ref(&deed) }, &st));
+            let mine: Vec<_> = all(&p).into_iter().filter(|a| a.set == AchievementSet::Mastery && a.earned()).collect();
+            assert!(mine.iter().all(|a| a.id == id && a.name != "???"), "{deed}");
+            mine.len()
+        };
+        let on = run_as(who, 2).stage;
+        assert_eq!(earned(who, on), usize::from(needs == Needs::Nothing), "{deed}");
+        assert_eq!(earned(who, Stage::Won), 1, "{deed}");
+        assert_eq!(earned(if who == "dark_magician" { "baby_dragon" } else { "dark_magician" }, Stage::Won), 0, "{deed}");
+    }
+    // Second Wind became From the Top.
+    let mut p = Profile::default();
+    p.feats.insert("spirit_second_wind".into(), 1);
+    assert_eq!((get(&p, "mastery:deck_refilled").name, get(&p, "mastery:deck_refilled").have), ("From the Top".to_string(), 1));
+}
+
+#[test]
+fn a_duel_won_in_person_counts_for_that_spirit() {
+    let mut p = Profile::default();
+    let mut st = DuelStats::new(8000);
+    p.note_spirit_duel(&run_as("command_knight", 2), &duel(true, false, &[], &st));
+    st.own_spirit = true;
+    p.note_spirit_duel(&run_as("command_knight", 2), &duel(false, false, &[], &st));
+    let earned = |p: &Profile| all(p).into_iter().filter(|a| a.set == AchievementSet::InPerson && a.earned()).map(|a| a.name).collect::<Vec<_>>();
+    assert!(earned(&p).is_empty());
+    p.note_spirit_duel(&run_as("command_knight", 2), &duel(true, false, &[], &st));
+    assert_eq!(earned(&p), ["Leading from the Front"]);
+    // Every Spirit has a name of its own for it.
+    for c in in_game(&spirit_data()) {
+        p.feats.insert(in_person_feat(&c.id), 1);
+        assert_ne!(get(&p, &format!("in_person:{}", c.id)).name, c.name);
+    }
+}
+
+#[test]
+fn sigils_and_groups_count_in_won_duels() {
+    let mut p = Profile::default();
+    let mut st = DuelStats::new(8000);
+    st.group_ranks = [("dojo".to_string(), 1), ("armory".to_string(), 3)].into();
+    let mut run = run_as("command_knight", 0);
+    run.spirit.as_mut().unwrap().fought = vec!["roll_call".into(), "stirrups".into(), "roll_call".into()];
+    run.spirit.as_mut().unwrap().spares = vec!["watering_can".into()];
+    let have = |p: &Profile| (get(p, "find:used_sigils").have, get(p, "find:groups_won").have);
+    p.note_spirit_duel(&run, &duel(false, false, &[], &st));
+    assert_eq!(have(&p), (0, 0));
+    p.note_spirit_duel(&run, &duel(true, false, &[], &st));
+    p.note_spirit_duel(&run, &duel(true, false, &[], &st));
+    assert_eq!(have(&p), (2, 2));
+    for s in real_sigils(&spirit_data()) {
+        p.sigils_won.insert(s.id.clone());
+    }
+    for g in spirit_data().sigils.iter().filter(|s| s.kind == SigilKind::Group) {
+        p.groups_won.insert(g.id.clone());
+    }
+    for id in ["used_third", "used_two_thirds", "used_sigils", "groups_third", "groups_two_thirds", "groups_won"] {
+        assert!(get(&p, &format!("find:{id}")).earned(), "{id}");
+    }
+    let again: Profile = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+    assert_eq!(again, p);
 }
 
 #[test]
@@ -186,7 +266,7 @@ fn it_all_fits_on_its_page() {
     for set in AchievementSet::SPIRIT.into_iter().chain(AchievementSet::ROGUE) {
         let n = list.iter().filter(|a| a.set == set).count();
         let most = match set {
-            AchievementSet::Spirits => 12,
+            AchievementSet::Spirits | AchievementSet::InPerson => 12,
             AchievementSet::Duelists => 36,
             _ => 28,
         };
@@ -206,14 +286,20 @@ fn a_ranked_group_is_known() {
     assert_eq!(a.name, "Armory");
 }
 
-/// One win can unlock two: both are its reward.
+/// A won run shows whom it unlocks; a riddle's answer, only once found.
 #[test]
-fn an_achievement_rewards_all_it_unlocks() {
+fn an_achievement_rewards_what_it_unlocks() {
     let of = |id: &str| get(&Profile::default(), &format!("spirit:{id}")).reward;
-    assert_eq!(of("command_knight"), ["dark_magician", "skull_servant"]);
-    assert_eq!(of("skull_servant"), ["pumpking_the_king_of_ghosts"]);
-    assert_eq!(get(&Profile::default(), "sf:won_by_deck_out").reward, ["vampire_lord"]);
-    // Two Spirits' ways to unlock them are secret: no feat gives them away.
+    for (won, opens) in [("command_knight", "dark_magician"), ("baby_dragon", "red_eyes_black_dragon"), ("dark_magician", "blue_eyes_white_dragon"), ("red_eyes_black_dragon", "skull_servant")] {
+        assert_eq!(of(won), [opens]);
+    }
+    assert!(of("blue_eyes_white_dragon").is_empty() && of("skull_servant").is_empty());
+    let mut p = Profile::default();
+    assert!(get(&p, "hidden:won_by_deck_out").reward.is_empty());
+    p.note_deeds(true, &["won_by_deck_out"]);
+    assert_eq!(get(&p, "hidden:won_by_deck_out").reward, ["vampire_lord"]);
+    // No achievement gives away a Spirit that has a riddle.
+    let data = spirit_data();
     let told: Vec<_> = all(&Profile::default()).into_iter().flat_map(|a| a.reward).collect();
-    assert!(!told.iter().any(|id| id == "gaia_the_dragon_champion" || id == "curse_of_dragon"));
+    assert!(!told.iter().any(|id| data.character(id).is_some_and(|c| c.unlocked.is_some())));
 }

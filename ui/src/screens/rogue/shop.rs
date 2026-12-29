@@ -23,7 +23,6 @@ use super::actions::reroll;
 use super::actions::{buy_card, buy_deck, buy_pack, buy_sigil, hover, hover_on, leave_shop, open_pack_view};
 use super::sigils::sigil_icon;
 use super::{fusions, RogueState, ShopItem};
-use crate::files::img;
 
 /// A card for sale's width (the mockup's `--cw`), and the gap between.
 const SHOP_CARD_W: f32 = 84.0;
@@ -272,7 +271,7 @@ fn pack_shelf(shop: &Shop, cx: &mut Context<AppView>) -> Div {
     let slots = PACK_SLOTS.max(offer.packs.len() + offer.deck.is_some() as usize);
     let wares = offer.packs.iter().enumerate().map(|(i, &sold)| {
         let code = offer.pack_set(i);
-        let pack_img = db.set(code).map(|s| pack_dir.join(&s.pack_image));
+        let set = db.set(code);
         let can = !sold && shop.can_buy(price) && !busy;
         let shown = state.hovered == Some(ShopItem::Pack(i));
         let pic = div()
@@ -280,7 +279,7 @@ fn pack_shelf(shop: &Shop, cx: &mut Context<AppView>) -> Div {
             .relative()
             .w(px(PACK_W))
             .h(px(PACK_H))
-            .children(pack_img.map(|p| img(p).size_full().object_fit(ObjectFit::Contain).when(sold, |d| d.opacity(0.3))))
+            .children(set.map(|s| card_detail::pack_picture(pack_dir, s, PACK_W, PACK_H).when(sold, |d| d.opacity(0.3))))
             .when(shown, |d| d.child(cy::ticks(theme::cy(), 12.0, [-6.0, -6.0, -6.0, -6.0])))
             .when(sold, |d| d.child(div().absolute().inset_0().flex().items_center().justify_center().child(sold_stamp_sized(10.0))));
         let pic = if can { pic.cursor_pointer() } else { pic.cursor_not_allowed() };
@@ -554,7 +553,10 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
                     .min_w_0()
                     .gap(px(10.0))
                     .pt(px(2.0))
-                    .child(fact(true, "schedule", code.to_uppercase(), s.year().map_or(String::new(), |y| y.to_string())))
+                    .child(match s.is_spirit() {
+                        true => fact(true, "layers", if s.is_hybrid() { "Hybrid pack" } else { "Pure pack" }.into(), String::new()),
+                        false => fact(true, "schedule", code.to_uppercase(), s.year().map_or(String::new(), |y| y.to_string())),
+                    })
                     .child(fact(false, "style", "Cards a pack".into(), data.packs.pack_size(s).to_string()))
                     .child(fact(false, "stacks", "In the set".into(), s.cards.len().to_string()))
             });
@@ -567,7 +569,7 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
                         .flex_none()
                         .gap(px(14.0))
                         .items_start()
-                        .children(set.map(|s| img(pack_dir.join(&s.pack_image)).flex_none().w(px(CARD_ART_W)).h(px(CARD_ART_W * PACK_RATIO)).object_fit(ObjectFit::Contain)))
+                        .children(set.map(|s| card_detail::pack_picture(pack_dir, s, CARD_ART_W, CARD_ART_W * PACK_RATIO)))
                         .children(facts),
                 )
                 .child(div().pt_1().flex_none().child(kind_bar("Booster pack", theme::c(theme::GOLD))))
@@ -579,21 +581,21 @@ fn info_panel(shop: &Shop, cx: &mut Context<AppView>) -> Stateful<Div> {
                     odds.sort_by(|a, b| b.1.cmp(&a.1));
                     let total: u32 = odds.iter().map(|o| o.1).sum::<u32>().max(1);
                     let bar = h_flex().w_full().h(px(8.0)).gap(px(2.0)).children(odds.iter().map(|&(r, n)| div().h_full().flex_grow(n as f32).flex_basis(px(0.0)).bg(rarity_color(r))));
-                    let labels = h_flex().w_full().justify_between().font_family(theme::DISPLAY).text_size(px(11.0)).children(odds.iter().map(|&(r, n)| {
+                    // Four of them only fit smaller.
+                    let size = if odds.len() > 3 { 9.0 } else { 11.0 };
+                    let labels = h_flex().w_full().justify_between().font_family(theme::DISPLAY).text_size(px(size)).children(odds.iter().map(|&(r, n)| {
                         h_flex()
                             .gap_1()
                             .text_color(rarity_color(r))
                             .child(r.label().split(' ').next().unwrap_or("").to_uppercase())
-                            .child(cy::bold(11.0).text_color(theme::fg()).child(format!("{}%", (n as f32 * 100.0 / total as f32).round() as u32)))
+                            .child(cy::bold(size).text_color(theme::fg()).child(format!("{}%", (n as f32 * 100.0 / total as f32).round() as u32)))
                     }));
                     v_flex().gap(px(6.0)).child(info_label("Rare slot")).child(bar).child(labels)
                 }))
                 .children(set.map(|s| {
                     // The chase cards: the set's three rarest.
-                    let mut rare: Vec<(duel_core::CardId, duel_core::Rarity)> = s.cards.clone();
-                    rare.sort_by_key(|&(_, r)| std::cmp::Reverse(r));
                     v_flex().gap(px(6.0)).child(info_label("Chase cards")).child(
-                        h_flex().gap(px(10.0)).children(rare.into_iter().take(3).map(|(id, _)| {
+                        h_flex().gap(px(10.0)).children(s.chase(3).into_iter().map(|id| {
                             card_detail::card_image(card_art_path(img_dir, id, s.art(id)), 58.0)
                         })),
                     )

@@ -1,4 +1,4 @@
-//! Vampire Lord in a Duel (`docs/spirit/spirits/15_vampire_lord.md`).
+//! Vampire Lord in a Duel (`docs/spirit/spirits/08_vampire_lord.md`).
 
 use super::*;
 use duel_core::action::THEIR_GRAVE_TRIBUTE;
@@ -318,6 +318,7 @@ fn deed_won_with_one_of_theirs() {
         super::attack(&mut d, z, if direct { AttackTarget::Direct } else { AttackTarget::Monster(0) });
         assert!(d.is_over());
         assert_eq!(d.spirit_deeds(0).contains(&"won_with_theirs"), want, "{theirs} {direct}");
+        assert_eq!(d.spirit_deeds(0).contains(&"theirs_won"), theirs, "{direct}: against a monster too");
     }
     // Without winning, it doesn't count.
     let mut d = lord(&[FEEDS, "graverise:1"], &[]);
@@ -366,4 +367,28 @@ fn deed_five_monsters_are_raised() {
         }
     }
     assert_eq!((d.spirit_deeds(0), d.spirit_deeds(1).len()), (vec!["raised_five"], 0));
+}
+
+/// Pumpking's unlock: the same Zombie from your GY 3 times, not 3 copies, nor
+/// one from your opponent's GY.
+#[test]
+fn deed_the_same_zombie_comes_back_three_times() {
+    const REBORN: CardId = 83764718;
+    for (who, card, copies, want) in [(0, CLOWN, false, true), (0, CLOWN, true, false), (0, FANG, false, false), (1, CLOWN, false, false)] {
+        let mut d = mid_duel_as(LORD, &["zombie"], &[], &[REBORN, REBORN, REBORN]);
+        d.players[who].graveyard = vec![card].into();
+        for n in 0..3 {
+            assert!(d.spirit_deeds(0).is_empty(), "{n}");
+            if copies {
+                d.players[who].graveyard = vec![card].into();
+            }
+            cast(&mut d, REBORN);
+            run(&mut d);
+            let z = zone_of(&d, 0, card);
+            let back = d.players[0].monsters[z].take().unwrap().as_card();
+            d.players[who].graveyard = Default::default();
+            d.players[who].graveyard.push(back.moved());
+        }
+        assert_eq!(d.spirit_deeds(0), if want { vec!["zombie_rose_thrice"] } else { vec![] }, "{who} {card} {copies}");
+    }
 }

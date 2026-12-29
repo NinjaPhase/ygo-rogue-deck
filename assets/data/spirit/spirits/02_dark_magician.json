@@ -20,10 +20,10 @@
     {
       "name": "Dark Magician",
       "packs": [
-        "ARKANA",
-        "ARKANA",
-        "MFC",
-        "MFC"
+        "spirit:dark_magician",
+        "spirit:dark_magician",
+        "spirit:magical_sword+?",
+        "spirit:dragon_sorcery+?"
       ],
       "staples": [
         46986414,

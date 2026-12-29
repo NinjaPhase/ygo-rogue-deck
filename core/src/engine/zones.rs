@@ -1001,6 +1001,9 @@ impl Duel {
             return;
         }
         self.result = Some(result);
+        if let DuelResult::Win { winner, .. } = result {
+            self.note_winning_field(winner);
+        }
         ev.push(Event::DuelEnd { result });
     }
 

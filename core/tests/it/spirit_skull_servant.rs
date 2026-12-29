@@ -1,4 +1,4 @@
-//! Skull Servant in a Duel (`docs/spirit/spirits/35_skull_servant.md`).
+//! Skull Servant in a Duel (`docs/spirit/spirits/05_skull_servant.md`).
 
 use super::*;
 use duel_core::action::{GRAVE_HAND, GRAVE_TRIBUTE};
@@ -224,8 +224,27 @@ fn deed_a_servant_from_the_gy_wins() {
         d.players[1].lp = 100;
         super::attack(&mut d, z, AttackTarget::Direct);
         assert!(d.is_over());
-        assert_eq!(d.spirit_deeds(0), if want { vec!["servant_overtime"] } else { vec![] }, "{from_gy} {id}");
+        assert_eq!(d.spirit_deeds(0).contains(&"servant_overtime"), want, "{from_gy} {id}");
+        // Bone to Pick takes one from anywhere; both are Level 3 or lower.
+        assert_eq!(d.spirit_deeds(0).contains(&"servant_won"), id == SERVANT);
+        assert!(d.spirit_deeds(0).contains(&"small_one_won"));
     }
+}
+
+/// Battle damage from an attacked "Skull Servant" wins too; a win by an
+/// effect is no battle's, nor is the opponent's win yours.
+#[test]
+fn deed_a_servant_wins_when_attacked() {
+    let mut d = servant(&[], &[]);
+    place(&mut d, 0, 0, SERVANT, ATT);
+    place(&mut d, 1, 0, CLOWN, ATT);
+    d.players[0].monsters[0].as_mut().unwrap().base_stats = Some([4000, 0]);
+    next_turn(&mut d, Phase::Main1);
+    to_battle(&mut d);
+    d.players[1].lp = 100;
+    super::attack(&mut d, 0, AttackTarget::Monster(0));
+    assert!(d.is_over());
+    assert_eq!((d.spirit_deeds(0), d.spirit_deeds(1).len()), (vec!["small_one_won", "servant_won"], 0));
 }
 
 #[test]

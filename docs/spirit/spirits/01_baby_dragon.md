@@ -10,7 +10,7 @@ The rules every Duel Spirit follows are in [SPIRITS.md](../SPIRITS.md).
 | **Focus** | Level 3 or lower monsters |
 | **Passive** | Level 3 or lower monsters you control can be treated as 2 Tributes each for the Tribute Summon of a Normal Monster. Once per turn, if a Level 3 or lower monster you control attacks, that monster can attack once again in a row. |
 | **Starting sigil** | [Watering Can](../sigils/02_level_3_or_lower.md#sigils) |
-| **Packs** | MOKUBA-KAIBA x2, MRD x2 |
+| **Packs** | 2 [Baby Dragon](../PACKS.md), Red-Eyes Black Dragon, High Roller |
 | **Staples** | "Baby Dragon", "Red-Eyes Black Dragon", "Time Wizard" |
 
 ## Own buffs

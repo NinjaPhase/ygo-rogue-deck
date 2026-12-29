@@ -98,7 +98,7 @@ impl<'a> Build<'a> {
         let trying = ui.trying.as_ref().filter(|id| ui.loadout && run.sigils.len() < slots && run.spares().contains(id));
         let next: Vec<String> = run.sigils.iter().chain(trying).cloned().collect();
         let shown = (0..slots).map(|i| data.sigil(next.get(i)?)).collect();
-        let (before, after) = (run.group_ranks(data), data.group_ranks(&next));
+        let (before, after) = (run.group_ranks(data), run.group_ranks_with(data, &next));
         let rank = |l: &[GroupRank], id: &str| l.iter().find(|g| g.group.id == id).map_or(0, |g| g.rank);
         let new = after.iter().filter(|g| !before.iter().any(|b| b.group.id == g.group.id));
         let groups = before.iter().chain(new).map(|g| (g.group, rank(&before, &g.group.id), rank(&after, &g.group.id))).collect();
@@ -426,7 +426,7 @@ pub(crate) fn shop_groups(run: &RogueRun, data: &RogueData, sigil: &SigilDef) ->
     if !owned && free {
         with.push(sigil.id.clone());
     }
-    let rank = |ids: &[String], g: &str| data.group_ranks(ids).iter().find(|r| r.group.id == g).map_or(0, |r| r.rank);
+    let rank = |ids: &[String], g: &str| run.group_ranks_with(data, ids).iter().find(|r| r.group.id == g).map_or(0, |r| r.rank);
     let rows = sigil.groups.iter().filter_map(|g| data.sigil(g)).map(|g| {
         h_flex()
             .w_full()

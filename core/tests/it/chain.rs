@@ -291,8 +291,12 @@ fn polymerization_fusion_summons_from_hand_and_field() {
     let poly = CardRef::hand(0, 0);
     let fusion = vec![CardRef::extra(0, 0), CardRef::hand(0, 1), CardRef::monster(0, 0)];
     assert!(d.legal_actions().contains(&Action::Activate { source: poly, targets: fusion.clone() }));
-    let ev = d.apply(Action::Activate { source: poly, targets: fusion }).unwrap();
+    d.apply(Action::Activate { source: poly, targets: fusion }).unwrap();
+    // Its player picks the battle position.
+    assert!(matches!(d.prompt().kind, PromptKind::ChoosePosition { monster: GAIA_CHAMPION, .. }));
+    let ev = d.apply(Action::ChoosePosition { defense: true }).unwrap();
     assert!(ev.iter().any(|e| matches!(e, Event::FusionSummon { card: GAIA_CHAMPION, .. })));
+    assert!(d.players[0].monsters.iter().flatten().all(|m| m.position == Position::FaceUpDefense));
     assert!(d.players[0].extra.is_empty());
     assert!(d.players[0].monsters.iter().flatten().any(|m| m.card == GAIA_CHAMPION && m.proper));
     for c in [GAIA_KNIGHT, CURSE_OF_DRAGON, POLY] {
@@ -319,6 +323,7 @@ fn monster_reborn_brings_back_only_properly_summoned_fusions() {
     // Summoned properly, then destroyed: a target.
     let fusion = vec![CardRef::extra(0, 0), CardRef::hand(0, 1), CardRef::hand(0, 2)];
     d.apply(Action::Activate { source: CardRef::hand(0, 0), targets: fusion }).unwrap();
+    d.apply(Action::ChoosePosition { defense: false }).unwrap();
     d.players[0].monsters.iter_mut().for_each(|m| *m = None);
     d.players[0].graveyard.push(duel_core::pile::Card::from(GAIA_CHAMPION));
     d.players[0].grave_proper.push(GAIA_CHAMPION);
@@ -337,6 +342,7 @@ fn a_fusion_monster_bounced_goes_back_to_the_extra_deck() {
     let mut d = duel_with(&[POLY, GAIA_KNIGHT, CURSE_OF_DRAGON], &[GAIA_CHAMPION]);
     let fusion = vec![CardRef::extra(0, 0), CardRef::hand(0, 1), CardRef::hand(0, 2)];
     d.apply(Action::Activate { source: CardRef::hand(0, 0), targets: fusion }).unwrap();
+    d.apply(Action::ChoosePosition { defense: false }).unwrap();
     let zone = d.players[0].monsters.iter().position(|m| m.is_some()).unwrap();
     // Hane-Hane's flip effect, owned by player 1, bounces it.
     place(&mut d, 1, 0, 7089711, Position::FaceDownDefense);

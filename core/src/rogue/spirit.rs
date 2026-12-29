@@ -91,7 +91,7 @@ impl RogueData {
             .iter()
             .filter(|g| g.kind == SigilKind::Group)
             .map(|group| {
-                let count = sigils.iter().filter_map(|id| self.sigil(id)).filter(|s| s.groups.contains(&group.id)).count();
+                let count = sigils.iter().filter_map(|id| self.sigil(id)).map(|s| s.groups.iter().filter(|g| **g == group.id).count()).sum();
                 GroupRank { group, count, rank: group_rank(count) }
             })
             .filter(|g| g.count > 0)
@@ -185,7 +185,14 @@ impl RogueRun {
     /// The groups of the sigils in slots, with their Ranks (before what a
     /// Duel changes: True Form).
     pub fn group_ranks<'a>(&self, data: &'a RogueData) -> Vec<GroupRank<'a>> {
-        data.group_ranks(&self.sigils)
+        self.group_ranks_with(data, &self.sigils)
+    }
+
+    /// [`Self::group_ranks`] with `sigils` in the slots. The Spirit's passive
+    /// may count as sigils itself (Gaia the Dragon Champion's as 2).
+    pub fn group_ranks_with<'a>(&self, data: &'a RogueData, sigils: &[String]) -> Vec<GroupRank<'a>> {
+        let passive = self.duel_spirit(data).map(|(_, s)| s.passive.clone());
+        data.group_ranks(&sigils.iter().cloned().chain(passive).collect::<Vec<_>>())
     }
 
     /// Sigils can be put in and out of slots: between Duels.

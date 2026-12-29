@@ -276,6 +276,8 @@ pub struct Affinity<'a> {
     pub(crate) owned: Vec<String>,
     /// Those whose effects on the shop hold ([`RogueRun::shop_sigils`]).
     pub(crate) stocking: Vec<String>,
+    /// The Duel Spirit's passive, which may count for a group.
+    pub(crate) passive: Option<String>,
     favored: Vec<String>,
     deck_min: usize,
     /// Shops so far this run (the shop after round `n`'s win is `n`).
@@ -290,6 +292,9 @@ pub struct Affinity<'a> {
     skips: BTreeMap<String, u32>,
     /// The duelist's own booster (sold in every shop's third pack slot).
     pub(crate) character_pack: Option<String>,
+    /// Spirit Mode: the player's Duel Spirit, where its own packs are sold
+    /// ([`crate::halves`]).
+    pub(crate) spirit: Option<String>,
     /// Shared by copies ([`Affinity::at_shop`]): worked out once.
     tags: Rc<OnceCell<TagIndex>>,
 }
@@ -316,6 +321,7 @@ impl<'a> Affinity<'a> {
             buys_cards: true,
             owned: Vec::new(),
             stocking: Vec::new(),
+            passive: None,
             favored: Vec::new(),
             deck_min: super::ROGUE_DECK_MIN,
             round: 0,
@@ -325,6 +331,7 @@ impl<'a> Affinity<'a> {
             fixed_lp: false,
             skips: BTreeMap::new(),
             character_pack: None,
+            spirit: None,
             tags: Rc::default(),
         }
     }
@@ -384,6 +391,7 @@ impl<'a> Affinity<'a> {
             buys_cards: !run.copies_deck(),
             owned: run.all_sigils(),
             stocking: run.shop_sigils().to_vec(),
+            passive: run.duel_spirit(data).map(|(_, s)| s.passive.clone()),
             favored: if run.spirit.is_some() { of_your_groups(data, run) } else { loadout.map(|(_, l)| l.favored.clone()).unwrap_or_default() },
             deck_min: run.deck_min(),
             round: run.round,
@@ -393,6 +401,7 @@ impl<'a> Affinity<'a> {
             fixed_lp: run.owned(data).any(|s| s.start_lp.is_some()),
             skips: run.sigil_skips.clone(),
             character_pack,
+            spirit: loadout.filter(|_| run.spirit.is_some() && db.halves().is_some()).map(|(c, _)| c.id.clone()),
             tags: Rc::default(),
         }
     }
@@ -406,6 +415,16 @@ impl<'a> Affinity<'a> {
     /// The same, holding `coins`.
     pub fn with_coins(&self, coins: u32) -> Self {
         Self { coins, ..self.clone() }
+    }
+
+    /// Copies of each card in the Deck.
+    pub(crate) fn deck(&self) -> &BTreeMap<CardId, u32> {
+        &self.deck
+    }
+
+    /// Shops so far this run, the one being rolled counted.
+    pub(crate) fn round(&self) -> u32 {
+        self.round
     }
 
     pub fn is_neutral(&self) -> bool {

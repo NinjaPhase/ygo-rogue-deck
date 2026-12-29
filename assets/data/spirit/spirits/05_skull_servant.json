@@ -1,0 +1,35 @@
+{
+  "id": "skull_servant",
+  "name": "Skull Servant",
+  "portrait": "skull_servant.png",
+  "status": "playable",
+  "unlock": "Win a run with Red-Eyes Black Dragon",
+  "unlock_by": {
+    "won_as": "red_eyes_black_dragon"
+  },
+  "spirit": {
+    "card": 32274490,
+    "focus": "Zombie monsters",
+    "races": [
+      "zombie"
+    ],
+    "passive": "second_hand"
+  },
+  "loadouts": [
+    {
+      "name": "Skull Servant",
+      "packs": [
+        "spirit:skull_servant",
+        "spirit:skull_servant",
+        "spirit:armored_undead+?",
+        "spirit:grave_pact+?"
+      ],
+      "staples": [
+        32274490,
+        32274490,
+        81439173
+      ],
+      "relic": "coffin_nail"
+    }
+  ]
+}

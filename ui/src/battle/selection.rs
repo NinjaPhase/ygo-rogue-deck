@@ -18,6 +18,9 @@ pub enum SelKind {
     Target,
     /// The monster to attack.
     AttackTarget,
+    /// The Dragon the monster in the hand rides (Dragonriders, from its
+    /// menu).
+    Ride(CardRef),
     /// The card whose effect to activate ("Activate the effect of a
     /// card?" answered Yes): its targets, if any, come next.
     Activation,
@@ -237,6 +240,7 @@ impl Battle {
                         ..
                     },
                 ) => vec![CardRef::monster(op, *z)],
+                (SelKind::Ride(_), Action::Pick { card }) => vec![*card],
                 (SelKind::Activation, Action::Activate { source, .. }) => vec![*source],
                 (SelKind::Activation, Action::NormalSummon { .. }) => super::action_subject(a).into_iter().collect(),
                 _ => vec![],
@@ -445,6 +449,7 @@ impl Battle {
                     self.run(then);
                 }
             }
+            SelKind::Ride(rider) => self.ride(rider, r),
             SelKind::AttackTarget => {
                 let found = sel.candidates.into_iter().find(|a| {
                     matches!(a, Action::Attack { target: AttackTarget::Monster(z), .. } if *z == r.idx)
@@ -573,6 +578,13 @@ impl Battle {
                 what: "",
                 head: super::split_head("", &sel.title),
                 count: Some((sel.picked.len(), *n)),
+                rule: None,
+            }),
+            SelKind::Ride(rider) => Some(PromptHead {
+                source: self.duel.card_at(*rider),
+                what: "Dragonriders",
+                head: super::split_head("", &sel.title),
+                count: None,
                 rule: None,
             }),
             SelKind::AttackTarget | SelKind::Activation => Some(PromptHead {

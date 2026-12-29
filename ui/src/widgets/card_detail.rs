@@ -21,6 +21,13 @@ pub const CARD_RATIO: f32 = 1.457;
 /// Pack art is 400×733: height / width.
 pub const PACK_RATIO: f32 = 733.0 / 400.0;
 
+/// A pack's picture, fitted to `w`×`h`: Spirit Mode's of two halves is one
+/// picture over another.
+pub fn pack_picture(dir: &std::path::Path, set: &duel_core::card::CardSet, w: f32, h: f32) -> Div {
+    let layer = |p: &str| img(dir.join(p)).absolute().top_0().left_0().size_full().object_fit(ObjectFit::Contain);
+    div().relative().flex_none().w(px(w)).h(px(h)).children(set.pack_images().map(layer).collect::<Vec<_>>())
+}
+
 /// A rarity as the mockup tags it: Ultra (and Secret) in a pink → yellow
 /// shimmer, Super in cyan, Rare in blue, the rest outlined. `long`: the
 /// full name ("ULTRA RARE") across the width, as over the detail; else the

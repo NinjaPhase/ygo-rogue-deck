@@ -102,8 +102,8 @@ pub struct CharacterDef {
     /// start).
     #[serde(default)]
     pub unlock: Option<String>,
-    /// What the unlock screen says they did, where `unlock` keeps it a
-    /// secret ("???").
+    /// What the unlock screen says they did, where `unlock` is only a
+    /// riddle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unlocked: Option<String>,
     /// The rule behind `unlock`, checked against the profile (`None`: open
@@ -173,6 +173,13 @@ impl CharacterDef {
     /// Whether a run can start as them now: playable and unlocked.
     pub fn open(&self, profile: &super::Profile) -> bool {
         self.playable() && self.unlocked(profile)
+    }
+
+    /// How to unlock them, as a locked one's screens say it: a riddle in
+    /// quotation marks.
+    pub fn how_to_unlock(&self) -> Option<String> {
+        let u = self.unlock.as_deref()?.trim_end_matches('.');
+        Some(if self.unlocked.is_some() { format!("\u{201c}{u}\u{201d}") } else { format!("{u}.") })
     }
 
     /// How they were unlocked, in words.

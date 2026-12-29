@@ -84,7 +84,7 @@ What your Zombies defeat joins them. Pool: 5%. Asks you to: win battles.
 
 Nightfall, Twilight and Mudslide are designed, but not in the game yet.
 
-**Bite Mark** is [Vampire Lord](../spirits/15_vampire_lord.md)'s starting sigil.
+**Bite Mark** is [Vampire Lord](../spirits/08_vampire_lord.md)'s starting sigil.
 
 **Will-o'-the-Wisp** protects 1 raise a turn: it stops a Trap Card activated against the Summon itself, or
 chained to the effect that Summons, such as Graverise. You choose when to use it.
@@ -130,9 +130,9 @@ chained to the effect that Summons, such as Graverise. You choose when to use it
 
 - **Nightfall** is Jack-o'-Lantern's second group, once it is refined. Twilight (Spirit Board) and Mudslide
   (Cold Spot) follow. Until then those three count only for Possession.
-- **Three Spirits use this file:** [Skull Servant](../spirits/35_skull_servant.md) (your own
-  GY), [Vampire Lord](../spirits/15_vampire_lord.md) (your opponent's GY) and
-  [Pumpking](../spirits/34_pumpking_the_king_of_ghosts.md) (Zombies and Plants).
+- **Three Spirits use this file:** [Skull Servant](../spirits/05_skull_servant.md) (your own
+  GY), [Vampire Lord](../spirits/08_vampire_lord.md) (your opponent's GY) and
+  [Pumpking](../spirits/09_pumpking_the_king_of_ghosts.md) (Zombies and Plants).
 - **The numbers** are first guesses, none measured.
 - **Quarantine Sign** (max. 800, Rare) is weaker than Black Ribbon, which gives the same 100 ATK to
   all your monsters, with no maximum, and is only Common.

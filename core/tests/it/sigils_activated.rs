@@ -493,6 +493,9 @@ fn a_summon_with_no_chain_can_be_negated_but_not_the_sigil() {
                 let a = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
                 d.apply(a).unwrap();
             }
+            PromptKind::ChoosePosition { .. } => {
+                d.apply(Action::ChoosePosition { defense: false }).unwrap();
+            }
             PromptKind::Window { .. } => {
                 assert_eq!(monsters(&d, 0), [FLAME_SWORDSMAN], "its Summon is what is answered");
                 answered = respond(&mut d, CardRef::spell_trap(1, 0), |_| true);

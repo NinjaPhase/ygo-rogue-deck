@@ -176,6 +176,9 @@ pub struct Battle {
     /// The human's monster zone that just attacked: once they can act
     /// again, the controller moves to the next monster that can attack.
     pub attacked_from: Option<usize>,
+    /// What Dragonriders' next questions are answered with, as picked in the
+    /// rider's menu: the Dragon, then the rider.
+    riding: Vec<duel_core::pile::Tracked>,
     /// Set while A (full) or B (skip) is held.
     pub chain_mode: Option<ChainMode>,
     /// A pile shown as a card list (a Graveyard, your Extra Deck).
@@ -287,6 +290,7 @@ impl Battle {
             seed_search: None,
             confirm_pick: false,
             attacked_from: None,
+            riding: Vec::new(),
             chain_mode: None,
             viewer: None,
             list_side: None,
@@ -334,7 +338,8 @@ impl Battle {
         let bits = match r.loc {
             Location::Monster => monsters,
             Location::SpellTrap => spell_traps,
-            _ => 0,
+            // No zone: a sigil's or a pile's `idx` can be past the bits.
+            _ => return false,
         };
         bits & (1 << r.idx) != 0
     }
@@ -446,6 +451,11 @@ impl Battle {
             return true;
         }
         self.show_asking_sigil();
+        // Picked in the rider's menu already.
+        if let Some(card) = self.riding_pick() {
+            self.apply(Action::Pick { card });
+            return !self.duel.is_over();
+        }
         // The human's own effect must pick a card and only one can be: it is
         // picked for them, no window (Elegant Egotist with one Harpie).
         if let Some(card) = self.only_pick() {

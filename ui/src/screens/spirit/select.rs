@@ -12,7 +12,7 @@ use crate::screens::rogue::actions::{choose_character, focus_duelist};
 use crate::screens::rogue::character::{START_RUN, tile_key};
 use crate::widgets::card_detail::card_image;
 use crate::widgets::cy::Btn;
-use crate::widgets::tilted::tilted;
+use crate::widgets::tilted::tilted_pack;
 
 const GAP: f32 = 8.0;
 const GRID_W: f32 = 384.0;
@@ -129,18 +129,19 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
                 .child(portrait(dirs, who, 300.0, 300.0, true))
                 .child(cy::bold(20.0).mt_2().child("LOCKED"))
                 .child(div().text_color(theme::muted()).child(format!("Focus: {}", spirit.focus)))
-                .children(who.unlock.clone().map(|u| div().text_size(px(15.0)).text_color(theme::c(0xffb0bf)).child(u))),
+                .children(who.how_to_unlock().map(|u| div().text_size(px(15.0)).text_color(theme::c(0xffb0bf)).child(u))),
         );
     };
     // A long passive leaves less room: smaller text, packs and cards.
     let passive = data.sigil(&spirit.passive).map(|p| p.text()).unwrap_or_default();
     let long = passive.len() > 260;
+    let longest = passive.len() > 500;
     let by = if long { 0.72 } else { 1.0 };
-    let body = |t: String| div().w_full().p(px(10.0)).border_1().border_color(theme::cya(0.25)).bg(theme::ca(0x020a10, 0.5)).text_size(px(if long { 12.5 } else { 13.5 })).line_height(px(if long { 16.0 } else { 18.0 })).child(t);
+    let body = |t: String| div().w_full().p(px(10.0)).border_1().border_color(theme::cya(0.25)).bg(theme::ca(0x020a10, 0.5)).text_size(px(if longest { 12.0 } else if long { 12.5 } else { 13.5 })).line_height(px(if longest { 15.0 } else if long { 16.0 } else { 18.0 })).child(t);
     let sets: Vec<_> = l.packs.iter().map(|code| (code.clone(), db.set(code))).collect();
     let mid = (sets.len() as f32 - 1.0) / 2.0;
-    let fan = div().relative().flex_none().w(px(190.0 * by)).h(px(114.0 * by)).children(sets.iter().enumerate().filter_map(|(k, (_, s))| {
-        tilted(&dirs.packs.join(&(*s)?.pack_image), (k as f32 * 36.0 + 18.0) * by, 5.0 * by, PACK_W * by, PACK_H * by, (k as f32 - mid) * 7.0, (0.5, 0.9))
+    let fan = div().relative().flex_none().w(px(190.0 * by)).h(px(114.0 * by)).children(sets.iter().enumerate().filter_map(|(k, (_, s))| Some((k, (*s)?))).flat_map(|(k, s)| {
+        tilted_pack(&dirs.packs, s, (k as f32 * 36.0 + 18.0) * by, 5.0 * by, PACK_W * by, PACK_H * by, (k as f32 - mid) * 7.0, (0.5, 0.9))
     }));
     let names = v_flex().gap(px(5.0)).children(sets.iter().enumerate().map(|(k, (code, s))| {
         h_flex()
@@ -154,9 +155,13 @@ fn kit(who: &CharacterDef, ready: bool, db: &CardDb, data: &RogueData, dirs: &Pa
     let left = v_flex()
         .flex_1()
         .min_w_0()
-        .gap(px(if passive.len() > 200 { 7.0 } else { 14.0 }))
+        .gap(px(if longest { 5.0 } else if passive.len() > 200 { 7.0 } else { 14.0 }))
         .child(
-            v_flex().gap(px(6.0)).child(cy::title(&who.name, 26.0)).child(cy::section_head("target", "Focus")).child(div().text_size(px(14.0)).child(spirit.focus.clone())),
+            v_flex().gap(px(6.0)).child(cy::title(&who.name, 26.0)).map(|d| {
+                let (head, focus) = (cy::section_head("target", "Focus"), div().text_size(px(14.0)).child(spirit.focus.clone()));
+                // Beside its heading, to leave a very long passive the room.
+                if longest { d.child(h_flex().gap(px(16.0)).items_center().child(head).child(focus)) } else { d.child(head).child(focus) }
+            }),
         )
         .child(part("auto_awesome", "Passive").child(body(passive)))
         .child(part("layers", "Starting packs").child(h_flex().gap(px(20.0)).items_center().child(fan).child(names)))

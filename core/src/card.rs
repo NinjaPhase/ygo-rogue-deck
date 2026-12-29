@@ -148,6 +148,9 @@ pub struct CardSet {
     pub released: Option<String>,
     /// File name in the packs image folder.
     pub pack_image: String,
+    /// A picture laid over that one (Spirit Mode's packs of two halves).
+    #[serde(default)]
+    pub pack_over: Option<String>,
     pub price: u32,
     pub pack_size: usize,
     /// Every card in the set, in set-number order.
@@ -415,6 +418,8 @@ pub struct CardDb {
     cards: HashMap<CardId, CardData>,
     /// Card sets, in release order (see [`sort_sets`]).
     sets: Vec<CardSet>,
+    /// What Spirit Mode's packs are made of ([`CardDb::load_halves`]).
+    halves: Option<std::sync::Arc<crate::halves::Halves>>,
     /// Each card's related cards, in list order (link, rank, name).
     relations: HashMap<CardId, Vec<Relation>>,
     /// Cards' YGOScript code (`load_scripts`).
@@ -444,6 +449,7 @@ impl CardDb {
         let mut db = Self {
             cards: cards.into_iter().map(|c| (c.id, c)).collect(),
             sets: Vec::new(),
+            halves: None,
             relations: HashMap::new(),
             scripts: HashMap::new(),
             sigils: HashMap::new(),
@@ -678,8 +684,24 @@ impl CardDb {
         self.set(code)?.art(id)
     }
 
+    /// The set `code`: one of [`CardDb::sets`], or a pack of Spirit Mode's
+    /// (`spirit:armory+veto`, see [`crate::halves`]).
     pub fn set(&self, code: &str) -> Option<&CardSet> {
-        self.sets.iter().find(|s| s.code == code)
+        self.sets.iter().find(|s| s.code == code).or_else(|| self.halves.as_ref()?.set(code))
+    }
+
+    /// Read what Spirit Mode's packs are made of (its `packs.json`). A
+    /// missing file adds none: its shops then sell the real sets.
+    pub fn load_halves(&mut self, path: impl AsRef<Path>) -> Result<(), DuelError> {
+        let path = path.as_ref();
+        if path.file_on_disk() {
+            self.halves = Some(std::sync::Arc::new(crate::halves::Halves::load(path, self)?));
+        }
+        Ok(())
+    }
+
+    pub fn halves(&self) -> Option<&crate::halves::Halves> {
+        self.halves.as_deref()
     }
 
     /// Load every card from a SQLite card database (`assets/data/cards/cards.db`;
@@ -1045,6 +1067,7 @@ fn load_sets(conn: &rusqlite::Connection) -> Result<Vec<CardSet>, DuelError> {
                     code: r.get(0)?,
                     name: r.get(1)?,
                     pack_image: r.get(2)?,
+                    pack_over: None,
                     price: r.get(3)?,
                     pack_size: r.get::<_, u32>(4)? as usize,
                     cards: Vec::new(),
@@ -1223,6 +1246,7 @@ impl CustomPack {
             kind: self.kind,
             released: self.released,
             pack_image: self.pack_image,
+            pack_over: None,
             price: self.price,
             pack_size: self.pack_size.max(1),
             odds,

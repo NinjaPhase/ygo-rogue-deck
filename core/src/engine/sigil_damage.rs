@@ -274,6 +274,9 @@ impl Duel {
         }
         if n > 0 {
             self.change_lp(p, -n, LpCause::Burn, ev);
+            if !by_sigil {
+                self.note_burn_win(p);
+            }
             self.happenings.push(Happening::Damage { player: p, direct: false });
             self.effect_damage_taken(p, n);
             self.lp_lost(p, n);
