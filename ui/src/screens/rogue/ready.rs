@@ -129,7 +129,7 @@ pub(crate) fn status_bar(run: &RogueRun, save: &SaveData, data: &RogueData) -> D
                 .gap_1()
                 .items_center()
                 .child(crate::widgets::text::stat_fixed("auto_awesome", theme::mg(), sigils, if run.spirit.is_some() { 3 } else { 2 }))
-                .child(label("SIGILS")),
+                .child(label(run.called().uppers)),
         )
 }
 
@@ -250,7 +250,7 @@ pub(crate) fn ready_screen(state: &RogueState, save: &SaveData, db: &CardDb, dat
     let problem = save.deck_problem_short(db);
     let shop = save.shop_offer();
     let shop_sub = match shop {
-        Some(o) => format!("{} cards · {} packs · {} sigils", o.cards.len(), o.packs.len(), o.sigils.len()),
+        Some(o) => format!("{} cards · {} packs · {} {}", o.cards.len(), o.packs.len(), o.sigils.len(), run.called().many),
         None => "Opens after your first win".to_string(),
     };
     let duel_sub = problem.clone().unwrap_or_else(|| {

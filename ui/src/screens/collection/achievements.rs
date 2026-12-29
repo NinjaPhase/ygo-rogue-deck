@@ -455,7 +455,9 @@ fn note(v: View, a: &Achievement) -> Option<String> {
             let best = levels.values().max().map_or("none".into(), |b| format!("Lv. {b}"));
             format!("{}Best so far: {best}. Won at Lv. {level} or above by {won} of {} duelists.", if level > 0 { "Each level keeps the ones below it. " } else { "" }, in_game(v.rogue).count())
         }
-        (AchievementSet::Sigils, _) | (AchievementSet::Discoveries, "third" | "two_thirds" | "sigils") => "A sigil is seen once its picture has been shown: owned, in a shop, offered, or an opponent's.".into(),
+        (AchievementSet::Sigils, _) | (AchievementSet::Discoveries, "third" | "two_thirds" | "sigils") => {
+            format!("A {} is seen once its picture has been shown: owned, in a shop, offered, or an opponent's.", a.set.mode().called().one)
+        }
         (AchievementSet::Mastery, _) => {
             let c = person(v, a, a.about.as_ref())?;
             if c.unlocked(v.profile) { format!("Counts only with {} as your Duel Spirit.", c.name) } else { "Unlock its Spirit to see what it is.".into() }

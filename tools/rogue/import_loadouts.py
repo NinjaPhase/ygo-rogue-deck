@@ -31,8 +31,8 @@ from upstream_roster import UPSTREAM, pack_code  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 DB = ROOT / "assets/data/cards/cards.db"
 CHARS = ROOT / "assets/data/rogue/characters"
-SIGILS = ROOT / "assets/data/rogue/sigils"
-RELICS = ROOT / "tools/sigils/relics.json"
+RELICS = ROOT / "assets/data/rogue/relics"
+CATALOG = ROOT / "tools/relics/relics.json"
 # Not built here (docs/rogue/CHARACTERS.md).
 SKIP = {"dueling_engine"}
 # Upstream's Copycat unlock ("Beat the World Champion", `champion_win`)
@@ -56,8 +56,8 @@ def main() -> None:
     names = data("loadout-names.json")["names"]
     signatures = data("character-signatures.json")
     progression = data("character-progression.json")
-    relics = json.loads(RELICS.read_text(encoding="utf-8"))["relics"]
-    ours = [s for f in sorted(SIGILS.glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))]
+    relics = json.loads(CATALOG.read_text(encoding="utf-8"))["relics"]
+    ours = [s for f in sorted(RELICS.glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))]
     by_name = {s["name"]: s["id"] for s in ours}
     con = sqlite3.connect(DB)
     card_ids: dict[str, list[int]] = {}
@@ -71,7 +71,7 @@ def main() -> None:
     def relic(key: str) -> str:
         name = relics.get(key, {}).get("name")
         if name not in by_name:
-            sys.exit(f"upstream relic {key!r} ({name}) is not one of our sigils")
+            sys.exit(f"upstream relic {key!r} ({name}) is not one of our relics")
         return by_name[name]
 
     def staple(name: str, known: list[int]) -> int:

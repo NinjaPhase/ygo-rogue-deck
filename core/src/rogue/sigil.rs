@@ -201,7 +201,7 @@ pub struct SigilDef {
     pub consumed_on_save: bool,
     /// A cursed sigil (upstream's shadow relics): offered only after a won
     /// Shadow Duel, never sold; its upside and drawback are `boon` and
-    /// `curse` (see docs/rogue/CURSED_SIGILS.md).
+    /// `curse` (see docs/rogue/CURSED_RELICS.md).
     #[serde(default)]
     pub cursed: bool,
     #[serde(default)]
@@ -619,7 +619,7 @@ impl BoostPer {
             BoostPer::Matching => format!("for each face-up {who} on the field"),
             BoostPer::OtherMatching => format!("for each other face-up {who} you control"),
             BoostPer::OtherSameRace => "for each other face-up monster you control with the same Type".into(),
-            BoostPer::RitualSummon => "for each time you Ritual Summon a monster after getting this sigil".into(),
+            BoostPer::RitualSummon => "for each time you Ritual Summon a monster after getting this relic".into(),
             BoostPer::UnionEquipped => "for each Union monster equipped to them".into(),
             BoostPer::MonsterEquipped => "for each monster equipped to them".into(),
             BoostPer::SpellCounter => "for each Spell Counter on your field".into(),

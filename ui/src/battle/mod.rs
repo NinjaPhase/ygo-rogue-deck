@@ -803,6 +803,12 @@ impl Battle {
         self.sigils.iter().find(|s| duel_core::ridden::same(s.card, id))
     }
 
+    /// What this Duel's sigils are called: a Duel Spirit's are sigils, any
+    /// others (a Rogue run's) relics.
+    pub fn called(&self) -> &'static duel_core::rogue::Called {
+        if self.duel.spirit(HUMAN).is_some() { &duel_core::rogue::SIGILS } else { &duel_core::rogue::RELICS }
+    }
+
     /// Whether the sigil `s` is used up: it does nothing more in this Duel.
     pub fn sigil_spent(&self, s: &SigilBadge) -> bool {
         self.duel.sigil_use(s.card).is_some_and(|u| u.spent)

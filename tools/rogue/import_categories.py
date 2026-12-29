@@ -14,13 +14,13 @@ writes assets/data/rogue/categories.json:
   weak Normal Monsters x0.5), how much of its shelf follows the Deck
   ("deck_share"), whether its Deck weighting is broad (Types, Attributes) or
   an archetype's, the cards one of which its shelf always shows ("guarantee":
-  Exodia's pieces, Spirit and Union monsters) and its sigils in tiers.
+  Exodia's pieces, Spirit and Union monsters) and its relics in tiers.
 - "retired": old keys and what they became (upstream's RETIRED_THEMES and
   our own earlier guidance card types), so old saves keep a category.
 
 The matching rules below are upstream's (shop_rewards.matches and the
 helpers it calls), trimmed of what we don't have (randomized cards, mods).
-Run it again after new cards or sigils.
+Run it again after new cards or relics.
 
 Usage (from the repo root):
     python tools/rogue/import_categories.py [--src CLONE] [--commit SHA]
@@ -390,11 +390,11 @@ def main():
         if c:
             cards.append(dict(c, id=cid))
 
-    # Sigils: upstream relic -> our sigil, by name.
+    # Relics: upstream's key -> our id, by name.
     relics = json.loads(RELICS.read_text(encoding="utf-8"))["relics"]
-    sigils = [s for f in sorted((ROGUE / "sigils").glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))]
-    sigil_by_name = {s["name"]: s["id"] for s in sigils}
-    sid = {key: sigil_by_name[r["name"]] for key, r in relics.items() if r.get("name") in sigil_by_name}
+    ours = [s for f in sorted((ROGUE / "relics").glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))]
+    relic_by_name = {s["name"]: s["id"] for s in ours}
+    sid = {key: relic_by_name[r["name"]] for key, r in relics.items() if r.get("name") in relic_by_name}
 
     def tiers(key):
         out = {}
@@ -457,7 +457,7 @@ def main():
     print(f"{OUT.relative_to(ROOT)}: {len(categories)} categories from {len(cards)} of our {len(ours)} cards"
           + (f"; empty: {empty}" if empty else ""))
     for c in categories:
-        print(f"  {c['id']:18} {len(c['cards']):4} cards  {sum(len(v) for v in c['sigils'].values()):2} sigils  {c['name']}")
+        print(f"  {c['id']:18} {len(c['cards']):4} cards  {sum(len(v) for v in c['sigils'].values()):2} relics  {c['name']}")
 
 
 if __name__ == "__main__":

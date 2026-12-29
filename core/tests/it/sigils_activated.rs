@@ -711,9 +711,9 @@ fn the_ai_finishes_duels_with_all_of_them() {
         .sigils
         .iter()
         .map(|s| s.id.clone())
-        .filter(|id| ["sigils", "fusions"].iter().any(|g| {
+        .filter(|id| ["relics", "fusions"].iter().any(|g| {
             let path = format!("{}/scripts/rogue/{g}/activated.ygo", env!("CARGO_MANIFEST_DIR"));
-            std::fs::read_to_string(path).unwrap().contains(&format!("sigil {id} {{"))
+            std::fs::read_to_string(path).unwrap().contains(&format!("relic {id} {{"))
         }))
         .collect();
     assert_eq!(all.len(), 19);

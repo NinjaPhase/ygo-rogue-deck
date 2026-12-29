@@ -3,7 +3,7 @@
 A Yu-Gi-Oh! roguelike for the Steam Deck, written in Rust. Pick a duelist,
 open their starting packs, build a deck from what you pull, and duel your
 way through nine rounds of opponents. Win and you earn coins, cards and
-sigils that bend the rules in your favour; lose once and the run is over.
+relics that bend the rules in your favour; lose once and the run is over.
 
 It plays with a controller or mouse and keyboard. The UI is laid out for
 the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up). See
@@ -11,8 +11,8 @@ the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up). S
 
 - **Rogue Mode:** 35 playable duelists, each with their own loadouts and
   boosters; nine rounds with a shop between duels; Shadow Duels; Challenge
-  Levels that unlock as you win; hundreds of sigils, sigil fusions and
-  cursed sigils.
+  Levels that unlock as you win; hundreds of relics, relic fusions and
+  cursed relics.
 - **Spirit Mode** (unfinished): the same run as
   a Duel Spirit, with a few sigil slots, groups that grow in Rank, and buffs won
   in Shadow Duels.
@@ -25,7 +25,7 @@ the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up). S
 
 Rogue Mode is a port of
 **[ygo-rogue-duelist](https://github.com/Thronior/ygo-rogue-duelist)**:
-its duelists, loadouts, boosters, shop, relics (here, sigils), curses and
+its duelists, loadouts, boosters, shop, relics, curses and
 much of its balance come from there, and how the AI plays many of its
 cards, released by its author as CC0. A big
 thank you: this game wouldn't exist without it.
@@ -50,7 +50,7 @@ icons) are in [NOTICE](NOTICE).
 You need [Rust](https://rustup.rs) (stable) and the art.
 
 **The art** (card artwork, the card frames and fonts, duelist portraits,
-booster packs, sigils, the field, music and sounds) isn't in this
+booster packs, relics and sigils, the field, music and sounds) isn't in this
 repository: it belongs to Konami and others, not to this project. The game
 draws each card's face from its artwork as it's shown. Download
 `ygo-rogue.zip` from the releases and copy the `assets/` folder

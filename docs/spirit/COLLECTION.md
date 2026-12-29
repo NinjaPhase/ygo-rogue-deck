@@ -8,7 +8,7 @@ the save slot. Its mockup is `docs/design/ui/collection/`.
 |---|---|
 | **Spirits** | Every Duel Spirit in the game: its picture, passive, starting sigil and buffs. A locked one is a black shape with how to unlock it, or a riddle. A buff never offered is "???" |
 | **Sigils** | Spirit Mode's groups in one scrolling list, their sigils, and the best Rank reached. A sigil never seen is a black shape; a group is named once one of its sigils was seen or it reached a Rank |
-| **Achievements** | Spirit Mode's (Spirits, In Person, Mastery, Groups, Feats, Discoveries, Hidden) and Rogue Mode's (Duelists, Feats, Challenge, Sigils), with what each unlocks |
+| **Achievements** | Spirit Mode's (Spirits, In Person, Mastery, Groups, Feats, Discoveries, Hidden) and Rogue Mode's (Duelists, Feats, Challenge, Relics), with what each unlocks |
 
 Every tab works the same way. At the left is a list (Spirits, groups or sets),
 and the D-pad moves in it only. **A** chooses an entry: it turns green, and the

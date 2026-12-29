@@ -1,6 +1,6 @@
-// Fusion sigils that answer LP: paid, gained, or lost to an effect.
+// Fusion relics that answer LP: paid, gained, or lost to an effect.
 
-sigil solar_covenant {
+relic solar_covenant {
     effect {
         label: "Each time you pay LP for an effect, inflict damage to your opponent equal to half the LP you paid (rounded down), then gain LP equal to half the LP you paid (rounded down). The first time you pay LP each Duel, gain LP equal to all the LP you paid instead.";
         condition: [ when(lp_paid($user)) ];
@@ -8,7 +8,7 @@ sigil solar_covenant {
     }
 }
 
-sigil terrorking_magnus {
+relic terrorking_magnus {
     effect {
         label: "\"Archfiend\" monsters you control gain 400 ATK for each other face-up \"Archfiend\" monster you control. \"Archfiend\" monsters you control gain 400 more ATK.";
         continuous: [ boost(archetype("Archfiend") & controlled, 400, 0, per = count(face_up & archetype("Archfiend"), $user.monster_zone)) ];
@@ -25,7 +25,7 @@ sigil terrorking_magnus {
     }
 }
 
-sigil dark_rulers_court {
+relic dark_rulers_court {
     effect {
         label: "Fiend monsters you control gain 600 ATK.";
         continuous: [ boost(race == FIEND & controlled, 600, 0) ];

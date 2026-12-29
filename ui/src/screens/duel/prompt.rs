@@ -331,7 +331,7 @@ fn chain_box(ask: &Ask, wp: &WindowPrompt, scroll: &ScrollHandle, cx: &mut Conte
             .child(ask::thumb(ask, Some(id), 30.0))
             .child(div().flex_1().min_w_0().truncate().font_family(theme::MONO).text_size(px(14.0)).text_color(theme::fg()).child(b.card_name(id)))
             .children(b.sigil_badge(id).map(|s| {
-                let (icon, label, color) = if s.curse { ("skull", "CURSE", theme::c(theme::BLOOD)) } else { ("auto_awesome", "SIGIL", theme::cy()) };
+                let (icon, label, color) = if s.curse { ("skull", "CURSE", theme::c(theme::BLOOD)) } else { ("auto_awesome", b.called().upper, theme::cy()) };
                 h_flex().flex_none().gap(px(3.0)).items_center().text_color(color).child(cy::ico(icon, 14.0)).child(cy::spaced(label, 10.0, 0.12))
             }))
             .child(if mine {

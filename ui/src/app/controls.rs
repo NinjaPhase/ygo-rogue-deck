@@ -88,7 +88,7 @@ impl AppView {
             }
             // As the mockup's cursed sigil pick, with upstream's reroll.
             Screen::Rogue(r) if r.opening.is_none() && r.fusion.is_none() && self.cursed_rerolls().is_some() => {
-                v = vec![(PadButton::A, "Take sigil")];
+                v = vec![(PadButton::A, "Take relic")];
                 // Dice Jar: more than one.
                 if let Some(n) = self.cursed_rerolls().filter(|&n| n > 0) {
                     v.push((PadButton::Y, if n == 1 { "Reroll (1)" } else { "Reroll (2)" }));
@@ -118,7 +118,7 @@ impl AppView {
                 if let (Some(data), Some(run)) = (data, run)
                     && run.paths(&data).first().is_some_and(|p| p.guidance.as_ref().is_some_and(|g| g.sigil.is_some()))
                 {
-                    v.push((PadButton::X, "Sigil info"));
+                    v.push((PadButton::X, run.called().info));
                 }
                 v.push((PadButton::B, "Back"));
             }
@@ -137,7 +137,7 @@ impl AppView {
                         v.push((PadButton::Y, "Reveal"));
                     }
                     if at.is_some_and(|p| p.guidance.as_ref().is_some_and(|g| g.sigil.is_some())) {
-                        v.push((PadButton::X, "Sigil info"));
+                        v.push((PadButton::X, run.called().info));
                     }
                 }
                 v.push((PadButton::B, "Back"));
@@ -160,8 +160,8 @@ impl AppView {
                 v.push((PadButton::B, "Back"));
             }
             Screen::Rogue(r) if r.opening.is_none() && r.fusion.is_none() => {
-                if self.save.as_ref().and_then(|s| s.rogue.as_ref()).is_some_and(|run| !run.sigils.is_empty() && run.stage == Stage::Ready) {
-                    v.push((PadButton::Y, "Sigil info"));
+                if let Some(run) = self.save.as_ref().and_then(|s| s.rogue.as_ref()).filter(|run| !run.sigils.is_empty() && run.stage == Stage::Ready) {
+                    v.push((PadButton::Y, run.called().info));
                 }
             }
             Screen::Trunk(t) if t.zoom.is_some() => {
@@ -266,7 +266,7 @@ impl AppView {
                             v.push((PadButton::X, "Phases"));
                         }
                         if b.usable_sigils().is_some() {
-                            v.push((PadButton::Rb, "Use sigil"));
+                            v.push((PadButton::Rb, b.called().using));
                         }
                         v.push((PadButton::A, "Hold: full chain"));
                         if b.window_prompt().is_some_and(|w| w.no_index().is_some()) {
@@ -280,7 +280,7 @@ impl AppView {
                     if b.sigil_panel && !self.detail_sigils(b).is_empty() {
                         v.push((PadButton::Select, "Close"));
                     } else if !self.detail_sigils(b).is_empty() {
-                        v.push((PadButton::Select, "Sigils"));
+                        v.push((PadButton::Select, b.called().titles));
                     }
                     v.push((PadButton::Start, "Menu"));
                 }

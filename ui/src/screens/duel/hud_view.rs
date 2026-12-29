@@ -356,6 +356,7 @@ pub(crate) fn show_face(b: &Battle, card: duel_core::CardId) -> Option<ShowFace>
     Some(ShowFace {
         name: s.name.clone(),
         curse: s.curse,
+        word: b.called().upper,
         owner: b.sigil_owner(s),
         theirs: s.owner != HUMAN,
         text: s.text.clone(),

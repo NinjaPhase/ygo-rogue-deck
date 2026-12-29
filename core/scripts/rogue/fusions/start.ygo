@@ -1,12 +1,12 @@
-// Fusion sigils that bring a card in as the Duel starts, or act in the first Standby Phase.
+// Fusion relics that bring a card in as the Duel starts, or act in the first Standby Phase.
 
-sigil necrovalley_throne {
+relic necrovalley_throne {
     effect {
         label: "\"Gravekeeper's\" monsters you control gain 800 ATK/DEF.";
         continuous: [ boost(archetype("Gravekeeper's") & controlled, 800, 800) ];
     }
     effect {
-        label: "Once per Duel, during either player's Standby Phase, if you have \"Necrovalley\" in your Deck: Add it to your hand. (This applies to all Necrovalley Throne sigils.)";
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Necrovalley\" in your Deck: Add it to your hand. (This applies to all Necrovalley Throne relics.)";
         condition: [ during(($user | $opp).standby_phase), count(name == necrovalley & addable, $user.deck) > 0 ];
         limit: once_per_duel_by_name;
         resolve: [ add_to_hand(random(name == necrovalley & addable, 1, $user.deck)), shuffle_deck($user) ];
@@ -17,7 +17,7 @@ sigil necrovalley_throne {
     }
 }
 
-sigil toon_kingdom {
+relic toon_kingdom {
     effect {
         label: "Toon monsters you control gain 500 ATK.";
         continuous: [ boost(toon & controlled, 500, 0) ];
@@ -38,7 +38,7 @@ sigil toon_kingdom {
     }
 }
 
-sigil final_message {
+relic final_message {
     effect {
         label: "Once per Duel, during either player's Standby Phase, if you have \"Destiny Board\" in your Deck: Add it to your hand.";
         condition: [ during(($user | $opp).standby_phase), count(name == destiny_board & addable, $user.deck) > 0 ];
@@ -51,7 +51,7 @@ sigil final_message {
     }
 }
 
-sigil ocean_dominion {
+relic ocean_dominion {
     effect {
         label: "Aqua, Fish and Sea Serpent monsters you control gain 600 ATK.";
         continuous: [ boost((race == AQUA | race == FISH | race == SEA_SERPENT) & controlled, 600, 0) ];
@@ -68,7 +68,7 @@ sigil ocean_dominion {
     }
 }
 
-sigil heavenly_court {
+relic heavenly_court {
     effect {
         label: "Once per Duel, during either player's Standby Phase, if you have \"The Sanctuary in the Sky\" in your Deck: Activate it from your Deck.";
         condition: [ during(($user | $opp).standby_phase), count(card, $user.field_zone) == 0, count(name == the_sanctuary_in_the_sky, $user.deck) > 0 ];
@@ -89,7 +89,7 @@ sigil heavenly_court {
     }
 }
 
-sigil my_pride_and_soul {
+relic my_pride_and_soul {
     effect {
         label: "Dragon monsters you control gain 800 ATK/DEF.";
         continuous: [ boost(race == DRAGON & controlled, 800, 800) ];
@@ -125,7 +125,7 @@ sigil my_pride_and_soul {
     }
 }
 
-sigil overwhelming_power {
+relic overwhelming_power {
     effect {
         label: "Once per Duel, during your first Standby Phase: Special Summon 1 Level 7 or higher monster from your Deck.";
         condition: [ during($user.standby_phase), first_standby_phase(), free_zones($user) > 0, count(monster & level >= 7 & summonable, $user.deck) > 0 ];
@@ -151,13 +151,13 @@ sigil overwhelming_power {
     }
 }
 
-sigil gadget_gadget {
+relic gadget_gadget {
     effect {
         label: "\"Gadget\" monsters you control gain 500 ATK.";
         continuous: [ boost(archetype("Gadget") & controlled, 500, 0) ];
     }
     effect {
-        label: "Once per Duel, during either player's Standby Phase, if you have \"Stronghold the Moving Fortress\" in your Deck: Add it to your hand. (This applies to all Gadget Gadget sigils.)";
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Stronghold the Moving Fortress\" in your Deck: Add it to your hand. (This applies to all Gadget Gadget relics.)";
         condition: [ during(($user | $opp).standby_phase), count(name == stronghold_the_moving_fortress & addable, $user.deck) > 0 ];
         limit: once_per_duel_by_name;
         resolve: [ add_to_hand(random(name == stronghold_the_moving_fortress & addable, 1, $user.deck)), shuffle_deck($user) ];
@@ -173,7 +173,7 @@ sigil gadget_gadget {
     }
 }
 
-sigil guardians_armory {
+relic guardians_armory {
     effect {
         label: "Equipped monsters you control gain 500 ATK.";
         continuous: [ boost(equips > 0 & controlled, 500, 0) ];
@@ -193,7 +193,7 @@ sigil guardians_armory {
     }
 }
 
-sigil ultimate_gate_combination {
+relic ultimate_gate_combination {
     effect {
         label: "Once per Duel, during either player's Standby Phase, if you have \"Sanga of the Thunder\", \"Kazejin\" or \"Suijin\" in your Deck: Add 1 of each of them from your Deck to your hand, except any already in your hand.";
         condition: [
@@ -230,7 +230,7 @@ sigil ultimate_gate_combination {
     }
 }
 
-sigil chimera_sphinx {
+relic chimera_sphinx {
     effect {
         label: "Once per Duel, during either player's Standby Phase, if you have \"Pyramid of Light\" in your Deck: Place it face-up in your Spell & Trap Zone.";
         condition: [
@@ -261,13 +261,13 @@ sigil chimera_sphinx {
     }
 }
 
-sigil grandmasters_scroll {
+relic grandmasters_scroll {
     effect {
         label: "\"Ninja\" monsters you control gain 500 ATK/DEF.";
         continuous: [ boost(archetype("Ninja") & controlled, 500, 500) ];
     }
     effect {
-        label: "Once per Duel, during either player's Standby Phase, if you have \"Ninjitsu Art of Transformation\" in your Deck: Add it to your hand. (This applies to all Grandmaster's Scroll sigils.)";
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Ninjitsu Art of Transformation\" in your Deck: Add it to your hand. (This applies to all Grandmaster's Scroll relics.)";
         condition: [ during(($user | $opp).standby_phase), count(name == ninjitsu_art_of_transformation & addable, $user.deck) > 0 ];
         limit: once_per_duel_by_name;
         resolve: [ add_to_hand(random(name == ninjitsu_art_of_transformation & addable, 1, $user.deck)), shuffle_deck($user) ];
@@ -283,7 +283,7 @@ sigil grandmasters_scroll {
     }
 }
 
-sigil duelist_kingdom_rules {
+relic duelist_kingdom_rules {
     effect {
         label: "Once per Duel, during either player's Standby Phase, if you have a Field Spell in your Deck: Add 1 of them to your hand at random.";
         condition: [ during(($user | $opp).standby_phase), count(field & addable, $user.deck) > 0 ];
@@ -303,7 +303,7 @@ sigil duelist_kingdom_rules {
     }
 }
 
-sigil level_up_chain {
+relic level_up_chain {
     effect {
         label: "\"LV\" monsters you control gain 500 ATK.";
         continuous: [ boost(archetype("LV") & controlled, 500, 0) ];
@@ -315,7 +315,7 @@ sigil level_up_chain {
         resolve: [ add_to_hand(random(monster & archetype("LV") & level <= 4 & addable, 1, $user.deck)), shuffle_deck($user) ];
     }
     effect {
-        label: "Once per Duel, during either player's Standby Phase, if you have \"Level Up!\" in your Deck: Add it to your hand. (This applies to all Level Up Chain sigils.)";
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Level Up!\" in your Deck: Add it to your hand. (This applies to all Level Up Chain relics.)";
         condition: [ during(($user | $opp).standby_phase), count(name == level_up & addable, $user.deck) > 0 ];
         limit: once_per_duel_by_name;
         resolve: [ add_to_hand(random(name == level_up & addable, 1, $user.deck)), shuffle_deck($user) ];
@@ -326,7 +326,7 @@ sigil level_up_chain {
     }
 }
 
-sigil living_traps {
+relic living_traps {
     effect {
         label: "Trap Monsters you control gain 600 ATK/DEF.";
         continuous: [ boost(trap_monster & controlled, 600, 600) ];
@@ -356,7 +356,7 @@ sigil living_traps {
     }
 }
 
-sigil harpie_lady_sisters_nest {
+relic harpie_lady_sisters_nest {
     effect {
         label: "\"Harpie\" monsters you control gain 800 ATK.";
         continuous: [ boost(archetype("Harpie") & controlled, 800, 0) ];
@@ -374,7 +374,7 @@ sigil harpie_lady_sisters_nest {
         resolve: [ special_summon(random(name == harpies_pet_dragon & summonable, 1, $user.deck), position = attack), shuffle_deck($user) ];
     }
     effect {
-        label: "The first time each turn that one or more of your \"Harpie\" monsters would be destroyed by battle or card effect, they are not destroyed. (This applies to all Harpie Lady Sisters' Nest sigils.)";
+        label: "The first time each turn that one or more of your \"Harpie\" monsters would be destroyed by battle or card effect, they are not destroyed. (This applies to all Harpie Lady Sisters' Nest relics.)";
         limit: once_per_turn_by_name;
         continuous: [
             cannot_be_destroyed_by_battle(face_up & archetype("Harpie") & controlled),
@@ -383,7 +383,7 @@ sigil harpie_lady_sisters_nest {
     }
 }
 
-sigil legacy_of_the_sword {
+relic legacy_of_the_sword {
     effect {
         label: "Once per Duel, during either player's Standby Phase, if you have an Equip Spell in your Deck: Add 1 of them to your hand at random.";
         condition: [ during(($user | $opp).standby_phase), count(spell & equip_card & addable, $user.deck) > 0 ];

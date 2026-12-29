@@ -18,7 +18,7 @@ pub fn parse_file(file: &str, src: &str) -> Result<Parsed, Error> {
         match p.peek() {
             Tok::Ident(w) if w == "proc" => out.procs.push(p.proc_def()?),
             Tok::Ident(w) if w == "template" => out.templates.push(p.template_def()?),
-            Tok::Ident(w) if w == "sigil" || w == "curse" => out.sigils.push(p.sigil()?),
+            Tok::Ident(w) if w == "relic" || w == "sigil" || w == "curse" => out.sigils.push(p.sigil()?),
             _ => out.cards.push(p.card()?),
         }
     }
@@ -139,9 +139,9 @@ impl Parser<'_> {
 
     fn card(&mut self) -> Result<CardDef, Error> {
         let pos = self.pos();
-        if self.ident("`card`, `sigil`, `curse`, `proc` or `template`")? != "card" {
+        if self.ident("`card`, `relic`, `sigil`, `curse`, `proc` or `template`")? != "card" {
             self.i -= 1;
-            return self.err("expected `card`, `sigil`, `curse`, `proc` or `template`");
+            return self.err("expected `card`, `relic`, `sigil`, `curse`, `proc` or `template`");
         }
         let ident = self.ident("a card name")?;
         self.expect(Tok::LBrace, "`{`")?;
@@ -211,12 +211,17 @@ impl Parser<'_> {
         Ok(card)
     }
 
-    /// `sigil warrior_blade { effect { ... } }`, `curse frailty { effect {
-    /// ... } amplified { effect { ... } } }`.
+    /// `relic warrior_blade { effect { ... } }`, `curse frailty { effect {
+    /// ... } amplified { effect { ... } } }`. A `relic` (Rogue Mode's) and a
+    /// `sigil` (Spirit Mode's) are the same but for the word.
     fn sigil(&mut self) -> Result<CardDef, Error> {
         let pos = self.pos();
-        let curse = self.ident("`sigil` or `curse`")? == "curse";
-        let (kind, what) = if curse { (BlockKind::Curse, "curse") } else { (BlockKind::Sigil, "sigil") };
+        let (kind, what) = match self.ident("`relic`, `sigil` or `curse`")?.as_str() {
+            "curse" => (BlockKind::Curse, "curse"),
+            "relic" => (BlockKind::Sigil, "relic"),
+            _ => (BlockKind::Sigil, "sigil"),
+        };
+        let curse = kind == BlockKind::Curse;
         let ident = self.ident(&format!("the {what}'s id"))?;
         let mut out = CardDef { kind, amplified: None, opponents: None, ident, pos, lists: Vec::new(), materials: Vec::new(), substitute: false, summon_condition: Vec::new(), effects: Vec::new() };
         self.expect(Tok::LBrace, "`{`")?;
@@ -227,14 +232,14 @@ impl Parser<'_> {
                     out.amplified = Some(self.version("`amplified` holds the curse's effects from Challenge level 2: `effect { ... }`")?);
                 }
                 "opponents" if !curse && out.opponents.is_none() => {
-                    out.opponents = Some(self.version("`opponents` holds the effects of the sigil an opponent has from Challenge level 5: `effect { ... }`")?);
+                    out.opponents = Some(self.version("`opponents` holds the effects of the relic an opponent has from Challenge level 5: `effect { ... }`")?);
                 }
                 field => {
                     self.i -= 1;
                     return self.err(match field {
                         "amplified" if curse => "`amplified` is written twice".to_string(),
                         "amplified" => "only a curse has an `amplified` version".to_string(),
-                        "opponents" if curse => "only a sigil has an `opponents` version".to_string(),
+                        "opponents" if curse => "only a relic has an `opponents` version".to_string(),
                         "opponents" => "`opponents` is written twice".to_string(),
                         _ => format!("a {what} is not a card: it has only `effect` blocks, not `{field}`"),
                     });

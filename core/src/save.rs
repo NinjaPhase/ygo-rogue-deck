@@ -117,7 +117,7 @@ pub enum ShopError {
     #[error("Cursed Restock: one item from each stock (reroll for more)")]
     StockSpent,
     /// Copycat borrows the opponent's Deck: the shop sells them sigils only.
-    #[error("Copycat borrows the opponent's Deck and can only buy sigils")]
+    #[error("Copycat borrows the opponent's Deck and can only buy relics")]
     SigilsOnly,
 }
 
@@ -578,7 +578,7 @@ impl SaveData {
     /// Why the deck can't be used in a duel, if it can't.
     pub fn deck_problem(&self, db: &CardDb) -> Option<String> {
         if self.rogue.as_ref().is_some_and(|r| r.pending_choice().is_some()) {
-            return Some("A sigil is waiting for your choice.".into());
+            return Some("A relic is waiting for your choice.".into());
         }
         // Copycat duels with the opponent's Deck, not this one.
         if self.rogue.as_ref().is_some_and(RogueRun::copies_deck) {
@@ -619,7 +619,7 @@ impl SaveData {
     /// What's wrong with the deck, as a short button label.
     pub fn deck_problem_short(&self, db: &CardDb) -> Option<String> {
         if self.rogue.as_ref().is_some_and(|r| r.pending_choice().is_some()) {
-            return Some("Sigil choice waiting".into());
+            return Some("Relic choice waiting".into());
         }
         if self.rogue.as_ref().is_some_and(RogueRun::copies_deck) {
             return None;

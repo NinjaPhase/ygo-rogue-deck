@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use duel_core::rogue::SigilDef;
+use duel_core::rogue::{Called, SigilDef};
 use gpui_kit::*;
 use crate::scale::px;
 use gpui_kit::base::{h_flex, v_flex};
@@ -75,7 +75,7 @@ impl AppView {
                 .child(marquee("detail-name", &self.detail_name_scroll, self.detail_since, || cy::title(&info.name, 18.0)).flex_none())
                 .child(h_flex().flex_none().gap(px(14.0)).items_start().child(art).child(stats_beside(card, stats)))
                 .child(card_detail::text_box("detail-text", info.text, theme::fg(), 15.0, &self.detail_scroll))
-                .children((!sigils.is_empty()).then(|| sigil_badge(&sigils, b.sigil_panel, &self.paths.glyphs, cx))),
+                .children((!sigils.is_empty()).then(|| sigil_badge(&sigils, b.called(), b.sigil_panel, &self.paths.glyphs, cx))),
         ))
     }
 
@@ -159,7 +159,7 @@ impl AppView {
                                 .gap(px(6.0))
                                 .items_center()
                                 .child(cy::ico("auto_awesome", 16.0).text_color(theme::mg()))
-                                .child(cy::label("Sigils on this card").flex_1().min_w_0().truncate())
+                                .child(cy::label(format!("{} on this card", b.called().titles)).flex_1().min_w_0().truncate())
                                 .child(div().px(px(8.0)).bg(theme::cya(0.14)).font_family(theme::MONO).text_size(px(14.0)).text_color(theme::fg()).child(sigils.len().to_string())),
                         )
                         .child(card_detail::text_box_with("sigil-list", rows, theme::fg(), 13.0, &self.sigil_scroll))
@@ -196,7 +196,7 @@ const COUNT_W: f32 = 36.0;
 /// many there are. Up to four icons overlapped (a cursed one ringed red),
 /// "+N" past them, the count, and Select; lit while the drawer is open. A
 /// click opens or closes the drawer too.
-fn sigil_badge(sigils: &[(SigilBadge, String)], open: bool, glyphs: &Path, cx: &mut Context<AppView>) -> Stateful<Div> {
+fn sigil_badge(sigils: &[(SigilBadge, String)], called: &Called, open: bool, glyphs: &Path, cx: &mut Context<AppView>) -> Stateful<Div> {
     let shown = if sigils.len() > BADGE_ICONS { BADGE_ICONS_MORE } else { BADGE_ICONS };
     let chips = sigils.iter().take(shown).enumerate().map(|(i, (s, _))| {
         let red = s.curse || s.def.as_ref().is_some_and(|d| d.cursed);
@@ -221,10 +221,10 @@ fn sigil_badge(sigils: &[(SigilBadge, String)], open: bool, glyphs: &Path, cx: &
     let more = sigils.len().saturating_sub(shown);
     let curses = sigils.iter().filter(|(s, _)| s.curse).count();
     let word = match (sigils.len(), curses) {
-        (1, 0) => "SIGIL",
+        (1, 0) => called.upper,
         (1, _) => "CURSE",
         (n, c) if n == c => "CURSES",
-        _ => "SIGILS",
+        _ => called.uppers,
     };
     let edge = if open { theme::cy() } else { theme::cya(0.3) };
     h_flex()

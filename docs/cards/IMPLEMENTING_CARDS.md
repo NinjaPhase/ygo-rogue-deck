@@ -19,8 +19,8 @@ The scripts in `core/scripts/**` and the tests in
 to say something, find a card that does it already (`grep -rn
 "when(flipped" core/scripts`).
 
-For a Rogue Mode sigil or curse, follow
-[IMPLEMENTING_SIGILS.md](IMPLEMENTING_SIGILS.md) instead of sections 1 to 7.
+For a Rogue Mode relic or curse, follow
+[IMPLEMENTING_RELICS.md](IMPLEMENTING_RELICS.md) instead of sections 1 to 7.
 
 ---
 

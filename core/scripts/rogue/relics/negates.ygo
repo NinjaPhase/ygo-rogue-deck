@@ -1,0 +1,33 @@
+// Relics that negate what the opponent activates. They go on that chain.
+
+relic solemn_relic {
+    effect {
+        label: "Once per Duel, negate your opponent's first Spell, Trap or monster effect activation that can be negated. (This applies to all Solemn Relic relics.)";
+        limit: once_per_duel_by_name;
+        condition: [ when(activated($opp)), count(negatable, $event.card) > 0 ];
+        resolve: [ negate_activation($event.card) ];
+    }
+}
+
+relic boss_monster {
+    effect {
+        label: "Once per Duel, when your opponent activates a card or effect that targets a Level 7 or higher monster you control: Negate that effect, and if you do, destroy that card.";
+        limit: once_per_duel;
+        condition: [ when(activated($opp)), count(monster & level >= 7, targets_of($event.card, $user.monster_zone)) > 0 ];
+        resolve: [ negate_effect($event.card, 1), destroy($out.1) ];
+    }
+}
+
+relic traps_no_more {
+    effect {
+        label: "Negate all Trap effects on the field and all activated Trap effects.";
+        continuous: [ negate(trap), negates_activated_traps() ];
+    }
+}
+
+relic spells_no_more {
+    effect {
+        label: "Negate all Spell effects on the field and all activated Spell effects.";
+        continuous: [ negate(spell), negates_activated_spells() ];
+    }
+}

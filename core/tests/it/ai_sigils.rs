@@ -255,10 +255,10 @@ fn it_turns_a_flip_monster_over_with_living_monolith() {
 #[test]
 fn it_knows_every_sigil_that_fusion_summons() {
     let mut fuse = Vec::new();
-    for dir in ["sigils", "fusions", "cursed"] {
+    for dir in ["relics", "fusions", "cursed"] {
         for f in std::fs::read_dir(format!("{}/scripts/rogue/{dir}", env!("CARGO_MANIFEST_DIR"))).unwrap() {
             let text = std::fs::read_to_string(f.unwrap().path()).unwrap().replace('\r', "");
-            for s in format!("\n{text}").split("\nsigil ").skip(1) {
+            for s in format!("\n{text}").split("\nrelic ").skip(1) {
                 if ["fusion_summon(", "fusion_summon_with(", "fusion_summon_banishing("].iter().any(|c| s.contains(c)) {
                     fuse.push(s.split([' ', '{']).next().unwrap().to_string());
                 }

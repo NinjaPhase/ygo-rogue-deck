@@ -1,6 +1,6 @@
-// Fusion sigils that act in a phase.
+// Fusion relics that act in a phase.
 
-sigil spell_counter_engine {
+relic spell_counter_engine {
     effect {
         label: "Monsters you control gain 200 ATK for each Spell Counter on your field.";
         continuous: [ boost(controlled, 200, 0, per = sum(spell_counters, face_up, $user.field)) ];
@@ -15,7 +15,7 @@ sigil spell_counter_engine {
     }
 }
 
-sigil sun_gods_ascension {
+relic sun_gods_ascension {
     effect {
         label: "Divine-Beast monsters you control gain 1500 ATK.";
         continuous: [ boost(race == DIVINE_BEAST & controlled, 1500, 0) ];
@@ -32,7 +32,7 @@ sigil sun_gods_ascension {
     }
 }
 
-sigil jar_of_greed {
+relic jar_of_greed {
     effect {
         label: "During your first Standby Phase: Draw 1 card.";
         condition: [ during($user.standby_phase), first_standby_phase() ];
@@ -41,7 +41,7 @@ sigil jar_of_greed {
     }
 }
 
-sigil eye_of_the_typhoon {
+relic eye_of_the_typhoon {
     effect {
         label: "Once per turn, during your opponent's End Phase: You can target 1 Spell/Trap your opponent controls; destroy it, then look at all face-down monsters your opponent controls. They stay face-down, and their FLIP effects do not activate.";
         condition: [ during($opp.end_phase) ];
@@ -56,7 +56,7 @@ sigil eye_of_the_typhoon {
     }
 }
 
-sigil dimensional_sovereign {
+relic dimensional_sovereign {
     effect {
         label: "Monsters you control gain 100 ATK for each banished card.";
         continuous: [ boost(controlled, 100, 0, per = count(card, ($user | $opp).banished)) ];
@@ -95,7 +95,7 @@ sigil dimensional_sovereign {
     }
 }
 
-sigil undying_legion {
+relic undying_legion {
     effect {
         label: "Zombie monsters you control gain 1,200 ATK.";
         continuous: [ boost(race == ZOMBIE & controlled, 1200, 0) ];

@@ -20,7 +20,7 @@ const H: f32 = 550.0;
 const WHY: [(&str, &str, &str); 4] = [
     ("style", "Fix cards", "that don't work as they should"),
     ("target", "Make the AI smarter", "by seeing where it plays badly"),
-    ("tune", "Balance runs", "by finding unfair losses, and sigils too strong or too weak"),
+    ("tune", "Balance runs", "by finding unfair losses, and relics or sigils too strong or weak"),
     ("timer", "Find slowdowns", "so Duels run smoothly"),
 ];
 

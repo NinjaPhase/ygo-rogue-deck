@@ -394,7 +394,7 @@ fn deck_modal(i: usize, name: &str, deck: &OpponentDeck, db: &CardDb, state: &Ro
     modal_shell("path-deck-view", DECK_W, DECK_H, 22.0, content, cx, move |this, _, _| close_deck_view(this, i))
 }
 
-/// SIGIL INFO for path `i`'s boost sigil: its icon, name and what it does,
+/// RELIC INFO for path `i`'s boost sigil: its icon, name and what it does,
 /// and where it comes from, over the dimmed screen. Its fusions are tiles
 /// in the head (counted against the run's sigils); one pointed at (or RB)
 /// shows its recipe in place of the text.
@@ -422,7 +422,7 @@ pub(super) fn sigil_modal(i: usize, s: &SigilDef, opponent: String, state: &Rogu
         .gap_2()
         .items_center()
         .child(cy::ico("auto_awesome", 18.0).text_color(theme::cy()))
-        .child(cy::label("Sigil info"))
+        .child(cy::label(run.called().info))
         .child(div().flex_1())
         .children(tiles.map(|t| t.pt_0().mr(px(14.0))))
         .child(close);

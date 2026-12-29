@@ -179,16 +179,16 @@ impl AppView {
         let sigils = self.info_sigils(b, rogue);
         let curses = self.info_curses(b, rogue);
         let head = if b.sigils.iter().any(|s| s.owner == AI_SEAT && !s.curse) {
-            ("auto_awesome", "Opponent's sigils & curses")
+            ("auto_awesome", format!("Opponent's {} & curses", b.called().many))
         } else {
-            ("skull", "Opponent's curses")
+            ("skull", "Opponent's curses".to_string())
         };
         let lists = h_flex()
             .w_full()
             .gap(px(16.0))
             .items_start()
-            .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head("auto_awesome", "Your sigils")).child(sigils))
-            .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head(head.0, head.1)).child(curses));
+            .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head("auto_awesome", &format!("Your {}", b.called().many))).child(sigils))
+            .child(v_flex().flex_1().min_w_0().gap(px(8.0)).child(cy::section_head(head.0, &head.1)).child(curses));
         h_flex()
             .size_full()
             .gap(px(16.0))
@@ -263,7 +263,7 @@ impl AppView {
         if let Some((run, data)) = rogue {
             let held: Vec<_> = run.held(data).collect();
             if held.is_empty() {
-                return list.child(empty("No sigils yet."));
+                return list.child(empty(&format!("No {} yet.", b.called().many)));
             }
             let sealed = rogue::sealed_now(run, data);
             return list.children(held.into_iter().enumerate().map(|(i, s)| {
@@ -275,7 +275,7 @@ impl AppView {
         }
         let mine: Vec<_> = b.sigils.iter().filter(|s| s.owner == HUMAN).collect();
         if mine.is_empty() {
-            return list.child(empty("No sigils in this duel."));
+            return list.child(empty(&format!("No {} in this duel.", b.called().many)));
         }
         list.children(mine.into_iter().map(|s| sigil_row(dir, s, b.sigil_spent(s))))
     }

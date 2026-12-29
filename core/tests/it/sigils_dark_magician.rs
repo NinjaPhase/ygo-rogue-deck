@@ -160,7 +160,7 @@ fn immortal_dark_magic_replaces_destroyed_dark_magicians_once_for_those_together
 #[test]
 fn the_lists_are_every_card_that_mentions_it() {
     let db = db();
-    let scripts = ["sigils", "fusions"].map(|g| std::fs::read_to_string(format!("{}/scripts/rogue/{g}/summons.ygo", env!("CARGO_MANIFEST_DIR"))).unwrap());
+    let scripts = ["relics", "fusions"].map(|g| std::fs::read_to_string(format!("{}/scripts/rogue/{g}/summons.ygo", env!("CARGO_MANIFEST_DIR"))).unwrap());
     let snake = |n: &str| n.to_lowercase().replace('\'', "").split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join("_");
     let mut n = 0;
     for c in db.all_ids().into_iter().filter_map(|id| db.get(id)).filter(|c| c.text.contains("\"Dark Magician\"")) {
@@ -176,7 +176,7 @@ fn the_lists_are_every_card_that_mentions_it() {
 fn the_seed_sells_the_piece_that_completes_the_fusion() {
     let mut data = rogue_data();
     data.gate(&db());
-    let seed: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../seeds/dark_magician_sigils.json")).unwrap()).unwrap();
+    let seed: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../seeds/dark_magician_relics.json")).unwrap()).unwrap();
     let ids = |k: &str| seed[k].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect::<Vec<_>>();
     let (owned, sold) = (ids("sigils"), ids("shop_sigils"));
     let fusion = data.sigil("immortal_dark_magic").unwrap();

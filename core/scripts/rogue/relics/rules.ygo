@@ -1,0 +1,188 @@
+// Relics that only change a rule while you have them.
+
+relic good_spirits {
+    effect {
+        label: "Spirit monsters you control do not have to return to the hand during the End Phase. You choose for each one.";
+        continuous: [ may_stay_on_field(spirit & controlled) ];
+    }
+}
+
+relic restless_stone {
+    effect {
+        label: "Once per turn, a Rock monster you control can change its battle position the turn it was Summoned or Set. (This applies to all Restless Stone relics.)";
+        limit: once_per_turn_by_name;
+        continuous: [ can_change_position_at_once(race == ROCK & controlled) ];
+    }
+}
+
+relic court_audience {
+    effect {
+        label: "During your Main Phase, you can Normal Summon 1 \"Queen's Knight\", \"King's Knight\" or \"Jack's Knight\" in addition to your Normal Summon or Set. (You can only gain this effect once per turn.) (This applies to all Court Audience relics.)";
+        limit: once_per_turn_by_name;
+        continuous: [ additional_normal_summon(owned & (name == queens_knight | name == kings_knight | name == jacks_knight)) ];
+    }
+    effect {
+        label: "Once per turn, \"Jack's Knight\" can be Normal Summoned without Tributing. (This applies to all Court Audience relics.)";
+        limit: once_per_turn_by_name;
+        continuous: [ normal_summon_without_tributing(owned & name == jacks_knight) ];
+    }
+}
+
+relic sealed_fate {
+    effect {
+        label: "\"Destiny Board\" and \"Spirit Message\" cards you control cannot be targeted by card effects.";
+        continuous: [ cannot_be_targeted(face_up & (name == destiny_board | archetype("Spirit Message")) & controlled) ];
+    }
+}
+
+relic shadow_of_anubis {
+    effect {
+        label: "While you control \"Andro Sphinx\" or \"Sphinx Teleia\", \"Sphinx\" monsters in your hand become Level 4.";
+        continuous: [ level_four_in_hand(owned & (archetype("Sphinx") | name == criosphinx | name == hieracosphinx) & count(face_up & (name == andro_sphinx | name == sphinx_teleia), $user.monster_zone) > 0) ];
+    }
+}
+
+relic tribute_free {
+    effect {
+        label: "Level 7 or higher monsters you Tribute Summon or Set require 1 less Tribute.";
+        continuous: [ one_less_tribute(owned & level >= 7) ];
+    }
+}
+
+relic sword_and_shield {
+    effect {
+        label: "Switch the original ATK and DEF of all monsters on the field. (This applies to all Sword and Shield relics.)";
+        continuous: [ original_stats_swapped(monster) ];
+    }
+}
+
+relic tenacity_of_the_weak {
+    effect {
+        label: "Your Level 3 or lower Normal Monsters cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & monster & normal & level <= 3 & controlled) ];
+    }
+}
+
+relic normal_barrier {
+    effect {
+        label: "Normal Monsters you control are unaffected by your opponent's Spell Cards.";
+        continuous: [ unaffected_by_opponents_spells(face_up & monster & normal & controlled) ];
+    }
+}
+
+relic ultimate_armory {
+    effect {
+        label: "While a monster you control is equipped with 3 or more Equip Spells, it cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & monster & controlled & count(spell & equip_card, equips_of(outer)) >= 3) ];
+    }
+}
+
+relic blessing_of_mars {
+    effect {
+        label: "While \"The Sanctuary in the Sky\" is face-up on the field, \"Agent\" monsters you control are unaffected by Spell and Trap Cards other than \"The Sanctuary in the Sky\".";
+        continuous: [ unaffected_by_spell_traps(controlled & monster & archetype("Agent") & on_field(name == the_sanctuary_in_the_sky)) ];
+    }
+}
+
+relic protect_the_weak {
+    effect {
+        label: "While you control 2 or more monsters, your face-up monster with the lowest ATK cannot be targeted for attacks.";
+        continuous: [ opponent_cannot_attack(your_weakest & count(monster, $user.monster_zone) >= 2) ];
+    }
+}
+
+relic sacrifice_the_weak {
+    effect {
+        label: "While you control 2 or more monsters, your face-up monster with the highest ATK cannot be targeted for attacks.";
+        continuous: [ opponent_cannot_attack(your_strongest & count(monster, $user.monster_zone) >= 2) ];
+    }
+}
+
+relic loyalty {
+    effect {
+        label: "Your opponent cannot take control of monsters you control.";
+        continuous: [ control_cannot_switch(monster & controlled & owned) ];
+    }
+}
+
+relic tactical_espionage {
+    effect {
+        label: "When you Normal Summon a monster, no Trap Cards can be activated.";
+        continuous: [ no_traps_on_normal_summon(controlled) ];
+    }
+}
+
+relic stand_tall {
+    effect {
+        label: "ATK/DEF reductions on monsters you control are halved. (This applies to all Stand Tall relics.)";
+        continuous: [ atk_def_losses_halved(monster & controlled) ];
+    }
+}
+
+relic almighty {
+    effect {
+        label: "The ATK/DEF of monsters you control cannot be reduced.";
+        continuous: [ atk_def_cannot_be_reduced(monster & controlled) ];
+    }
+}
+
+relic field_amplifier {
+    effect {
+        label: "Double ATK/DEF increases applied by the effects of face-up Field Spells you control. ATK/DEF decreases are unchanged.";
+        continuous: [ doubles_field_spell_gains() ];
+    }
+}
+
+relic anime_rule_1 {
+    effect {
+        label: "You can Normal Summon monsters in face-up Defense Position.";
+        continuous: [ can_normal_summon_in_defense() ];
+    }
+}
+
+relic dimensional_rift {
+    effect {
+        label: "All cards that would be sent to the GY are banished instead.";
+        continuous: [ banish_instead() ];
+    }
+}
+
+relic the_third_gate {
+    effect {
+        label: "Count non-Token cards from either player that would be sent to the GY. Banish every third card instead. The count resets at the start of each Duel. (This applies to all The Third Gate relics.)";
+        continuous: [ banishes_every(3) ];
+    }
+}
+
+relic ritual_archive {
+    effect {
+        label: "Ritual Spell Cards you activate can Ritual Summon their Ritual Monster from your Deck, as well as from your hand.";
+        continuous: [ ritual_spells_reach_deck() ];
+    }
+}
+
+relic corpse_ritual {
+    effect {
+        label: "When you Ritual Summon, you can banish monsters from your GY as material instead of Tributing them from your hand or field.";
+        continuous: [ ritual_summons_can_banish_from_graveyard() ];
+    }
+}
+
+relic illusionary_tribute {
+    // Used by a Tribute Summon or Set that Tributes one; for monsters only,
+    // it isn't.
+    effect {
+        label: "Once per Duel, you can Tribute Spells/Traps you control for a Tribute Summon or Set, in place of monsters.";
+        limit: once_per_duel;
+        continuous: [ can_tribute_spell_traps_for(monster & owned) ];
+    }
+}
+
+relic gadget_call {
+    // Not optional; added to the hand if it can't be summoned.
+    effect {
+        label: "Once per turn, when a \"Gadget\" monster's effect would add another \"Gadget\" monster to your hand, Special Summon it instead, if you can.";
+        limit: once_per_turn;
+        continuous: [ summons_gadgets_instead(monster & archetype("Gadget") & owned & summonable) ];
+    }
+}

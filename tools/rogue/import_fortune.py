@@ -16,9 +16,9 @@ the pinned commit (import_character_pack.COMMIT), e.g.
 
 It writes Ryou's `loadouts[1]` (name and staples from upstream's variant
 row) with `booster_relics`: our booster code →
-the fitting relics as our sigil ids (matched by name through
-tools/sigils/relics.json). Boosters we don't have and relics that aren't
-our sigils are left out, and printed.
+the fitting relics as our relic ids (matched by name through
+tools/relics/relics.json). Boosters we don't have and relics that aren't
+our relics are left out, and printed.
 """
 
 import argparse
@@ -34,8 +34,8 @@ from upstream_roster import pack_code  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 RYOU = ROOT / "assets/data/rogue/characters/33_ryou_bakura.json"
 DB = ROOT / "assets/data/cards/cards.db"
-SIGILS = ROOT / "assets/data/rogue/sigils"
-RELICS = ROOT / "tools/sigils/relics.json"
+RELICS = ROOT / "assets/data/rogue/relics"
+CATALOG = ROOT / "tools/relics/relics.json"
 PACKS = ROOT / "assets/data/cards/packs"
 
 
@@ -57,8 +57,8 @@ def main() -> None:
              if p["id"].startswith("DRAFT-") and ce.pack_archetype_relics(p["id"])}
     os.chdir(here)
 
-    relics = json.loads(RELICS.read_text(encoding="utf-8"))["relics"]
-    by_name = {s["name"]: s["id"] for f in sorted(SIGILS.glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))}
+    relics = json.loads(CATALOG.read_text(encoding="utf-8"))["relics"]
+    by_name = {s["name"]: s["id"] for f in sorted(RELICS.glob("*.json")) for s in json.loads(f.read_text(encoding="utf-8"))}
     ours = {json.loads(p.read_text(encoding="utf-8"))["code"] for p in PACKS.glob("*.json")}
     out: dict[str, list[str]] = {}
     for pack, keys in sorted(table.items()):
@@ -70,7 +70,7 @@ def main() -> None:
         for k in keys:
             sid = by_name.get(relics.get(k, {}).get("name"))
             if sid is None:
-                print(f"{pack}: relic {k!r} is not one of our sigils, left out")
+                print(f"{pack}: relic {k!r} is not one of our relics, left out")
             elif sid not in ids:
                 ids.append(sid)
         if ids:

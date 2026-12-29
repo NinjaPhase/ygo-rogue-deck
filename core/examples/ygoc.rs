@@ -9,8 +9,8 @@
 //! ```
 //!
 //! Compiles every `.ygo` file under the source folder into `cards.dat` and
-//! `cards.idx` in the output folder, and its `sigil` and `curse` blocks
-//! (Rogue Mode's) into `sigils.dat` and `sigils.idx`, named by their ids in
+//! `cards.idx` in the output folder, and its `relic`, `sigil` and `curse`
+//! blocks (the modes' own) into `sigils.dat` and `sigils.idx`, named by their ids in
 //! `assets/data/rogue` (`--rogue` for another); card names (`legendary_sword`) are
 //! looked up in `cards.db` there (`--db` for another). It then marks in
 //! that database which cards are `unimplemented`: ones that need a script
@@ -25,9 +25,9 @@
 //! `,`, it says whether the card needs nothing (a Normal Monster), is
 //! scripted already (where: a reprint isn't scripted again) or needs a
 //! script. A card listed twice, or a name no card has, is flagged.
-//! `--check sigils` and `--check curses` list Rogue Mode's: what each does
+//! `--check relics` and `--check curses` list Rogue Mode's: what each does
 //! in a Duel is scripted already, still needs a script, or is nothing.
-//! `--check spirit` lists Spirit Mode's (`assets/data/spirit`, beside
+//! `--check sigils` lists Spirit Mode's (`assets/data/spirit`, beside
 //! `--rogue`'s folder), whose scripts go in the same `sigils.dat`.
 
 use std::path::PathBuf;
@@ -53,7 +53,7 @@ fn main() -> ExitCode {
             "--disasm" => disasm = args.next(),
             "--check" => check = args.next(),
             "-h" | "--help" => {
-                eprintln!("usage: ygoc [<scripts dir>] [-o <out dir>] [--db <cards.db>] [--rogue <rogue data dir>] [--disasm <card | sigil> | --check <set code | file | names | sigils | curses>]");
+                eprintln!("usage: ygoc [<scripts dir>] [-o <out dir>] [--db <cards.db>] [--rogue <rogue data dir>] [--disasm <card | relic | sigil> | --check <set code | file | names | relics | curses | sigils>]");
                 return ExitCode::SUCCESS;
             }
             _ => src = PathBuf::from(a),
@@ -136,11 +136,11 @@ fn main() -> ExitCode {
         }
     };
     let ids = data.script_ids_with(&spirit_data);
-    if check.as_deref() == Some("spirit") {
+    if let Some("sigils" | "spirit") = check.as_deref() {
         check_sigils("sigils", &spirit_data, &sources);
         return ExitCode::SUCCESS;
     }
-    if let Some(kind @ ("sigils" | "curses")) = check.as_deref() {
+    if let Some(kind @ ("relics" | "curses")) = check.as_deref() {
         check_sigils(kind, &data, &sources);
         return ExitCode::SUCCESS;
     }
@@ -185,7 +185,7 @@ fn main() -> ExitCode {
     println!("ygoc: {count} card(s) from {} file(s) → {} ({} bytes)", sources.len(), out.join("cards.dat").display(), dat.len());
     println!("ygoc: {} card(s) unimplemented (no script)", missing.len());
     println!(
-        "ygoc: {} sigil(s) and {} curse(s) → {} ({} bytes)",
+        "ygoc: {} relic(s) and sigil(s), {} curse(s) → {} ({} bytes)",
         data.sigils.iter().chain(&spirit_data.sigils).filter(|s| db.sigil_scripted(&s.id)).count(),
         data.curses.iter().filter(|c| db.sigil_scripted(&c.id)).count(),
         out.join("sigils.dat").display(),
@@ -194,7 +194,7 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `--check sigils`, `--check curses`: each one and what it needs, then a
+/// `--check relics`, `--check curses`, `--check sigils`: each one and what it needs, then a
 /// count.
 fn check_sigils(kind: &str, data: &RogueData, sources: &[(String, String)]) {
     let at = script::sigils_scripted_at(sources);

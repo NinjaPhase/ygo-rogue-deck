@@ -6,7 +6,7 @@ the boss and shown on the Shadow Duel screen before it. They are a port of
 (CC0; `content.py` `CURSES`, `feedback_update.py` `draw_curses`, the duel
 rules in `passives.py` and `approved_relic_effects.py`). From Challenge
 level 2 they are amplified, and from level 6 they persist; see
-[CHALLENGE_LEVELS.md](CHALLENGE_LEVELS.md). Their "relics" are our sigils.
+[CHALLENGE_LEVELS.md](CHALLENGE_LEVELS.md).
 
 - Data: `assets/data/rogue/curses.json`. It lists all 28 curses in upstream's
   order. The draw goes through them in that order.
@@ -51,12 +51,12 @@ Amplified values are upstream's numbers from Challenge Level 2 on (`scale =
 2`). `CurseDef::at` applies a curse's `amplified` entry in `curses.json`
 (its text, ATK/DEF, effects, start ops or uniqueness), and `apply_curses`
 uses the amplified Withering Soul, Thin Ranks, Hand Limiter, Junk and Relic
-Mirror numbers. Amplified Relic Seal seals every sigil, and amplified Miller
+Mirror numbers. Amplified Relic Seal seals every relic, and amplified Miller
 mills `half_deck` (a new `Amount`).
 
 | Curse | Key | Status | Base (this game) | Amplified (LVL 2+) |
 |---|---|---|---|---|
-| Relic Seal | `relic_seal` | ✅ | Half your sigils (rounded up) give nothing this duel, boosts and effects alike. Rare, unique. | Seals every sigil. |
+| Relic Seal | `relic_seal` | ✅ | Half your relics (rounded up) give nothing this duel, boosts and effects alike. Rare, unique. | Seals every relic. |
 | Cracked Blade | `frailty` | ✅ | Your monsters −200 ATK per copy. | −400 per copy. |
 | Shadow Toll | `tax` | ✅ | 200 damage to you in each of your End Phases, per copy. | 500 per copy. |
 | Dulled Edge | `mercy` | ✅ | Your battle damage to the boss ÷2 per copy (floored). | ÷3 per copy. |
@@ -74,7 +74,7 @@ mills `half_deck` (a new `Amount`).
 | Monster Jammer | `monster_jammer` | ✅ | As Spell Jammer, for activated monster effects. | 600 per copy. |
 | Effect Reverser | `effect_reverser` | ✅ | For both players, effect damage heals and LP gains damage. Unique; clashes with Rain of Mercy. | Only what you do to the boss is reversed. |
 | Shield Breaker | `shield_breaker` | ✅ | You cannot Normal Set monsters; face-down Special Summons are allowed. Unique; clashes with Ojamagic. | Also: you can't Special Summon in Defense Position, nor activate the listed cards' effects that would (Scapegoat, Cyber Jar...). |
-| Relic Mirror | `relic_mirror` | ✅ | The boss gets 2 random sigils of yours (that work in a duel) this duel. Unique. | 4 sigils, repeats allowed. |
+| Relic Mirror | `relic_mirror` | ✅ | The boss gets 2 random relics of yours (that work in a duel) this duel. Unique. | 4 relics, repeats allowed. |
 | Hand Limiter | `hand_limiter` | ✅ | Your hand size limit −2 per copy (min. 0). | −3 per copy. |
 | No Specials Allowed | `no_specials` | ✅ | Neither player can Special Summon. Unique; clashes with Ojamagic; never against a Ritual deck. | Only you can't, and it can roll against Ritual decks. |
 | Miller | `miller` | ✅ | In your first Standby Phase, send the top 10 cards of your Deck to the GY (all of them if fewer). Unique. | Half your Deck (rounded down). |
@@ -90,7 +90,7 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
 
 ### How each works here
 
-- Each curse with a script is put in the Duel like a sigil, on its `seat`'s
+- Each curse with a script is put in the Duel like a relic, on its `seat`'s
   side (the player's, or the boss's), once per copy. The JSON's `effects` are
   the old engine's and aren't run.
 - **Cracked Blade, Empty Scabbard, Brittle Guard and Empowered Rival** are
@@ -105,7 +105,7 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
   gives the player (Relic Mirror) come after it.
 - **Thin Ranks** is `opening_hand(-2)` in its script (amplified −3).
 - **Hand Limiter** is `hand_limit_change(-2)` in its script (amplified −3).
-- **Relic Seal** leaves the sealed sigils out of the player's boosts and sigil
+- **Relic Seal** leaves the sealed relics out of the player's boosts and relic
   cards. Upstream orders the relics by an FNV-1a 32 hash of
   `seal:{started_at}:{loop}:{round}:{i}`. Here the hash is
   `seal:{curse_seed}:{round}:{i}`.
@@ -115,7 +115,7 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
 
 - **Dulled Edge, Open Wound and Fireproof Vest** are `battle_damage_taken`
   and `effect_damage_taken` in their scripts (`curses/damage.ygo`), one per
-  copy: ÷2 (÷3), ×3/2 (×2), ×1/2 (×0). They come after the sigils' changes and
+  copy: ÷2 (÷3), ×3/2 (×2), ×1/2 (×0). They come after the relics' changes and
   are rounded down once (rule `order-of-damage-changes`).
 - **Withered Hope** is `lp_gains($user, 1 / 2)` (amplified ×0): only LP gained
   by an effect, not LP from reversed effect damage or Reversed Remedy's costs
@@ -132,9 +132,9 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
 - **Shield Breaker** is `cannot_set_monsters()`; amplified, also
   `cannot_summon_in_defense()` (rule `shield-breaker`).
 - **Relic Mirror**: `apply_curses` gives the boss copies of some of the
-  player's sigils in force, after Relic Seal (`curse::mirrored`, then
+  player's relics in force, after Relic Seal (`curse::mirrored`, then
   `curse::mirror_onto`, upstream's `mirror_view`). Base: 2 different ones;
-  amplified: 4, a sigil held twice may come twice. Only sigils that act in a
+  amplified: 4, a relic held twice may come twice. Only relics that act in a
   duel (`curse::acts_in_duel`); never Ring of Defense, nor Defense
   Proficiency with Dulled Edge. Picked with `curse_seed` and the round. The
   copies act for the boss as they would for the player: boosts, duel cards,

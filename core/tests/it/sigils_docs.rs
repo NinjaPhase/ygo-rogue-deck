@@ -23,7 +23,7 @@ fn section(path: &str) -> String {
 /// The scripts of sigils and curses, each file with its path.
 fn scripts() -> Vec<(String, String)> {
     let mut out = Vec::new();
-    for kind in ["sigils", "fusions", "cursed", "curses"] {
+    for kind in ["relics", "fusions", "cursed", "curses"] {
         for f in std::fs::read_dir(format!("{ROOT}/core/scripts/rogue/{kind}")).unwrap() {
             let name = f.unwrap().file_name().into_string().unwrap();
             let path = format!("core/scripts/rogue/{kind}/{name}");
@@ -94,7 +94,7 @@ fn every_documented_sigil_compiles() {
         // Some examples stand in a list.
         let indent = block.lines().find(|l| !l.trim().is_empty()).map_or(0, |l| l.len() - l.trim_start().len());
         let text: String = block.lines().map(|l| format!("{}\n", l.get(indent..).unwrap_or(""))).collect();
-        if !text.trim_start().starts_with("sigil ") && !text.trim_start().starts_with("curse ") {
+        if !["relic ", "sigil ", "curse "].iter().any(|w| text.trim_start().starts_with(w)) {
             continue;
         }
         n += 1;
@@ -122,7 +122,7 @@ fn the_recipes_are_the_games_own_scripts() {
 
 #[test]
 fn the_skills_copy_is_the_same() {
-    let ours = section("docs/cards/YGOSCRIPT.md").replace(" The steps from picking one\nto finishing it are in [IMPLEMENTING_SIGILS.md](IMPLEMENTING_SIGILS.md).", "");
+    let ours = section("docs/cards/YGOSCRIPT.md").replace(" The steps from picking one\nto finishing it are in [IMPLEMENTING_RELICS.md](IMPLEMENTING_RELICS.md).", "");
     assert_eq!(ours, section(".claude/skills/card-implementator/references/ygoscript.md"));
 }
 

@@ -1,7 +1,7 @@
 # Seeds
 
 A seed file opens the game straight into a Rogue duel you play yourself (the
-AI plays the opponent): the run, its sigils and curses, the opponent, your
+AI plays the opponent): the run, its relics and curses, the opponent, your
 Deck and, if you like, the board mid-duel. For testing a bug or a tweak
 without playing a run up to it.
 
@@ -9,7 +9,7 @@ without playing a run up to it.
 cargo run -p duel_ui --features seed -- seed seeds/example.json
 ```
 
-The run is a real one and the duel starts the way a round's does, so sigils,
+The run is a real one and the duel starts the way a round's does, so relics,
 curses, Challenge levels and LP behave as in a run. After the duel the run
 carries on (rewards, the shop, the next round). It is a sandbox: saves in
 `target/seed/saves` (emptied each time; your `saves/settings.txt` is copied
@@ -41,14 +41,14 @@ Everything is optional. Cards are names (case ignored) or ids.
 | `challenge` | Challenge level (sets the run's LP as a run at it would start) |
 | `character` | the duelist you play as (`assets/data/rogue/characters/`), e.g. `"yami_yugi"` |
 | `lp` | your LP (the run's, carried into the duel) |
-| `sigils` | sigil ids (`assets/data/rogue/sigils/`) |
-| `shop_sigils` | sigil ids the shop stocks (screen `"shop"` only), in place of rolled ones |
+| `sigils` | the run's relics, by id (`assets/data/rogue/relics/`); in Spirit Mode its sigils |
+| `shop_sigils` | relic (or sigil) ids the shop stocks (screen `"shop"` only), in place of rolled ones |
 | `curses` | curse ids (`assets/data/rogue/curses.json`). Only a Shadow Duel has curses; one left without is given random ones |
 | `opponent`, `opponent_deck` | an opponent id (`assets/data/rogue/opponents/`) and which of their decks (0 first); left out: rolled for the round |
 | `deck`, `extra` | your Main and Extra Deck; no `deck`: 40 random cards. The deck rules aren't checked |
 | `coins` | the coins you hold |
 | `trunk` | cards added to the trunk, a copy per entry |
-| `run` | any other field of the saved run (`RogueRun`), by name, e.g. `{"chosen": {"dna_rewrite": {"race": "Dragon"}}}` for a sigil's choice |
+| `run` | any other field of the saved run (`RogueRun`), by name, e.g. `{"chosen": {"dna_rewrite": {"race": "Dragon"}}}` for a relic's choice |
 | `board` | the board to start from, below; left out: a normal turn 1 deal |
 | `name`, `desc` | notes, unused |
 
@@ -75,11 +75,11 @@ Everything is optional. Cards are names (case ignored) or ids.
 - A side's `deck` left out: its real Deck (yours, or the opponent's) less
   the cards the board put elsewhere, shuffled. `extra` left out: its real
   Extra Deck. `hand` left out: empty.
-- `lp` left out: the duel's starting LP (the run's, after sigils and curses).
+- `lp` left out: the duel's starting LP (the run's, after relics and curses).
 
-Sigils and curses with a script act in the Duel as usual (`ygoc --check
-sigils` and `curses` list them; `seeds/sigil_boosts.json`, `sigil_triggers.json`, `sigil_activated.json`, `sigil_activations.json`, `sigil_works.json`, `sigil_blocks.json`, `sigil_own.json` (and `_2`, `_3`), `relic_seal.json` and `sigils_on_screen.json` show some at
-work). What a sigil does as the duel
+Relics, sigils and curses with a script act in the Duel as usual (`ygoc --check
+relics`, `sigils` and `curses` list them; `seeds/relic_boosts.json`, `relic_triggers.json`, `relic_activated.json`, `relic_activations.json`, `relic_works.json`, `relic_blocks.json`, `relic_own.json` (and `_2`, `_3`), `relic_seal.json` and `relics_on_screen.json` show some at
+work). What a relic does as the duel
 starts (a Token, a card to the hand) is laid over by the board, what one
 asks then (Unstable DNA's Type and Attribute) is the first on its list, and a duel
 on a laid-out board isn't quick-saved (its record doesn't replay to it):

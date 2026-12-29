@@ -42,7 +42,7 @@ fn command_icon(label: &str) -> Option<&'static str> {
         "flag"
     } else if l.starts_with("ride") {
         "group"
-    } else if l == "sigil" {
+    } else if l == "relic" || l == "sigil" {
         "auto_awesome"
     } else if l == "check" {
         "visibility"
@@ -166,7 +166,7 @@ pub(super) fn sigils_button(b: &Battle, bottom: f32, glyphs: &Path, cx: &mut Con
     let glyph = nav::glyph(glyphs, cx.global::<PadNav>(), PadButton::Rb);
     Some(div().absolute().right_3().bottom(px(bottom + 48.0)).occlude().child(nav::button(
         Target::new("sigils-open"),
-        Btn::new("sigils-open").icon("auto_awesome").label("Sigils").small().child(glyph),
+        Btn::new("sigils-open").icon("auto_awesome").label(b.called().titles).small().child(glyph),
         false,
         cx,
         |this, _, _| {

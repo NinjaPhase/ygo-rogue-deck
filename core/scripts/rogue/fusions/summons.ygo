@@ -1,6 +1,6 @@
-// Fusion sigils that answer a Summon.
+// Fusion relics that answer a Summon.
 
-sigil banner_of_the_vanguard {
+relic banner_of_the_vanguard {
     effect {
         label: "Warrior and Beast-Warrior monsters you control gain 500 ATK.";
         continuous: [ boost((race == WARRIOR | race == BEAST_WARRIOR) & controlled, 500, 0) ];
@@ -15,7 +15,7 @@ sigil banner_of_the_vanguard {
     }
 }
 
-sigil immortal_dark_magic {
+relic immortal_dark_magic {
     effect {
         label: "Spellcaster and \"Dark Magician\" monsters you control gain 600 ATK.";
         continuous: [ boost((race == SPELLCASTER | archetype("Dark Magician")) & controlled, 600, 0) ];
@@ -55,7 +55,7 @@ sigil immortal_dark_magic {
     }
 }
 
-sigil agents_of_heaven {
+relic agents_of_heaven {
     effect {
         label: "Once per turn, when you activate a Field Spell Card: You can Special Summon up to 3 \"Agent\" monsters from your Deck.";
         condition: [
@@ -88,7 +88,7 @@ sigil agents_of_heaven {
     }
 }
 
-sigil apex_predator {
+relic apex_predator {
     effect {
         label: "Beast and Beast-Warrior monsters you control gain 500 ATK.";
         continuous: [ boost((race == BEAST | race == BEAST_WARRIOR) & controlled, 500, 0) ];
@@ -118,7 +118,7 @@ sigil apex_predator {
     }
 }
 
-sigil cyclone_crown {
+relic cyclone_crown {
     effect {
         label: "WIND monsters you control gain 400 ATK.";
         continuous: [ boost(attribute == WIND & controlled, 400, 0) ];
@@ -146,7 +146,7 @@ sigil cyclone_crown {
     }
 }
 
-sigil union_buster {
+relic union_buster {
     effect {
         label: "Monsters you control gain 400 ATK for each monster equipped to them.";
         continuous: [ boost(controlled, 400, 0, per = count(all(monster, equips_of(outer)))) ];
@@ -168,7 +168,7 @@ sigil union_buster {
     }
 }
 
-sigil copycat_mirror {
+relic copycat_mirror {
     effect {
         label: "Once per turn, when your opponent Normal or Special Summons a face-up monster: You can Special Summon 1 copy of that monster from outside the Duel to your field, ignoring its Summoning conditions.";
         condition: [ when(summoned($opp, NORMAL | SPECIAL)), free_zones($user) > 0, count(face_up & monster & !trap_monster, $event.cards) > 0 ];

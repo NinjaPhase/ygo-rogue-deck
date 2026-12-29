@@ -35,7 +35,7 @@ pub(crate) fn choose_sigil_screen(offers: &[String], run: &RogueRun, data: &Rogu
         .items_center()
         .gap_2()
         .child(cy::kicker("New run · it lasts the whole run"))
-        .child(cy::title("Choose a sigil", 34.0))
+        .child(cy::title("Choose a relic", 34.0))
         .child(h_flex().mt_10().gap_6().children(offers.into_iter().enumerate().map(|(i, sigil)| {
             let content = v_flex()
                 .size_full()
@@ -133,9 +133,9 @@ pub(crate) fn choose_cursed_screen(state: &RogueState, run: &RogueRun, data: &Ro
     // Champion Trophy: one taken, another may be.
     let again = offer.skippable();
     let (title, sub) = if again {
-        ("Choose another cursed sigil", "Champion Trophy: take one more, or skip it.")
+        ("Choose another cursed relic", "Champion Trophy: take one more, or skip it.")
     } else {
-        ("Choose a cursed sigil", "Power at a price. You must take one.")
+        ("Choose a cursed relic", "Power at a price. You must take one.")
     };
     let skip = again.then(|| div().mt_4().child(nav::menu_item(Target::new("cursed-skip"), "Skip", false, cx, |this, _, _| skip_cursed(this))));
     v_flex()

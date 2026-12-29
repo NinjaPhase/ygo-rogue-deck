@@ -1,6 +1,6 @@
-// Cursed sigils that act in a phase.
+// Cursed relics that act in a phase.
 
-sigil blood_crown {
+relic blood_crown {
     effect {
         label: "Monsters you control gain 500 ATK.";
         continuous: [ boost(controlled, 500, 0) ];
@@ -13,7 +13,7 @@ sigil blood_crown {
     }
 }
 
-sigil scorched_clock {
+relic scorched_clock {
     effect {
         label: "Once per turn, at the start of your Standby Phase, inflict 400 damage to your opponent.";
         condition: [ during($user.standby_phase) ];
@@ -28,7 +28,7 @@ sigil scorched_clock {
     }
 }
 
-sigil sands_of_time {
+relic sands_of_time {
     effect {
         label: "At the start of your opponent's End Phase, they send the top 2 cards of their Deck to the GY.";
         condition: [ during($opp.end_phase) ];
@@ -41,7 +41,7 @@ sigil sands_of_time {
     }
 }
 
-sigil poison_of_the_old_man {
+relic poison_of_the_old_man {
     effect {
         label: "Once per turn, during your End Phase: Toss a coin. Heads: Gain 500 LP. Tails: Lose 500 LP.";
         condition: [ during($user.end_phase) ];

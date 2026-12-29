@@ -4,11 +4,10 @@ A run can be started at a Challenge level, picked with LB / RB on the
 Choose-a-duelist screen. Each level adds a modifier and keeps those below
 it. They are a port of
 [ygo-rogue-duelist](https://github.com/Thronior/ygo-rogue-duelist)'s
-(CC0; `challenge_levels.py` and the call sites listed below). Their "relics"
-are our sigils.
+(CC0; `challenge_levels.py` and the call sites listed below).
 
 - Code: `core/src/rogue/challenge.rs` (the levels, the profile, level 5's
-  sigil). The run keeps its level in `RogueRun::challenge`.
+  relic). The run keeps its level in `RogueRun::challenge`.
 - Profile: `<saves>/profile.dat`, beside the save slots. It holds each
   duelist's highest level beaten (`character_levels`) and outlives runs.
 - UI: the Challenge panel in `ui/src/screens/rogue/character.rs`.
@@ -20,22 +19,22 @@ are our sigils.
 | 0 | No modifiers | | |
 | 1 | All enemies start with 8000 LP | `RogueRun::enemy_lp` (Broken Seal and Loaded Purse still apply after it) | `campaign_expansion.py` `enemy_lp` |
 | 2 | Amplified Boss Curses | `CurseDef::at`, the `amplified` entries of `curses.json`; see [CURSES.md](CURSES.md) | `curse_scale`, `nonstackable_curses`, `ritual_curse_block`, `seal_pick` |
-| 3 | Duel coin rewards reduced by 25% | The last line of `RogueRun::sigil_coins_with`: the total × 3 ÷ 4 (floored), after every sigil's coins | `campaign_expansion.py` "Challenge level penalty" |
+| 3 | Duel coin rewards reduced by 25% | The last line of `RogueRun::sigil_coins_with`: the total × 3 ÷ 4 (floored), after every relic's coins | `campaign_expansion.py` "Challenge level penalty" |
 | 4 | Start with 4000 LP; between-duel healing capped at 4000 LP | `RogueRun::set_challenge`, `RogueRun::heal_cap` (Diamond Ankh still raises the cap) | `archetype_relics.py` `healing_limit` |
 | 5 | Opponents receive a thematic combat relic | `opponent_sigil` / `apply_challenge` | `feedback_update.py` `opponent_relic`, `opponent_script` |
 | 6 | Start with a chosen curse. Curses persist through every duel; each boss adds one. | `RogueRun::roll_persistent_curses` | `campaign_expansion.py`, `boss_preview.py` |
 
-### Level 5: the opponent's sigil
+### Level 5: the opponent's relic
 
-The opponent gets the combat sigil of the most common Type among the monsters
+The opponent gets the combat relic of the most common Type among the monsters
 of their Deck (Main and Extra; each copy counts; a tie goes to the first seen).
 It gives only ATK to monsters of its Types, as upstream's `opponent_script`
 does: 300, or `OPPONENT_ATK`'s number (`challenge.rs`). Where that isn't what
-the sigil gives the player, its script has an `opponents` version (rule
+the relic gives the player, its script has an `opponents` version (rule
 `opponents-sigil`). It applies in every duel. The path and Shadow Duel
 cards show it.
 
-| Type | Sigil |
+| Type | Relic |
 |---|---|
 | Warrior, Beast-Warrior | Warrior Blade |
 | Spellcaster | Magician Staff |
@@ -53,7 +52,7 @@ cards show it.
 | Divine-Beast | Divine Might |
 | any other, or no monsters | Demonic Sword |
 
-The sigils keep this game's values (Dragon Crest is +400 here, Demonic Sword
+The relics keep this game's values (Dragon Crest is +400 here, Demonic Sword
 +100).
 
 ### Level 6: persistent curses
@@ -78,6 +77,6 @@ The sigils keep this game's values (Dragon Crest is +400 here, Demonic Sword
 
 ## Not ported
 
-- LVL −1 (no sigils or curses), easy mode, mod levels.
+- LVL −1 (no relics or curses), easy mode, mod levels.
 - Endless loops: planned, see the [roadmap](../ROADMAP.md).
 - Level 6's card sleeve and other cosmetic unlocks.

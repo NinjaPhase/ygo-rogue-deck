@@ -1,6 +1,6 @@
-// Cursed sigils that change the opening hand, the hand size limit or the draws.
+// Cursed relics that change the opening hand, the hand size limit or the draws.
 
-sigil starving_library {
+relic starving_library {
     effect {
         label: "Draw 1 additional card for your normal draw during your Draw Phase.";
         continuous: [ extra_normal_draw(1) ];
@@ -11,7 +11,7 @@ sigil starving_library {
     }
 }
 
-sigil empty_hand_pact {
+relic empty_hand_pact {
     effect {
         label: "While your hand is empty, monsters you control gain 1,000 ATK.";
         continuous: [ boost(controlled, 1000, 0, while = count(card, $user.hand) == 0) ];
@@ -22,7 +22,7 @@ sigil empty_hand_pact {
     }
 }
 
-sigil crowded_crypt {
+relic crowded_crypt {
     effect {
         label: "Monsters you control gain 75 ATK for each monster in your GY (max. 750).";
         continuous: [ boost(controlled, 75, 0, per = count(monster, $user.graveyard), max = 750) ];
@@ -33,14 +33,14 @@ sigil crowded_crypt {
     }
 }
 
-sigil premature_triumph {
+relic premature_triumph {
     effect {
         label: "Your opening hand contains 1 fewer card (min. 0).";
         continuous: [ opening_hand(-1) ];
     }
 }
 
-sigil mulligans_offer {
+relic mulligans_offer {
     effect {
         label: "Once per Duel, at the start of your first Standby Phase: You can return any number of cards from your hand to the Deck, shuffle it, then draw that many cards.";
         optional: true;
@@ -55,9 +55,9 @@ sigil mulligans_offer {
     }
 }
 
-sigil set_it_up {
+relic set_it_up {
     effect {
-        label: "Once per Duel, during either player's Standby Phase, if you have that card in your Deck: Add it to your hand. (This applies to all Set It Up sigils.)";
+        label: "Once per Duel, during either player's Standby Phase, if you have that card in your Deck: Add it to your hand. (This applies to all Set It Up relics.)";
         condition: [ during(($user | $opp).standby_phase), count(chosen_card & addable, $user.deck) > 0 ];
         limit: once_per_duel_by_name;
         resolve: [ add_to_hand(random(chosen_card & addable, 1, $user.deck)), shuffle_deck($user) ];

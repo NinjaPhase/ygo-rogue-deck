@@ -1513,7 +1513,7 @@ impl RogueRun {
     pub fn stage_label(&self) -> &'static str {
         match self.stage {
             Stage::ChooseCharacter => "Choosing a duelist",
-            Stage::ChooseSigil { .. } => "Choosing a sigil",
+            Stage::ChooseSigil { .. } => "Choosing a relic",
             Stage::StarterPacks => "Opening packs",
             Stage::Ready | Stage::Shop(_) => "Ready to duel",
             Stage::Won => "Run won",

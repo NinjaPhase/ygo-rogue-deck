@@ -1,13 +1,13 @@
-// Fusion sigils about coins and dice, the run's counts, and LP at 0.
+// Fusion relics about coins and dice, the run's counts, and LP at 0.
 
-sigil divine_gambler {
+relic divine_gambler {
     effect {
         label: "You choose the results of all your coin tosses and dice rolls.";
         continuous: [ chooses_results() ];
     }
 }
 
-sigil sacred_phoenix {
+relic sacred_phoenix {
     effect {
         label: "Once per Duel, if your LP become 0, your LP become 1,000 instead and you do not lose the Duel for having 0 LP.";
         limit: once_per_duel;
@@ -15,7 +15,7 @@ sigil sacred_phoenix {
     }
 }
 
-sigil grand_ritual_altar {
+relic grand_ritual_altar {
     effect {
         label: "Monsters you control gain 200 ATK for each time you Ritual Summon a monster during this run, across all Duels.";
         continuous: [ boost(controlled, 200, 0, per = carried() + ritual_summons($user)) ];

@@ -1,6 +1,6 @@
-// Cursed sigils that raise or lower ATK/DEF while something is true.
+// Cursed relics that raise or lower ATK/DEF while something is true.
 
-sigil solitary_tyrant {
+relic solitary_tyrant {
     effect {
         label: "While you control exactly 1 monster, it gains 600 ATK.";
         continuous: [ boost(controlled, 600, 0, while = count(monster, $user.monster_zone) == 1) ];
@@ -11,7 +11,7 @@ sigil solitary_tyrant {
     }
 }
 
-sigil nocturnal_guard {
+relic nocturnal_guard {
     effect {
         label: "During your opponent's turn, monsters you control gain 600 DEF.";
         continuous: [ boost(controlled, 0, 600, while = turn_of($opp)) ];

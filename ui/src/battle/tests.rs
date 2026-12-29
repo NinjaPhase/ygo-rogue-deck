@@ -866,7 +866,7 @@ fn fusion_time_is_on_the_extra_deck_and_waits_for_done_at_each_pick() {
     // Not in the Sigils list: on the Extra Deck.
     assert!(b.usable_sigils().is_none() && !b.open_sigils());
     b.click(extra);
-    assert_eq!(buttons(&b), ["Sigil", "Check"]);
+    assert_eq!(buttons(&b), ["Relic", "Check"]);
     // B: nothing used.
     b.cancel();
     b.click(extra);

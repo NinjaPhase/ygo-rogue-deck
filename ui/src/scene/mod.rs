@@ -1943,6 +1943,7 @@ mod tests {
             hud::ShowFace {
                 name: if curse { "Rain of Mercy" } else { "Immortal Dark Magic" }.into(),
                 curse,
+                word: "RELIC",
                 owner: if curse { "Yugi Muto" } else { "Yours" }.into(),
                 theirs: curse,
                 text: if curse {

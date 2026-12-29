@@ -1,8 +1,8 @@
-// Fusion sigils you activate yourself in your Main Phase. `maintenance:
+// Fusion relics you activate yourself in your Main Phase. `maintenance:
 // true` on an effect is a Summon you perform, with no chain (rule
 // `sigils-without-a-chain`).
 
-sigil spirit_sanctuary {
+relic spirit_sanctuary {
     effect {
         label: "Spirit monsters you control gain 500 ATK.";
         continuous: [ boost(spirit & controlled, 500, 0) ];
@@ -24,7 +24,7 @@ sigil spirit_sanctuary {
     }
 }
 
-sigil living_monolith {
+relic living_monolith {
     effect {
         label: "Rock monsters you control gain 600 ATK/DEF.";
         continuous: [ boost(race == ROCK & controlled, 600, 600) ];
@@ -41,7 +41,7 @@ sigil living_monolith {
     }
 }
 
-sigil perfect_adaptation {
+relic perfect_adaptation {
     effect {
         label: "Reptile monsters you control gain 600 ATK.";
         continuous: [ boost(race == REPTILE & controlled, 600, 0) ];
@@ -58,7 +58,7 @@ sigil perfect_adaptation {
     }
 }
 
-sigil maelstrom {
+relic maelstrom {
     effect {
         label: "WATER monsters you control gain 400 ATK/DEF.";
         continuous: [ boost(attribute == WATER & controlled, 400, 400) ];
@@ -76,7 +76,7 @@ sigil maelstrom {
     }
 }
 
-sigil oblivion_fusion_destruction {
+relic oblivion_fusion_destruction {
     effect {
         label: "Once per Duel: You can Fusion Summon 1 Fusion Monster from your Extra Deck by banishing its Fusion Materials from your Deck.";
         prompt: "Banish Fusion Materials from your Deck";
@@ -103,7 +103,7 @@ sigil oblivion_fusion_destruction {
     }
 }
 
-sigil unbound_rite {
+relic unbound_rite {
     effect {
         label: "You can Ritual Summon 1 Ritual Monster from your hand or Extra Deck without a Ritual Spell Card, by Tributing monsters from your hand or field whose total Levels equal or exceed its Level.";
         maintenance: true;

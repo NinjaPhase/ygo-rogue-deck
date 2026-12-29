@@ -286,6 +286,8 @@ pub enum HudEffect {
 pub struct ShowFace {
     pub name: String,
     pub curse: bool,
+    /// What it is called, if not a curse ("RELIC", "SIGIL").
+    pub word: &'static str,
     /// Whose it is: "Yours", or the opponent's name.
     pub owner: String,
     /// The opponent's (their name on a red tag).
@@ -756,7 +758,7 @@ impl Painter<'_> {
 
     /// A sigil's or curse's face filling `r` (card-shaped), at `alpha`:
     /// name bar, art window (`art`: the sigil's icon; a curse draws a
-    /// skull), "SIGIL" / "CURSE" and whose, the effect text.
+    /// skull), "RELIC" / "SIGIL" / "CURSE" and whose, the effect text.
     fn face(&mut self, r: [f32; 4], f: &ShowFace, art: Option<TexId>, disc: TexId, alpha: f32) {
         let a = |c: [f32; 4]| [c[0], c[1], c[2], c[3] * alpha];
         let k = (r[2] - r[0]) / SHOW_W;
@@ -799,7 +801,7 @@ impl Painter<'_> {
         self.outline(art_r, a(rgb(edge, 0.6)));
         // What it is, and whose.
         let ty = ab + 12.0 * k;
-        let (icon, kind) = if f.curse { ("skull", "CURSE") } else { ("auto_awesome", "SIGIL") };
+        let (icon, kind) = if f.curse { ("skull", "CURSE") } else { ("auto_awesome", f.word) };
         self.icon(icon, 13.0 * k, l, ty, a(rgb(soft, 1.0)));
         self.text_in(Face::Display, kind, 9.0 * k, l + 16.0 * k, ty, Align::Left, a(rgb(soft, 1.0)));
         if f.curse || f.theirs {
@@ -1436,6 +1438,7 @@ mod tests {
         ShowFace {
             name: if curse { "Rain of Mercy" } else { "Immortal Dark Magic" }.into(),
             curse,
+            word: "RELIC",
             owner: if curse { "Yugi Muto" } else { "Yours" }.into(),
             theirs: curse,
             text: "At the start of your opponent's Standby Phase, they gain 400 LP.".into(),
